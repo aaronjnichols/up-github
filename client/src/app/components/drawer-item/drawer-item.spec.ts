@@ -1,0 +1,23 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { DrawerItem } from './drawer-item';
+
+describe('DrawerItem', () => {
+  let component: DrawerItem;
+  let fixture: ComponentFixture<DrawerItem>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DrawerItem]
+    })
+    .compileComponents();
+
+    fixture = TestBed.createComponent(DrawerItem);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
