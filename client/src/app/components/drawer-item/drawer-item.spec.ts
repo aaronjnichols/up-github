@@ -8,11 +8,12 @@ describe('DrawerItem', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DrawerItem]
-    })
-    .compileComponents();
+      imports: [DrawerItem],
+    }).compileComponents();
 
     fixture = TestBed.createComponent(DrawerItem);
+    fixture.componentRef.setInput('href', 'https://atwell.com');
+    fixture.componentRef.setInput('title', 'Test');
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

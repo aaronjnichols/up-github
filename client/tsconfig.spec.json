@@ -10,5 +10,6 @@
   },
   "include": [
     "src/**/*.ts"
-  ]
+  ],
+  "files": ["src/test-providers.ts"]
 }
