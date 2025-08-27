@@ -11,6 +11,19 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = options.DefaultPolicy;
 });
 
+builder.Services.AddCors(options =>
+{
+   options.AddDefaultPolicy(policy =>
+    {
+        var clientOrigins = builder.Configuration.GetSection("ClientOrigins").GetChildren().Select(x=>x.Get<string>()).ToArray();
+
+        policy.WithOrigins(clientOrigins!)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -19,9 +32,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors();
 
-
-UnifiedPlatform.WebApi.Common.Endpoints.CurrentUserEndpoints.AddCurrentUserEndpoints(app);
+UnifiedPlatform.WebApi.CurrentUser.Endpoints.CurrentUserEndpoints.AddCurrentUserEndpoints(app);
 
 app.Run();
 

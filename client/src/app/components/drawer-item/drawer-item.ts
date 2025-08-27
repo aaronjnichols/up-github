@@ -8,7 +8,7 @@ import { Component, input } from '@angular/core';
       <a
         href="{{ href() }}"
         [target]="'_blank'"
-        class="block px-3 py-2 rounded text-black text-lg hover:bg-blue-500 transition my-1"
+        class="block px-3 py-2 rounded text-lg hover:bg-blue-500 transition my-1"
         routerLinkActive="bg-blue-100 text-blue-700 font-semibold"
       >
         {{ title() }}

@@ -1,4 +1,4 @@
-﻿namespace UnifiedPlatform.WebApi.Common.ViewModels
+﻿namespace UnifiedPlatform.WebApi.CurrentUser.ViewModels
 {
     public class UserViewModel
     {

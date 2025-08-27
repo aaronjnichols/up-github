@@ -1,9 +1,8 @@
 <main class="main">
-   <app-drawer>
-  </app-drawer>
+  <app-drawer [navItems]="navItems()"/>
 
   <div class="content">
-    <p class="text-xl text-start m-5" style="position:fixed;">Side Content Hidden <br/> By SideNav Drawer</p>
+    <p class="text-xl text-start m-5 fixed">Side Content Hidden <br/> By SideNav Drawer</p>
     <p class="text-xl text-center mt-5">Main Content Goes Here</p>
   </div>
 </main>
