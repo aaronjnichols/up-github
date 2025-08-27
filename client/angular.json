@@ -92,6 +92,27 @@
               "src/**/*.html"
             ]
           }
+        },
+        "storybook": {
+          "builder": "@storybook/angular:start-storybook",
+          "options": {
+            "styles": ["src/styles.css"],
+            "experimentalZoneless": true,
+            "configDir": ".storybook",
+            "browserTarget": "unified-platform:build",
+            "compodoc": false,
+            "port": 6006
+          }
+        },
+        "build-storybook": {
+          "builder": "@storybook/angular:build-storybook",
+          "options": {
+            "experimentalZoneless": true,
+            "configDir": ".storybook",
+            "browserTarget": "unified-platform:build",
+            "compodoc": false,
+            "outputDir": "storybook-static"
+          }
         }
       }
     }
