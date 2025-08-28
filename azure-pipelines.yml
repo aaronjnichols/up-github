@@ -9,13 +9,9 @@ stages:
         pool:
           name: Default
         steps:
-          - task: DotNetCoreCLI@2
-            displayName: 'dotnet build'
+          - task: NuGetToolInstaller@1
             inputs:
-              command: build
-              projects: '**/UnifiedPlatform.WebApi.csproj'
-              arguments: '--configuration Release'
-
+              versionSpec: '6.x'
           - task: DotNetCoreCLI@2
             displayName: 'dotnet publish'
             inputs:
