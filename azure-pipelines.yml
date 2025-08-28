@@ -1,0 +1,64 @@
+trigger:
+- main
+
+stages: 
+  - stage: API
+    displayName: 'Build API'
+    jobs:
+      - job: BuildAPI
+        pool:
+          name: Default
+        steps:
+          - task: DotNetCoreCLI@2
+            displayName: 'dotnet build'
+            inputs:
+              command: build
+              projects: '**/UnifiedPlatform.WebApi.csproj'
+              arguments: '--configuration Release'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'dotnet publish'
+            inputs:
+              command: publish
+              arguments: '--configuration Release --output $(Build.ArtifactStagingDirectory)'
+
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish Artifact: API Server'
+            inputs:
+              ArtifactName: 'api'
+
+  - stage: Client
+    displayName: 'Build Client'
+    jobs:
+    - job: BuildClient
+      pool:
+       name: Default
+      steps:
+        - task: NodeTool@0
+          displayName: 'Use Node'
+          inputs:
+            versionSpec: 22.x
+        - task: Npm@1
+          displayName: 'npm install'
+          inputs:
+            command: custom
+            workingDir: client
+            verbose: true
+            customCommand: 'install'
+        - task: Npm@1
+          displayName: 'npm run build'
+          inputs:
+            command: custom
+            workingDir: client
+            verbose: true
+            customCommand: 'run build'
+        - task: CopyFiles@2
+          displayName: 'Copy Client to Artifact Staging'
+          inputs:
+            SourceFolder: '$(Build.SourcesDirectory)/client/dist/unified-platform/browser'
+            Contents: '**'
+            TargetFolder: '$(Build.ArtifactStagingDirectory)'
+        - task: PublishBuildArtifacts@1
+          displayName: 'Publish Client Artifact'
+          inputs:
+            ArtifactName: 'client'
