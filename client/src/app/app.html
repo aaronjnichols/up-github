@@ -1,9 +1,22 @@
-<main class="main">
-  <app-drawer [navItems]="navItems()"/>
+<main class="main flex min-h-screen">
+  <app-drawer [navItems]="navItems()" (selectedIframe)="iframeUrl.set($event)" class="z-50" />
 
-  <div class="content">
-    <p class="text-xl text-start m-5 fixed">Side Content Hidden <br/> By SideNav Drawer</p>
-    <p class="text-xl text-center mt-5">Main Content Goes Here</p>
+  <div class="content container-fluid flex flex-auto">
+    <div class="relative rounded-lg overflow-hidden border border-gray-200 h-full flex flex-auto">
+      @if (iframeUrl()) {
+        @defer {
+          <app-iframe [src]="iframeUrl()" class="flex-auto" />
+        } @loading {
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="text-xl font-semibold animate-pulse">Loading application…</span>
+          </div>
+        }
+      } @else {
+        <div class="flex flex-auto items-center justify-center">
+          <p class="text-4xl font-bold">Welcome to the Atwell Unified Platform</p>
+        </div>
+      }
+    </div>
   </div>
 </main>
 

@@ -48,6 +48,11 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Endpoints
                     },
                     new UserNavItemViewModel
                     {
+                        Name = "Project Locator",
+                        Address = "https://projectlocator.atwell-group.com"
+                    },
+                    new UserNavItemViewModel
+                    {
                         Name = "Project Mapper",
                         Address = "https://projectmapper.atwell-group.com"
                     },
@@ -70,6 +75,11 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Endpoints
                     {
                         Name = "Purchases",
                         Address = "https://purchases.atwell-group.com"
+                    },
+                    new UserNavItemViewModel
+                    {
+                        Name = "Vision iAccess", 
+                        Address = "http://navigator.atwell-group.com"
                     },
                     new UserNavItemViewModel
                     {

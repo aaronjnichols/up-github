@@ -1,0 +1,16 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+
+@Component({
+  selector: 'app-iframe',
+  imports: [],
+  template: `
+    <iframe [src]="sanitizedUrl()" class="w-full h-full border-0" title="Embedded Content"></iframe>
+  `,
+})
+export class Iframe {
+  private readonly sanitizer = inject(DomSanitizer);
+  src = input.required<string>();
+
+  sanitizedUrl = computed(() => this.sanitizer.bypassSecurityTrustResourceUrl(this.src()));
+}

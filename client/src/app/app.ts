@@ -1,13 +1,14 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { CurrentUserService } from './services/current-user/current-user-service';
-import { Drawer } from "./components/drawer/drawer";
 import { RouterOutlet } from '@angular/router';
+import { Drawer } from './components/drawer/drawer';
+import { Iframe } from './components/iframe/iframe';
+import { CurrentUserService } from './services/current-user/current-user-service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Drawer],
+  imports: [RouterOutlet, Drawer, Iframe],
   templateUrl: './app.html',
-  styleUrl: './app.css'
+  styleUrl: './app.css',
 })
 export class App implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
@@ -15,10 +16,13 @@ export class App implements OnInit {
   protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
   navItems = signal<{ title: string; href: string }[]>([]);
+  iframeUrl = signal<string>('');
 
   ngOnInit() {
-    this.currentUserService.getUserNav().subscribe(
-      { next: (nav) => { this.navItems.set(nav.navItems.map(item => ({ title: item.name, href: item.address }))); } }
-    );
+    this.currentUserService.getUserNav().subscribe({
+      next: (nav) => {
+        this.navItems.set(nav.navItems.map((item) => ({ title: item.name, href: item.address })));
+      },
+    });
   }
 }

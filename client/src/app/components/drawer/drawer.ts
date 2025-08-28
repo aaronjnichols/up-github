@@ -59,7 +59,11 @@ import { DrawerItem } from '../drawer-item/drawer-item';
           </div>
           <ul class="menu p-0">
             @for (item of navItems(); track item.href) {
-              <app-drawer-item [href]="item.href" [title]="item.title" />
+              <app-drawer-item
+                [href]="item.href"
+                [title]="item.title"
+                (onSelect)="selectedIframe.emit($event)"
+              />
             }
           </ul>
           <div class="fixed left-0 bottom-0 w-full text-start mb-3 ms-5">
@@ -74,6 +78,7 @@ export class Drawer {
   navItems = input<{ title: string; href: string }[]>([]);
 
   isOpen = model(false);
+  selectedIframe = output<string>();
 
   onClose = output<void>();
   onOpen = output<void>();
