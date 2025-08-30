@@ -2,7 +2,7 @@ trigger:
 - main
 
 variables:
-  system.debug: 'true'
+  system.debug: 'false'
 
 stages: 
   - stage: API
