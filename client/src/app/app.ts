@@ -15,13 +15,22 @@ export class App implements OnInit {
 
   protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
-  navItems = signal<{ title: string; href: string }[]>([]);
+  navItems = signal<{ title: string; href: string; icon: string }[]>([]);
+  username = signal<string>('');
   iframeUrl = signal<string>('');
 
   ngOnInit() {
     this.currentUserService.getUserNav().subscribe({
       next: (nav) => {
-        this.navItems.set(nav.navItems.map((item) => ({ title: item.name, href: item.address })));
+        this.navItems.set(
+          nav.navItems.map((item) => ({ title: item.name, href: item.address, icon: item.icon })),
+        );
+      },
+    });
+
+    this.currentUserService.getUser().subscribe({
+      next: (emp) => {
+        this.username.set(emp.name.replace('AHI\\', '').toUpperCase());
       },
     });
   }
