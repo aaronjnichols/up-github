@@ -11,7 +11,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
         class="flex px-3 py-2 rounded text-lg text-start hover:bg-gray-700 transition my-1 w-full items-center cursor-pointer"
         routerLinkActive="bg-blue-100 text-blue-700 font-semibold"
         [attr.title]="title()"
-        (click)="onSelect.emit(href())"
+        (click)="selected.emit(href())"
       >
         <span class="icon navIcon" [innerHTML]="sanitizedIcon()"></span>
         @if (open()) {
@@ -28,7 +28,7 @@ export class DrawerItem {
   title = input.required<string>();
   icon = input.required<string>();
   open = input<boolean>(false);
-  onSelect = output<string>();
+  selected = output<string>();
 
   private readonly sanitizer = inject(DomSanitizer);
   sanitizedIcon = computed<SafeHtml>(() =>

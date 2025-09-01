@@ -57,6 +57,27 @@ stages:
             workingDir: client
             verbose: true
             customCommand: 'run build'
+        - task: Npm@1
+          displayName: 'npm run test'
+          inputs:
+            command: custom
+            workingDir: client
+            verbose: true
+            customCommand: 'run test'
+        - task: Npm@1
+          displayName: 'npm run lint'
+          inputs:
+            command: custom
+            workingDir: client
+            verbose: true
+            customCommand: 'run lint'
+        - task: Npm@1
+          displayName: 'npm build storybook'
+          inputs:
+            command: custom
+            workingDir: client
+            verbose: true
+            customCommand: 'run build-storybook'
         - task: CopyFiles@2
           displayName: 'Copy Client to Artifact Staging'
           inputs:

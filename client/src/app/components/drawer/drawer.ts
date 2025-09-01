@@ -14,11 +14,11 @@ import { DrawerItem } from '../drawer-item/drawer-item';
     >
       @if (isOpen()) {
         <a href="/">
-          <img src="/ATWELL-Logo-Color.svg" class="w-60 h-12 mt-4 mb-2" />
+          <img src="/ATWELL-Logo-Color.svg" alt="Atwell Logo" class="w-60 h-12 mt-4 mb-2" />
         </a>
       } @else {
         <a href="/">
-          <img src="/atwell-logo.png" class="w-12 h-12 mt-4 mb-2" />
+          <img src="/atwell-logo.png" alt="Atwell Logo" class="w-12 h-12 mt-4 mb-2" />
         </a>
       }
       <div class="flex flex-col items-center mt-3 border-t border-gray-700">
@@ -29,7 +29,7 @@ import { DrawerItem } from '../drawer-item/drawer-item';
               [title]="isOpen() ? item.title : ''"
               [icon]="item.icon"
               [open]="isOpen()"
-              (onSelect)="selectedIframe.emit($event)"
+              (selected)="selectedIframe.emit($event)"
             />
           }
         </ul>
@@ -47,16 +47,16 @@ export class Drawer {
   selectedIframe = output<string>();
 
   isOpen = model(false);
-  onClose = output<void>();
-  onOpen = output<void>();
+  closed = output<void>();
+  opened = output<void>();
 
   close() {
     this.isOpen.set(false);
-    this.onClose.emit();
+    this.closed.emit();
   }
 
   open() {
     this.isOpen.set(true);
-    this.onOpen.emit();
+    this.opened.emit();
   }
 }
