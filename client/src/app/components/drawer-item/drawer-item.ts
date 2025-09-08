@@ -1,9 +1,9 @@
-import { Component, computed, inject, input, output } from '@angular/core';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { Component, input, output } from '@angular/core';
+import { Icon, IconCode } from '../icon/icon';
 
 @Component({
   selector: 'app-drawer-item',
-  imports: [],
+  imports: [Icon],
   template: `
     <li>
       <button
@@ -13,7 +13,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
         [attr.title]="title()"
         (click)="selected.emit(href())"
       >
-        <span class="icon navIcon" [innerHTML]="sanitizedIcon()"></span>
+        <app-icon [iconCode]="iconCode()" class="w-8 h-8" />
         @if (open()) {
           <span class="text-base ms-3">{{ title() }}</span>
         } @else {
@@ -26,12 +26,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 export class DrawerItem {
   href = input.required<string>();
   title = input.required<string>();
-  icon = input.required<string>();
+  iconCode = input.required<IconCode>();
   open = input<boolean>(false);
   selected = output<string>();
-
-  private readonly sanitizer = inject(DomSanitizer);
-  sanitizedIcon = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.icon() ?? ''),
-  );
 }

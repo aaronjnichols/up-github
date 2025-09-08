@@ -14,7 +14,7 @@ describe('DrawerItem', () => {
     fixture = TestBed.createComponent(DrawerItem);
     fixture.componentRef.setInput('href', 'https://atwell.com');
     fixture.componentRef.setInput('title', 'Test');
-    fixture.componentRef.setInput('icon', '<svg></svg>');
+    fixture.componentRef.setInput('iconCode', 'groups');
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

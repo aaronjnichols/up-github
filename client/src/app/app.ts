@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Drawer } from './components/drawer/drawer';
+import { IconCode } from './components/icon/icon';
 import { Iframe } from './components/iframe/iframe';
 import { CurrentUserService } from './services/current-user/current-user-service';
 
@@ -15,7 +16,7 @@ export class App implements OnInit {
 
   protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
-  navItems = signal<{ title: string; href: string; icon: string }[]>([]);
+  navItems = signal<{ title: string; href: string; iconCode: IconCode }[]>([]);
   username = signal<string>('');
   iframeUrl = signal<string>('');
 
@@ -23,7 +24,11 @@ export class App implements OnInit {
     this.currentUserService.getUserNav().subscribe({
       next: (nav) => {
         this.navItems.set(
-          nav.navItems.map((item) => ({ title: item.name, href: item.address, icon: item.icon })),
+          nav.navItems.map((item) => ({
+            title: item.name,
+            href: item.address,
+            iconCode: item.iconCode,
+          })),
         );
       },
     });

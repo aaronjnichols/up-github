@@ -1,5 +1,6 @@
 import { Component, input, model, output } from '@angular/core';
 import { DrawerItem } from '../drawer-item/drawer-item';
+import { IconCode } from '../icon/icon';
 
 @Component({
   selector: 'app-drawer',
@@ -27,7 +28,7 @@ import { DrawerItem } from '../drawer-item/drawer-item';
             <app-drawer-item
               [href]="item.href"
               [title]="isOpen() ? item.title : ''"
-              [icon]="item.icon"
+              [iconCode]="item.iconCode"
               [open]="isOpen()"
               (selected)="selectedIframe.emit($event)"
             />
@@ -35,15 +36,15 @@ import { DrawerItem } from '../drawer-item/drawer-item';
         </ul>
       </div>
       @if (isOpen()) {
-        <span class="text-xs flex items-center justify-center w-64 h-16 mt-auto text-gray-400"
-          >Atwell Unified Platform</span
-        >
+        <span class="text-xs flex items-center justify-center w-64 h-16 mt-auto text-gray-400">
+          Atwell Unified Platform
+        </span>
       }
     </div>
   `,
 })
 export class Drawer {
-  navItems = input<{ title: string; href: string; icon: string }[]>([]);
+  navItems = input<{ title: string; href: string; iconCode: IconCode }[]>([]);
   selectedIframe = output<string>();
 
   isOpen = model(false);
