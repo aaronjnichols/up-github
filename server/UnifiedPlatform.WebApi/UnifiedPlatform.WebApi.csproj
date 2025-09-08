@@ -7,13 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="CurrentUser\Services\**" />
-    <Content Remove="CurrentUser\Services\**" />
-    <EmbeddedResource Remove="CurrentUser\Services\**" />
-    <None Remove="CurrentUser\Services\**" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="9.0.8" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.8" />
   </ItemGroup>

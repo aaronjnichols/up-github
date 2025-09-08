@@ -7,7 +7,7 @@ import { IconCode } from '../icon/icon';
   imports: [DrawerItem],
   template: `
     <div
-      class="flex flex-col items-center w-16 h-full overflow-hidden text-gray-400 bg-slate-900 rounded"
+      class="flex flex-col items-center w-16 h-full max-h-screen overflow-hidden overflow-y-auto rounded-lg text-gray-400 bg-slate-900"
       [class.w-64]="isOpen()"
       [class.w-16]="!isOpen()"
       (mouseenter)="open()"

@@ -1,4 +1,5 @@
-﻿using UnifiedPlatform.WebApi.CurrentUser.ViewModels;
+﻿using UnifiedPlatform.WebApi.CurrentUser.Services;
+using UnifiedPlatform.WebApi.CurrentUser.ViewModels;
 
 namespace UnifiedPlatform.WebApi.CurrentUser.Endpoints
 {
@@ -30,7 +31,7 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Endpoints
             });
         }
 
-        public static IResult GetCurrentUserNav(HttpContext httpContext)
+        public static IResult GetCurrentUserNav(HttpContext httpContext, INavigationMenuService navigationMenuService)
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
@@ -39,63 +40,7 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Endpoints
 
             return Results.Ok(new UserNavViewModel
             {
-                NavItems = new List<UserNavItemViewModel>
-                {
-                    new UserNavItemViewModel
-                    {
-                        Name = "Employee Directory",
-                        Address = "https://employees.atwell-group.com",
-                        IconCode = "groups",
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Project Locator",
-                        Address = "https://projectlocator.atwell-group.com",
-                        IconCode = "manage_search",
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Project Mapper",
-                        Address = "https://projectmapper.atwell-group.com",
-                        IconCode = "globe_location_pin",
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Project Review",
-                        Address = "https://projectreview.atwell-group.com",
-                        IconCode = "contract_edit",
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Project Summary Search",
-                        Address = "https://projectsummarysearch.atwell-group.com",
-                        IconCode = "search_insights",
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "PTO Dashboard",
-                        Address = "https://PTO.atwell.com",
-                        IconCode = "event_note"
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Purchases",
-                        Address = "https://purchases.atwell-group.com",
-                        IconCode = "attach_money"
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Vision",
-                        Address = "http://vision/vision",
-                        IconCode = "vision"
-                    },
-                    new UserNavItemViewModel
-                    {
-                        Name = "Vision Certification Map",
-                        Address = "https://licensing.atwell-group.com",
-                        IconCode = "map"
-                    }
-                }
+                NavItems = navigationMenuService.GetUserNavItems(httpContext)
             });
         }
     }
