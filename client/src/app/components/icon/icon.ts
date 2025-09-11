@@ -5,7 +5,7 @@ import { VisionIcon } from './icons/vision';
 
 export type IconCode = MaterialIconCodes | AppIcons;
 
-const APP_ICONS = ['vision'] as const;
+const APP_ICONS = ['vision', 'empty'] as const;
 
 export type AppIcons = (typeof APP_ICONS)[number];
 

@@ -8,7 +8,7 @@ import { Icon, IconCode } from '../icon/icon';
     <li>
       <button
         type="button"
-        class="flex px-3 py-2 rounded text-lg text-start hover:bg-gray-700 transition my-1 w-full items-center cursor-pointer"
+        class="flex px-3 py-2 rounded text-lg text-center hover:bg-gray-700 transition my-1 w-full items-center cursor-pointer text-nowrap"
         routerLinkActive="bg-blue-100 text-blue-700 font-semibold"
         [attr.title]="title()"
         (click)="selected.emit(href())"
@@ -28,5 +28,6 @@ export class DrawerItem {
   title = input.required<string>();
   iconCode = input.required<IconCode>();
   open = input<boolean>(false);
+
   selected = output<string>();
 }
