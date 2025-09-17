@@ -15,15 +15,15 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddCors(options =>
 {
-   options.AddDefaultPolicy(policy =>
-    {
-        var clientOrigins = builder.Configuration.GetSection("ClientOrigins").GetChildren().Select(x=>x.Get<string>()).ToArray();
+    options.AddDefaultPolicy(policy =>
+     {
+         var clientOrigins = builder.Configuration.GetSection("ClientOrigins").GetChildren().Select(x => x.Get<string>()).ToArray();
 
-        policy.WithOrigins(clientOrigins!)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
-    });
+         policy.WithOrigins(clientOrigins!)
+               .AllowAnyHeader()
+               .AllowAnyMethod()
+               .AllowCredentials();
+     });
 });
 
 builder.Services.AddSingleton<INavigationMenuService, NavigationMenuService>();
