@@ -5,4 +5,5 @@ export interface UserNavItemViewModel {
   address: string;
   description?: string;
   iconCode: IconCode;
+  code: string;
 }

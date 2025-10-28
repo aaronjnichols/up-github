@@ -1,153 +1,138 @@
-import { Component, inject, input, model, output } from '@angular/core';
-import { ThemeService } from '../../services/theme-service';
-import { Button } from '../button/button';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { UserNavItemViewModel } from '../../services/current-user/viewmodels/user-nav-items-viewmodel';
 import { DrawerItem } from '../drawer-item/drawer-item';
-import { IconCode } from '../icon/icon';
+import { Icon } from '../icon/icon';
 
 @Component({
   selector: 'app-drawer',
-  imports: [DrawerItem, Button],
+  imports: [DrawerItem, Icon],
   template: `
-    <div
-      class="flex flex-col items-center w-16 h-full overflow-hidden max-h-screen overflow-y-auto scrollarea
-      text-gray-900 bg-gray-200 dark:text-gray-200 dark:bg-gray-900 rounded-lg border-1 border-gray-500 transition-all duration-300
-      "
-      [class.overflow-y-hidden]="!isOpen()"
-      [class.w-64]="isOpen()"
-      [class.w-16]="!isOpen()"
-      (mouseenter)="open()"
-      (mouseleave)="close()"
-    >
-      <div>
-        @if (isOpen()) {
-          <a href="/">
-            <img src="/ATWELL-Logo-Color.svg" alt="Atwell Logo" class="w-60 h-12 mt-4 mb-2 ms-4" />
-          </a>
-        } @else {
-          <a href="/">
-            <img src="/atwell-logo.png" alt="Atwell Logo" class="w-12 h-12 mt-4 mb-2 ms-1" />
-          </a>
-        }
-        <div class="flex flex-col items-center mt-3 border-t border-gray-500">
-          <ul class="menu p-0">
-            @for (item of navItems(); track item.href) {
+    <div class="drawer">
+      <input
+        id="my-drawer"
+        type="checkbox"
+        class="drawer-toggle"
+        [checked]="drawerOpen()"
+        (change)="drawerOpen.set($event.target.checked)"
+      />
+      <div class="drawer-content">
+        <div class="w-14 h-screen flex flex-col items-center border-r border-neutral bg-base-100">
+          <label title="Open Navigation Menu" for="my-drawer" class="btn btn-circle btn-ghost my-4">
+            <app-icon iconCode="menu" />
+          </label>
+
+          <div class="flex-1 overflow-y-auto overflow-x-hidden">
+            @for (item of navItems(); track item.code) {
               <app-drawer-item
-                [href]="item.href"
-                [title]="isOpen() ? item.title : ''"
+                class="opacity-50 hover:opacity-100 transition-opacity duration-150"
+                [class.opacity-100]="currentRoute()?.code === item.code"
+                [href]="item.code"
+                [title]="item.name"
+                [text]="''"
                 [iconCode]="item.iconCode"
-                [open]="isOpen()"
-                (selected)="selectedIframe.emit($event)"
+                [code]="item.code"
+                (selected)="selected.emit($event)"
               />
             }
-          </ul>
+          </div>
         </div>
+      </div>
 
-        @if (isOpen()) {
-          <div class="mt-5 w-full px-3 flex flex-col items-center">
-            <div class="w-full flex items-center justify-center">
-              <app-button
-                buttonType="toggle"
-                [buttonColor]="theme.isDark() ? 'dark' : 'light'"
-                buttonSize="sm"
-                [isToggle]="true"
-                [isActive]="theme.isDark()"
-                (clicked)="toggleTheme()"
-                [className]=""
-                buttonLabel="Dark Mode"
-                buttonLabelOff="Light Mode"
-                buttonIcon="dark_mode"
-                buttonIconOff="light_mode"
-              >
-              </app-button>
+      <div class="drawer-side">
+        <label for="my-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+        <div class="menu text-base-content min-h-full w-64 p-0">
+          <div class="h-dvh flex flex-col bg-base-100">
+            <a href="/" title="View Dashboard">
+              <img src="/ATWELL-Logo-Color.svg" alt="Atwell Logo" class="w-60 h-12 mt-4 mb-2" />
+            </a>
+
+            <div class="overflow-auto flex-1 border-t border-base-300">
+              <div class="">
+                @for (item of navItems(); track item.code) {
+                  <app-drawer-item
+                    [href]="item.code"
+                    [text]="item.name"
+                    [iconCode]="item.iconCode"
+                    [code]="item.code"
+                    (selected)="selected.emit($event); drawerOpen.set(false)"
+                  />
+                }
+              </div>
             </div>
 
-            <span class="text-xs flex items-center justify-center w-64 h-16">
-              Atwell Unified Platform</span
-            >
+            <div class="p-3 border-t border-base-300">
+              <div class="flex flex-col gap-3">
+                <div class="dropdown dropdown-top w-full">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm w-full"
+                    aria-label="select theme"
+                  >
+                    Site Theme
+                    <svg
+                      width="12px"
+                      height="12px"
+                      class="inline-block h-2 w-2 fill-current opacity-60"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 2048 2048"
+                    >
+                      <path d="M1799 349l242 241-1017 1017L7 590l242-241 775 775 775-775z"></path>
+                    </svg>
+                  </button>
+                  <ul class="dropdown-content bg-base-300 rounded-box w-30 p-3 shadow-2xl">
+                    <li>
+                      <input
+                        type="radio"
+                        name="theme-dropdown"
+                        class="theme-controller btn btn-sm btn-block btn-ghost justify-start"
+                        aria-label="Light"
+                        (change)="updateTheme('corporate')"
+                      />
+                    </li>
+                    <li>
+                      <input
+                        type="radio"
+                        name="theme-dropdown"
+                        class="theme-controller btn btn-sm btn-block btn-ghost justify-start"
+                        aria-label="Dark"
+                        (change)="updateTheme('business')"
+                      />
+                    </li>
+                  </ul>
+                </div>
+
+                <span class="text-xs text-center">Atwell Unified Platform</span>
+              </div>
+            </div>
           </div>
-        }
+        </div>
       </div>
     </div>
   `,
-  styles: `
-    :host {
-      --sb-track: oklch(87.2% 0.01 258.338); /* bg-gray-300 */
-      --sb-thumb: oklch(55.1% 0.027 264.364); /* bg-gray-500 */
-      --sb-thumb-hover: oklch(37.3% 0.034 259.733); /* bg-gray-700 */
-    }
-
-    :host-context(.dark) {
-      --sb-track: oklch(37.3% 0.034 259.733); /* bg-gray-700 */
-      --sb-thumb: oklch(55.1% 0.027 264.364); /* bg-gray-500 */
-      --sb-thumb-hover: oklch(92.8% 0.006 264.531); /* bg-gray-200 */
-    }
-
-    .scrollarea {
-      scrollbar-gutter: stable both-edges;
-    }
-
-    .scrollarea::-webkit-scrollbar {
-      width: 10px;
-    }
-
-    .scrollarea::-webkit-scrollbar-track {
-      background-color: var(--sb-track);
-      border-radius: 100px;
-    }
-
-    .scrollarea::-webkit-scrollbar-thumb {
-      background-color: var(--sb-thumb);
-      border-radius: 100px;
-      border: 2px solid var(--sb-track);
-    }
-
-    .scrollarea:hover::-webkit-scrollbar-thumb {
-      background-color: var(--sb-thumb-hover);
-    }
-
-    .scrollarea::-webkit-scrollbar-track-piece:start {
-      background-color: var(--sb-track);
-      border-radius: 100px;
-    }
-
-    .scrollarea::-webkit-scrollbar-track-piece:end {
-      background-color: var(--sb-track);
-      border-radius: 100px;
-    }
-  `,
 })
 export class Drawer {
-  theme = inject(ThemeService);
-  navItems = input<{ title: string; href: string; iconCode: IconCode }[]>([]);
+  private readonly router = inject(Router);
 
-  selectedIframe = output<string>();
-  closed = output<void>();
-  opened = output<void>();
+  readonly navItems = input<UserNavItemViewModel[]>([]);
+  readonly selected = output<string>();
 
-  isOpen = model(false);
+  protected readonly drawerOpen = signal<boolean>(false);
+  protected readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.url),
+    ),
+  );
+  protected readonly currentRoute = computed<UserNavItemViewModel | null>(() => {
+    return this.navItems().find((x) => this.currentUrl()?.includes(x.code)) ?? null;
+  });
 
-  constructor() {
-    this.theme.setDark(
-      localStorage['theme'] === 'dark'
-        ? true
-        : localStorage['theme'] === 'light'
-          ? false
-          : window.matchMedia?.('(prefers-color-scheme: dark)')?.matches,
-    );
-  }
-
-  close() {
-    this.isOpen.set(false);
-    this.closed.emit();
-  }
-
-  open() {
-    this.isOpen.set(true);
-    this.opened.emit();
-  }
-
-  toggleTheme() {
-    const current = this.theme.isDark?.() ?? false;
-    this.theme.setDark?.(!current);
+  updateTheme(themeName: string): void {
+    document.documentElement.setAttribute('data-theme', themeName);
+    localStorage.setItem('data-theme', themeName);
+    (document.activeElement as HTMLElement)?.blur();
   }
 }

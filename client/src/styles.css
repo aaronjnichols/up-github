@@ -1,5 +1,27 @@
 /* You can add global styles to this file, and also import other style files */
 @import "tailwindcss";
-@plugin "daisyui" {
+@import 'driver.js/dist/driver.css';
+@plugin "daisyui"{
   themes: corporate --default, business --prefersdark;
+  exclude: rootscrollgutter;
+};
+
+h1{
+  @apply font-semibold text-2xl;
+}
+
+h2{
+  @apply font-semibold text-xl;
+}
+
+h3{
+  @apply font-semibold text-lg;
+}
+
+app-iframe-renderer{
+ @apply flex flex-auto flex-col
+}
+
+.legend-item {
+  @apply px-2 py-1 rounded text-sm;
 }

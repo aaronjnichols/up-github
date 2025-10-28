@@ -1,11 +1,11 @@
-import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { environment } from '../../../environments/environment';
 import { UserNavViewModel } from './viewmodels/user-nav-viewmodel';
 import { UserViewModel } from './viewmodels/user-viewmodel';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class CurrentUserService {
   private readonly http = inject(HttpClient);
@@ -16,7 +16,8 @@ export class CurrentUserService {
     this.apiBaseUrl = environment.apiUrl;
   }
 
-  getUser(){
+  getUser() {
+    // add caching
     return this.http.get<UserViewModel>(`${this.apiBaseUrl}/users/current`);
   }
 

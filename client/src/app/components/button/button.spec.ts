@@ -1,5 +1,8 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Button } from './button';
 
 describe('Button', () => {
@@ -9,11 +12,16 @@ describe('Button', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Button],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideZonelessChangeDetection(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Button);
-    fixture.componentRef.setInput('buttonIcon', 'empty');
-    fixture.componentRef.setInput('buttonLabel', 'label');
+    fixture.componentRef.setInput('text', 'label');
+    fixture.componentRef.setInput('title', 'tooltip');
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

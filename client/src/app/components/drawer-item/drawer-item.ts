@@ -8,26 +8,23 @@ import { Icon, IconCode } from '../icon/icon';
     <li>
       <button
         type="button"
-        class="flex px-3 py-2 rounded text-lg text-center hover:bg-gray-700 transition my-1 w-full items-center cursor-pointer text-nowrap"
-        routerLinkActive="bg-blue-100 text-blue-700 font-semibold"
+        class="flex px-3 py-2 rounded text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap"
         [attr.title]="title()"
-        (click)="selected.emit(href())"
+        (click)="selected.emit(code())"
       >
-        <app-icon [iconCode]="iconCode()" class="w-8 h-8" />
-        @if (open()) {
-          <span class="text-base ms-3">{{ title() }}</span>
-        } @else {
-          <span class="text-base">{{ title() }}</span>
-        }
+        <app-icon [iconCode]="iconCode()" class="items-center justify-center" />
+        <span class="text-base">{{ text() }}</span>
       </button>
     </li>
   `,
 })
 export class DrawerItem {
   href = input.required<string>();
-  title = input.required<string>();
+  text = input.required<string>();
   iconCode = input.required<IconCode>();
+  code = input.required<string>();
   open = input<boolean>(false);
+  title = input('');
 
   selected = output<string>();
 }

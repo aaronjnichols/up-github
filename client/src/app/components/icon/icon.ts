@@ -5,21 +5,23 @@ import { VisionIcon } from './icons/vision';
 
 export type IconCode = MaterialIconCodes | AppIcons;
 
-const APP_ICONS = ['vision', 'empty'] as const;
+const APP_ICONS = ['vision'] as const;
 
 export type AppIcons = (typeof APP_ICONS)[number];
 
 @Component({
   selector: 'app-icon',
   imports: [NgComponentOutlet],
+  host: { class: 'flex' },
   template: `@if (isAppIcon()) {
       <ng-container *ngComponentOutlet="getAppIcon()" />
     } @else {
-      <span class="material-symbols-outlined">{{ iconCode() }}</span>
+      <span class="material-symbols-outlined" [class]="class()">{{ iconCode() }}</span>
     }`,
 })
 export class Icon {
   iconCode = input.required<IconCode>();
+  class = input('');
 
   isAppIcon = computed(() => {
     return !!APP_ICONS.find((x) => x === this.iconCode());

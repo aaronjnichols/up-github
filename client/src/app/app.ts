@@ -1,42 +1,38 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { Drawer } from './components/drawer/drawer';
-import { IconCode } from './components/icon/icon';
-import { Iframe } from './components/iframe/iframe';
-import { CurrentUserService } from './services/current-user/current-user-service';
+import { UserNavItemViewModel } from './services/current-user/viewmodels/user-nav-items-viewmodel';
+import { NavigationService } from './services/navigation-service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Drawer, Iframe],
+  imports: [Drawer, RouterOutlet],
   templateUrl: './app.html',
-  styleUrl: './app.css',
 })
 export class App implements OnInit {
-  private readonly currentUserService = inject(CurrentUserService);
+  private readonly navigationService = inject(NavigationService);
+  private readonly router = inject(Router);
 
   protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
-  navItems = signal<{ title: string; href: string; iconCode: IconCode }[]>([]);
-  username = signal<string>('');
   iframeUrl = signal<string>('');
+  navItems = signal<UserNavItemViewModel[]>([]);
 
   ngOnInit() {
-    this.currentUserService.getUserNav().subscribe({
-      next: (nav) => {
-        this.navItems.set(
-          nav.navItems.map((item) => ({
-            title: item.name,
-            href: item.address,
-            iconCode: item.iconCode,
-          })),
-        );
-      },
-    });
+    document.documentElement.setAttribute(
+      'data-theme',
+      localStorage.getItem('data-theme') ??
+        (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'business' : 'corporate'),
+    );
 
-    this.currentUserService.getUser().subscribe({
-      next: (emp) => {
-        this.username.set(emp.name.replace('AHI\\', '').toUpperCase());
+    this.navigationService.getNavItems().subscribe({
+      next: (navItems) => {
+        this.navItems.set(navItems);
       },
     });
+  }
+
+  navigateToRoute(code: string) {
+    this.router.navigate([this.navigationService.lookUpRoute(code)]);
   }
 }

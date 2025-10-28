@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
 
 import { Drawer } from './drawer';
 
@@ -8,7 +9,10 @@ describe('Drawer', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Drawer]
+      imports: [Drawer],
+      providers: [
+        provideZonelessChangeDetection(),
+      ],
     })
     .compileComponents();
 

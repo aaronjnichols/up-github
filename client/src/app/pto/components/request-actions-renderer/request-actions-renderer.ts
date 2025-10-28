@@ -1,0 +1,68 @@
+import { Component, inject, signal } from '@angular/core';
+import { ICellRendererAngularComp } from 'ag-grid-angular';
+import { ICellRendererParams } from 'ag-grid-community';
+import { Store } from '../../services/store';
+import { PTORequest } from '../../viewmodels/pto-request';
+
+@Component({
+  selector: 'app-request-actions-renderer',
+  imports: [],
+  template: `
+    @if (!isPinnedRow()) {
+      @if (isSupervisor() || isAdmin()) {
+        <div class="flex flex-row gap-2">
+          <button class="btn btn-sm btn-success" (click)="approve()">Approve</button>
+          <button class="btn btn-sm btn-warning" (click)="deny()">Deny</button>
+          <button class="btn btn-sm btn-danger" (click)="delete()">Delete</button>
+        </div>
+      } @else {
+        <div class="flex">
+          <button class="btn btn-sm btn-danger" (click)="delete()">Delete</button>
+        </div>
+      }
+    }
+  `,
+})
+export class RequestActionsRenderer implements ICellRendererAngularComp {
+  private store = inject(Store);
+
+  requestData = signal<PTORequest | null>(null);
+  isPinnedRow = signal<boolean>(false);
+  isSupervisor = signal<boolean>(this.store.isSupervisor());
+  isAdmin = signal<boolean>(this.store.isAdmin());
+
+  onApprove!: (request: PTORequest) => void;
+  onDeny!: (request: PTORequest) => void;
+  onDelete!: (request: PTORequest) => void;
+
+  approve() {
+    this.onApprove(this.requestData()!);
+  }
+
+  deny() {
+    this.onDeny(this.requestData()!);
+  }
+
+  delete() {
+    this.onDelete(this.requestData()!);
+  }
+
+  agInit(
+    params: ICellRendererParams<PTORequest, PTORequest, PTORequest> & {
+      onApprove: (request: PTORequest) => void;
+      onDeny: (request: PTORequest) => void;
+      onDelete: (request: PTORequest) => void;
+    },
+  ): void {
+    this.isPinnedRow.set(params.node?.rowPinned === 'bottom');
+    this.requestData.set(params.data!);
+    this.onApprove = params.onApprove;
+    this.onDeny = params.onDeny;
+    this.onDelete = params.onDelete;
+  }
+
+  refresh(params: ICellRendererParams<PTORequest, PTORequest, PTORequest>): boolean {
+    this.requestData.set(params.data!);
+    return false;
+  }
+}

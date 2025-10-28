@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
 
 import { Checkbox } from './checkbox';
 
@@ -9,6 +10,9 @@ describe('Checkbox', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Checkbox],
+      providers: [
+        provideZonelessChangeDetection(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Checkbox);

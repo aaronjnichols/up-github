@@ -36,7 +36,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumError": "3MB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -76,12 +76,10 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:unit-test",
+          "builder": "@angular-devkit/build-angular:karma",
           "options": {
             "tsConfig": "tsconfig.spec.json",
-            "runner": "vitest",
-            "buildTarget": "::development",
-            "providersFile": "src/test-providers.ts"
+            "karmaConfig": "karma.conf.js"
           }
         },
         "lint": {
@@ -92,27 +90,6 @@
               "src/**/*.html"
             ]
           }
-        },
-        "storybook": {
-          "builder": "@storybook/angular:start-storybook",
-          "options": {
-            "styles": ["src/styles.css"],
-            "experimentalZoneless": true,
-            "configDir": ".storybook",
-            "browserTarget": "unified-platform:build",
-            "compodoc": false,
-            "port": 6006
-          }
-        },
-        "build-storybook": {
-          "builder": "@storybook/angular:build-storybook",
-          "options": {
-            "experimentalZoneless": true,
-            "configDir": ".storybook",
-            "browserTarget": "unified-platform:build",
-            "compodoc": false,
-            "outputDir": "storybook-static"
-          }
         }
       }
     }
@@ -120,6 +97,7 @@
   "cli": {
     "schematicCollections": [
       "angular-eslint"
-    ]
+    ],
+    "analytics": false
   }
 }
