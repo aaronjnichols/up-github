@@ -1,3 +1,3 @@
 export const environment = {
-  apiUrl: 'https://portal.atwell.com',
+  apiUrl: 'https://portal.atwell.com/api',
 };
