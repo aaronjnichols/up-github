@@ -42,7 +42,7 @@ stages:
         - task: NodeTool@0
           displayName: 'Use Node'
           inputs:
-            versionSpec: 22.x
+            versionSpec: 24.x
         - task: Npm@1
           displayName: 'npm install'
           inputs:
