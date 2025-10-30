@@ -9,9 +9,8 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
         {
             var navItems = GetDefaultNavItems();
 
-            // TODO: update security groups
 
-            if (context.User.IsInRole("Domain Users"))
+            if (context.User.IsInRole("ACCT"))
             {
                 navItems.Add(
                 new UserNavItemViewModel
@@ -23,7 +22,7 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
                 });
             }
 
-            if (context.User.IsInRole("Domain Users"))
+            if (context.User.IsInRole("P&E-Projects-Modify"))
             {
                 navItems.Add(
                 new UserNavItemViewModel
@@ -44,7 +43,7 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
                 });
             }
 
-            if (context.User.IsInRole("Domain Users"))
+            if (context.User.IsInRole("IT"))
             {
                 navItems.Add(
                 new UserNavItemViewModel
@@ -56,7 +55,7 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
                 });
             }
 
-            if (context.User.IsInRole("Domain Users"))
+            if (context.User.IsInRole("IT"))
             {
                 navItems.Add(
                 new UserNavItemViewModel
@@ -80,7 +79,7 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
                 });
             }
 
-            if (context.User.IsInRole("Domain Users"))
+            if (context.User.IsInRole("IT"))
             {
                 navItems.Add(
                 new UserNavItemViewModel
