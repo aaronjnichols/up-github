@@ -31,7 +31,7 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
                              THEN ProjectCustomTabFields.custMunicipality + ', ' + ISNULL(PR.State, '')
                         ELSE ISNULL(PR.State, '')
                     END AS Location,
-                    FORMAT(PR.Fee, 'C0') AS Contract,
+                    PR.Fee AS Contract,
                     SUBSTRING(dbo.udf_StripHTML(ISNULL(ProjectCustomTabFields.custProjectInstructions, '')), 0, 200) AS Description,
                     CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate
                 FROM
@@ -81,7 +81,7 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
                              THEN ProjectCustomTabFields.custMunicipality + ', ' + ISNULL(PR.State, '')
                         ELSE ISNULL(PR.State, '')
                     END AS Location,
-                    FORMAT(PR.Fee, 'C0') AS Contract,
+                    PR.Fee AS Contract,
                     SUBSTRING(dbo.udf_StripHTML(ISNULL(ProjectCustomTabFields.custProjectInstructions, '')), 0, 200) AS Description,
                     CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate,
                     PR.ChargeType
@@ -120,10 +120,9 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
                              THEN ProjectCustomTabFields.custMunicipality + ', ' + ISNULL(PR.State, '')
                         ELSE ISNULL(PR.State, '')
                     END AS Location,
-                    FORMAT(PR.Fee, 'C0') AS Contract,
                     Contract = CASE WHEN PR.Fee <= 1
-                               THEN FORMAT(Opportunity.Revenue, 'C0')
-                               ELSE FORMAT(PR.Fee, 'C0')
+                               THEN Opportunity.Revenue
+                               ELSE PR.Fee
                                END,
                     Description = CASE WHEN SUBSTRING(dbo.udf_StripHTML(IsNull(ProjectCustomTabFields.custProjectInstructions, ' ')), 0, 100) = '' THEN SUBSTRING(dbo.udf_StripHTML(IsNull(Opportunity.description,' ')),0,100) ELSE SUBSTRING(dbo.udf_StripHTML(IsNull(ProjectCustomTabFields.custProjectInstructions,' ')),0,100) END,
                     PR.CreateDate AS StageDate,

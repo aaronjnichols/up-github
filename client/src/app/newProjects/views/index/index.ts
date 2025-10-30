@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ITextFilterParams } from 'ag-grid-community';
 import { NewProjectsService } from '../../services/new-projects';
@@ -57,7 +57,6 @@ type ViewState = 'Projects' | 'Proposals';
           [fullScreen]="true"
           [pinnedData]="footerRowData()"
           (displayedRowsChanged)="onDisplayedRowsChanged($event)"
-          (filterChanged)="onFilterChanged()"
         />
       </div>
     </div>
@@ -82,20 +81,9 @@ export default class NewProjectsIndexComponent implements OnInit {
     }
   });
   protected filteredRowCount = signal<number>(0);
+  protected totalContractAmount = signal<number>(0);
   protected viewState = signal<ViewState>('Projects');
-  private gridApi: GridApi | null = null;
-  private footerRefresh = effect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const viewState = this.viewState();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const projectSummaries = this.projectSummaries();
-
-    untracked(() => {
-      setTimeout(() => {
-        this.updateFilteredRowCount();
-      });
-    });
-  });
+  private gridApi: GridApi<ProjectSummary> | null = null;
 
   protected footerRowData = computed(() => [
     {
@@ -105,7 +93,7 @@ export default class NewProjectsIndexComponent implements OnInit {
       project: '',
       projectName: '',
       location: '',
-      contract: '',
+      contract: this.totalContractAmount(),
       description: '',
       stageDate: '',
     } as ProjectSummary,
@@ -140,7 +128,20 @@ export default class NewProjectsIndexComponent implements OnInit {
     {
       field: 'contract',
       tooltipField: 'contract',
-      filter: false,
+      valueFormatter: (params) => {
+        if (params.value == null) {
+          return '';
+        }
+
+        const hasDecimals = params.value % 1 !== 0;
+
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          minimumFractionDigits: hasDecimals ? 2 : 0,
+          maximumFractionDigits: 2,
+        }).format(params.value);
+      },
     },
     {
       field: 'description',
@@ -173,21 +174,11 @@ export default class NewProjectsIndexComponent implements OnInit {
 
   onGridReady(event: GridReadyEvent) {
     this.gridApi = event.api;
-    this.updateFilteredRowCount();
-  }
-
-  onFilterChanged() {
-    this.updateFilteredRowCount();
-  }
-
-  private updateFilteredRowCount() {
-    if (this.gridApi) {
-      this.filteredRowCount.set(this.gridApi.getDisplayedRowCount());
-    }
   }
 
   onDisplayedRowsChanged(rows: ProjectSummary[]): void {
     this.filteredRowCount.set(rows.length);
+    this.totalContractAmount.set(rows.reduce((sum, row) => sum + (row.contract ?? 0), 0));
   }
 
   loadProjects() {

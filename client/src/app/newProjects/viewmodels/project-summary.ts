@@ -42,7 +42,7 @@ export interface ProjectSummary {
   /**
    * The contract identifier.
    */
-  contract: string;
+  contract: number;
 
   /**
    * The project description.

@@ -38,7 +38,7 @@
         /// <summary>
         /// The contract identifier.
         /// </summary>
-        public required string Contract { get; set; }
+        public required decimal Contract { get; set; }
 
         /// <summary>
         /// The project description.
