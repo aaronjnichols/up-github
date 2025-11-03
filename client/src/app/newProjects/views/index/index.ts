@@ -63,6 +63,7 @@ type ViewState = 'Projects' | 'Proposals';
           [fullScreen]="true"
           [pinnedData]="footerRowData()"
           (displayedRowsChanged)="onDisplayedRowsChanged($event)"
+          (gridReadyEvent)="onGridReady($event)"
         />
       </div>
     </app-page>
@@ -110,30 +111,41 @@ export default class NewProjectsIndexComponent implements OnInit {
       field: 'projectManager',
       tooltipField: 'projectManager',
       filter: 'agTextColumnFilter',
+      minWidth: 150,
     },
     {
       field: 'contact',
       tooltipField: 'contact',
+      minWidth: 150,
     },
     {
       field: 'client',
       tooltipField: 'client',
+      minWidth: 150,
     },
     {
       field: 'project',
       tooltipField: 'project',
+      minWidth: 150,
     },
     {
       field: 'projectName',
       tooltipField: 'projectName',
+      minWidth: 150,
     },
     {
       field: 'location',
       tooltipField: 'location',
+      minWidth: 150,
     },
     {
       field: 'contract',
       tooltipField: 'contract',
+      minWidth: 150,
+      filter: 'agNumberColumnFilter',
+      filterParams: {
+        buttons: ['reset'],
+      },
       valueFormatter: (params) => {
         if (params.value == null) {
           return '';
@@ -152,10 +164,12 @@ export default class NewProjectsIndexComponent implements OnInit {
     {
       field: 'description',
       tooltipField: 'description',
+      minWidth: 150,
     },
     {
       field: 'stageDate',
       tooltipField: 'stageDate',
+      minWidth: 150,
       filter: 'agDateColumnFilter',
       valueGetter: (params) =>
         params.data?.stageDate ? parse(params.data!.stageDate, 'yyyy-MM-dd', new Date()) : '',
@@ -180,6 +194,14 @@ export default class NewProjectsIndexComponent implements OnInit {
 
   onGridReady(event: GridReadyEvent) {
     this.gridApi = event.api;
+
+    this.gridApi.setFilterModel({
+      contract: {
+        filterType: 'number',
+        type: 'greaterThan',
+        filter: 5000,
+      },
+    });
   }
 
   onDisplayedRowsChanged(rows: ProjectSummary[]): void {

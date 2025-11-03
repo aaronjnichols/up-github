@@ -54,6 +54,7 @@ export class Table<T> {
   pinnedData = input<T[]>([]);
 
   displayedRowsChanged = output<T[]>();
+  gridReadyEvent = output<GridReadyEvent>();
 
   defaultColumnDef = signal({ resizable: true, sortable: true, filter: true, flex: 1 });
   theme = signal(this.themeQuartz);
@@ -92,6 +93,7 @@ export class Table<T> {
 
   gridReady(event: GridReadyEvent) {
     this.api = event.api;
+    this.gridReadyEvent.emit(event);
     this.emitDisplayedRows();
   }
 
