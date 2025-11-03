@@ -16,13 +16,14 @@ import { RequestNameRenderer } from '../request-name-renderer/request-name-rende
     <div class="flex flex-col mb-5">
       <div class="my-5" id="summaryTable">
         <h3>
-          YTD PTO Summary For <span class="text-secondary">{{ store.currentUserName() }}</span>
+          YTD PTO Summary For
+          <span class="text-info-700">{{ store.currentUserName() }}</span>
         </h3>
         <app-table class="" [rowData]="store.employeeSummaries()" [columnDefs]="summaryColDef" />
       </div>
       <div class="my-5" id="pendingTable">
         <h3>
-          Pending PTO Requests For <span class="text-secondary">{{ store.currentUserName() }}</span>
+          Pending PTO Requests For <span class="text-info-700">{{ store.currentUserName() }}</span>
         </h3>
         <app-table
           class=""
@@ -35,7 +36,7 @@ import { RequestNameRenderer } from '../request-name-renderer/request-name-rende
       <div class="my-5" id="approvedTable">
         <h3>
           Approved PTO Requests For
-          <span class="text-secondary">{{ store.currentUserName() }}</span>
+          <span class="text-info-700">{{ store.currentUserName() }}</span>
         </h3>
         <app-table
           class=""
@@ -47,7 +48,7 @@ import { RequestNameRenderer } from '../request-name-renderer/request-name-rende
       </div>
       <div class="my-5" id="historyTable">
         <h3>
-          Recent PTO Taken By <span class="text-secondary">{{ store.currentUserName() }}</span>
+          Recent PTO Taken By <span class="text-info-700">{{ store.currentUserName() }}</span>
         </h3>
         <app-table
           class=""
@@ -134,9 +135,9 @@ export class PTOTables {
       field: 'utilizationDelta',
       filter: false,
       cellClassRules: {
-        'bg-green-100': (params) => params.value > 0.0049,
-        'bg-yellow-100': (params) => params.value > -0.05 && params.value < -0.0049,
-        'bg-orange-300': (params) => params.value <= -0.05,
+        'bg-green-100 text-green-800': (params) => params.value > 0.0049,
+        'bg-yellow-100 text-yellow-800': (params) => params.value > -0.05 && params.value < -0.0049,
+        'bg-orange-300 text-orange-800': (params) => params.value <= -0.05,
       },
       valueFormatter: (params) => (params.value * 100).toFixed(2).toString() + ' %',
       headerTooltip:

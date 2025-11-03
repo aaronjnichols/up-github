@@ -58,7 +58,7 @@ import { ElementIdService } from '../../services/element-id-service';
     <div class="relative inline-block w-full">
       <div class="relative">
         <button
-          class="input border-base-200 outline-none w-full pr-10 flex items-center cursor-pointer"
+          class="input border-2 border-base-300 outline-none w-full pr-10 flex items-center cursor-pointer"
           (click)="onTriggerClick()"
         >
           @if (selectedItem() && !open()) {

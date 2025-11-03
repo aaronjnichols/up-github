@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { UserNavItemViewModel } from '../../services/current-user/viewmodels/user-nav-items-viewmodel';
+import { ThemeSwitcher } from '../../services/theme-switcher/theme-switcher';
 import { DrawerItem } from '../drawer-item/drawer-item';
 import { Icon } from '../icon/icon';
 
@@ -38,6 +39,15 @@ import { Icon } from '../icon/icon';
               />
             }
           </div>
+
+          <button
+            type="button"
+            title="Toggle Theme"
+            class="btn btn-circle btn-ghost my-4"
+            (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')"
+          >
+            <app-icon [iconCode]="currentThemeIsDark() ? 'light_mode' : 'dark_mode'" />
+          </button>
         </div>
       </div>
 
@@ -65,7 +75,7 @@ import { Icon } from '../icon/icon';
 
             <div class="p-3 border-t border-base-300">
               <div class="flex flex-col gap-3">
-                <div class="dropdown dropdown-top w-full">
+                <div class="dropdown dropdown-top dropdown-center w-full">
                   <button
                     type="button"
                     class="btn btn-secondary btn-sm w-full"
@@ -89,7 +99,7 @@ import { Icon } from '../icon/icon';
                         name="theme-dropdown"
                         class="theme-controller btn btn-sm btn-block btn-ghost justify-start"
                         aria-label="Light"
-                        (change)="updateTheme('corporate')"
+                        (change)="updateTheme('light')"
                       />
                     </li>
                     <li>
@@ -98,7 +108,7 @@ import { Icon } from '../icon/icon';
                         name="theme-dropdown"
                         class="theme-controller btn btn-sm btn-block btn-ghost justify-start"
                         aria-label="Dark"
-                        (change)="updateTheme('business')"
+                        (change)="updateTheme('dark')"
                       />
                     </li>
                   </ul>
@@ -115,6 +125,7 @@ import { Icon } from '../icon/icon';
 })
 export class Drawer {
   private readonly router = inject(Router);
+  private readonly themeSwitcher = inject(ThemeSwitcher);
 
   readonly navItems = input<UserNavItemViewModel[]>([]);
   readonly selected = output<string>();
@@ -129,10 +140,12 @@ export class Drawer {
   protected readonly currentRoute = computed<UserNavItemViewModel | null>(() => {
     return this.navItems().find((x) => this.currentUrl()?.includes(x.code)) ?? null;
   });
+  protected readonly currentThemeIsDark = computed(() => {
+    return this.themeSwitcher.selectedTheme() === 'dark';
+  });
 
-  updateTheme(themeName: string): void {
-    document.documentElement.setAttribute('data-theme', themeName);
-    localStorage.setItem('data-theme', themeName);
+  updateTheme(themeName: 'light' | 'dark'): void {
+    this.themeSwitcher.setTheme(themeName);
     (document.activeElement as HTMLElement)?.blur();
   }
 }

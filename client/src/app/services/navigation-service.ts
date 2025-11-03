@@ -16,6 +16,7 @@ export class NavigationService {
     this.navItemPairs.set('argos', '/argos');
     this.navItemPairs.set('cert', '/cert');
     this.navItemPairs.set('change', '/change');
+    this.navItemPairs.set('demo', '/demo');
     this.navItemPairs.set('em', '/em');
     this.navItemPairs.set('empdir', '/empdir');
     this.navItemPairs.set('forecast', '/forecast');

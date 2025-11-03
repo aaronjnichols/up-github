@@ -1,4 +1,4 @@
-import { Component, computed, input, OnDestroy, OnInit, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import {
   AllCommunityModule,
@@ -12,6 +12,7 @@ import {
 } from 'ag-grid-community';
 import { PTOHistory } from '../../pto/viewmodels/pto-history';
 import { PTORequest } from '../../pto/viewmodels/pto-request';
+import { ThemeSwitcher } from '../../services/theme-switcher/theme-switcher';
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 @Component({
@@ -37,7 +38,9 @@ ModuleRegistry.registerModules([AllCommunityModule]);
     />
   `,
 })
-export class Table<T> implements OnInit, OnDestroy {
+export class Table<T> {
+  private readonly themeSwitcher = inject(ThemeSwitcher);
+
   private api!: GridApi;
   themeQuartz = themeQuartz;
   themeQuartzDark = themeQuartz.withPart(colorSchemeDark);
@@ -82,30 +85,10 @@ export class Table<T> implements OnInit, OnDestroy {
     return classes.join(' ');
   });
 
-  private themeObserver?: MutationObserver;
-
-  ngOnInit() {
-    const current = document.documentElement.getAttribute('data-theme') ?? 'corporate';
-    this.applySiteTheme(current);
-
-    this.themeObserver = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (m.type === 'attributes' && m.attributeName === 'data-theme') {
-          const newTheme = document.documentElement.getAttribute('data-theme') ?? 'corporate';
-          this.applySiteTheme(newTheme);
-        }
-      }
-    });
-
-    this.themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme'],
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.themeObserver?.disconnect();
-  }
+  private themeObserver = effect(() => {
+    const selectedTheme = this.themeSwitcher.selectedTheme();
+    this.applySiteTheme(selectedTheme);
+  });
 
   gridReady(event: GridReadyEvent) {
     this.api = event.api;
@@ -131,7 +114,7 @@ export class Table<T> implements OnInit, OnDestroy {
 
   private applySiteTheme(siteTheme: string) {
     const t = (siteTheme ?? '').toLowerCase();
-    if (t === 'business') {
+    if (t === 'dark') {
       this.theme.set(this.themeQuartzDark);
     } else {
       this.theme.set(this.themeQuartz);

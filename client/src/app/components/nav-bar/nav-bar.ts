@@ -7,7 +7,7 @@ import { Modal } from '../modal/modal';
   imports: [Modal, Icon],
   template: `
     <nav
-      class="flex items-center gap-4 p-4 border-b border-base-200 shadow-md"
+      class="flex items-center gap-4 p-4 border-b border-base-200 shadow-md sticky top-0 z-40"
       role="navigation"
       aria-label="Page Navigation"
     >

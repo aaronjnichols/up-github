@@ -5,6 +5,7 @@ import { CalendarOptions, EventInput } from '@fullcalendar/core/index.js';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { Modal } from '../../../components/modal/modal';
+import { PageComponent } from '../../../components/page/page';
 import { CalendarRequestDetails } from '../../components/calendar-request-details/calendar-request-details';
 import { CalendarTourDriver } from '../../components/calendar-tour-driver/calendar-tour-driver';
 import { PtoNavBar } from '../../components/nav-bar/nav-bar';
@@ -16,24 +17,27 @@ import { PTORequest } from '../../viewmodels/pto-request';
 @Component({
   selector: 'app-calendar',
   imports: [
+    CalendarRequestDetails,
+    CalendarTourDriver,
     CommonModule,
     FullCalendarModule,
-    CalendarRequestDetails,
     Modal,
+    PageComponent,
     PtoNavBar,
-    CalendarTourDriver,
   ],
   template: `
-    <div class="h-dvh flex flex-col">
-      <app-pto-nav-bar id="header" (startTour)="startTour()" />
+    <app-page>
+      <ng-template #navBar>
+        <app-pto-nav-bar id="header" (startTour)="startTour()" />
+      </ng-template>
 
-      <main class="flex flex-col flex-1 min-h-0 px-4 py-6">
+      <main class="flex flex-col flex-1 min-h-0 h-full px-4 py-6">
         <div class="flex justify-between items-center">
           <div id="status-legend" class="flex gap-2 mt-2">
-            <span class="legend-item bg-lime-500 text-green-950">Holiday</span>
-            <span class="legend-item bg-blue-400 text-blue-950">Historical PTO</span>
-            <span class="legend-item bg-rose-300 text-rose-950">Approved PTO</span>
-            <span class="legend-item bg-zinc-400 text-zinc-950">Pending PTO</span>
+            <span class="legend-item bg-success-200 text-neutral">Holiday</span>
+            <span class="legend-item bg-info-300 text-neutral">Historical PTO</span>
+            <span class="legend-item bg-error-100 text-neutral">Approved PTO</span>
+            <span class="legend-item bg-secondary-300 text-neutral">Pending PTO</span>
           </div>
 
           <div id="downstream-toggle" class="flex flex-col items-center">
@@ -83,7 +87,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
       </app-modal>
 
       <app-calendar-tour-driver #tourDriver />
-    </div>
+    </app-page>
   `,
 })
 export class Calendar implements OnInit {
@@ -104,7 +108,7 @@ export class Calendar implements OnInit {
       title: `PTO - ${request.firstName} ${request.lastName}`,
       start: this.getLocalDate(request.startDate),
       end: this.getLocalDate(request.endDate),
-      backgroundColor: request.isApproved ? '#fda4af' : '#a1a1aa',
+      backgroundColor: request.isApproved ? '#EDD0C8' : '#B5B8C4',
       displayEventTime: false,
       displayEventEnd: false,
       extendedProps: { request },
@@ -115,7 +119,7 @@ export class Calendar implements OnInit {
       title: `Past PTO - ${history.firstName} ${history.lastName}`,
       start: history.transactionDate,
       allDay: true,
-      backgroundColor: '#60a5fa',
+      backgroundColor: '#9CCDE6',
       displayEventTime: false,
       extendedProps: { history },
     }));
@@ -125,7 +129,7 @@ export class Calendar implements OnInit {
       title: `Holiday - ${holiday.description ?? ''}`,
       start: holiday.holidayDate,
       allDay: true,
-      backgroundColor: '#84cc16',
+      backgroundColor: '#B0DDB0',
       displayEventTime: false,
       extendedProps: { holiday },
     }));

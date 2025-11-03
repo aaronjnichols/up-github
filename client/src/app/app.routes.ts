@@ -3,6 +3,10 @@ import { IFrameRenderer } from './components/iframe-renderer/iframe-renderer';
 
 export const routes: Routes = [
   {
+    path: 'demo',
+    loadComponent: () => import('./demo/views').then((m) => m.default),
+  },
+  {
     path: 'new-projects',
     loadComponent: () => import('./newProjects/views/index/index').then((m) => m.default),
   },

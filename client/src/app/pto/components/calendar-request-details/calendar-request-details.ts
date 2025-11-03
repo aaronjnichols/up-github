@@ -26,13 +26,11 @@ import { PTORequest } from '../../viewmodels/pto-request';
           </div>
           <div class="text-lg">
             <b>Start Date:</b>
-            {{
-              getDatestring(request()?.startDate!) + ' at ' + getTimestring(request()?.startDate!)
-            }}
+            {{ getDatestring(request()?.startDate!) }}
           </div>
           <div class="text-lg">
             <b>End Date:</b>
-            {{ getDatestring(request()?.endDate!) + ' at ' + getTimestring(request()?.endDate!) }}
+            {{ getDatestring(request()?.endDate!) }}
           </div>
           <div class="text-lg"><b>Total Hours:</b> {{ request()?.totalHours }}</div>
           <div class="text-lg"><b>Notes:</b> {{ request()?.employeeNotes }}</div>
@@ -40,11 +38,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
             <div class="text-lg"><b>Approved By:</b> {{ request()?.approvedBy }}</div>
             <div class="text-lg">
               <b>Approved Date:</b>
-              {{
-                getDatestring(request()?.approvedDate!) +
-                  ' at ' +
-                  getTimestring(request()?.approvedDate!)
-              }}
+              {{ getDatestring(request()?.approvedDate!) }}
             </div>
             <div class="text-lg"><b>Approval Notes:</b> {{ request()?.approvedNotes }}</div>
           }
@@ -105,11 +99,9 @@ export class CalendarRequestDetails implements OnInit {
 
   getDatestring(date: Date) {
     const str = String(date + 'Z');
-    return new Date(str).toLocaleDateString();
-  }
-
-  getTimestring(date: Date) {
-    const str = String(date + 'Z');
-    return new Date(str).toLocaleTimeString();
+    if (str.split('T')[1] === '00:00:00Z') {
+      return str.split('T')[0];
+    }
+    return new Date(str).toLocaleString();
   }
 }

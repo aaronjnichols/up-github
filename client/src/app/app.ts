@@ -3,6 +3,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { Drawer } from './components/drawer/drawer';
 import { UserNavItemViewModel } from './services/current-user/viewmodels/user-nav-items-viewmodel';
 import { NavigationService } from './services/navigation-service';
+import { ThemeSwitcher } from './services/theme-switcher/theme-switcher';
 
 @Component({
   selector: 'app-root',
@@ -12,6 +13,7 @@ import { NavigationService } from './services/navigation-service';
 export class App implements OnInit {
   private readonly navigationService = inject(NavigationService);
   private readonly router = inject(Router);
+  private readonly themeSwitcher = inject(ThemeSwitcher);
 
   protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
@@ -19,12 +21,7 @@ export class App implements OnInit {
   navItems = signal<UserNavItemViewModel[]>([]);
 
   ngOnInit() {
-    document.documentElement.setAttribute(
-      'data-theme',
-      localStorage.getItem('data-theme') ??
-        (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'business' : 'corporate'),
-    );
-
+    this.themeSwitcher.init();
     this.navigationService.getNavItems().subscribe({
       next: (navItems) => {
         this.navItems.set(navItems);

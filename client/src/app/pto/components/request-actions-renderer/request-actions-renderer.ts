@@ -10,10 +10,10 @@ import { PTORequest } from '../../viewmodels/pto-request';
   template: `
     @if (!isPinnedRow()) {
       @if (isSupervisor() || isAdmin()) {
-        <div class="flex flex-row gap-2">
+        <div class="flex flex-row gap-2 mt-1">
           <button class="btn btn-sm btn-success" (click)="approve()">Approve</button>
-          <button class="btn btn-sm btn-warning" (click)="deny()">Deny</button>
-          <button class="btn btn-sm btn-danger" (click)="delete()">Delete</button>
+          <button class="btn btn-sm btn-error" (click)="deny()">Deny</button>
+          <button class="btn btn-sm btn-neutral" (click)="delete()">Delete</button>
         </div>
       } @else {
         <div class="flex">

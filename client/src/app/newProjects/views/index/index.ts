@@ -7,18 +7,24 @@ import { ProjectSummary } from '../../viewmodels/project-summary';
 import { endOfWeek, format, parse, startOfWeek, subMonths } from 'date-fns';
 import { DateRangePicker } from '../../../components/date-range-picker/date-range-picker';
 import { NavBar } from '../../../components/nav-bar/nav-bar';
+import { PageComponent } from '../../../components/page/page';
 import { Table } from '../../../components/table/table';
 
 type ViewState = 'Projects' | 'Proposals';
 
 @Component({
   selector: 'app-new-projects-index',
-  imports: [FormsModule, DateRangePicker, NavBar, Table],
+  imports: [FormsModule, DateRangePicker, NavBar, PageComponent, Table],
   template: `
-    <div class="h-dvh flex flex-col">
-      <app-nav-bar [pageTitle]="'New Projects/Proposals'" [showFeedback]="false" [showHelp]="false">
-      </app-nav-bar>
-      <div class="flex flex-col flex-auto space-y-4 py-2 px-2">
+    <app-page>
+      <ng-template #navBar>
+        <app-nav-bar
+          [pageTitle]="'New Projects/Proposals'"
+          [showFeedback]="false"
+          [showHelp]="false"
+        />
+      </ng-template>
+      <div class="flex flex-col flex-auto space-y-4 py-2 px-2 h-full">
         <div class="flex justify-between">
           <app-date-range-picker
             [startDate]="startDate()"
@@ -59,7 +65,7 @@ type ViewState = 'Projects' | 'Proposals';
           (displayedRowsChanged)="onDisplayedRowsChanged($event)"
         />
       </div>
-    </div>
+    </app-page>
   `,
 })
 export default class NewProjectsIndexComponent implements OnInit {

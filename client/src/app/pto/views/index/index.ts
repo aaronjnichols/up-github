@@ -4,6 +4,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Button } from '../../../components/button/button';
 import { DropDown } from '../../../components/dropdown/dropdown';
 import { Modal } from '../../../components/modal/modal';
+import { PageComponent } from '../../../components/page/page';
 import { PtoNavBar } from '../../components/nav-bar/nav-bar';
 import { PTOTables } from '../../components/pto-tables/pto-tables';
 import { PTOTourDriver } from '../../components/pto-tour-driver/pto-tour-driver';
@@ -23,18 +24,18 @@ import { PTORequest } from '../../viewmodels/pto-request';
     ManageRequestForm,
     Modal,
     NewEditRequestForm,
+    PageComponent,
     PtoNavBar,
-    PTOTourDriver,
     PTOTables,
+    PTOTourDriver,
     ReactiveFormsModule,
     ScrollingModule,
-    PTOTables,
-    PtoNavBar,
-    PTOTourDriver,
   ],
   template: `
-    <div class="h-full flex flex-col">
-      <app-pto-nav-bar id="header" (startTour)="startTour()" />
+    <app-page>
+      <ng-template #navBar>
+        <app-pto-nav-bar id="header" (startTour)="startTour()" />
+      </ng-template>
 
       <main class="flex-auto overflow-auto px-4 py-6">
         <div class="flex justify-between items-center">
@@ -160,7 +161,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
         [formVisible]="requestFormVisible"
         [newPTORequestButtonId]="newPTORequestButtonId()"
       />
-    </div>
+    </app-page>
   `,
 })
 export class Index implements OnInit {

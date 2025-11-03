@@ -42,11 +42,17 @@ export class Button {
   generatedButtonId = output<string>();
 
   hostClasses = computed(() => {
+    const classes = [];
+
     if (this.fab()) {
-      return 'fixed bottom-6 right-6 z-10';
+      classes.push('fixed bottom-6 right-6 z-10');
     }
 
-    return '';
+    if (this.disabled()) {
+      classes.push('cursor-not-allowed');
+    }
+
+    return classes.join(' ');
   });
 
   buttonClasses = computed(() => {

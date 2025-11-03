@@ -91,6 +91,17 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
                 });
             }
 
+#if DEBUG
+            navItems.Add(
+            new UserNavItemViewModel
+            {
+                Name = "Component Showcase",
+                Address = "",
+                IconCode = "category",
+                Code = "demo"
+            });
+#endif
+
             return navItems.OrderBy(x => x.Name).ToList();
         }
 
