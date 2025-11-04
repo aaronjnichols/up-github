@@ -7,12 +7,12 @@ import { RequestsService } from '../../services/requests-service/requests-servic
 import { Store } from '../../services/store';
 import { PTORequest } from '../../viewmodels/pto-request';
 
-interface IPTORequestForm {
+type IPTORequestForm = {
   startDate: FormControl<number | null>;
   endDate: FormControl<number | null>;
   employeeNotes: FormControl<string | null>;
   isAllDay: FormControl<boolean | null>;
-}
+};
 
 @Component({
   selector: 'app-new-edit-request-form',

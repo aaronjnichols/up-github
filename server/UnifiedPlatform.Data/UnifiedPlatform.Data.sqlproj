@@ -61,5 +61,6 @@
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Tables\SiteUsageLogs.sql" />
+    <Build Include="dbo\Tables\FeedbackEntries.sql" />
   </ItemGroup>
 </Project>

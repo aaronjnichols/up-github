@@ -15,18 +15,18 @@ import { NavBar } from '../../components/nav-bar/nav-bar';
 import { PageComponent } from '../../components/page/page';
 import { Table } from '../../components/table/table';
 
-interface Person {
+type Person = {
   id: number;
   name: string;
   age: number;
   email: string;
-}
+};
 
-interface DropdownItem {
+type DropdownItem = {
   id: number;
   name: string;
   description: string;
-}
+};
 
 @Component({
   selector: 'app-demo',
@@ -63,6 +63,7 @@ interface DropdownItem {
             <h2 class="text-2xl font-bold mb-4">Button Component</h2>
             <p class="text-sm mb-4">Buttons with different colors and styles</p>
             <div class="flex flex-wrap gap-4">
+              <app-button text="Default" color="Default" />
               <app-button text="Neutral" color="Neutral" />
               <app-button text="Primary" color="Primary" />
               <app-button text="Secondary" color="Secondary" />
@@ -395,7 +396,8 @@ export default class Demo {
   protected readonly selectedDateRange = signal<{ startDate: Date; endDate: Date } | null>(null);
   protected readonly selectedDropdownItem = signal<DropdownItem | null>(null);
 
-  protected readonly buttonColorCode = `<app-button text="Neutral" color="Neutral" />
+  protected readonly buttonColorCode = `<app-button text="Default" color="Default" />
+<app-button text="Neutral" color="Neutral" />
 <app-button text="Primary" color="Primary" />
 <app-button text="Secondary" color="Secondary" />
 <app-button text="Accent" color="Accent" />
@@ -502,7 +504,7 @@ onDatesChanged(event: { start: number; end: number; startTime: string; endTime: 
 }
 
 // In component class:
-interface DropdownItem {
+type DropdownItem = {
   id: number;
   name: string;
   description: string;
@@ -540,7 +542,7 @@ modalVisible = signal(false);`;
   protected readonly tableCode = `<app-table [rowData]="tableData" [columnDefs]="columnDefs" />
 
 // In component class:
-interface Person {
+type Person = {
   id: number;
   name: string;
   age: number;

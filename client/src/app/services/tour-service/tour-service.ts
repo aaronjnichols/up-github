@@ -1,7 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { driver, DriveStep } from 'driver.js';
 
-export interface TourConfig {
+export type TourConfig = {
   animate: boolean;
   showProgress: boolean;
   showButtons: string[];
@@ -9,15 +9,15 @@ export interface TourConfig {
   highlighted?: (index: number) => void;
   deselected?: (index: number) => void;
   destroyed?: () => void;
-}
+};
 
-export interface DriverInstance {
+export type DriverInstance = {
   setConfig: (config: Record<string, unknown>) => void;
   drive: (stepIndex?: number) => void;
   isActive: (() => boolean) | boolean;
   destroy: () => void;
   getPopover?: () => HTMLElement | undefined;
-}
+};
 
 @Injectable({
   providedIn: 'root',

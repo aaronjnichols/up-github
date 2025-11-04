@@ -1,4 +1,4 @@
-export interface PTORequest {
+export type PTORequest = {
   id: number | null;
   employeeNumber: string;
   firstName: string;
@@ -24,4 +24,4 @@ export interface PTORequest {
   deletedDate: Date | null;
   deletedDateUnix: number | null;
   deletedNotes: string | null;
-}
+};

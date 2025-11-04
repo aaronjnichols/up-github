@@ -1,5 +1,5 @@
-import { UserNavItemViewModel } from "./user-nav-items-viewmodel";
+import { UserNavItemViewModel } from './user-nav-items-viewmodel';
 
-export interface UserNavViewModel {
-    navItems: UserNavItemViewModel[];
-}
+export type UserNavViewModel = {
+  navItems: UserNavItemViewModel[];
+};

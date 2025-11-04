@@ -28,7 +28,15 @@ export class Button {
   private readonly elementIdService = inject(ElementIdService);
 
   color = input<
-    'Neutral' | 'Primary' | 'Secondary' | 'Accent' | 'Info' | 'Success' | 'Warning' | 'Error'
+    | 'Default'
+    | 'Neutral'
+    | 'Primary'
+    | 'Secondary'
+    | 'Accent'
+    | 'Info'
+    | 'Success'
+    | 'Warning'
+    | 'Error'
   >('Primary');
   classes = input<string>('');
   fab = input(false);
@@ -63,6 +71,8 @@ export class Button {
     }
 
     switch (this.color()) {
+      case 'Default':
+        break;
       case 'Neutral':
         classes.push('btn-neutral');
         break;

@@ -1,6 +1,6 @@
 import { PTORequest } from './pto-request';
 
-export interface PTOEmployee {
+export type PTOEmployee = {
   employeeNumber: string;
   firstName: string;
   lastName: string;
@@ -23,4 +23,4 @@ export interface PTOEmployee {
   ptoScheduled: number;
   ptoUsedAndScheduled: number;
   ptoRequests: PTORequest[];
-}
+};

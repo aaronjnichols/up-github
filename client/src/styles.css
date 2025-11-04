@@ -44,14 +44,14 @@
   default: false;
   prefersdark: true;
   color-scheme: "dark";
-  --color-base-100: oklch(20% 0.015 252);
-  --color-base-200: oklch(18% 0.012 252);
-  --color-base-300: oklch(15% 0.01 252);
+  --color-base-100: oklch(18% 0.015 252);
+  --color-base-200: oklch(15% 0.012 252);
+  --color-base-300: oklch(10% 0.01 252);
   --color-base-content: oklch(95% 0.005 252);
-  --color-base-content-100: oklch(35% 0 0);
-  --color-base-content-200: oklch(45% 0 0);
-  --color-base-content-300: oklch(60% 0 0);
-  --color-base-content-400: oklch(70% 0 0);
+  --color-base-content-100: oklch(45% 0.005 252);
+  --color-base-content-200: oklch(55% 0.005 252);
+  --color-base-content-300: oklch(70% 0.005 252);
+  --color-base-content-400: oklch(80% 0.005 252);
   --color-base-content-500: var(--color-base-content);
   --color-primary: oklch(60% 0.15 252);
   --color-primary-content: oklch(98% 0.01 252);
@@ -199,4 +199,9 @@ app-iframe-renderer{
 
 .legend-item {
   @apply px-2 py-1 rounded text-sm;
+}
+
+input::placeholder,
+textarea::placeholder {
+  opacity: 0.5;
 }

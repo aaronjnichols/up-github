@@ -1,4 +1,4 @@
-export interface PTOHistory {
+export type PTOHistory = {
   id: string;
   employeeNumber: string;
   firstName: string;
@@ -9,4 +9,4 @@ export interface PTOHistory {
   transactionDate: Date;
   transactionDateUnix: number;
   timesheetComment: string;
-}
+};

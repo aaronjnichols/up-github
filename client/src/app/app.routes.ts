@@ -7,6 +7,10 @@ export const routes: Routes = [
     loadComponent: () => import('./demo/views').then((m) => m.default),
   },
   {
+    path: 'feedback',
+    loadComponent: () => import('./feedback/views/index').then((m) => m.FeedbackView),
+  },
+  {
     path: 'new-projects',
     loadComponent: () => import('./newProjects/views/index/index').then((m) => m.default),
   },

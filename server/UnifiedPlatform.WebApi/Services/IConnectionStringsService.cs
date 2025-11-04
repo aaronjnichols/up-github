@@ -4,5 +4,6 @@
     {
         string VisionConnectionString { get; }
         string BIConnectionString { get; }
+        string UnifiedPlatformConnectionString { get; }
     }
 }

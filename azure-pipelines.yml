@@ -32,6 +32,24 @@ stages:
             inputs:
               ArtifactName: 'api'
 
+  - stage: Database
+    displayName: 'Build Database'
+    jobs:
+      - job: BuildDatabase
+        pool:
+          name: Default
+        steps:
+          - task: VSBuild@1
+            displayName: 'Build DACPAC'
+            inputs:
+              solution: '**/UnifiedPlatform.Data.sqlproj'
+              configuration: 'Release'
+              msbuildArgs: '/p:OutDir=$(Build.ArtifactStagingDirectory)'
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish Artifact: Database'
+            inputs:
+              ArtifactName: 'database'
+
   - stage: Client
     displayName: 'Build Client'
     jobs:

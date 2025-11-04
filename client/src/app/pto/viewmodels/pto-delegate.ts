@@ -1,4 +1,4 @@
-export interface PTODelegate {
+export type PTODelegate = {
   id: number;
   employeeNumber: string;
   supervisorNumber: string;
@@ -7,4 +7,4 @@ export interface PTODelegate {
   isNotified: boolean;
   employeeName: string;
   supervisorName: string;
-}
+};

@@ -36,6 +36,7 @@ type ViewState = 'Projects' | 'Proposals';
             <button
               (click)="updateViewState('Projects')"
               class="btn rounded-r-none"
+              [class.btn-active]="viewState() === 'Projects'"
               [class.btn-primary]="viewState() === 'Projects'"
               type="button"
               title="View Project"
@@ -45,6 +46,7 @@ type ViewState = 'Projects' | 'Proposals';
             <button
               (click)="updateViewState('Proposals')"
               class="btn rounded-l-none"
+              [class.btn-active]="viewState() === 'Proposals'"
               [class.btn-primary]="viewState() === 'Proposals'"
               type="button"
               title="View Proposals"

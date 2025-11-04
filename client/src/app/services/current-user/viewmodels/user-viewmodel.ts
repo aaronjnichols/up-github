@@ -1,3 +1,3 @@
-export interface UserViewModel {
-    name: string;
-}
+export type UserViewModel = {
+  name: string;
+};

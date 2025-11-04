@@ -1,6 +1,8 @@
 using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using UnifiedPlatform.WebApi.CurrentUser.Services;
+using UnifiedPlatform.WebApi.Feedback.Services;
+using UnifiedPlatform.WebApi.Feedback.Endpoints;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.ProjectsByDay.Services;
 using UnifiedPlatform.WebApi.PTO.Services;
@@ -40,6 +42,7 @@ builder.Services.AddSingleton<IEmployeesService, EmployeesService>();
 builder.Services.AddSingleton<IRequestsService, RequestsService>();
 builder.Services.AddSingleton<ILoggingService, LoggingService>();
 builder.Services.AddSingleton<IVisionService, VisionService>();
+builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
 
 var app = builder.Build();
 
@@ -60,6 +63,7 @@ UnifiedPlatform.WebApi.CurrentUser.Endpoints.CurrentUserEndpoints.AddCurrentUser
 UnifiedPlatform.WebApi.PTO.Endpoints.PTOEmployeeEndpoints.AddPTOEmployeeEndpoints(app);
 UnifiedPlatform.WebApi.PTO.Endpoints.PTORequestEndpoints.AddPTORequestEndpoints(app);
 UnifiedPlatform.WebApi.Logging.Endpoints.LoggingEndpoints.AddLoggingEndpoints(app);
+UnifiedPlatform.WebApi.Feedback.Endpoints.FeedbackEndpoints.AddFeedbackEndpoints(app);
 UnifiedPlatform.WebApi.ProjectsByDay.Endpoints.Endpoints.AddNewProjectsEndpoints(app);
 
 app.Run();

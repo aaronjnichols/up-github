@@ -5,9 +5,9 @@ import { RequestsService } from '../../services/requests-service/requests-servic
 import { Store } from '../../services/store';
 import { PTORequest } from '../../viewmodels/pto-request';
 
-interface IPTOManagementForm {
+type IPTOManagementForm = {
   notes: FormControl<string | null>;
-}
+};
 
 @Component({
   selector: 'app-manage-request-form',

@@ -41,6 +41,8 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Prefer signals for all local variables
 - Prefer descriptive variable names unless using `x` for short lamba expressions
 - Add JSDoc comments to component inputs and outputs
+- When updating the `imports` of a component, ensure all imports are sorted alphabetically
+- When adding new components, ensure they follow the same structure and conventions as existing components
 - When changing functionality of a component, create or modify unit tests in the corresponding spec file
   - Run the unit tests using `ng test --watch false` to verify all tests pass
 

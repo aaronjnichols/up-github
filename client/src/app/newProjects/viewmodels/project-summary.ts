@@ -8,7 +8,7 @@ export type ChargeType = 'R' | 'P';
 /**
  * Represents a summary of a project.
  */
-export interface ProjectSummary {
+export type ProjectSummary = {
   /**
    * The project manager.
    */
@@ -58,4 +58,4 @@ export interface ProjectSummary {
    * The charge type of the project.
    */
   chargeType: ChargeType;
-}
+};

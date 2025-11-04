@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { UserNavItemViewModel } from '../../services/current-user/viewmodels/user-nav-items-viewmodel';
 import { ThemeSwitcher } from '../../services/theme-switcher/theme-switcher';
@@ -9,7 +9,7 @@ import { Icon } from '../icon/icon';
 
 @Component({
   selector: 'app-drawer',
-  imports: [DrawerItem, Icon],
+  imports: [DrawerItem, Icon, RouterLink],
   template: `
     <div class="drawer">
       <input
@@ -40,14 +40,23 @@ import { Icon } from '../icon/icon';
             }
           </div>
 
-          <button
-            type="button"
-            title="Toggle Theme"
-            class="btn btn-circle btn-ghost my-4"
-            (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')"
-          >
-            <app-icon [iconCode]="currentThemeIsDark() ? 'light_mode' : 'dark_mode'" />
-          </button>
+          <div class="flex flex-col justify-center">
+            <a
+              routerLink="/feedback"
+              title="Give Feedback"
+              class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
+            >
+              <app-icon iconCode="feedback" />
+            </a>
+            <button
+              type="button"
+              title="Toggle Theme"
+              class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
+              (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')"
+            >
+              <app-icon [iconCode]="currentThemeIsDark() ? 'light_mode' : 'dark_mode'" />
+            </button>
+          </div>
         </div>
       </div>
 
