@@ -6,6 +6,8 @@ import { ProjectSummary } from '../../viewmodels/project-summary';
 
 import { endOfWeek, format, parse, startOfWeek, subMonths } from 'date-fns';
 import { DateRangePicker } from '../../../components/date-range-picker/date-range-picker';
+import { Icon } from '../../../components/icon/icon';
+import { Modal } from '../../../components/modal/modal';
 import { NavBar } from '../../../components/nav-bar/nav-bar';
 import { PageComponent } from '../../../components/page/page';
 import { Table } from '../../../components/table/table';
@@ -14,7 +16,7 @@ type ViewState = 'Projects' | 'Proposals';
 
 @Component({
   selector: 'app-new-projects-index',
-  imports: [FormsModule, DateRangePicker, NavBar, PageComponent, Table],
+  imports: [FormsModule, DateRangePicker, NavBar, PageComponent, Table, Icon, Modal],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -26,12 +28,22 @@ type ViewState = 'Projects' | 'Proposals';
       </ng-template>
       <div class="flex flex-col flex-auto space-y-4 py-2 px-2 h-full">
         <div class="flex justify-between">
-          <app-date-range-picker
-            [startDate]="startDate()"
-            [endDate]="endDate()"
-            [maxDate]="maxDate()"
-            (dateRangeSelected)="dateRangeSelected($event)"
-          />
+          <div class="flex">
+            <app-date-range-picker
+              [startDate]="startDate()"
+              [endDate]="endDate()"
+              [maxDate]="maxDate()"
+              (dateRangeSelected)="dateRangeSelected($event)"
+            />
+            <button
+              (click)="exporting.set(true)"
+              [disabled]="!projectsToDisplay().length"
+              class="btn btn-neutral ml-2"
+            >
+              <app-icon iconCode="download" />
+              Export
+            </button>
+          </div>
           <div>
             <button
               (click)="updateViewState('Projects')"
@@ -69,6 +81,29 @@ type ViewState = 'Projects' | 'Proposals';
         />
       </div>
     </app-page>
+    <app-modal [(visible)]="exporting">
+      <div class="flex items-center mb-4 gap-4">
+        <app-icon iconCode="table_convert" class="text-4xl!" />
+        <h2 class="text-2xl font-semibold">Export {{ viewState() }}</h2>
+      </div>
+      <div class="my-4 flex items-center">
+        <input
+          type="checkbox"
+          [(ngModel)]="exportDescription"
+          id="exportDescription"
+          class="checkbox"
+        />
+        <label for="exportDescription" class="ml-2">
+          Include Description (may disrupt formatting)
+        </label>
+      </div>
+      <div class="flex justify-end">
+        <button (click)="exporting.set(false)" class="btn btn-neutral flex flex-col mr-2">
+          Cancel
+        </button>
+        <button (click)="exportAsCsv()" class="btn btn-primary flex flex-col">Export CSV</button>
+      </div>
+    </app-modal>
   `,
 })
 export default class NewProjectsIndexComponent implements OnInit {
@@ -92,6 +127,8 @@ export default class NewProjectsIndexComponent implements OnInit {
   protected filteredRowCount = signal<number>(0);
   protected totalContractAmount = signal<number>(0);
   protected viewState = signal<ViewState>('Projects');
+  protected exporting = signal(false);
+  protected exportDescription = signal(false);
   private gridApi: GridApi<ProjectSummary> | null = null;
 
   protected footerRowData = computed(() => [
@@ -237,5 +274,22 @@ export default class NewProjectsIndexComponent implements OnInit {
 
   getFollowingSunday(date: string) {
     return endOfWeek(new Date(date), { weekStartsOn: 1 });
+  }
+
+  exportAsCsv() {
+    const dateRange = `${format(this.startDate(), 'MM-dd-yyyy')}_to_${format(this.endDate(), 'MM-dd-yyyy')}`;
+    const fileName =
+      this.viewState() === 'Projects'
+        ? `NewProjects_${dateRange}.csv`
+        : `NewProposals_${dateRange}.csv`;
+
+    this.gridApi?.exportDataAsCsv({
+      fileName: fileName,
+      skipPinnedBottom: true,
+      columnKeys: this.exportDescription()
+        ? undefined
+        : this.colDefs.filter((col) => col.field !== 'description').map((col) => col.field!),
+    });
+    this.exporting.set(false);
   }
 }
