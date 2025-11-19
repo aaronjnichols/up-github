@@ -2,6 +2,19 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { ElementIdService } from '../../services/element-id-service';
 import { Icon, IconCode } from '../icon/icon';
 
+export type ButtonColor =
+  | 'Default'
+  | 'Neutral'
+  | 'Primary'
+  | 'Secondary'
+  | 'Accent'
+  | 'Info'
+  | 'Success'
+  | 'Warning'
+  | 'Error';
+
+export type ButtonSize = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge';
+
 @Component({
   selector: 'app-button',
   imports: [Icon],
@@ -10,7 +23,7 @@ import { Icon, IconCode } from '../icon/icon';
   },
   template: `
     <button
-      class="btn flex items-center justify-center gap-2"
+      class="btn flex items-center justify-center gap-2 transition-all duration-300 ease-in-out"
       [class]="buttonClasses()"
       [attr.id]="buttonId()"
       [type]="type()"
@@ -21,31 +34,26 @@ import { Icon, IconCode } from '../icon/icon';
         <app-icon [iconCode]="icon()!" />
       }
       {{ text() }}
+      @if (loading()) {
+        <span class="loading loading-spinner opacity-50" [class]="loadingClasses()"></span>
+      }
     </button>
   `,
 })
 export class Button {
   private readonly elementIdService = inject(ElementIdService);
 
-  color = input<
-    | 'Default'
-    | 'Neutral'
-    | 'Primary'
-    | 'Secondary'
-    | 'Accent'
-    | 'Info'
-    | 'Success'
-    | 'Warning'
-    | 'Error'
-  >('Primary');
+  color = input<ButtonColor>('Primary');
   classes = input<string>('');
   fab = input(false);
   icon = input<IconCode>();
+  size = input<ButtonSize>('Medium');
   text = input.required<string>();
   title = input<string>();
   type = input<'submit' | 'reset' | 'button'>('button');
   id = input<string>();
   disabled = input(false);
+  loading = input(false);
 
   generatedButtonId = output<string>();
 
@@ -64,42 +72,79 @@ export class Button {
   });
 
   buttonClasses = computed(() => {
-    let classes: string[] = this.classes().split(' ');
+    let classes = new Set<string>(this.classes().split(' '));
 
     if (this.fab()) {
-      classes = classes.concat('btn-lg shadow-lg rounded-full'.split(' '));
+      classes = new Set([...classes, ...'btn-lg shadow-lg rounded-full'.split(' ')]);
     }
 
     switch (this.color()) {
       case 'Default':
         break;
       case 'Neutral':
-        classes.push('btn-neutral');
+        classes.add('btn-neutral');
         break;
       case 'Primary':
-        classes.push('btn-primary');
+        classes.add('btn-primary');
         break;
       case 'Secondary':
-        classes.push('btn-secondary');
+        classes.add('btn-secondary');
         break;
       case 'Accent':
-        classes.push('btn-accent');
+        classes.add('btn-accent');
         break;
       case 'Info':
-        classes.push('btn-info');
+        classes.add('btn-info');
         break;
       case 'Success':
-        classes.push('btn-success');
+        classes.add('btn-success');
         break;
       case 'Warning':
-        classes.push('btn-warning');
+        classes.add('btn-warning');
         break;
       case 'Error':
-        classes.push('btn-error');
+        classes.add('btn-error');
         break;
     }
 
-    return classes.join(' ');
+    switch (this.size()) {
+      case 'ExtraSmall':
+        classes.add('btn-xs');
+        break;
+      case 'Small':
+        classes.add('btn-sm');
+        break;
+      case 'Medium':
+        classes.add('btn-md');
+        break;
+      case 'Large':
+        classes.add('btn-lg');
+        break;
+      case 'ExtraLarge':
+        classes.add('btn-xl');
+        break;
+    }
+
+    return Array.from(classes).join(' ');
+  });
+
+  loadingClasses = computed(() => {
+    const buttonClasses = this.buttonClasses().split(' ');
+
+    if (buttonClasses.includes('btn-xs')) {
+      return 'loading-xs';
+    }
+    if (buttonClasses.includes('btn-sm')) {
+      return 'loading-sm';
+    }
+    if (buttonClasses.includes('btn-lg')) {
+      return 'loading-lg';
+    }
+    if (buttonClasses.includes('btn-xl')) {
+      return 'loading-xl';
+    }
+
+    return 'loading-md';
   });
 
   buttonId = computed(() => {

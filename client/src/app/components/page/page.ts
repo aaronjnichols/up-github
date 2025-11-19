@@ -3,15 +3,18 @@ import { Component, contentChild, TemplateRef } from '@angular/core';
 
 @Component({
   selector: 'app-page',
+  host: {
+    class: 'grid min-h-0 h-dvh',
+  },
   imports: [NgTemplateOutlet],
   template: `
-    <div class="h-dvh flex flex-col">
+    <div class="grid grid-cols-1 grid-rows-[auto_1fr] min-h-0">
       @if (navBarTemplate()) {
         <ng-container [ngTemplateOutlet]="navBarTemplate()" />
       }
-      <div class="flex-1 overflow-y-auto">
+      <main class="overflow-auto p-2">
         <ng-content />
-      </div>
+      </main>
     </div>
   `,
 })

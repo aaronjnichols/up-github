@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, viewChild, WritableSignal } from '@angular/core';
 import { TourDriver } from '../../../components/tour-driver/tour-driver';
+import { TourConfig, TourStep } from '../../../services/tour-service/tour-service';
 import { Store } from '../../services/store';
 
 @Component({
@@ -11,7 +12,7 @@ import { Store } from '../../services/store';
       (highlighted)="tourStepHighlighted($event)"
       (deselected)="handleTourStepChange()"
       (destroyed)="handleTourDestroyed()"
-      [config]="tourSteps()"
+      [config]="tourConfig()"
     />
   `,
 })
@@ -29,21 +30,21 @@ export class PTOTourDriver {
     const generalSteps = this.getTourSteps();
     const supervisorSteps = this.getSupervisorTourSteps();
     if (this.store.isSupervisor() || this.store.isAdmin()) {
-      return {
-        ...generalSteps,
-        steps: [...generalSteps.steps, ...supervisorSteps],
-      };
+      return [...generalSteps, ...supervisorSteps];
     } else {
       return generalSteps;
     }
   });
+  tourConfig = computed<TourConfig>(() => ({
+    steps: this.tourSteps(),
+  }));
 
   startTour(): void {
     this.tourDriver().startTour();
   }
 
   tourStepHighlighted(index: number): void {
-    const steps = this.tourSteps().steps;
+    const steps = this.tourSteps();
     const step = steps[index];
 
     if (step && step.modalConfig) {
@@ -69,7 +70,7 @@ export class PTOTourDriver {
 
   handleTourStepChange(): void {
     const currentStepIndex = this.tourDriver().currentStepIndex();
-    const steps = this.tourSteps().steps;
+    const steps = this.tourSteps();
     const deselectedStep = steps[currentStepIndex];
     if (deselectedStep?.modalConfig) {
       const modalConfig = deselectedStep.modalConfig;
@@ -95,125 +96,95 @@ export class PTOTourDriver {
     }
   }
 
-  getTourSteps(): {
-    animate: boolean;
-    showProgress: boolean;
-    showButtons: string[];
-    steps: {
-      element?: string;
-      popover: { title: string; description: string; side?: 'top' | 'bottom' | 'left' | 'right' };
-      modalConfig?: {
-        containerSelector: string;
-        contentSelector: string;
-        visibilitySignalSetter: (visible: boolean) => void;
-      };
-    }[];
-  } {
-    const buttonId = this.newPTORequestButtonId() ? `#${this.newPTORequestButtonId()}` : undefined;
-    return {
-      animate: true,
-      showProgress: true,
-      showButtons: ['next', 'previous', 'close'],
-      steps: [
-        {
-          popover: {
-            title: 'PTO Dashboard',
-            description:
-              'Welcome to your PTO Dashboard! This is where you can view and manage all your PTO requests.',
-            side: 'bottom',
-          },
+  getTourSteps(): TourStep[] {
+    return [
+      {
+        popover: {
+          title: 'PTO Dashboard',
+          description:
+            'Welcome to your PTO Dashboard! This is where you can view and manage all your PTO requests.',
+          side: 'bottom',
         },
-        {
-          element: '#header',
-          popover: {
-            title: 'Menu',
-            description: 'Here, you can select from the available page views.',
-            side: 'bottom',
-          },
+      },
+      {
+        element: '#header',
+        popover: {
+          title: 'Menu',
+          description: 'Here, you can select from the available page views.',
+          side: 'bottom',
         },
-        {
-          element: '#status-legend',
-          popover: {
-            title: 'Status Colors',
-            description: 'These colors indicate your PTO balance status relative to your target.',
-            side: 'right',
-          },
+      },
+      {
+        element: '#status-legend',
+        popover: {
+          title: 'Status Colors',
+          description: 'These colors indicate your PTO balance status relative to your target.',
+          side: 'right',
         },
-        {
-          element: '#summaryTable',
-          popover: {
-            title: 'PTO Summary',
-            description:
-              'This table shows your current PTO summary. This data refreshes nightly from Deltek Vision so there may be small differences from the bi-weekly Time Analysis report.',
-            side: 'top',
-          },
+      },
+      {
+        element: '#summaryTable',
+        popover: {
+          title: 'PTO Summary',
+          description:
+            'This table shows your current PTO summary. This data refreshes nightly from Deltek Vision so there may be small differences from the bi-weekly Time Analysis report.',
+          side: 'top',
         },
-        {
-          element: '#pendingTable',
-          popover: {
-            title: 'Pending PTO Requests',
-            description:
-              'This table shows your current pending PTO requests. You can edit or delete these requests before they are approved or denied by your manager. ' +
-              '</br></br>' +
-              'To edit a request, click your name on the far left of the request row and a form window will appear. The footer row sums the total pending PTO hours.',
-            side: 'top',
-          },
+      },
+      {
+        element: '#pendingTable',
+        popover: {
+          title: 'Pending PTO Requests',
+          description:
+            'This table shows your current pending PTO requests. You can edit or delete these requests before they are approved or denied by your manager. ' +
+            '</br></br>' +
+            'To edit a request, click your name on the far left of the request row and a form window will appear. The footer row sums the total pending PTO hours.',
+          side: 'top',
         },
-        {
-          element: '#approvedTable',
-          popover: {
-            title: 'Approved PTO Requests',
-            description:
-              'This table shows your upcoming, approved PTO requests. To see event details, click your name on the far left of the request row and a form window will appear. ' +
-              'Attached files can be downloaded from this window.' +
-              '</br></br>' +
-              'Hover over dates to see the specific times of each event. The footer row sums the total upcoming PTO hours.',
-            side: 'top',
-          },
+      },
+      {
+        element: '#approvedTable',
+        popover: {
+          title: 'Approved PTO Requests',
+          description:
+            'This table shows your current approved PTO requests. Hover over dates to see the specific times of each event. The footer row sums the total upcoming PTO hours.',
+          side: 'top',
         },
-        {
-          element: '#historyTable',
-          popover: {
-            title: 'PTO History',
-            description:
-              'This table shows your PTO history, which has been verified by Vision data. The footer row sums the hours taken for each PTO category.',
-            side: 'top',
-          },
+      },
+      {
+        element: '#historyTable',
+        popover: {
+          title: 'PTO History',
+          description:
+            'This table shows your PTO history, which has been verified by Vision data. The footer row sums the hours taken for each PTO category.',
+          side: 'top',
         },
-        {
-          element: buttonId,
-          popover: {
-            title: 'Create PTO Request',
-            description: 'Click here to create a new PTO request.',
-            side: 'left',
-          },
+      },
+      {
+        element: this.newPTORequestButtonId() ? `#${this.newPTORequestButtonId()}` : undefined,
+        popover: {
+          title: 'Create PTO Request',
+          description: 'Click here to create a new PTO request.',
+          side: 'left',
         },
-        {
-          element: '#new-request-modal',
-          popover: {
-            title: 'New PTO Request Form',
-            description:
-              'Use this form to submit your PTO request. Select your dates and times, add any notes, and submit.',
-            side: 'left',
-          },
-          modalConfig: {
-            containerSelector: '#new-request-modal-container',
-            contentSelector: '#new-request-modal',
-            visibilitySignalSetter: (visible: boolean) => this.formVisible()!.set(visible),
-          },
+      },
+      {
+        element: '#new-request-modal',
+        popover: {
+          title: 'New PTO Request Form',
+          description:
+            'Use this form to submit your PTO request. Select your dates and times, add any notes, and submit.',
+          side: 'left',
         },
-      ],
-    };
+        modalConfig: {
+          containerSelector: '#new-request-modal-container',
+          contentSelector: '#new-request-modal',
+          visibilitySignalSetter: (visible: boolean) => this.formVisible()!.set(visible),
+        },
+      },
+    ];
   }
-  private getSupervisorTourSteps(): {
-    element?: string;
-    popover: { title: string; description: string; side?: 'top' | 'bottom' | 'left' | 'right' };
-    modalConfig?: {
-      containerSelector: string;
-      contentSelector: string;
-      visibilitySignalSetter: (visible: boolean) => void;
-    };
-  }[] {
+  private getSupervisorTourSteps(): TourStep[] {
     return [
       {
         element: '#downstream-toggle',

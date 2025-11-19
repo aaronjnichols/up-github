@@ -20,12 +20,17 @@ import { Icon } from '../icon/icon';
         (change)="drawerOpen.set($event.target.checked)"
       />
       <div class="drawer-content">
-        <div class="w-14 h-screen flex flex-col items-center border-r border-neutral bg-base-100">
-          <label title="Open Navigation Menu" for="my-drawer" class="btn btn-circle btn-ghost my-4">
+        <div class="w-14 h-screen flex flex-col items-center border-r border-base-300 bg-base-100">
+          <label
+            id="drawer-toggle"
+            title="Open Navigation Menu"
+            for="my-drawer"
+            class="btn btn-circle btn-ghost my-4"
+          >
             <app-icon iconCode="menu" />
           </label>
 
-          <div class="flex-1 overflow-y-auto overflow-x-hidden">
+          <div id="nav-items" class="flex-1 overflow-y-auto overflow-x-hidden">
             @for (item of navItems(); track item.id) {
               <app-drawer-item
                 class="opacity-50 hover:opacity-100 transition-opacity duration-150"
@@ -43,6 +48,7 @@ import { Icon } from '../icon/icon';
 
           <div class="flex flex-col justify-center">
             <a
+              id="feedback-link"
               routerLink="/feedback"
               title="Give Feedback"
               class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
@@ -50,6 +56,7 @@ import { Icon } from '../icon/icon';
               <app-icon iconCode="feedback" />
             </a>
             <button
+              id="theme-toggle"
               type="button"
               title="Toggle Theme"
               class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
@@ -86,12 +93,18 @@ import { Icon } from '../icon/icon';
 
             <div class="p-3 border-t border-base-300">
               <div class="flex flex-col gap-3">
+                <button
+                  type="button"
+                  class="btn btn-sm w-full"
+                  aria-label="give feedback"
+                  routerLink="/feedback"
+                  (click)="drawerOpen.set(false)"
+                >
+                  <app-icon iconCode="feedback" />
+                  Give Feedback
+                </button>
                 <div class="dropdown dropdown-top dropdown-center w-full">
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-sm w-full"
-                    aria-label="select theme"
-                  >
+                  <button type="button" class="btn btn-sm w-full" aria-label="select theme">
                     Site Theme
                     <svg
                       width="12px"
@@ -124,8 +137,6 @@ import { Icon } from '../icon/icon';
                     </li>
                   </ul>
                 </div>
-
-                <span class="text-xs text-center">Atwell Unified Platform</span>
               </div>
             </div>
           </div>

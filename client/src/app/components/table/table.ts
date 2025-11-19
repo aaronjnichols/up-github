@@ -48,7 +48,7 @@ export class Table<T> {
   classes = input<string>();
   columnDefs = input.required<ColDef<T>[]>();
   defaultColumnDefs = input<ColDef<T>>();
-  enableCellTextSelection = input<boolean>(false);
+  enableCellTextSelection = input<boolean>(true);
   fullScreen = input<boolean>(false);
   rowData = input.required<T[]>();
   pinnedData = input<T[]>([]);

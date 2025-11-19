@@ -16,7 +16,7 @@
     <ModelCollation>1033, CI</ModelCollation>
     <DefaultFileStructure>BySchemaAndSchemaType</DefaultFileStructure>
     <DeployToDatabase>True</DeployToDatabase>
-    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <TargetLanguage>CS</TargetLanguage>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <SqlServerVerification>False</SqlServerVerification>
@@ -45,6 +45,7 @@
     <DefineTrace>true</DefineTrace>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
+    <TreatTSqlWarningsAsErrors>True</TreatTSqlWarningsAsErrors>
   </PropertyGroup>
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">11.0</VisualStudioVersion>
@@ -57,23 +58,34 @@
   <ItemGroup>
     <Folder Include="Properties" />
     <Folder Include="dbo" />
-    <Folder Include="dbo\Tables" />
-    <Folder Include="dbo\PTORequests" />
     <Folder Include="Scripts" />
     <Folder Include="Scripts\Post-Deployment" />
     <Folder Include="Scripts\Post-Deployment\Core" />
+    <Folder Include="Security" />
+    <Folder Include="Security\Schemas" />
+    <Folder Include="Tables" />
+    <Folder Include="Tables\dbo" />
+    <Folder Include="Tables\ProjectLocator" />
+    <Folder Include="Tables\PTORequests" />
   </ItemGroup>
   <ItemGroup>
-    <Build Include="dbo\Tables\ClientLogs.sql" />
-    <Build Include="dbo\Tables\FeedbackEntries.sql" />
-    <Build Include="dbo\Tables\FileAttachments.sql" />
-    <Build Include="dbo\PTORequests\PTORequestFileAttachments.sql" />
-    <Build Include="dbo\PTORequests\PTORequests.sql" />
-    <Build Include="dbo\Tables\NavigationRoutes.sql" />
+    <Build Include="Security\Schemas\ProjectLocator.sql" />
+    <Build Include="Tables\dbo\FeedbackEntries.sql" />
+    <Build Include="Tables\dbo\ClientLogs.sql" />
+    <Build Include="Tables\ProjectLocator\IndexServers.sql" />
+    <Build Include="Tables\ProjectLocator\ServerFolders.sql" />
+    <Build Include="Tables\ProjectLocator\Servers.sql" />
+    <Build Include="Tables\PTORequests\PTORequestFileAttachments.sql" />
+    <Build Include="Tables\PTORequests\PTORequests.sql" />
+    <Build Include="Tables\dbo\FileAttachments.sql" />
+    <Build Include="Tables\dbo\NavigationRoutes.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
     <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
     <None Include="Scripts\Post-Deployment\Core\AddNavigationRoutes.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Security\Schemas\PTORequests.sql" />
   </ItemGroup>
 </Project>

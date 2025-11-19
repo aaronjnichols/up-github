@@ -1,5 +1,10 @@
+using Atwell.ProjectLocator.WebApi.Security;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Azure;
+using UnifiedPlatform.ProjectLocator.Models.Models;
 using UnifiedPlatform.WebApi.CurrentUser.Services;
 using UnifiedPlatform.WebApi.Feedback.Services;
 using UnifiedPlatform.WebApi.Files.Services;
@@ -8,8 +13,6 @@ using UnifiedPlatform.WebApi.ProjectsByDay.Services;
 using UnifiedPlatform.WebApi.PTO.Services;
 using UnifiedPlatform.WebApi.Services;
 using UnifiedPlatform.WebApi.TypeHandlers;
-using Microsoft.Extensions.Azure;
-using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,10 +21,15 @@ builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
    .AddNegotiate();
 
 string ptoAdminGroup = builder.Configuration.GetValue<string>("PTOAdminGroup")!;
+string projectLocatorAdminGroup = builder.Configuration.GetValue<string>("ProjectLocatorAdminGroup") ?? "AHI\\Network Services";
+
 
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("PTOAdminOnly", policy => policy.RequireRole(ptoAdminGroup));
+    options.AddPolicy("ProjectLocatorAdminOrApiKey", policy => policy.Requirements.Add(new ProjectLocatorApiKeyOrAdminRequirement(projectLocatorAdminGroup)));
+    options.AddPolicy("ProjectLocatorAdminOnly", policy => policy.RequireRole(projectLocatorAdminGroup));
+    options.AddPolicy("ProjectLocatorApiKey", policy => policy.Requirements.Add(new ProjectLocatorApiKeyRequirement()));
     options.FallbackPolicy = options.DefaultPolicy;
 });
 
@@ -36,6 +44,11 @@ builder.Services.AddCors(options =>
                .AllowAnyMethod()
                .AllowCredentials();
      });
+});
+
+builder.Services.AddDbContext<ProjectLocatorDataContext>(options =>
+{
+    options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
 });
 
 builder.Services.AddSingleton<INavigationMenuService, NavigationMenuService>();
@@ -82,6 +95,11 @@ UnifiedPlatform.WebApi.PTO.Endpoints.PTORequestEndpoints.AddPTORequestEndpoints(
 UnifiedPlatform.WebApi.Logging.Endpoints.LoggingEndpoints.AddLoggingEndpoints(app);
 UnifiedPlatform.WebApi.Feedback.Endpoints.FeedbackEndpoints.AddFeedbackEndpoints(app);
 UnifiedPlatform.WebApi.ProjectsByDay.Endpoints.Endpoints.AddNewProjectsEndpoints(app);
+UnifiedPlatform.WebApi.ProjectLocator.Endpoints.IndexServerEndpoints.AddIndexServerEndpoints(app);
+UnifiedPlatform.WebApi.ProjectLocator.Endpoints.ServerEndpoints.AddServerEndpoints(app);
+UnifiedPlatform.WebApi.ProjectLocator.Endpoints.ServerFolderEndpoints.AddServerFolderEndpoints(app);
+UnifiedPlatform.WebApi.ProjectLocator.Endpoints.Search.AddSearchEndpoints(app);
+UnifiedPlatform.WebApi.ProjectLocator.Endpoints.UserEndpoints.AddUserEndpoints(app, projectLocatorAdminGroup);
 
 app.Run();
 

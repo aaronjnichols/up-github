@@ -39,7 +39,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
         <app-pto-nav-bar id="header" (startTour)="startTour()" />
       </ng-template>
 
-      <main class="flex-auto overflow-auto px-4 py-6">
+      <div class="flex-auto overflow-auto px-4 py-6">
         <div class="flex justify-between items-center">
           <div class="flex gap-2" id="status-legend">
             <span class="legend-item bg-green-100 text-green-950">Above Target</span>
@@ -112,7 +112,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
           (managementFormVisible)="managementFormVisible.set($event)"
           (requestDetailsVisible)="requestDetailsVisible.set($event)"
         />
-      </main>
+      </div>
 
       <app-button
         color="Success"

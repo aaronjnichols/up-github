@@ -1,11 +1,19 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { driver, DriveStep } from 'driver.js';
 
+export type TourStep = DriveStep & {
+  modalConfig?: {
+    containerSelector: string;
+    contentSelector: string;
+    visibilitySignalSetter: (visible: boolean) => void;
+  };
+};
+
 export type TourConfig = {
-  animate: boolean;
-  showProgress: boolean;
-  showButtons: string[];
-  steps: DriveStep[];
+  animate?: boolean;
+  showProgress?: boolean;
+  showButtons?: string[];
+  steps: TourStep[];
   highlighted?: (index: number) => void;
   deselected?: (index: number) => void;
   destroyed?: () => void;
@@ -19,9 +27,7 @@ export type DriverInstance = {
   getPopover?: () => HTMLElement | undefined;
 };
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable()
 export class TourService {
   private readonly driverInstance: DriverInstance = driver({
     animate: true,
@@ -42,9 +48,9 @@ export class TourService {
     const configuredSteps = config.steps;
     this.driverInstance.setConfig({
       steps: config.steps,
-      animate: config.animate,
-      showProgress: config.showProgress,
-      showButtons: config.showButtons,
+      animate: config.animate ?? true,
+      showProgress: config.showProgress ?? true,
+      showButtons: config.showButtons ?? ['next', 'previous', 'close'],
       onHighlighted: (element?: Element | null, step?: unknown) => {
         let index: number | undefined = -1;
         if (step) {

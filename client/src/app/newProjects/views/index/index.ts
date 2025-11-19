@@ -1,9 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ITextFilterParams } from 'ag-grid-community';
-import { NewProjectsService } from '../../services/new-projects';
-import { ProjectSummary } from '../../viewmodels/project-summary';
-
 import { endOfWeek, format, parse, startOfWeek, subMonths } from 'date-fns';
 import { DateRangePicker } from '../../../components/date-range-picker/date-range-picker';
 import { Icon } from '../../../components/icon/icon';
@@ -11,6 +8,8 @@ import { Modal } from '../../../components/modal/modal';
 import { NavBar } from '../../../components/nav-bar/nav-bar';
 import { PageComponent } from '../../../components/page/page';
 import { Table } from '../../../components/table/table';
+import { NewProjectsService } from '../../services/new-projects';
+import { ProjectSummary } from '../../viewmodels/project-summary';
 
 type ViewState = 'Projects' | 'Proposals';
 

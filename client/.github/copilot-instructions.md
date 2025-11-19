@@ -23,12 +23,12 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Keep components small and focused on a single responsibility
 - Use `input()` and `output()` functions instead of decorators
 - Use `computed()` for derived state
+- Use `changeDetection: ChangeDetectionStrategy.OnPush` in `@Component` decorators
 - Prefer inline templates for small components
 - Prefer Reactive forms instead of Template-driven ones
 - Do NOT use `ngClass`, use `class` bindings instead
 - Do NOT use `ngStyle`, use `style` bindings instead
 - Do NOT specify `standalone: true` in `@Component` decorator
-- Do NOT specify `changeDetection` in `@Component` decorator
 - Do NOT add comments
 - Do NOT add whitespace between local variables
 - Use `readonly` for properties that shouldn't change like `input()`, `model()`, and `output()`
@@ -42,9 +42,11 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Prefer descriptive variable names unless using `x` for short lamba expressions
 - Add JSDoc comments to component inputs and outputs
 - When updating the `imports` of a component, ensure all imports are sorted alphabetically
+  - This refers to the `imports` array inside the `@Component` decorator
 - When adding new components, ensure they follow the same structure and conventions as existing components
 - When changing functionality of a component, create or modify unit tests in the corresponding spec file
   - Run the unit tests using `ng test --watch false` to verify all tests pass
+- Do not create SVG icons manually. Instead, use <app-icon> component with the appropriate icon name. The names are from Google Material Icons (https://fonts.google.com/icons).
 
 ## State Management
 

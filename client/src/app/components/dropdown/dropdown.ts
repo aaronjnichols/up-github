@@ -113,7 +113,7 @@ import { ElementIdService } from '../../services/element-id-service';
         <div
           id="dropdown-list"
           role="listbox"
-          class="absolute z-50 mt-1 w-full bg-base-100 rounded-box shadow-lg overflow-hidden"
+          class="absolute z-10 mt-1 w-full bg-base-100 rounded-box shadow-lg overflow-hidden"
           [class.dropdown-enter]="open() && animating()"
           [class.dropdown-exit]="!open() && animating()"
           [style.maxHeight.px]="maxHeight()"

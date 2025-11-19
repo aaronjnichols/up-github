@@ -1,11 +1,17 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.14.36408.4
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.11201.2
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnifiedPlatform.WebApi", "UnifiedPlatform.WebApi\UnifiedPlatform.WebApi.csproj", "{162EEFA1-8B20-4DA2-BDF0-03BB109C5C72}"
 EndProject
 Project("{00D1A9C2-B5F0-4AF3-8072-F6C62B433612}") = "UnifiedPlatform.Data", "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj", "{E40F60C6-5D8F-43C2-89D8-CFC74F1698EC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnifiedPlatform.ProjectLocator.Indexer", "UnifiedPlatform.ProjectLocator.Indexer\UnifiedPlatform.ProjectLocator.Indexer.csproj", "{17FA0792-9F1C-4F52-B7A0-0A97332DDAD2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnifiedPlatform.ProjectLocator.Common", "UnifiedPlatform.ProjectLocator.Common\UnifiedPlatform.ProjectLocator.Common.csproj", "{C8DFB15B-7E1B-4BC4-B081-0B85B1136231}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnifiedPlatform.ProjectLocator.Models", "UnifiedPlatform.ProjectLocator.Models\UnifiedPlatform.ProjectLocator.Models.csproj", "{C90F4A59-1F32-4867-887A-0A9B620CB9BB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -23,6 +29,18 @@ Global
 		{E40F60C6-5D8F-43C2-89D8-CFC74F1698EC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E40F60C6-5D8F-43C2-89D8-CFC74F1698EC}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E40F60C6-5D8F-43C2-89D8-CFC74F1698EC}.Release|Any CPU.Deploy.0 = Release|Any CPU
+		{17FA0792-9F1C-4F52-B7A0-0A97332DDAD2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{17FA0792-9F1C-4F52-B7A0-0A97332DDAD2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{17FA0792-9F1C-4F52-B7A0-0A97332DDAD2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{17FA0792-9F1C-4F52-B7A0-0A97332DDAD2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8DFB15B-7E1B-4BC4-B081-0B85B1136231}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8DFB15B-7E1B-4BC4-B081-0B85B1136231}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8DFB15B-7E1B-4BC4-B081-0B85B1136231}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8DFB15B-7E1B-4BC4-B081-0B85B1136231}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C90F4A59-1F32-4867-887A-0A9B620CB9BB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C90F4A59-1F32-4867-887A-0A9B620CB9BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C90F4A59-1F32-4867-887A-0A9B620CB9BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C90F4A59-1F32-4867-887A-0A9B620CB9BB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -7,7 +7,7 @@ describe('TourService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), TourService],
     });
     service = TestBed.inject(TourService);
   });

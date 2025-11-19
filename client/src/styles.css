@@ -5,6 +5,7 @@
 @import 'highlight.js/styles/github-dark.css';
 @plugin "daisyui"{
   exclude: rootscrollgutter;
+  logs: false;
 };
 
 @plugin "daisyui/theme" {

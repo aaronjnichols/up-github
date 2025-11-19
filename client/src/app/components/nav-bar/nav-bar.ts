@@ -7,22 +7,30 @@ import { Modal } from '../modal/modal';
   imports: [Modal, Icon],
   template: `
     <nav
-      class="flex items-center gap-4 p-4 border-b border-base-200 shadow-md sticky top-0 z-40"
+      class="flex items-center gap-4 p-4 border-b border-base-200 shadow-md sticky top-0 z-10 h-[65px]"
       role="navigation"
       aria-label="Page Navigation"
     >
-      <h1>{{ pageTitle() }}</h1>
+      <h1 class="truncate">{{ pageTitle() }}</h1>
       <div class="flex items-center gap-2">
         <ng-content />
       </div>
-      <div class="ml-auto">
+      <div class="ml-auto flex gap-2">
         @if (showFeedback()) {
-          <button class="btn btn-ghost px-2" [title]="feedbackText()" (click)="gatherFeedback()">
+          <button
+            class="btn btn-ghost btn-circle"
+            [title]="feedbackText()"
+            (click)="gatherFeedback()"
+          >
             <app-icon iconCode="add_comment" />
           </button>
         }
         @if (showHelp()) {
-          <button class="btn btn-ghost px-2" [title]="helpText()" (click)="helpRequested.emit()">
+          <button
+            class="btn btn-ghost btn-circle"
+            [title]="helpText()"
+            (click)="helpRequested.emit()"
+          >
             <app-icon iconCode="help" />
           </button>
         }
@@ -37,7 +45,7 @@ import { Modal } from '../modal/modal';
           Is this data incorrect? What can be improved? What should we build next?
         </p>
         <textarea class="my-2 textarea w-full"></textarea>
-        <div class="mt-4 flex justify-end gap-2">
+        <div class="flex justify-end gap-2">
           <button class="btn" (click)="gatheringFeedback.set(false)">Cancel</button>
           <button class="btn btn-primary">Submit</button>
         </div>

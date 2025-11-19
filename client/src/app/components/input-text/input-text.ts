@@ -1,20 +1,43 @@
-import { Component, forwardRef, input, signal } from '@angular/core';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
+import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, Validators } from '@angular/forms';
+import { ElementIdService } from '../../services/element-id-service';
 
 @Component({
   selector: 'app-input-text',
   imports: [],
+  host: {
+    '[attr.id]': 'null',
+    '[attr.name]': 'null',
+    '[attr.label]': 'null',
+    '[attr.placeholder]': 'null',
+    '[attr.type]': 'null',
+  },
   template: `
-    <input
-      type="text"
-      [name]="name()"
-      [id]="id()"
-      [disabled]="isDisabled()"
-      [value]="value()"
-      (input)="handleInput($event)"
-      (blur)="handleTouch()"
-      class="input"
-    />
+    <div class="w-full">
+      @if (label()) {
+        <label class="label" [for]="inputId()">
+          <span class="label-text">{{ label() }}</span>
+          @if (required()) {
+            <span class="text-error" title="This field is required">*</span>
+          }
+        </label>
+      }
+      <input
+        [type]="type()"
+        [name]="inputName()"
+        [id]="inputId()"
+        [disabled]="isDisabled()"
+        [value]="value()"
+        [placeholder]="placeholder()"
+        [class.input-error]="formControl()?.invalid && formControl()?.touched"
+        (input)="handleInput($event)"
+        (blur)="handleTouch()"
+        class="input input-bordered w-full"
+      />
+      @if (formControl()?.invalid && formControl()?.touched) {
+        <div class="text-error text-xs">{{ getErrorMessage() }}</div>
+      }
+    </div>
   `,
   providers: [
     {
@@ -25,13 +48,66 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
   ],
 })
 export class InputText implements ControlValueAccessor {
-  disabled = input<boolean>(false);
-  name = input.required<string>();
-  id = input.required<string>();
+  private readonly elementIdService = inject(ElementIdService);
+
+  formControl = input<FormControl>();
+  id = input<string>();
+  label = input<string>('');
+  name = input<string>();
+  emailError = input<string>('Please enter a valid email address');
+  patternError = input<string>('Invalid format');
   placeholder = input('');
+  type = input<'text' | 'email' | 'number'>('text');
+
+  generatedId = output<string>();
 
   protected readonly value = signal('');
   protected readonly isDisabled = signal(false);
+
+  inputId = computed(() => {
+    if (this.id()) return this.id();
+
+    const id = this.elementIdService.generateId();
+    this.generatedId.emit(id);
+    return id;
+  });
+
+  inputName = computed(() => {
+    return this.name() ?? this.inputId();
+  });
+
+  required = computed(() => {
+    const control = this.formControl();
+    return control?.hasValidator(Validators.required);
+  });
+
+  getErrorMessage() {
+    const control = this.formControl();
+
+    if (!control) return '';
+
+    if (control.errors) {
+      if (control.errors['required']) {
+        return 'This field is required';
+      }
+      if (control.errors['minlength']) {
+        const requiredLength = control.errors['minlength'].requiredLength;
+        return `Minimum length is ${requiredLength} characters`;
+      }
+      if (control.errors['maxlength']) {
+        const requiredLength = control.errors['maxlength'].requiredLength;
+        return `Maximum length is ${requiredLength} characters`;
+      }
+      if (control.errors['email']) {
+        return this.emailError();
+      }
+      if (control.errors['pattern']) {
+        return this.patternError();
+      }
+    }
+    return '';
+  }
+
   private onModelChange: (value: string) => void = () => {
     /* noop */
   };

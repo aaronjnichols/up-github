@@ -1,28 +1,35 @@
-import { Component, effect, forwardRef, input, OnInit, signal } from '@angular/core';
+import { Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { ElementIdService } from '../../services/element-id-service';
 
 @Component({
   selector: 'app-checkbox',
-  imports: [],
   host: {
+    '[attr.id]': 'null',
+    '[attr.name]': 'null',
+    '[attr.label]': 'null',
+    '[attr.placeholder]': 'null',
+    '[attr.type]': 'null',
     class: 'flex items-center gap-2 text-base',
   },
   template: `
     <input
       type="checkbox"
-      [name]="name()"
-      [id]="id()"
+      [name]="inputName()"
+      [id]="inputId()"
       [checked]="_checked()"
       [disabled]="_isDisabled()"
       (change)="handleChange()"
       class="checkbox"
     />
     <label
-      for="{{ id() }}"
+      [for]="inputId()"
+      [class.cursor-pointer]="!_isDisabled()"
       [class.cursor-not-allowed]="_isDisabled()"
-      [class.text-base-content-300]="_isDisabled()"
-      >{{ label() }}</label
+      [class.text-base-content-100]="_isDisabled()"
     >
+      {{ label() }}
+    </label>
   `,
   providers: [
     {
@@ -32,15 +39,29 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
     },
   ],
 })
-export class Checkbox implements ControlValueAccessor, OnInit {
-  checked = input<boolean>(false);
-  disabled = input<boolean>(false);
-  name = input.required<string>();
-  id = input.required<string>();
+export class Checkbox implements ControlValueAccessor {
+  private readonly elementIdService = inject(ElementIdService);
+
+  name = input<string>();
+  id = input<string>();
   label = input<string>('');
+
+  generatedId = output<string>();
 
   protected readonly _checked = signal<boolean>(false);
   protected readonly _isDisabled = signal<boolean>(false);
+
+  inputId = computed(() => {
+    if (this.id()) return this.id();
+
+    const id = this.elementIdService.generateId();
+    this.generatedId.emit(id);
+    return id;
+  });
+
+  inputName = computed(() => {
+    return this.name() ?? this.inputId();
+  });
 
   private onModelChange: (value: boolean) => void = () => {
     /* noop */
@@ -48,17 +69,6 @@ export class Checkbox implements ControlValueAccessor, OnInit {
   private onModelTouched: () => void = () => {
     /* noop */
   };
-
-  constructor() {
-    effect(() => {
-      this._isDisabled.set(this.disabled());
-    });
-  }
-
-  ngOnInit(): void {
-    this._checked.set(this.checked());
-    this._isDisabled.set(this.disabled());
-  }
 
   handleChange() {
     this._checked.set(!this._checked());

@@ -11,6 +11,15 @@ export const routes: Routes = [
   { path: 'cert', component: IFrameRenderer },
   { path: 'change', component: IFrameRenderer },
   {
+    path: '',
+    redirectTo: 'home',
+    pathMatch: 'full',
+  },
+  {
+    path: 'home',
+    loadComponent: () => import('./home/views/index').then((m) => m.HomeIndex),
+  },
+  {
     path: 'demo',
     loadComponent: () => import('./demo/views').then((m) => m.default),
   },
@@ -29,6 +38,11 @@ export const routes: Routes = [
     loadComponent: () => import('./newProjects/views/index/index').then((m) => m.default),
   },
   { path: 'pinnacle-series', component: IFrameRenderer },
+  {
+    path: 'project-locator',
+    loadChildren: () =>
+      import('./projectLocator/project-locator.routes').then((m) => m.projectLocatorRoutes),
+  },
   {
     path: 'pto',
     loadChildren: () => import('./pto/pto.routes').then((m) => m.ptoRoutes),

@@ -8,14 +8,24 @@ import { ThemeSwitcher } from './services/theme-switcher/theme-switcher';
 @Component({
   selector: 'app-root',
   imports: [Drawer, RouterOutlet],
-  templateUrl: './app.html',
+  template: `
+    <div class="grid grid-cols-[56px_1fr] min-h-0">
+      <app-drawer
+        [navItems]="navItems()"
+        (selected)="navigateToRoute($event)"
+        class="z-20 w-14 shrink-0"
+      />
+      <div class="flex flex-col min-h-0">
+        <router-outlet />
+      </div>
+    </div>
+  `,
 })
 export class App implements OnInit {
   private readonly navigationService = inject(NavigationService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
 
-  protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
   iframeUrl = signal<string>('');
   navItems = signal<NavigationRouteViewModel[]>([]);

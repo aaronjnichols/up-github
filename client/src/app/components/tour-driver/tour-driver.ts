@@ -4,11 +4,13 @@ import { TourConfig, TourService } from '../../services/tour-service/tour-servic
 @Component({
   selector: 'app-tour-driver',
   template: '',
+  providers: [TourService],
 })
 export class TourDriver implements OnDestroy {
   readonly tourService = inject(TourService);
 
   config = input.required<TourConfig>();
+  autoPlay = input<boolean>(false);
 
   readonly currentStepIndex = computed(() => this.tourService.currentStepIndex());
 
@@ -25,9 +27,11 @@ export class TourDriver implements OnDestroy {
         deselected: (index: number) => this.deselected.emit(index),
         destroyed: () => this.destroyed.emit(),
       });
+      if (this.autoPlay()) {
+        this.startTour();
+      }
     });
   }
-
   ngOnDestroy(): void {
     this.tourService.stopTour();
   }
