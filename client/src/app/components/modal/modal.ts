@@ -9,16 +9,27 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Button } from '../button/button';
 
 @Component({
   selector: 'app-modal',
-  imports: [],
+  imports: [Button],
   template: `
     <dialog #dialog class="modal">
       <div class="modal-box">
-        <span class="text-xl mb-3"
-          ><u>{{ title() }}</u></span
-        >
+        <div class="flex justify-between">
+          <h2 class="self-end">{{ title() }}</h2>
+          <app-button
+            type="button"
+            aria-label="Close"
+            text=""
+            icon="close"
+            title="Close"
+            color="Default"
+            classes="btn-ghost btn-circle self-start btn-sm"
+            (click)="visible.set(false)"
+          />
+        </div>
         <div class="">
           <ng-content></ng-content>
         </div>

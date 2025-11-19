@@ -13,7 +13,7 @@ namespace UnifiedPlatform.WebApi.Logging.Endpoints
                 var userName = context.User.Identity?.Name;
                 var source = context.Request.Headers["Referer"].ToString();
 
-                await loggingService.Log(log, userName, source);
+                await loggingService.Log(log);
 
                 return Results.Ok();
             });

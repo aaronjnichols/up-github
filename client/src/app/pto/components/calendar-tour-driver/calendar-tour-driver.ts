@@ -79,7 +79,10 @@ export class CalendarTourDriver {
           popover: {
             title: 'Calendar',
             description:
-              'This calendar shows all your PTO events. At the top, there are two sets of controls. On the left, you can toggle between weekly and month views. On the right, you can navigate your timeline. Click on an event to view its details!',
+              'This calendar shows all your PTO events. At the top, there are two sets of controls. ' +
+              'On the left, you can toggle between weekly and month views. On the right, you can navigate your timeline. ' +
+              '</br></br>' +
+              'Click on an event to view its details! Attached files can be downloaded from this window for any future events.',
             side: 'top',
           },
         },

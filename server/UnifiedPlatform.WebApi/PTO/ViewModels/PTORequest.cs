@@ -38,16 +38,11 @@ namespace UnifiedPlatform.WebApi.PTO.ViewModels
         public long? ApprovedDateUnix => ApprovedDate.HasValue ? new DateTimeOffset(ApprovedDate.Value, TimeSpan.Zero).ToUnixTimeMilliseconds() : null;
         public string? ApprovedNotes { get; set; }
         public bool IsDeleted { get; set; }
+        public required string DeletedBy { get; set; }
         public DateTime? DeletedDate { get; set; }
         [NotMapped]
         public long? DeletedDateUnix => DeletedDate.HasValue ? new DateTimeOffset(DeletedDate.Value, TimeSpan.Zero).ToUnixTimeMilliseconds() : null;
         public string? DeletedNotes { get; set; }
-
-        public string? FileName { get; set; }
-        public byte[]? FileData { get; set; }
-        public string? FileType { get; set; }
-        [NotMapped]
-        public IFormFile? Attachment { get; set; }
 
         public string NameToString()
         {

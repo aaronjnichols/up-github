@@ -8,6 +8,7 @@ import { PageComponent } from '../../../components/page/page';
 import { PtoNavBar } from '../../components/nav-bar/nav-bar';
 import { PTOTables } from '../../components/pto-tables/pto-tables';
 import { PTOTourDriver } from '../../components/pto-tour-driver/pto-tour-driver';
+import { RequestDetails } from '../../components/request-details/request-details';
 import { ManageRequestForm } from '../../forms/manage-request-form/manage-request-form';
 import { NewEditRequestForm } from '../../forms/new-edit-request-form/new-edit-request-form';
 import { Store } from '../../services/store';
@@ -29,6 +30,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
     PTOTables,
     PTOTourDriver,
     ReactiveFormsModule,
+    RequestDetails,
     ScrollingModule,
   ],
   template: `
@@ -108,6 +110,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
           (managementActionSelected)="selectedRequestToManageAction.set($event)"
           (requestFormVisible)="requestFormVisible.set($event)"
           (managementFormVisible)="managementFormVisible.set($event)"
+          (requestDetailsVisible)="requestDetailsVisible.set($event)"
         />
       </main>
 
@@ -124,11 +127,9 @@ import { PTORequest } from '../../viewmodels/pto-request';
         id="new-request-modal-container"
         [(visible)]="requestFormVisible"
         (closed)="selectedRequestData.set(null)"
+        [title]="selectedRequestData() ? 'Edit PTO Request' : 'New PTO Request'"
       >
         @if (requestFormVisible()) {
-          <span class="text-xl mb-3"
-            ><u>{{ selectedRequestData() ? 'Edit Request' : 'New PTO Request' }}</u></span
-          >
           <app-new-edit-request-form
             id="new-request-modal"
             [selectedRequestData]="selectedRequestData()"
@@ -142,13 +143,40 @@ import { PTORequest } from '../../viewmodels/pto-request';
         }
       </app-modal>
 
-      <app-modal [(visible)]="managementFormVisible" (closed)="selectedRequestData.set(null)">
+      <app-modal
+        [(visible)]="managementFormVisible"
+        (closed)="selectedRequestData.set(null)"
+        [title]="
+          selectedRequestToManageAction() === 'approve' ||
+          selectedRequestToManageAction() === 'deny'
+            ? 'Notes'
+            : ''
+        "
+      >
         @if (managementFormVisible()) {
           <app-manage-request-form
             [selectedRequestData]="selectedRequestData()"
             [selectedRequestToManageAction]="selectedRequestToManageAction()"
-            (requestApproved)="submittedFormData()"
             (dialogClosed)="managementFormVisible.set(false)"
+          />
+          @if (errorMessage()) {
+            <p class="text-danger">{{ errorMessage() }}</p>
+          }
+        }
+      </app-modal>
+
+      <app-modal
+        [(visible)]="requestDetailsVisible"
+        (closed)="selectedRequestData.set(null)"
+        title="Upcoming PTO event for {{ selectedRequestData()?.firstName }} {{
+          selectedRequestData()?.lastName
+        }}"
+      >
+        @if (requestDetailsVisible()) {
+          <app-request-details
+            class=""
+            [selectedRequestData]="selectedRequestData()"
+            (dialogClosed)="requestDetailsVisible.set(false)"
           />
           @if (errorMessage()) {
             <p class="text-danger">{{ errorMessage() }}</p>
@@ -172,9 +200,10 @@ export class Index implements OnInit {
   currentDataSet = signal<'core' | 'downstream' | 'impCore' | 'impDownstream'>('core');
   errorMessage = signal('');
   loading = signal(false);
-  managementFormVisible = signal(false);
   newPTORequestButtonId = signal<string>('');
+  managementFormVisible = signal(false);
   requestFormVisible = signal(false);
+  requestDetailsVisible = signal(false);
   selected = signal<string>('');
   selectedEmployee = signal(null);
   selectedRequestData = signal<PTORequest | null>(null);

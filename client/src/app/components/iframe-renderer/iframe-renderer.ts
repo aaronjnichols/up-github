@@ -11,7 +11,7 @@ import { Iframe } from '../iframe/iframe';
   template: `
     <div class="content container-fluid flex flex-auto">
       <div class="relative rounded-lg overflow-hidden border border-gray-200 h-full flex flex-auto">
-        <app-iframe [src]="iframeUrl()" class="flex-auto min-h-screen" />
+        <app-iframe [src]="iframeUrl()!" class="flex-auto min-h-screen" />
       </div>
     </div>
   `,

@@ -153,7 +153,9 @@ export class PTOTourDriver {
           popover: {
             title: 'Pending PTO Requests',
             description:
-              'This table shows your current pending PTO requests. You can edit or delete these requests before they are approved or denied. To edit a request, click your name on the far left of the request row and a form window will appear. The footer row sums the total pending PTO hours.',
+              'This table shows your current pending PTO requests. You can edit or delete these requests before they are approved or denied by your manager. ' +
+              '</br></br>' +
+              'To edit a request, click your name on the far left of the request row and a form window will appear. The footer row sums the total pending PTO hours.',
             side: 'top',
           },
         },
@@ -162,7 +164,10 @@ export class PTOTourDriver {
           popover: {
             title: 'Approved PTO Requests',
             description:
-              'This table shows your current approved PTO requests. Hover over dates to see the specific times of each event. The footer row sums the total upcoming PTO hours.',
+              'This table shows your upcoming, approved PTO requests. To see event details, click your name on the far left of the request row and a form window will appear. ' +
+              'Attached files can be downloaded from this window.' +
+              '</br></br>' +
+              'Hover over dates to see the specific times of each event. The footer row sums the total upcoming PTO hours.',
             side: 'top',
           },
         },

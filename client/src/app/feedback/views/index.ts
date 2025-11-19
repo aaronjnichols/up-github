@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from '../../components/button/button';
 import { Icon } from '../../components/icon/icon';
@@ -10,7 +10,6 @@ import { FeedbackSubmission } from '../viewmodels/feedback-submission';
 @Component({
   selector: 'app-feedback',
   imports: [NavBar, PageComponent, ReactiveFormsModule, Button, Icon],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page>
       <ng-template #navBar>

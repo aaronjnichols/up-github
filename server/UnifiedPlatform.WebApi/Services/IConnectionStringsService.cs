@@ -2,8 +2,9 @@
 {
     public interface IConnectionStringsService
     {
-        string VisionConnectionString { get; }
+        string AzureConnectionString { get; }
         string BIConnectionString { get; }
         string UnifiedPlatformConnectionString { get; }
+        string VisionConnectionString { get; }
     }
 }

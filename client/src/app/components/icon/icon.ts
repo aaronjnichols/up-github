@@ -1,11 +1,15 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
+import { ADPIcon } from './icons/adp';
+import { AdvisorIcon } from './icons/advisor';
+import { BrandfolderIcon } from './icons/brandfolder';
 import { MaterialIconCodes } from './icons/material-icons';
+import { PinnacleSeriesIcon } from './icons/pinnacle-series';
 import { VisionIcon } from './icons/vision';
 
 export type IconCode = MaterialIconCodes | AppIcons;
 
-const APP_ICONS = ['vision'] as const;
+const APP_ICONS = ['adp', 'advisor', 'brandfolder', 'pinnacle_series', 'vision'] as const;
 
 export type AppIcons = (typeof APP_ICONS)[number];
 
@@ -29,6 +33,14 @@ export class Icon {
 
   getAppIcon() {
     switch (this.iconCode()) {
+      case 'adp':
+        return ADPIcon;
+      case 'advisor':
+        return AdvisorIcon;
+      case 'brandfolder':
+        return BrandfolderIcon;
+      case 'pinnacle_series':
+        return PinnacleSeriesIcon;
       case 'vision':
         return VisionIcon;
     }

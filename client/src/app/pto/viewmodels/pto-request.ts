@@ -21,6 +21,7 @@ export type PTORequest = {
   approvedDateUnix: number | null;
   approvedNotes: string | null;
   isDeleted: boolean;
+  deletedBy: string | null;
   deletedDate: Date | null;
   deletedDateUnix: number | null;
   deletedNotes: string | null;

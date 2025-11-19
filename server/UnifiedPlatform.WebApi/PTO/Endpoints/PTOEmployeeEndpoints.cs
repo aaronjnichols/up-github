@@ -61,64 +61,71 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
                 .RequireAuthorization("PTOAdminOnly");
 
             app.MapPost("/pto/employee/AddAdmin/{id}", AddPTOAdmin)
-                .WithName("AddPTOAdmin")
-                .Produces<PTOEmployee>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized)
-                .Produces<string>(StatusCodes.Status403Forbidden)
-                .RequireAuthorization("PTOAdminOnly");
+               .WithName("AddPTOAdmin")
+               .Produces<PTOEmployee>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized)
+               .Produces<string>(StatusCodes.Status403Forbidden)
+               .RequireAuthorization("PTOAdminOnly");
 
             app.MapPost("/pto/employee/DeleteAdmin/{id}", DeletePTOAdmin)
-                .WithName("DeletePTOAdmin")
-                .Produces<PTOEmployee>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized)
-                .Produces<string>(StatusCodes.Status403Forbidden)
-                .RequireAuthorization("PTOAdminOnly");
-
-            app.MapPost("/pto/delegate/add/{id}", AddPTODelegate)
-                .WithName("AddPTODelegate")
-                .Produces<PTODelegate>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized)
-                .Produces<string>(StatusCodes.Status403Forbidden)
-                .RequireAuthorization("PTOAdminOnly");
-
-            app.MapPost("/pto/delegate/delete/{id}", DeletePTODelegate)
-                .WithName("DeletePTODelegate")
-                .Produces<PTODelegate>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized)
-                .Produces<string>(StatusCodes.Status403Forbidden)
-                .RequireAuthorization("PTOAdminOnly");
+               .WithName("DeletePTOAdmin")
+               .Produces<PTOEmployee>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized)
+               .Produces<string>(StatusCodes.Status403Forbidden)
+               .RequireAuthorization("PTOAdminOnly");
 
             app.MapGet("/pto/delegate/all", GetPTODelegates)
-                .WithName("GetDelegates")
-                .Produces<IEnumerable<PTODelegate>>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized);
+               .WithName("GetDelegates")
+               .Produces<IEnumerable<PTODelegate>>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized);
 
             app.MapGet("/pto/delegate/{id}", GetPTODelegatesById)
-                .WithName("GetDelegatesById")
-                .Produces<PTODelegate>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized);
+               .WithName("GetDelegatesById")
+               .Produces<PTODelegate>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized);
 
             app.MapGet("/pto/delegate/calendar/{id}", GetPTODelegatesByIdForCalendar)
-                .WithName("GetDelegatesByIdForCalendar")
-                .Produces<PTODelegate>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized);
+               .WithName("GetDelegatesByIdForCalendar")
+               .Produces<PTODelegate>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/holiday", GetHolidays)
-                .WithName("GetHolidays")
-                .Produces<IEnumerable<PTOHoliday>>(StatusCodes.Status200OK)
-                .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized);
+            app.MapPost("/pto/delegate/add", AddPTODelegate)
+               .WithName("AddPTODelegate")
+               .Produces<PTODelegate>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized)
+               .Produces<string>(StatusCodes.Status403Forbidden)
+               .RequireAuthorization("PTOAdminOnly");
+
+            app.MapPost("/pto/delegate/delete/{id}", DeletePTODelegate)
+               .WithName("DeletePTODelegate")
+               .Produces<PTODelegate>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized)
+               .Produces<string>(StatusCodes.Status403Forbidden)
+               .RequireAuthorization("PTOAdminOnly");
         }
 
-        public static async Task<IResult> GetEmployees(IEmployeesService employeesService)
+        public static async Task<IResult> GetEmployees(IEmployeesService employeesService, HttpContext httpContext)
         {
+            var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
+            if(username == null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var employee = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            var isAdmin = await employeesService.EmployeeIsAdminAsync(employee.EmployeeNumber);
+            if (employee == null || !isAdmin)
+            {
+                return Results.Unauthorized();
+            }
+
             var employees = await employeesService.GetEmployeesAsync();
             return Results.Ok(employees);
         }
@@ -176,17 +183,7 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             return Results.NoContent();
         }
 
-        public static async Task<IResult> AddPTODelegate(IEmployeesService employeesService, string id)
-        {
-            await employeesService.AddAdmin(id);
-            return Results.Created($"/pto/employee/AddDelegate/{id}", id);
-        }
-
-        public static async Task<IResult> DeletePTODelegate(IEmployeesService employeesService, string id)
-        {
-            await employeesService.AddAdmin(id);
-            return Results.NoContent();
-        }
+        #region PTO Delegates
 
         public static async Task<IResult> GetPTODelegates(IEmployeesService employeesService)
         {
@@ -206,10 +203,19 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             return Results.Ok(dgs);
         }
 
-        public static async Task<IResult> GetHolidays(IRequestsService requestsService)
+
+        public static async Task<IResult> AddPTODelegate(IEmployeesService employeesService, PTODelegate dg)
         {
-            IEnumerable<PTOHoliday> holidays = await requestsService.GetHolidaysAsync();
-            return Results.Ok(holidays);
+            await employeesService.AddDelegateAsync(dg);
+            return Results.Created($"/pto/employee/add", dg);
         }
+
+        public static async Task<IResult> DeletePTODelegate(IEmployeesService employeesService, int id)
+        {
+            await employeesService.DeleteDelegateAsync(id);
+            return Results.NoContent();
+        }
+
+        #endregion PTO Delegates
     }
 }

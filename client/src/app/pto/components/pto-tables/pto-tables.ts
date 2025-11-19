@@ -70,6 +70,7 @@ export class PTOTables {
   managementFormVisible = output<boolean>();
   requestDataSelected = output<PTORequest>();
   requestFormVisible = output<boolean>();
+  requestDetailsVisible = output<boolean>();
 
   pinnedPendingData = signal<PTORequest[]>([]);
   pinnedApprovedData = signal<PTORequest[]>([]);
@@ -156,7 +157,7 @@ export class PTOTables {
           this.requestFormVisible.emit(true);
         },
       },
-      headerTooltip: 'Click on the name in this column to view or edit the PTO request details.',
+      headerTooltip: 'Click on the name in this column to edit the PTO request details.',
     },
     {
       headerName: 'Request Date',
@@ -224,10 +225,15 @@ export class PTOTables {
     {
       headerName: 'Name',
       field: 'firstName',
-      valueGetter: (params) =>
-        params.data?.lastName === undefined
-          ? params.data?.firstName + ''
-          : params.data.firstName + ' ' + params.data.lastName,
+      cellRenderer: RequestNameRenderer,
+      cellRendererParams: {
+        onClick: (request: PTORequest) => {
+          this.requestDataSelected.emit(request);
+          this.requestDetailsVisible.emit(true);
+        },
+      },
+      headerTooltip:
+        'Click on the name in this column to view the PTO request details. File attachments can be downloaded from this window.',
     },
     {
       headerName: 'Start Date',

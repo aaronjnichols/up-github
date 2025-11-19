@@ -28,11 +28,15 @@ export class EmployeesService {
   }
 
   employeeIsAdmin(id: string) {
-    return this.http.get<boolean>(`${this.apiBaseUrl}/pto/employee/isadmin/${id}`);
+    return this.http.get<boolean>(`${this.apiBaseUrl}/pto/employee/isAdmin/${id}`);
+  }
+
+  employeeIsAdminAsst(id: string) {
+    return this.http.get<boolean>(`${this.apiBaseUrl}/pto/employee/isAdminAsst/${id}`);
   }
 
   employeeIsDirector(id: string) {
-    return this.http.get<boolean>(`${this.apiBaseUrl}/pto/employee/isdirector/${id}`);
+    return this.http.get<boolean>(`${this.apiBaseUrl}/pto/employee/isDirector/${id}`);
   }
 
   getDirectlySupervisedEmployees(id: string) {
@@ -63,8 +67,8 @@ export class EmployeesService {
     return this.http.get<PTOEmployee[]>(`${this.apiBaseUrl}/pto/delegate/calendar/${id}`);
   }
 
-  addPTODelegate(id: string) {
-    return this.http.post(`${this.apiBaseUrl}/pto/delegate/add/${id}`, null);
+  addPTODelegate(delegate: PTODelegate) {
+    return this.http.post(`${this.apiBaseUrl}/pto/delegate/add`, delegate);
   }
 
   deletePTODelegate(id: string) {

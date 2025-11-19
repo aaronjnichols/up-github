@@ -1,71 +1,126 @@
-import { Component, input, OnInit, output, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { Button } from '../../../components/button/button';
+import { DetailItem } from '../../../components/detail-item/detail-item';
+import { Icon } from '../../../components/icon/icon';
+import { FileAttachmentViewModel } from '../../../services/files/viewmodels/file-attachment';
+import { RequestsService } from '../../services/requests-service/requests-service';
 import { PTOHistory } from '../../viewmodels/pto-history';
 import { PTOHoliday } from '../../viewmodels/pto-holiday';
 import { PTORequest } from '../../viewmodels/pto-request';
 
 @Component({
   selector: 'app-calendar-request-details',
-  imports: [Button],
+  imports: [Button, DetailItem, Icon],
   template: `
-    <div class="card">
-      <span class="card-title text-2xl"
-        ><u>{{
-          requestType() === 'request' || requestType() === 'history'
-            ? 'PTO Request Details'
-            : 'Holiday Details'
-        }}</u></span
-      >
-      <span class="card-body">
-        @if (requestType() === 'request') {
-          <div class="text-lg">
-            <b>Requested By:</b> {{ request()?.firstName }} {{ request()?.lastName }}
+    <div class="">
+      @if (requestType() === 'request') {
+        <div class="flex py-4 gap-x-2">
+          <div class="flex flex-col gap-y-4 w-1/2">
+            <app-detail-item
+              itemTitle="Request Date"
+              [itemValue]="getDateString(request()?.requestDate!)"
+            />
+            <app-detail-item
+              itemTitle="Start Date"
+              [itemValue]="getDateString(request()?.startDate!)"
+            />
           </div>
-          <div class="text-lg">
-            <b>Request Date:</b> {{ getDatestring(request()?.requestDate!) }}
+          <div class="flex flex-col gap-y-4 w-1/2">
+            <app-detail-item itemTitle="Total Hours" [itemValue]="request()?.totalHours!" />
+            <app-detail-item
+              itemTitle="End Date"
+              [itemValue]="getDateString(request()?.endDate!)"
+            />
           </div>
-          <div class="text-lg">
-            <b>Start Date:</b>
-            {{ getDatestring(request()?.startDate!) }}
-          </div>
-          <div class="text-lg">
-            <b>End Date:</b>
-            {{ getDatestring(request()?.endDate!) }}
-          </div>
-          <div class="text-lg"><b>Total Hours:</b> {{ request()?.totalHours }}</div>
-          <div class="text-lg"><b>Notes:</b> {{ request()?.employeeNotes }}</div>
-          @if (request()?.isApproved) {
-            <div class="text-lg"><b>Approved By:</b> {{ request()?.approvedBy }}</div>
-            <div class="text-lg">
-              <b>Approved Date:</b>
-              {{ getDatestring(request()?.approvedDate!) }}
+        </div>
+        <div class="flex">
+          <app-detail-item itemTitle="Notes" [itemValue]="request()?.employeeNotes!" />
+        </div>
+        @if (request()?.isApproved) {
+          <div class="flex py-4 gap-x-2">
+            <div class="flex flex-col gap-y-4 w-1/2">
+              <app-detail-item itemTitle="Approved By" [itemValue]="request()?.approvedBy!" />
             </div>
-            <div class="text-lg"><b>Approval Notes:</b> {{ request()?.approvedNotes }}</div>
+            <div class="flex flex-col gap-y-4 w-1/2">
+              <app-detail-item
+                itemTitle="Approved Date"
+                [itemValue]="getDateString(request()?.approvedDate!)"
+              />
+            </div>
+          </div>
+          @if (request()?.approvedNotes) {
+            <div class="flex">
+              <app-detail-item itemTitle="Approval Notes" [itemValue]="request()?.approvedNotes!" />
+            </div>
           }
-        } @else if (requestType() === 'history') {
-          <div class="text-lg">
-            <b>Requested By:</b> {{ history()?.firstName }} {{ history()?.lastName }}
-          </div>
-          <div class="text-lg">
-            <b>Date (Week of):</b>
-            {{ getDatestring(history()?.transactionDate!) }}
-          </div>
-          <div class="text-lg"><b>Vacation/Sick Hrs:</b> {{ history()?.ptoStandard }}</div>
-          <div class="text-lg"><b>Holiday/Other Hrs:</b> {{ history()?.ptoOther }}</div>
-          <div class="text-lg"><b>Notes:</b> {{ history()?.timesheetComment }}</div>
-        } @else if (requestType() === 'holiday') {
-          <div class="text-lg"><b>Holiday Name:</b> {{ holiday()?.description }}</div>
-          <div class="text-lg">
-            <b>Holiday Date:</b> {{ getDatestring(holiday()?.holidayDate!) }}
-          </div>
-        } @else {
-          <span
-            >Error Loading Request Details. Please refresh and try again.
-            <br />
-            If this error continues, please contact IT support.</span
-          >
         }
-      </span>
+
+        <div class="flex flex-auto my-4">
+          <div class="mt-1">
+            <app-button
+              classes="btn-sm btn-secondary bg-base-300 text-neutral"
+              (click)="downloadRequest()"
+              text="Download Request as Calendar Event"
+              icon="download"
+            />
+          </div>
+        </div>
+
+        @if (filesToDisplay().length > 0) {
+          <div class="flex flex-col my-4">
+            <span class="text-base-content-200">Download Attachments:</span>
+            <ul class="list-inside ml-4">
+              @for (file of filesToDisplay(); track file.id) {
+                <li class="row flex gap-1">
+                  <app-icon iconCode="file_save" />
+                  <button
+                    class="text-info-600 underline cursor-pointer"
+                    (click)="downloadFile(file)"
+                  >
+                    {{ file.fileName }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      } @else if (requestType() === 'history') {
+        <div class="flex">
+          <div class="flex flex-col gap-y-4 py-2 w-1/2">
+            <app-detail-item
+              itemTitle="Date (Week of)"
+              itemValue="{{ getDateString(history()?.transactionDate!) }}"
+            />
+            <app-detail-item
+              itemTitle="Vacation/Sick Hrs"
+              itemValue="{{ history()?.ptoStandard }}"
+            />
+          </div>
+          <div class="flex flex-col gap-y-4 py-2 w-1/2">
+            <app-detail-item itemTitle="Notes" itemValue="{{ history()?.timesheetComment }}" />
+            <app-detail-item itemTitle="Holiday/Other Hrs" itemValue="{{ history()?.ptoOther }}" />
+          </div>
+        </div>
+      } @else if (requestType() === 'holiday') {
+        <div class="flex">
+          <div class="flex flex-col gap-y-4 py-2 w-full">
+            <app-detail-item itemTitle="Holiday Name" itemValue="{{ holiday()?.description }}" />
+          </div>
+          <div class="flex flex-col gap-y-4 py-2 w-full">
+            <app-detail-item
+              itemTitle="Holiday Date"
+              itemValue="{{ getDateString(holiday()?.holidayDate!) }}"
+            />
+          </div>
+        </div>
+      } @else {
+        <span>
+          Error Loading Request Details. Please refresh and try again.
+          <br />
+          If this error continues, please contact IT support.
+        </span>
+      }
       <div class="flex justify-end">
         <app-button
           color="Secondary"
@@ -78,6 +133,9 @@ import { PTORequest } from '../../viewmodels/pto-request';
   `,
 })
 export class CalendarRequestDetails implements OnInit {
+  private http = inject(HttpClient);
+  private requestsService = inject(RequestsService);
+
   requestData = input<PTORequest | PTOHistory | PTOHoliday | null>(null);
   requestType = input<'request' | 'history' | 'holiday' | null>();
 
@@ -86,10 +144,18 @@ export class CalendarRequestDetails implements OnInit {
   request = signal<PTORequest | null>(null);
   history = signal<PTOHistory | null>(null);
   holiday = signal<PTOHoliday | null>(null);
+  filesToDisplay = signal<FileAttachmentViewModel[]>([]);
 
   ngOnInit(): void {
     if (this.requestType() === 'request') {
       this.request.set(this.requestData() as PTORequest);
+      this.requestsService.getAttachmentsById((this.requestData()! as PTORequest).id!).subscribe({
+        next: (attachments) => {
+          if (attachments) {
+            this.filesToDisplay.set(attachments);
+          }
+        },
+      });
     } else if (this.requestType() === 'history') {
       this.history.set(this.requestData() as PTOHistory);
     } else if (this.requestType() === 'holiday') {
@@ -97,11 +163,34 @@ export class CalendarRequestDetails implements OnInit {
     }
   }
 
-  getDatestring(date: Date) {
+  getDateString(date: Date) {
     const str = String(date + 'Z');
     if (str.split('T')[1] === '00:00:00Z') {
       return str.split('T')[0];
     }
     return new Date(str).toLocaleString();
+  }
+
+  downloadRequest() {
+    if (this.requestType() !== 'request') {
+      return;
+    }
+    return this.requestsService.downloadRequest(this.requestData() as PTORequest);
+  }
+
+  downloadFile(file: FileAttachmentViewModel) {
+    if (this.requestType() !== 'request') {
+      return;
+    }
+    return this.http.get(file.azureUri, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.fileName;
+        link.click();
+        window.URL.revokeObjectURL(url);
+      },
+    });
   }
 }

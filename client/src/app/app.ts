@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Drawer } from './components/drawer/drawer';
-import { UserNavItemViewModel } from './services/current-user/viewmodels/user-nav-items-viewmodel';
+import { NavigationRouteViewModel } from './services/current-user/viewmodels/navigation-route-viewmodel';
 import { NavigationService } from './services/navigation-service';
 import { ThemeSwitcher } from './services/theme-switcher/theme-switcher';
 
@@ -18,7 +18,7 @@ export class App implements OnInit {
   protected readonly title = signal('unified-platform');
   sidenavOpen = signal(false);
   iframeUrl = signal<string>('');
-  navItems = signal<UserNavItemViewModel[]>([]);
+  navItems = signal<NavigationRouteViewModel[]>([]);
 
   ngOnInit() {
     this.themeSwitcher.init();

@@ -1,6 +1,7 @@
 import { Component, inject, input, output } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from '../../../components/button/button';
+import { FileAttachmentViewModel } from '../../../services/files/viewmodels/file-attachment';
 import { RequestsService } from '../../services/requests-service/requests-service';
 import { Store } from '../../services/store';
 import { PTORequest } from '../../viewmodels/pto-request';
@@ -16,22 +17,22 @@ type IPTOManagementForm = {
     <form [formGroup]="ptoManagementForm" (ngSubmit)="submitManagementForm()">
       @if (selectedRequestToManageAction() !== 'delete') {
         <div class="my-2">
-          <label for="notes" class="block font-medium">Notes</label>
           <textarea
             [formControl]="ptoManagementForm.controls.notes"
             class="border w-full px-2"
             style="height: 8rem;"
+            placeholder="Add some notes! (Optional)"
           ></textarea>
         </div>
       } @else {
-        <div class="text-center mb-5">
-          <span class="font-medium">Are you sure you want to delete this request?</span>
+        <div class="text-center my-8">
+          <h3 class="font-medium">Are you sure you want to delete this request?</h3>
         </div>
       }
       <div class="flex row gap-3 justify-between">
         <app-button color="Secondary" text="Cancel" (click)="this.dialogClosed.emit()" />
         <app-button
-          color="Primary"
+          [color]="selectedRequestToManageAction() === 'approve' ? 'Success' : 'Error'"
           type="submit"
           [text]="
             selectedRequestToManageAction() === 'approve'
@@ -55,6 +56,7 @@ export class ManageRequestForm {
 
   selectedRequestData = input<PTORequest | null>(null);
   selectedRequestToManageAction = input<'approve' | 'deny' | 'delete' | 'null'>('null');
+  selectedRequestFile = input<FileAttachmentViewModel | null>(null);
 
   ptoManagementForm: FormGroup<IPTOManagementForm> = this.fb.group({
     notes: new FormControl<string>(''),
@@ -78,6 +80,8 @@ export class ManageRequestForm {
       });
     } else if (this.selectedRequestToManageAction() === 'deny') {
       this.selectedRequestData()!.deletedNotes = formValue.notes as string;
+      this.selectedRequestData()!.deletedBy =
+        this.store.currentEmployee().firstName + ' ' + this.store.currentEmployee().lastName;
       this.requestsService.denyPTORequest(this.selectedRequestData()!).subscribe({
         next: () => {
           this.ptoManagementForm.reset();
@@ -89,7 +93,10 @@ export class ManageRequestForm {
         },
       });
     } else if (this.selectedRequestToManageAction() === 'delete') {
-      this.requestsService.deletePTORequest(this.selectedRequestData()!.id!).subscribe({
+      this.selectedRequestData()!.deletedNotes = 'Deleted';
+      this.selectedRequestData()!.deletedBy =
+        this.store.currentEmployee().firstName + ' ' + this.store.currentEmployee().lastName;
+      this.requestsService.denyPTORequest(this.selectedRequestData()!).subscribe({
         next: () => {
           this.ptoManagementForm.reset();
           this.dialogClosed.emit();

@@ -1,55 +1,41 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
 import { CurrentUserService } from './current-user/current-user-service';
-import { UserNavItemViewModel } from './current-user/viewmodels/user-nav-items-viewmodel';
+import { NavigationRouteViewModel } from './current-user/viewmodels/navigation-route-viewmodel';
 
 @Injectable({
   providedIn: 'root',
 })
 export class NavigationService {
   private readonly currentUserService = inject(CurrentUserService);
-  navItems = signal<UserNavItemViewModel[]>([]);
-  navItemPairs: Map<string, string> = new Map<string, string>();
+  navItems = signal<NavigationRouteViewModel[]>([]);
 
-  constructor() {
-    this.navItemPairs.set('agent', '/agent');
-    this.navItemPairs.set('argos', '/argos');
-    this.navItemPairs.set('cert', '/cert');
-    this.navItemPairs.set('change', '/change');
-    this.navItemPairs.set('demo', '/demo');
-    this.navItemPairs.set('em', '/em');
-    this.navItemPairs.set('empdir', '/empdir');
-    this.navItemPairs.set('forecast', '/forecast');
-    this.navItemPairs.set('locator', '/locator');
-    this.navItemPairs.set('mapper', '/mapper');
-    this.navItemPairs.set('pto', '/pto');
-    this.navItemPairs.set('pto2', '/pto2');
-    this.navItemPairs.set('purchases', '/purchases');
-    this.navItemPairs.set('review', '/review');
-    this.navItemPairs.set('summary', '/summary');
-    this.navItemPairs.set('timesheet', '/timesheet');
-    this.navItemPairs.set('vendors', '/vendors');
-    this.navItemPairs.set('vision', '/vision');
-    this.navItemPairs.set('new-projects', '/new-projects');
-  }
+  navItemPairs: Signal<Map<string, string>> = computed(() => {
+    const map = new Map<string, string>();
+    for (const navItem of this.navItems()) {
+      map.set(navItem.routeCode, `/${navItem.routeCode}`);
+    }
+    return map;
+  });
 
-  getNavItems(): Observable<UserNavItemViewModel[]> {
+  getNavItems(): Observable<NavigationRouteViewModel[]> {
     if (this.navItems().length > 0) {
       return of(this.navItems());
     }
     return this.currentUserService.getUserNav().pipe(
       map((nav) => {
-        this.navItems.set(nav.navItems);
-        return nav.navItems;
+        const cleanNavItems = nav.navItems.filter((item) => item.routeCode !== 'feedback');
+        this.navItems.set(cleanNavItems);
+        return cleanNavItems;
       }),
     );
   }
 
   lookUpURL(routeCode: string): string {
-    return this.navItems().find((x) => x.code === routeCode)!.address;
+    return this.navItems().find((x) => x.routeCode === routeCode)!.externalURI;
   }
 
   lookUpRoute(routeCode: string): string {
-    return this.navItemPairs.get(routeCode)!;
+    return this.navItemPairs().get(routeCode)!;
   }
 }

@@ -58,9 +58,22 @@
     <Folder Include="Properties" />
     <Folder Include="dbo" />
     <Folder Include="dbo\Tables" />
+    <Folder Include="dbo\PTORequests" />
+    <Folder Include="Scripts" />
+    <Folder Include="Scripts\Post-Deployment" />
+    <Folder Include="Scripts\Post-Deployment\Core" />
   </ItemGroup>
   <ItemGroup>
-    <Build Include="dbo\Tables\SiteUsageLogs.sql" />
+    <Build Include="dbo\Tables\ClientLogs.sql" />
     <Build Include="dbo\Tables\FeedbackEntries.sql" />
+    <Build Include="dbo\Tables\FileAttachments.sql" />
+    <Build Include="dbo\PTORequests\PTORequestFileAttachments.sql" />
+    <Build Include="dbo\PTORequests\PTORequests.sql" />
+    <Build Include="dbo\Tables\NavigationRoutes.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
+    <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
+    <None Include="Scripts\Post-Deployment\Core\AddNavigationRoutes.sql" />
   </ItemGroup>
 </Project>

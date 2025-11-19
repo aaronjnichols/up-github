@@ -2,6 +2,6 @@
 {
     public class UserNavViewModel
     {
-        public ICollection<UserNavItemViewModel> NavItems { get; set; } = new List<UserNavItemViewModel>();
+        public ICollection<NavigationRouteViewModel> NavItems { get; set; } = new List<NavigationRouteViewModel>();
     }
 }

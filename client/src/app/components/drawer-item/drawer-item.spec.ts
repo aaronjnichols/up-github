@@ -17,7 +17,7 @@ describe('DrawerItem', () => {
     fixture.componentRef.setInput('href', 'https://atwell.com');
     fixture.componentRef.setInput('text', 'Test');
     fixture.componentRef.setInput('iconCode', 'groups');
-    fixture.componentRef.setInput('code', 'home');
+    fixture.componentRef.setInput('routeCode', 'home');
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

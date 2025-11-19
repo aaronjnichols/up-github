@@ -11,32 +11,45 @@ namespace UnifiedPlatform.WebApi.Logging.Services
         private readonly string biConnectionString;
 
         public LoggingService(IConnectionStringsService connectionStringsService)
-        { 
+        {
             biConnectionString = connectionStringsService.BIConnectionString;
         }
 
-        public async Task Log(ClientLogViewModel log, string? userName, string? source)
+        public async Task Log(ClientLogViewModel log)
         {
-            try
+            using (var connection = new SqlConnection(biConnectionString))
             {
-                using var connection = new SqlConnection(biConnectionString);
 
-                var sql = """
+                var sql = @"
                     INSERT INTO ClientLogs (LogLevel, LogMessage, Data, UserName, Source)
                     VALUES (@LogLevel, @LogMessage, @Data, @UserName, @Source)
-                """;
+                ";
 
                 await connection.ExecuteAsync(sql, new
                 {
-                    LogLevel = log.Level,
-                    LogMessage = log.Message,
-                    Data = log.Data != null ? JsonSerializer.Serialize(log.Data) : null,
-                    UserName = userName,
-                    Source = source
+                    Level = log.Level,
+                    Message = log.Message,
+                    Data = SafeSerialize(log.Data),
+                    UserName = log.Username,
+                    Source = log.Source
                 });
+            }
+        }
+
+        private string SafeSerialize(object? data)
+        {
+            if (data == null)
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                return JsonSerializer.Serialize(data);
             }
             catch
             {
+                return "Serialization Failed";
             }
         }
     }

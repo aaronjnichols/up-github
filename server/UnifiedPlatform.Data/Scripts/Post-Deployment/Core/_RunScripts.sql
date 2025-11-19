@@ -1,0 +1,2 @@
+﻿:r .\AddNavigationRoutes.sql
+GO

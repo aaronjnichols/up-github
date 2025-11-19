@@ -1,5 +1,5 @@
-import { UserNavItemViewModel } from './user-nav-items-viewmodel';
+import { NavigationRouteViewModel } from './navigation-route-viewmodel';
 
 export type UserNavViewModel = {
-  navItems: UserNavItemViewModel[];
+  navItems: NavigationRouteViewModel[];
 };

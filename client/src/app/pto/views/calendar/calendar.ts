@@ -76,7 +76,11 @@ import { PTORequest } from '../../viewmodels/pto-request';
         </div>
       </main>
 
-      <app-modal [(visible)]="detailsVisible" (closed)="selectedRequest.set(null)">
+      <app-modal
+        [(visible)]="detailsVisible"
+        (closed)="selectedRequest.set(null)"
+        [title]="eventTitle()"
+      >
         @if (detailsVisible()) {
           <app-calendar-request-details
             [requestData]="selectedRequest()"
@@ -100,6 +104,18 @@ export class Calendar implements OnInit {
   detailsVisible = signal(false);
   selectedRequest = signal<PTORequest | PTOHistory | PTOHoliday | null>(null);
   selectedRequestType = signal<'request' | 'history' | 'holiday' | null>(null);
+
+  eventTitle = computed(() => {
+    const request = this.selectedRequest();
+    if (!request) {
+      return 'PTO Event Details';
+    }
+    if (this.selectedRequestType() === 'request' || this.selectedRequestType() === 'history') {
+      const employee = request as PTORequest | PTOHistory;
+      return 'PTO Event Details for ' + employee.firstName + ' ' + employee.lastName;
+    }
+    return 'Holiday Details';
+  });
 
   isDownstream = computed(() => this.currentDataSet() === 'downstream');
 

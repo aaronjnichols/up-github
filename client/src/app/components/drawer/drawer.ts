@@ -2,7 +2,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { UserNavItemViewModel } from '../../services/current-user/viewmodels/user-nav-items-viewmodel';
+import { NavigationRouteViewModel } from '../../services/current-user/viewmodels/navigation-route-viewmodel';
 import { ThemeSwitcher } from '../../services/theme-switcher/theme-switcher';
 import { DrawerItem } from '../drawer-item/drawer-item';
 import { Icon } from '../icon/icon';
@@ -26,15 +26,16 @@ import { Icon } from '../icon/icon';
           </label>
 
           <div class="flex-1 overflow-y-auto overflow-x-hidden">
-            @for (item of navItems(); track item.code) {
+            @for (item of navItems(); track item.id) {
               <app-drawer-item
                 class="opacity-50 hover:opacity-100 transition-opacity duration-150"
-                [class.opacity-100]="currentRoute()?.code === item.code"
-                [href]="item.code"
+                [class.opacity-100]="currentRoute()?.routeCode === item.routeCode"
+                [href]="item.externalURI === null ? item.routeCode : item.externalURI"
                 [title]="item.name"
                 [text]="''"
                 [iconCode]="item.iconCode"
-                [code]="item.code"
+                [routeCode]="item.routeCode"
+                [openInNewTab]="item.openInNewTab"
                 (selected)="selected.emit($event)"
               />
             }
@@ -70,12 +71,13 @@ import { Icon } from '../icon/icon';
 
             <div class="overflow-auto flex-1 border-t border-base-300">
               <div class="">
-                @for (item of navItems(); track item.code) {
+                @for (item of navItems(); track item.id) {
                   <app-drawer-item
-                    [href]="item.code"
+                    [href]="item.externalURI === null ? item.routeCode : item.externalURI"
                     [text]="item.name"
                     [iconCode]="item.iconCode"
-                    [code]="item.code"
+                    [routeCode]="item.routeCode"
+                    [openInNewTab]="item.openInNewTab"
                     (selected)="selected.emit($event); drawerOpen.set(false)"
                   />
                 }
@@ -136,7 +138,7 @@ export class Drawer {
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
 
-  readonly navItems = input<UserNavItemViewModel[]>([]);
+  readonly navItems = input<NavigationRouteViewModel[]>([]);
   readonly selected = output<string>();
 
   protected readonly drawerOpen = signal<boolean>(false);
@@ -146,8 +148,8 @@ export class Drawer {
       map((event) => event.url),
     ),
   );
-  protected readonly currentRoute = computed<UserNavItemViewModel | null>(() => {
-    return this.navItems().find((x) => this.currentUrl()?.includes(x.code)) ?? null;
+  protected readonly currentRoute = computed<NavigationRouteViewModel | null>(() => {
+    return this.navItems().find((x) => this.currentUrl()?.includes(x.routeCode)) ?? null;
   });
   protected readonly currentThemeIsDark = computed(() => {
     return this.themeSwitcher.selectedTheme() === 'dark';

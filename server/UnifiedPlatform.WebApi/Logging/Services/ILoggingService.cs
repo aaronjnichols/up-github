@@ -4,6 +4,6 @@ namespace UnifiedPlatform.WebApi.Logging.Services
 {
     public interface ILoggingService
     {
-        Task Log(ClientLogViewModel log, string? userName, string? source);
+        Task Log(ClientLogViewModel log);
     }
 }

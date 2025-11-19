@@ -310,21 +310,21 @@ type DropdownItem = {
                   href="/home"
                   text="Home"
                   iconCode="home"
-                  code="home"
+                  routeCode="home"
                   title="Go to Home"
                 />
                 <app-drawer-item
                   href="/settings"
                   text="Settings"
                   iconCode="settings"
-                  code="settings"
+                  routeCode="settings"
                   title="Go to Settings"
                 />
                 <app-drawer-item
                   href="/profile"
                   text="Profile"
                   iconCode="person"
-                  code="profile"
+                  routeCode="profile"
                   title="Go to Profile"
                 />
               </ul>

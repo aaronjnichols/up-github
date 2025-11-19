@@ -2,12 +2,14 @@ using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using UnifiedPlatform.WebApi.CurrentUser.Services;
 using UnifiedPlatform.WebApi.Feedback.Services;
-using UnifiedPlatform.WebApi.Feedback.Endpoints;
+using UnifiedPlatform.WebApi.Files.Services;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.ProjectsByDay.Services;
 using UnifiedPlatform.WebApi.PTO.Services;
 using UnifiedPlatform.WebApi.Services;
 using UnifiedPlatform.WebApi.TypeHandlers;
+using Microsoft.Extensions.Azure;
+using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,7 +44,22 @@ builder.Services.AddSingleton<IEmployeesService, EmployeesService>();
 builder.Services.AddSingleton<IRequestsService, RequestsService>();
 builder.Services.AddSingleton<ILoggingService, LoggingService>();
 builder.Services.AddSingleton<IVisionService, VisionService>();
+builder.Services.AddSingleton<IFileService, FileService>();
 builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
+
+string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
+builder.Services.AddAzureClients(clientBuilder =>
+{
+    clientBuilder.AddBlobServiceClient(azureConnectionString);
+    clientBuilder.AddQueueServiceClient(azureConnectionString);
+    clientBuilder.AddTableServiceClient(azureConnectionString);
+});
+
+builder.Services.Configure<FormOptions>(x =>
+{
+    x.MultipartBodyLengthLimit = 100 * 1024 * 1024;
+});
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
 
 var app = builder.Build();
 

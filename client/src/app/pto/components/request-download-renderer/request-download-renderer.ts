@@ -1,18 +1,23 @@
 import { Component, inject, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
-import { Icon } from '../../../components/icon/icon';
+import { Button } from '../../../components/button/button';
 import { RequestsService } from '../../services/requests-service/requests-service';
 import { PTORequest } from '../../viewmodels/pto-request';
 
 @Component({
   selector: 'app-request-download-renderer',
-  imports: [Icon],
+  imports: [Button],
   template: `
     @if (!isPinnedRow()) {
-      <button class="btn btn-sm" (click)="download(requestData()!)">
-        <app-icon iconCode="download" class="" />
-      </button>
+      <div class="mt-1">
+        <app-button
+          classes="btn-sm btn-secondary bg-base-300 text-neutral"
+          (click)="download(requestData()!)"
+          text=""
+          icon="download"
+        />
+      </div>
     }
   `,
 })

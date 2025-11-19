@@ -3,6 +3,8 @@ import { Component, inject, input, OnInit, output, signal } from '@angular/core'
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from '../../../components/button/button';
 import { DateTimeSelect } from '../../../components/date-time-select/date-time-select';
+import { FileInput } from '../../../components/file-input/file-input';
+import { FileAttachmentViewModel } from '../../../services/files/viewmodels/file-attachment';
 import { RequestsService } from '../../services/requests-service/requests-service';
 import { Store } from '../../services/store';
 import { PTORequest } from '../../viewmodels/pto-request';
@@ -17,7 +19,7 @@ type IPTORequestForm = {
 @Component({
   selector: 'app-new-edit-request-form',
   standalone: true,
-  imports: [Button, DateTimeSelect, ReactiveFormsModule],
+  imports: [Button, DateTimeSelect, ReactiveFormsModule, FileInput],
   template: `
     <form [formGroup]="ptoRequestForm" (ngSubmit)="submitRequestForm()" (resetForm)="resetForm()">
       <div class="mt-2">
@@ -37,7 +39,25 @@ type IPTORequestForm = {
           [formControl]="ptoRequestForm.controls.employeeNotes"
           class="border w-full px-2"
           style="height: 8rem;"
+          placeholder="Add some notes! (Optional)"
         ></textarea>
+      </div>
+      <app-file-input
+        (fileSelected)="onFileSelected($event)"
+        [fileCount]="filesToDisplay().length"
+      />
+      <div class="mb-4">
+        @for (file of filesToDisplay(); track file.uniqueId) {
+          <div class="flex items-center justify-between my-4">
+            <span>{{ file.fileName }}</span>
+            <app-button
+              color="Default"
+              type="button"
+              text="Remove"
+              (click)="clearAttachment(file)"
+            />
+          </div>
+        }
       </div>
       <div class="flex row gap-3 justify-between">
         <app-button
@@ -67,6 +87,8 @@ export class NewEditRequestForm implements OnInit {
   endDate = signal<number>(this.getTimeAsUnix(17));
   startTime = signal<string>('08:00');
   endTime = signal<string>('17:00');
+  filesToDisplay = signal<FileAttachmentViewModel[]>([]);
+  selectedFiles = signal<File[]>([]);
 
   errorMessage = output<string>();
   dialogClosed = output<void>();
@@ -96,6 +118,16 @@ export class NewEditRequestForm implements OnInit {
 
       this.startTime.set(formatDate(new Date(this.startDate()), 'HH:mm', 'en-US'));
       this.endTime.set(formatDate(new Date(this.endDate()), 'HH:mm', 'en-US'));
+
+      if (this.selectedRequestData()) {
+        this.requestsService.getAttachmentsById(this.selectedRequestData()!.id!).subscribe({
+          next: (attachments) => {
+            if (attachments) {
+              this.filesToDisplay.set(attachments);
+            }
+          },
+        });
+      }
     }
   }
 
@@ -109,6 +141,36 @@ export class NewEditRequestForm implements OnInit {
       startDate: this.startDate(),
       endDate: this.endDate(),
     });
+  }
+
+  convertFileToAttachment(file: File): FileAttachmentViewModel {
+    return {
+      id: 0,
+      uniqueId: crypto.randomUUID(),
+      fileName: file.name,
+      contentType: file.type,
+      azureUri: '',
+    };
+  }
+
+  onFileSelected(files: File[]) {
+    this.selectedFiles.update((currentFiles) => [...currentFiles, ...files]);
+    files.forEach((file) => {
+      this.filesToDisplay.update((displayFiles) => [
+        ...displayFiles,
+        this.convertFileToAttachment(file),
+      ]);
+    });
+  }
+
+  clearAttachment(fileToRemove: FileAttachmentViewModel) {
+    this.filesToDisplay.update((files) => files.filter((file) => file !== fileToRemove));
+
+    if (fileToRemove.id === 0) {
+      this.selectedFiles.update((files) =>
+        files.filter((file) => file.name !== fileToRemove.fileName),
+      );
+    }
   }
 
   submitRequestForm() {
@@ -141,6 +203,7 @@ export class NewEditRequestForm implements OnInit {
       approvedDateUnix: 0,
       approvedNotes: null,
       isDeleted: false,
+      deletedBy: null,
       deletedDateUnix: 0,
       deletedDate: null,
       deletedNotes: null,
@@ -159,35 +222,39 @@ export class NewEditRequestForm implements OnInit {
       };
       this.requestRevised.emit(updatedRequest);
 
-      this.requestsService.updatePTORequest(updatedRequest).subscribe({
-        next: (response) => {
-          this.ptoRequestForm.reset();
-          this.dialogClosed.emit();
-          this.store.updateRequest(response as PTORequest);
-        },
-        error: (e: unknown) => {
-          console.log(e);
-        },
-      });
+      this.requestsService
+        .updatePTORequest(updatedRequest, this.selectedFiles(), this.filesToDisplay())
+        .subscribe({
+          next: (response) => {
+            this.store.updateRequest(response);
+          },
+          error: (e: unknown) => {
+            console.log(e);
+          },
+        });
     } else {
       request.startDateUnix = formValue.startDate!;
       request.endDateUnix = formValue.endDate!;
 
-      this.requestsService.addPTORequest(request).subscribe({
+      this.requestsService.addPTORequest(request, this.selectedFiles()).subscribe({
         next: (response) => {
-          this.ptoRequestForm.reset();
-          this.dialogClosed.emit();
-          this.store.addNewRequest(response as PTORequest);
+          this.store.addNewRequest(response);
         },
         error: (e: unknown) => {
           console.log(e);
         },
       });
     }
+    this.ptoRequestForm.reset();
+    this.dialogClosed.emit();
+    this.selectedFiles.set([]);
+    this.filesToDisplay.set([]);
     this.ptoRequestForm.enable();
   }
 
   resetForm() {
+    this.selectedFiles.set([]);
+    this.filesToDisplay.set([]);
     this.ptoRequestForm.reset();
   }
 
