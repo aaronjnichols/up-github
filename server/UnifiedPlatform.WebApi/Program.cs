@@ -1,6 +1,7 @@
 using Atwell.ProjectLocator.WebApi.Security;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
@@ -19,6 +20,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
    .AddNegotiate();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IAuthorizationHandler, ApiKeyHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, ApiKeyOrAdminHandler>();
 
 string ptoAdminGroup = builder.Configuration.GetValue<string>("PTOAdminGroup")!;
 string projectLocatorAdminGroup = builder.Configuration.GetValue<string>("ProjectLocatorAdminGroup") ?? "AHI\\Network Services";

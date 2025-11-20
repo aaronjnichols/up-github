@@ -17,10 +17,14 @@ namespace UnifiedPlatform.ProjectLocator.Indexer
                 Console.OutputEncoding = System.Text.Encoding.UTF8;
                 Console.InputEncoding = System.Text.Encoding.UTF8;
 
+                var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";
+
                 var configuration = new ConfigurationBuilder()
                     .SetBasePath(AppContext.BaseDirectory)
                     .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+                    .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: false)
                     .Build();
+
                 string? apiKey = configuration["ApiKey"];
                 string? apiUrl = configuration["ApiUrl"];
 

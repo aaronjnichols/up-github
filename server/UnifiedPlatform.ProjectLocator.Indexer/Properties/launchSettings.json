@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "UnifiedPlatform.ProjectLocator.Indexer": {
+      "commandName": "Project",
+      "commandLineArgs": "config show",
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
