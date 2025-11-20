@@ -44,7 +44,7 @@ export class EmployeesService {
   }
 
   getEmployeesUnderSupervisor(id: string) {
-    return this.http.get<PTOEmployee[]>(`${this.apiBaseUrl}/pto/employee/all/${id}`);
+    return this.http.get<PTOEmployee[]>(`${this.apiBaseUrl}/pto/employee/indirect/${id}`);
   }
 
   addAdmin(id: string) {

@@ -5,7 +5,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 {
     public interface IRequestsService
     {
-        Task<PTORequest> GetRequestByIdAsync(int id);
+        Task<PTORequest?> GetRequestByIdAsync(int id);
 
         /// <summary>
         /// Retrieves all approved PTO requests that have not yet started or completed.
@@ -61,7 +61,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
-        Task<int> GetRequestByAttachmentIdAsync(int id);
+        Task<int?> GetRequestByAttachmentIdAsync(int id);
         Task<IEnumerable<PTOHoliday>> GetHolidaysAsync();
         Task<HashSet<DateTime>> GetHolidaysAsDateTimeAsync();
         float CalculateWorkHours(DateTime startDate, DateTime endDate, HashSet<DateTime> holidays);

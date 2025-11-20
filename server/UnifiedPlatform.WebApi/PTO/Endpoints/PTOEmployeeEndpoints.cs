@@ -49,16 +49,14 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
                 .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized)
-                .Produces<string>(StatusCodes.Status403Forbidden)
-                .RequireAuthorization("PTOAdminOnly");
+                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/employee/all/{id}", GetEmployeesUnderSupervisor)
+            app.MapGet("/pto/employee/indirect/{id}", GetEmployeesUnderSupervisor)
                 .WithName("GetPTOEmployeesUnderSupervisor")
                 .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized)
-                .Produces<string>(StatusCodes.Status403Forbidden)
-                .RequireAuthorization("PTOAdminOnly");
+                .Produces<string>(StatusCodes.Status403Forbidden);
 
             app.MapPost("/pto/employee/AddAdmin/{id}", AddPTOAdmin)
                .WithName("AddPTOAdmin")
@@ -114,12 +112,14 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
         public static async Task<IResult> GetEmployees(IEmployeesService employeesService, HttpContext httpContext)
         {
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
-            if(username == null)
+            if (username == null)
             {
                 return Results.Unauthorized();
             }
 
             var employee = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (employee == null) { return Results.Unauthorized(); }
+
             var isAdmin = await employeesService.EmployeeIsAdminAsync(employee.EmployeeNumber);
             if (employee == null || !isAdmin)
             {
@@ -132,7 +132,8 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetEmployeeByIdOrUsername(IEmployeesService employeesService, string id)
         {
-            PTOEmployee employee = await employeesService.GetEmployeeByIdOrUsernameAsync(id);
+            PTOEmployee? employee = await employeesService.GetEmployeeByIdOrUsernameAsync(id);
+            if (employee == null) { return Results.NotFound(); }
             return Results.Ok(employee);
         }
 

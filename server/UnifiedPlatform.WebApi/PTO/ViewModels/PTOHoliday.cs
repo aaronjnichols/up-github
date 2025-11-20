@@ -10,6 +10,6 @@ namespace UnifiedPlatform.WebApi.PTO.ViewModels
         public required string Description { get; set; }
         public DateTime HolidayDate { get; set; }
         public required string Type { get; set; }
-        public required string Company {get; set;}
+        public required string Company { get; set; }
     }
 }

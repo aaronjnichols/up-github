@@ -1,6 +1,6 @@
+using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
-using System.Text.Json;
 using UnifiedPlatform.WebApi.Logging.ViewModels;
 using UnifiedPlatform.WebApi.Services;
 
@@ -20,10 +20,10 @@ namespace UnifiedPlatform.WebApi.Logging.Services
             using (var connection = new SqlConnection(biConnectionString))
             {
 
-                var sql = @"
-                    INSERT INTO ClientLogs (LogLevel, LogMessage, Data, UserName, Source)
-                    VALUES (@LogLevel, @LogMessage, @Data, @UserName, @Source)
-                ";
+                var sql = """
+                          INSERT INTO ClientLogs (LogLevel, LogMessage, Data, UserName, Source)
+                          VALUES (@LogLevel, @LogMessage, @Data, @UserName, @Source)
+                          """;
 
                 await connection.ExecuteAsync(sql, new
                 {

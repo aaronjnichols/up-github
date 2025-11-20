@@ -1,6 +1,4 @@
 ﻿using System.Text;
-using Azure.Core;
-using Azure.Storage.Blobs;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using UnifiedPlatform.WebApi.Files.ViewModels;
@@ -24,33 +22,35 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             _employeesService = employeesService;
         }
 
-        public async Task<PTORequest> GetRequestByIdAsync(int id)
+        public async Task<PTORequest?> GetRequestByIdAsync(int id)
         {
-            string sql = @"SELECT [Id]
-                                      ,[EmployeeNumber]
-                                      ,[FirstName]
-                                      ,[LastName]
-                                      ,[SupervisorNumber]
-                                      ,[SupervisorFirstName]
-                                      ,[SupervisorLastName]
-                                      ,[RequestDate]
-                                      ,[StartDate]
-                                      ,[EndDate]
-                                      ,[TotalHours]
-                                      ,[EmployeeNotes]
-                                      ,[IsApproved]
-                                      ,[ApprovedBy]
-                                      ,[ApprovedDate]
-                                      ,[ApprovedNotes]
-                                      ,[IsDeleted]
-                                      ,[DeletedDate]
-                                      ,[DeletedNotes]
-                                FROM PTORequests WHERE Id = @Id";
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[SupervisorNumber]
+                               ,[SupervisorFirstName]
+                               ,[SupervisorLastName]
+                               ,[RequestDate]
+                               ,[StartDate]
+                               ,[EndDate]
+                               ,[TotalHours]
+                               ,[EmployeeNotes]
+                               ,[IsApproved]
+                               ,[ApprovedBy]
+                               ,[ApprovedDate]
+                               ,[ApprovedNotes]
+                               ,[IsDeleted]
+                               ,[DeletedDate]
+                               ,[DeletedNotes]
+                         FROM PTORequests WHERE Id = @Id
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
                 await connection.OpenAsync();
-                PTORequest request = (await connection.QueryAsync<PTORequest>(sql, new { Id = id })).First();
+                PTORequest? request = await connection.QueryFirstOrDefaultAsync<PTORequest>(sql, new { Id = id });
                 return request;
             }
         }
@@ -58,28 +58,30 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         /// <inheritdoc/>
         public async Task<IEnumerable<PTORequest>> GetAllScheduledRequestsAsync()
         {
-            string sql = @"SELECT [Id]
-                                 ,[EmployeeNumber]
-                                 ,[FirstName]
-                                 ,[LastName]
-                                 ,[SupervisorNumber]
-                                 ,[SupervisorFirstName]
-                                 ,[SupervisorLastName]
-                                 ,[RequestDate]
-                                 ,[StartDate]
-                                 ,[EndDate]
-                                 ,[TotalHours]
-                                 ,[EmployeeNotes]
-                                 ,[IsApproved]
-                                 ,[ApprovedBy]
-                                 ,[ApprovedDate]
-                                 ,[ApprovedNotes]
-                                 ,[IsDeleted]
-                                 ,[DeletedDate]
-                                 ,[DeletedNotes]
-                           FROM PTORequests
-                           WHERE EndDate > CAST(GETDATE() AS DATE)
-                                AND IsApproved = 1";
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[SupervisorNumber]
+                               ,[SupervisorFirstName]
+                               ,[SupervisorLastName]
+                               ,[RequestDate]
+                               ,[StartDate]
+                               ,[EndDate]
+                               ,[TotalHours]
+                               ,[EmployeeNotes]
+                               ,[IsApproved]
+                               ,[ApprovedBy]
+                               ,[ApprovedDate]
+                               ,[ApprovedNotes]
+                               ,[IsDeleted]
+                               ,[DeletedDate]
+                               ,[DeletedNotes]
+                         FROM PTORequests
+                         WHERE EndDate > CAST(GETDATE() AS DATE)
+                            AND IsApproved = 1
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -92,29 +94,31 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         /// <inheritdoc/>
         public async Task<IEnumerable<PTORequest>> GetApprovedUpcomingEmployeeRequestsAsync(string empNo)
         {
-            string sql = @"SELECT [Id]
-                                ,[EmployeeNumber]
-                                ,[FirstName]
-                                ,[LastName]
-                                ,[SupervisorNumber]
-                                ,[SupervisorFirstName]
-                                ,[SupervisorLastName]
-                                ,[RequestDate]
-                                ,[StartDate]
-                                ,[EndDate]
-                                ,[TotalHours]
-                                ,[EmployeeNotes]
-                                ,[IsApproved]
-                                ,[ApprovedBy]
-                                ,[ApprovedDate]
-                                ,[ApprovedNotes]
-                                ,[IsDeleted]
-                                ,[DeletedDate]
-                                ,[DeletedNotes]
-                           FROM PTORequests
-                           WHERE IsDeleted = 0
-                                AND StartDate >= CAST(GETDATE() AS DATE)
-                                AND EmployeeNumber = @EmployeeNumber AND IsApproved = 1";
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[SupervisorNumber]
+                               ,[SupervisorFirstName]
+                               ,[SupervisorLastName]
+                               ,[RequestDate]
+                               ,[StartDate]
+                               ,[EndDate]
+                               ,[TotalHours]
+                               ,[EmployeeNotes]
+                               ,[IsApproved]
+                               ,[ApprovedBy]
+                               ,[ApprovedDate]
+                               ,[ApprovedNotes]
+                               ,[IsDeleted]
+                               ,[DeletedDate]
+                               ,[DeletedNotes]
+                         FROM PTORequests
+                         WHERE IsDeleted = 0
+                            AND StartDate >= CAST(GETDATE() AS DATE)
+                            AND EmployeeNumber = @EmployeeNumber AND IsApproved = 1
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -127,30 +131,32 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         /// <inheritdoc/>
         public async Task<IEnumerable<PTORequest>> GetPendingUpcomingEmployeeRequestsAsync(string empNo)
         {
-            string sql = @"SELECT [Id]
-                                 ,[EmployeeNumber]
-                                 ,[FirstName]
-                                 ,[LastName]
-                                 ,[SupervisorNumber]
-                                 ,[SupervisorFirstName]
-                                 ,[SupervisorLastName]
-                                 ,[RequestDate]
-                                 ,[StartDate]
-                                 ,[EndDate]
-                                 ,[TotalHours]
-                                 ,[EmployeeNotes]
-                                 ,[IsApproved]
-                                 ,[ApprovedBy]
-                                 ,[ApprovedDate]
-                                 ,[ApprovedNotes]
-                                 ,[IsDeleted]
-                                 ,[DeletedDate]
-                                 ,[DeletedNotes]
-                           FROM PTORequests
-                           WHERE IsDeleted = 0
-                               AND StartDate >= CAST(GETDATE() AS DATE)
-                               AND EmployeeNumber = @EmployeeNumber
-                               AND IsApproved = 0";
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[SupervisorNumber]
+                               ,[SupervisorFirstName]
+                               ,[SupervisorLastName]
+                               ,[RequestDate]
+                               ,[StartDate]
+                               ,[EndDate]
+                               ,[TotalHours]
+                               ,[EmployeeNotes]
+                               ,[IsApproved]
+                               ,[ApprovedBy]
+                               ,[ApprovedDate]
+                               ,[ApprovedNotes]
+                               ,[IsDeleted]
+                               ,[DeletedDate]
+                               ,[DeletedNotes]
+                         FROM PTORequests
+                         WHERE IsDeleted = 0
+                            AND StartDate >= CAST(GETDATE() AS DATE)
+                            AND EmployeeNumber = @EmployeeNumber
+                            AND IsApproved = 0
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -164,30 +170,32 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         public async Task<IEnumerable<PTORequest>> GetApprovedUpcomingEmployeesRequestsAsync(string[] employees)
         {
             List<string> empList = employees.ToList();
-            string sql = @"SELECT [Id]
-                                ,[EmployeeNumber]
-                                ,[FirstName]
-                                ,[LastName]
-                                ,[SupervisorNumber]
-                                ,[SupervisorFirstName]
-                                ,[SupervisorLastName]
-                                ,[RequestDate]
-                                ,[StartDate]
-                                ,[EndDate]
-                                ,[TotalHours]
-                                ,[EmployeeNotes]
-                                ,[IsApproved]
-                                ,[ApprovedBy]
-                                ,[ApprovedDate]
-                                ,[ApprovedNotes]
-                                ,[IsDeleted]
-                                ,[DeletedDate]
-                                ,[DeletedNotes]
-                          FROM PTORequests
-                          WHERE IsDeleted = 0
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[SupervisorNumber]
+                               ,[SupervisorFirstName]
+                               ,[SupervisorLastName]
+                               ,[RequestDate]
+                               ,[StartDate]
+                               ,[EndDate]
+                               ,[TotalHours]
+                               ,[EmployeeNotes]
+                               ,[IsApproved]
+                               ,[ApprovedBy]
+                               ,[ApprovedDate]
+                               ,[ApprovedNotes]
+                               ,[IsDeleted]
+                               ,[DeletedDate]
+                               ,[DeletedNotes]
+                         FROM PTORequests
+                         WHERE IsDeleted = 0
                             AND StartDate >= CAST(GETDATE() AS DATE)
                             AND EmployeeNumber IN @Employees
-                            AND IsApproved = 1";
+                            AND IsApproved = 1
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -201,30 +209,32 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         public async Task<IEnumerable<PTORequest>> GetPendingUpcomingEmployeesRequestsAsync(string[] employees)
         {
             List<string> empList = employees.ToList();
-            string sql = @"SELECT [Id]
-                                ,[EmployeeNumber]
-                                ,[FirstName]
-                                ,[LastName]
-                                ,[SupervisorNumber]
-                                ,[SupervisorFirstName]
-                                ,[SupervisorLastName]
-                                 ,[RequestDate]
-                                 ,[StartDate]
-                                 ,[EndDate]
-                                 ,[TotalHours]
-                                 ,[EmployeeNotes]
-                                 ,[IsApproved]
-                                 ,[ApprovedBy]
-                                 ,[ApprovedDate]
-                                 ,[ApprovedNotes]
-                                 ,[IsDeleted]
-                                 ,[DeletedDate]
-                                ,[DeletedNotes]
-                          FROM PTORequests
-                          WHERE IsDeleted = 0
-                            AND StartDate >= CAST(GETDATE() AS DATE)
-                            AND EmployeeNumber IN @Employees
-                            AND IsApproved = 0";
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[SupervisorNumber]
+                               ,[SupervisorFirstName]
+                               ,[SupervisorLastName]
+                               ,[RequestDate]
+                               ,[StartDate]
+                               ,[EndDate]
+                               ,[TotalHours]
+                               ,[EmployeeNotes]
+                               ,[IsApproved]
+                               ,[ApprovedBy]
+                               ,[ApprovedDate]
+                               ,[ApprovedNotes]
+                               ,[IsDeleted]
+                               ,[DeletedDate]
+                               ,[DeletedNotes]
+                         FROM PTORequests
+                         WHERE IsDeleted = 0
+                           AND StartDate >= CAST(GETDATE() AS DATE)
+                           AND EmployeeNumber IN @Employees
+                           AND IsApproved = 0
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -236,23 +246,25 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
         public async Task<IEnumerable<PTOHistory>> GetPTOUsedYTDAsync(string empNo)
         {
-            string sql = @"SELECT [EmployeeNumber]
-                                 ,[FirstName]
-                                 ,[LastName]
-                                 ,[Email]
-                                 ,[TransactionDate]
-                                 ,[TimesheetComment]
-                                 ,[PTOHourly]
-                                 ,[PTOSalary]
-                                 ,[PTOBereavementAndJury]
-                                 ,[PTOHoliday]
-                                 ,[PTOStandard]
-                                 ,[PTOOther]
-                                 ,[Id]
-                           FROM PTOHistory
-                           WHERE EmployeeNumber = @EmployeeNumber 
-                                AND TransactionDate >= DATEADD(YEAR, -1, GETDATE()) 
-                                AND TransactionDate <= GETDATE()";
+            string sql = """
+                         SELECT [EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[Email]
+                               ,[TransactionDate]
+                               ,[TimesheetComment]
+                               ,[PTOHourly]
+                               ,[PTOSalary]
+                               ,[PTOBereavementAndJury]
+                               ,[PTOHoliday]
+                               ,[PTOStandard]
+                               ,[PTOOther]
+                               ,[Id]
+                         FROM PTOHistory
+                         WHERE EmployeeNumber = @EmployeeNumber 
+                            AND TransactionDate >= DATEADD(YEAR, -1, GETDATE()) 
+                            AND TransactionDate <= GETDATE()
+                         """;
 
             using (var connection = new SqlConnection(biConnectionString))
             {
@@ -265,23 +277,25 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         public async Task<IEnumerable<PTOHistory>> GetPTOUsedYTDsAsync(string[] employees)
         {
             List<string> empList = employees.ToList();
-            string sql = @"SELECT [EmployeeNumber]
-                                 ,[FirstName]
-                                 ,[LastName]
-                                 ,[Email]
-                                 ,[TransactionDate]
-                                 ,[TimesheetComment]
-                                 ,[PTOHourly]
-                                 ,[PTOSalary]
-                                 ,[PTOBereavementAndJury]
-                                 ,[PTOHoliday]
-                                 ,[PTOStandard]
-                                 ,[PTOOther]
-                                 ,[Id]
-                           FROM PTOHistory
-                           WHERE TransactionDate >= DATEADD(YEAR, -1, GETDATE())
-                                AND TransactionDate <= GETDATE()
-                                AND EmployeeNumber IN @Employees";
+            string sql = """
+                         SELECT [EmployeeNumber]
+                               ,[FirstName]
+                               ,[LastName]
+                               ,[Email]
+                               ,[TransactionDate]
+                               ,[TimesheetComment]
+                               ,[PTOHourly]
+                               ,[PTOSalary]
+                               ,[PTOBereavementAndJury]
+                               ,[PTOHoliday]
+                               ,[PTOStandard]
+                               ,[PTOOther]
+                               ,[Id]
+                         FROM PTOHistory
+                         WHERE TransactionDate >= DATEADD(YEAR, -1, GETDATE())
+                             AND TransactionDate <= GETDATE()
+                             AND EmployeeNumber IN @Employees
+                         """;
 
             using (var connection = new SqlConnection(biConnectionString))
             {
@@ -293,14 +307,15 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
         public async Task AddRequestAsync(PTORequest request)
         {
-            string sql = @"
+            string sql = """
                          INSERT INTO PTORequests 
                              (EmployeeNumber, FirstName, LastName, SupervisorNumber, SupervisorFirstName, SupervisorLastName, 
                              RequestDate, StartDate, EndDate, TotalHours, EmployeeNotes) 
                          VALUES 
                              (@EmployeeNumber, @FirstName, @LastName, @SupervisorNumber, @SupervisorFirstName, @SupervisorLastName, 
                              @RequestDate, @StartDate, @EndDate, @TotalHours, @EmployeeNotes);
-                         SELECT CAST(SCOPE_IDENTITY() as int)";
+                         SELECT CAST(SCOPE_IDENTITY() as int)
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -328,16 +343,18 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             { return; }
 
             DateTime approvedDate = DateTime.UtcNow;
-            string sql = @"UPDATE PTORequests 
-                               SET StartDate = @StartDate,
-                                   EndDate = @EndDate,
-                                   TotalHours = @TotalHours,
-                                   EmployeeNotes = @EmployeeNotes,
-                                   ApprovedNotes = @ApprovedNotes,
-                                   DeletedNotes = @DeletedNotes,
-                                   IsApproved = @IsApproved,
-                                   IsDeleted = @IsDeleted
-                               WHERE Id = @Id";
+            string sql = """
+                         UPDATE PTORequests 
+                         SET StartDate = @StartDate,
+                             EndDate = @EndDate,
+                             TotalHours = @TotalHours,
+                             EmployeeNotes = @EmployeeNotes,
+                             ApprovedNotes = @ApprovedNotes,
+                             DeletedNotes = @DeletedNotes,
+                             IsApproved = @IsApproved,
+                             IsDeleted = @IsDeleted
+                         WHERE Id = @Id
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -365,11 +382,14 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                 request.ApprovedDate = approvedDate;
                 request.ApprovedBy = approvedBy;
                 request.ApprovedNotes = approvedNotes;
-                string sql = @"UPDATE PTORequests SET IsApproved = 1,
-                                                      ApprovedDate = @ApprovedDate,
-                                                      ApprovedBy = @ApprovedBy,
-                                                      ApprovedNotes = @ApprovedNotes
-                                                  WHERE Id = @Id";
+                string sql = """
+                             UPDATE PTORequests
+                             SET IsApproved = 1,
+                                 ApprovedDate = @ApprovedDate,
+                                 ApprovedBy = @ApprovedBy,
+                                 ApprovedNotes = @ApprovedNotes
+                             WHERE Id = @Id
+                             """;
 
                 using (var connection = new SqlConnection(unifiedPlatformConnectionString))
                 {
@@ -409,7 +429,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
             if (request.EmployeeNumber == currentUser.EmployeeNumber ||
                 request.SupervisorNumber == currentUser.EmployeeNumber ||
-                supervisor.SupervisorNumber == currentUser.EmployeeNumber)
+                supervisor!.SupervisorNumber == currentUser.EmployeeNumber)
             {
                 return true;
             }
@@ -426,11 +446,13 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             if (isAdmin) return true;
 
             var user = await _employeesService.GetEmployeeByIdOrUsernameAsync(history.EmployeeNumber);
+            if (user == null) { return false; }
+
             var supervisor = await _employeesService.GetEmployeeByIdOrUsernameAsync(user.SupervisorNumber);
 
             if (history.EmployeeNumber == currentUser.EmployeeNumber ||
                 user.SupervisorNumber == currentUser.EmployeeNumber ||
-                supervisor.SupervisorNumber == currentUser.EmployeeNumber)
+                supervisor!.SupervisorNumber == currentUser.EmployeeNumber)
             {
                 return true;
             }
@@ -442,7 +464,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
         public async Task AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
-            string sql = @"INSERT INTO PTORequestFileAttachments (PTORequestId, FileAttachmentId) VALUES (@PTORequestId, @FileAttachmentId)";
+            string sql = "INSERT INTO PTORequestFileAttachments (PTORequestId, FileAttachmentId) VALUES (@PTORequestId, @FileAttachmentId)";
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -453,9 +475,11 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
         public async Task RemoveAttachmentFromRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
-            string sql = @"DELETE FROM PTORequestFileAttachments
-                           WHERE PTORequestId = @PTORequestId
-                           AND FileAttachmentId = @FileAttachmentId";
+            string sql = """
+                         DELETE FROM PTORequestFileAttachments
+                         WHERE PTORequestId = @PTORequestId
+                            AND FileAttachmentId = @FileAttachmentId
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -472,30 +496,34 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             await using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
                 return await connection.QueryAsync<FileAttachmentViewModel>(
-                    @"SELECT [PTORequestId]
-                             ,[Id]
-	                         ,[UniqueId]
-	                         ,[FileName]
-	                         ,[ContentType]
-	                         ,[AzureUri]
-                              FROM PTORequestFileAttachments
+                 """
+                 SELECT [PTORequestId]
+                      ,[Id]
+                      ,[UniqueId]
+                      ,[FileName]
+                      ,[ContentType]
+                      ,[AzureUri]
+                 FROM PTORequestFileAttachments
                       LEFT JOIN FileAttachments ON FileAttachmentId = FileAttachments.Id
-                      WHERE PTORequestId = @PTORequestId",
-                            new { PTORequestId = id });
+                 WHERE PTORequestId = @PTORequestId
+                 """,
+                 new { PTORequestId = id });
             }
         }
 
         /// <inheritdoc/>
-        public async Task<int> GetRequestByAttachmentIdAsync(int id)
+        public async Task<int?> GetRequestByAttachmentIdAsync(int id)
         {
             await using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
-                return await connection.QueryFirstOrDefault(
-                    @"SELECT [PTORequestId]
-                            ,[FileAttachmentId]
-                      FROM PTORequestFileAttachments
-                      WHERE FileAttachmentId = @FileAttachmentId",
-                            new { FileAttachmentId = id });
+                return await connection.QueryFirstOrDefaultAsync<int?>(
+                    """
+                    SELECT [PTORequestId]
+                          ,[FileAttachmentId]
+                    FROM PTORequestFileAttachments
+                    WHERE FileAttachmentId = @FileAttachmentId
+                    """,
+                    new { FileAttachmentId = id });
             }
         }
 
@@ -504,10 +532,12 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             await using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
                 var result = await connection.QueryFirstOrDefaultAsync<int>(
-                    @"SELECT COUNT(1)
-                      FROM PTORequestFileAttachments
-                      WHERE PTORequestId = @PTORequestId",
-                            new { PTORequestId = id });
+                    """
+                    SELECT COUNT(1)
+                    FROM PTORequestFileAttachments
+                    WHERE PTORequestId = @PTORequestId
+                    """,
+                    new { PTORequestId = id });
                 return result > 0;
             }
         }
@@ -518,14 +548,15 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
         public async Task<IEnumerable<PTOHoliday>> GetHolidaysAsync()
         {
-            string sql = @"SELECT
-                               MAX([HolidayID]) as HolidayID
-                              ,[HolidayDate]
-                              ,MAX([Description]) as Description
-                              ,MAX([Type]) as Type
-                              ,MAX([Company]) as Company
-                           FROM CFGHoliday
-                           GROUP BY HolidayDate";
+            string sql = """
+                         SELECT MAX([HolidayID]) as HolidayID
+                               ,[HolidayDate]
+                               ,MAX([Description]) as Description
+                               ,MAX([Type]) as Type
+                               ,MAX([Company]) as Company
+                         FROM CFGHoliday
+                         GROUP BY HolidayDate
+                         """;
             using (var connection = new SqlConnection(visionConnectionString))
             {
                 await connection.OpenAsync();

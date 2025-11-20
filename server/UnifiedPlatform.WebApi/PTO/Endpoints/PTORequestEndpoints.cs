@@ -1,7 +1,5 @@
-﻿using System.Net.Http;
-using System.Text.Json;
+﻿using System.Text.Json;
 using Azure.Core;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UnifiedPlatform.WebApi.Files.Services;
 using UnifiedPlatform.WebApi.Files.ViewModels;
@@ -121,10 +119,12 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetPTORequestById(IRequestsService requestsService, int id, HttpContext httpContext)
         {
-            PTORequest request = await requestsService.GetRequestByIdAsync(id);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
+
+            PTORequest? request = await requestsService.GetRequestByIdAsync(id);
+            if (request == null) { return Results.NotFound(); }
+
             bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
             if (!authorized) { return Results.Unauthorized(); }
 
@@ -135,7 +135,10 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
         {
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            PTORequest request = await requestsService.GetRequestByIdAsync(id);
+
+            PTORequest? request = await requestsService.GetRequestByIdAsync(id);
+            if (request == null) { return Results.NotFound(); }
+
             bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
             if (!authorized) { return Results.Unauthorized(); }
 
@@ -143,28 +146,28 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             return Results.Ok(attachments);
         }
 
-        public static async Task<IResult> GetAllScheduledRequests(IRequestsService requestsService, HttpContext httpContext)
+        public static async Task<IResult> GetAllScheduledRequests(IRequestsService requestsService, IEmployeesService employeesService, HttpContext httpContext)
         {
-            IEnumerable<PTORequest> requests = await requestsService.GetAllScheduledRequestsAsync();
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (requests != null)
-            {
-                bool authorized = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
-                if (!authorized) { return Results.Unauthorized(); }
-            }
 
+            var user = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (user == null) { return Results.Unauthorized(); }
+
+            var isAdmin = await employeesService.EmployeeIsAdminAsync(user.EmployeeNumber);
+            if (!isAdmin) { return Results.Unauthorized(); }
+
+            IEnumerable<PTORequest> requests = await requestsService.GetAllScheduledRequestsAsync();
             return Results.Ok(requests);
         }
 
         public static async Task<IResult> GetApprovedUpcomingEmployeesRequests(IRequestsService requestsService, [FromBody] string[] ids, HttpContext httpContext)
         {
-            IEnumerable<PTORequest> requests = await requestsService.GetApprovedUpcomingEmployeesRequestsAsync(ids);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (requests != null)
+
+            IEnumerable<PTORequest> requests = await requestsService.GetApprovedUpcomingEmployeesRequestsAsync(ids);
+            if (requests.Any())
             {
                 bool authorized = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
                 if (!authorized) { return Results.Unauthorized(); }
@@ -175,11 +178,11 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetPendingUpcomingEmployeesRequests(IRequestsService requestsService, [FromBody] string[] ids, HttpContext httpContext)
         {
-            IEnumerable<PTORequest> requests = await requestsService.GetPendingUpcomingEmployeesRequestsAsync(ids);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (requests != null)
+
+            IEnumerable<PTORequest> requests = await requestsService.GetPendingUpcomingEmployeesRequestsAsync(ids);
+            if (requests.Any())
             {
                 bool authorized = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
                 if (!authorized) { return Results.Unauthorized(); }
@@ -190,11 +193,11 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetApprovedUpcomingEmployeeRequests(IRequestsService requestsService, string id, HttpContext httpContext)
         {
-            IEnumerable<PTORequest> requests = await requestsService.GetApprovedUpcomingEmployeeRequestsAsync(id);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (requests != null)
+
+            IEnumerable<PTORequest> requests = await requestsService.GetApprovedUpcomingEmployeeRequestsAsync(id);
+            if (requests.Any())
             {
                 bool authorized = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
                 if (!authorized) { return Results.Unauthorized(); }
@@ -205,11 +208,11 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetPendingUpcomingEmployeeRequests(IRequestsService requestsService, string id, HttpContext httpContext)
         {
-            IEnumerable<PTORequest> requests = await requestsService.GetPendingUpcomingEmployeeRequestsAsync(id);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (requests != null)
+
+            IEnumerable<PTORequest> requests = await requestsService.GetPendingUpcomingEmployeeRequestsAsync(id);
+            if (requests.Any())
             {
                 bool authorized = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
                 if (!authorized) { return Results.Unauthorized(); }
@@ -220,11 +223,11 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetPTOUsedYTD(IRequestsService requestsService, HttpContext httpContext, string id)
         {
-            IEnumerable<PTOHistory> histories = await requestsService.GetPTOUsedYTDAsync(id);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (histories != null)
+
+            IEnumerable<PTOHistory> histories = await requestsService.GetPTOUsedYTDAsync(id);
+            if (histories.Any())
             {
                 bool authorized = await requestsService.CanUserAccessRequestAsync(histories.First(), username);
                 if (!authorized) { return Results.Unauthorized(); }
@@ -235,11 +238,11 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> GetPTOUsedYTDs(IRequestsService requestsService, HttpContext httpContext, [FromBody] string[] ids)
         {
-            IEnumerable<PTOHistory> histories = await requestsService.GetPTOUsedYTDsAsync(ids);
-
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
-            if (histories != null)
+
+            IEnumerable<PTOHistory> histories = await requestsService.GetPTOUsedYTDsAsync(ids);
+            if (histories.Any())
             {
                 bool authorized = await requestsService.CanUserAccessRequestAsync(histories.First(), username);
                 if (!authorized) { return Results.Unauthorized(); }
@@ -273,14 +276,16 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
 
         public static async Task<IResult> UpdatePTORequest([FromServices] IFileService fileService, IRequestsService requestsService, HttpRequest request, HttpContext httpContext)
         {
+            var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
+            if (username == null) { return Results.Unauthorized(); }
+
             var form = await request.ReadFormAsync();
             var formdata = form["request"].FirstOrDefault();
             if (string.IsNullOrEmpty(formdata)) { return Results.BadRequest("Request data not provided."); }
             var newRequest = JsonSerializer.Deserialize<PTORequest>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            PTORequest oldRequest = await requestsService.GetRequestByIdAsync(newRequest!.Id);
 
-            var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
-            if (username == null) { return Results.Unauthorized(); }
+            PTORequest? oldRequest = await requestsService.GetRequestByIdAsync(newRequest!.Id);
+            if (oldRequest == null) { return Results.NotFound(); }
 
             bool authorized = await requestsService.CanUserAccessRequestAsync(oldRequest, username);
             if (!authorized) { return Results.Unauthorized(); }
@@ -378,11 +383,15 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
 
-            PTORequest request = await requestsService.GetRequestByIdAsync(id);
+            PTORequest? request = await requestsService.GetRequestByIdAsync(id);
+            if (request == null) { return Results.NotFound(); }
+
             bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
             if (!authorized) { return Results.Unauthorized(); }
 
-            PTOEmployee requestor = await employeesService.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber);
+            PTOEmployee? requestor = await employeesService.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber);
+            if (requestor == null) { return Results.NotFound(); }
+
             byte[] icsContent = requestsService.GenerateICSFile(request, requestor.Email);
             return Results.File(icsContent, ContentType.ApplicationOctetStream.ToString(), $"PTO: {request.NameToString()} - {request.StartDate}");
         }

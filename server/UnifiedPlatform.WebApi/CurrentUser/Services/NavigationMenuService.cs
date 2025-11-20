@@ -17,16 +17,18 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
         /// <inheritdoc/>
         public List<NavigationRouteViewModel> GetNavItems()
         {
-            string sql = @"SELECT [Id]
-                                 ,[Name]
-                                 ,[RouteCode]
-                                 ,[IconCode]
-                                 ,[ExternalURI]
-                                 ,[SecurityGroup]
-                                 ,[OpenInNewTab]
-                                 ,[IsEnabled]
-                           FROM [dbo].[NavigationRoutes]
-                           WHERE IsEnabled = 1";
+            string sql = """
+                         SELECT [Id]
+                               ,[Name]
+                               ,[RouteCode]
+                               ,[IconCode]
+                               ,[ExternalURI]
+                               ,[SecurityGroup]
+                               ,[OpenInNewTab]
+                               ,[IsEnabled]
+                         FROM NavigationRoutes
+                         WHERE IsEnabled = 1
+                         """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {

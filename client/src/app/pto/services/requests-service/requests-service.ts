@@ -65,7 +65,7 @@ export class RequestsService {
     for (const file of files) {
       formData.append('files', file);
     }
-    return this.http.post<PTORequest>(`${this.apiBaseUrl}/pto/requests/add`, formData);
+    return this.http.post<PTORequest>(`${this.apiBaseUrl}/pto/requests`, formData);
   }
 
   updatePTORequest(
@@ -109,9 +109,5 @@ export class RequestsService {
 
   getPTOHolidays() {
     return this.http.get<PTOHoliday[]>(`${this.apiBaseUrl}/pto/holidays`);
-  }
-
-  canUserAccessRequest(requestId: number) {
-    return this.http.get<boolean>(`${this.apiBaseUrl}/pto/${requestId}`);
   }
 }

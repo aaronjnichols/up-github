@@ -27,13 +27,13 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             }
         }
 
-        public async Task<PTOEmployee> GetEmployeeByIdOrUsernameAsync(string idOrUsername)
+        public async Task<PTOEmployee?> GetEmployeeByIdOrUsernameAsync(string idOrUsername)
         {
             using (var connection = new SqlConnection(biConnectionString))
             {
                 await connection.OpenAsync();
                 string sql = $"SELECT * FROM PTOEmployees WHERE Email LIKE @Username + '@%' OR EmployeeNumber = @Username";
-                PTOEmployee emp = (await connection.QueryAsync<PTOEmployee>(sql, new { Username = idOrUsername })).First();
+                PTOEmployee? emp = await connection.QueryFirstOrDefaultAsync<PTOEmployee>(sql, new { Username = idOrUsername });
                 return emp;
             }
         }
@@ -104,27 +104,29 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             using (var connection = new SqlConnection(biConnectionString))
             {
                 await connection.OpenAsync();
-                string sql = @"SELECT DISTINCT 
-                                   PTOEmployees.EmployeeNumber,
-                                   PTOEmployees.FirstName,
-                                   PTOEmployees.LastName,
-		                           PTOEmployees.Email,
-		                           PTOEmployees.SupervisorNumber,
-		                           PTOEmployees.SupervisorFirstName,
-		                           PTOEmployees.SupervisorLastName,
-		                           PTOEmployees.Status,
-		                           PTOEmployees.Office,
-		                           PTOEmployees.PTOAccrualRate,
-		                           PTOEmployees.PTOBalance,
-                                   PTOEmployees.YTDPTOTaken,
-                                   PTOEmployees.YTDPTOStandard,
-                                   PTOEmployees.YTDPTOOther,
-		                           PTOEmployees.UtilizationActual,
-		                           PTOEmployees.UtilizationTarget,
-		                           PTOEmployees.UtilizationDelta,
-		                           PTOEmployees.PTOPercentOfStandard
-                               FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
-                               JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee";
+                string sql = """
+                             SELECT DISTINCT
+                                PTOEmployees.EmployeeNumber,
+                                PTOEmployees.FirstName,
+                                PTOEmployees.LastName,
+                                PTOEmployees.Email,
+                                PTOEmployees.SupervisorNumber,
+                                PTOEmployees.SupervisorFirstName,
+                                PTOEmployees.SupervisorLastName,
+                                PTOEmployees.Status,
+                                PTOEmployees.Office,
+                                PTOEmployees.PTOAccrualRate,
+                                PTOEmployees.PTOBalance,
+                                PTOEmployees.YTDPTOTaken,
+                                PTOEmployees.YTDPTOStandard,
+                                PTOEmployees.YTDPTOOther,
+                                PTOEmployees.UtilizationActual,
+                                PTOEmployees.UtilizationTarget,
+                                PTOEmployees.UtilizationDelta,
+                                PTOEmployees.PTOPercentOfStandard
+                             FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
+                             JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
+                             """;
 
                 IEnumerable<PTOEmployee> empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
                 return empList;
@@ -140,29 +142,31 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             using (var connection = new SqlConnection(biConnectionString))
             {
                 await connection.OpenAsync();
-                string sql = @"SELECT DISTINCT 
+                string sql = """
+                             SELECT DISTINCT
                                    PTOEmployees.EmployeeNumber,
                                    PTOEmployees.FirstName,
                                    PTOEmployees.LastName,
-		                           PTOEmployees.Email,
-		                           PTOEmployees.SupervisorNumber,
-		                           PTOEmployees.SupervisorFirstName,
-		                           PTOEmployees.SupervisorLastName,
-		                           PTOEmployees.Status,
-		                           PTOEmployees.Office,
-		                           PTOEmployees.PTOAccrualRate,
-		                           PTOEmployees.PTOBalance,
+                                   PTOEmployees.Email,
+                                   PTOEmployees.SupervisorNumber,
+                                   PTOEmployees.SupervisorFirstName,
+                                   PTOEmployees.SupervisorLastName,
+                                   PTOEmployees.Status,
+                                   PTOEmployees.Office,
+                                   PTOEmployees.PTOAccrualRate,
+                                   PTOEmployees.PTOBalance,
                                    PTOEmployees.YTDPTOTaken,
                                    PTOEmployees.YTDPTOStandard,
                                    PTOEmployees.YTDPTOOther,
-		                           PTOEmployees.UtilizationActual,
-		                           PTOEmployees.UtilizationTarget,
-		                           PTOEmployees.UtilizationDelta,
-		                           PTOEmployees.PTOPercentOfStandard
-                               FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
-                               JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
-                               WHERE ProjectManager.SupervisorEmployee = @Employee
-                               OR ProjectManager.Employee = @Employee";
+                                   PTOEmployees.UtilizationActual,
+                                   PTOEmployees.UtilizationTarget,
+                                   PTOEmployees.UtilizationDelta,
+                                   PTOEmployees.PTOPercentOfStandard
+                             FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
+                             JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
+                             WHERE ProjectManager.SupervisorEmployee = @Employee
+                             OR ProjectManager.Employee = @Employee
+                             """;
 
                 IEnumerable<PTOEmployee> empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
                 return empList;
@@ -194,18 +198,20 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             using (var connection = new SqlConnection(biConnectionString))
             {
                 await connection.OpenAsync();
-                string sql = @"SELECT [Id]
-                                     ,[EmployeeNumber]
-                                     ,[SupervisorNumber]
-                                     ,[CreatedDate]
-                                     ,[CreatedBy]
-                                     ,[IsCalendar]
-                                     ,[IsNotified]
-	                                 ,CONCAT(Employee.Name_First, ' ',Employee.Name_Last) AS [EmployeeName]
-	                                 ,CONCAT(Supervisor.Name_First, ' ', Supervisor.Name_Last) AS [SupervisorName]
-                               FROM [AtwellBI].[dbo].[PTODelegate]
-                               JOIN _Atwell_BI_DIM_EM AS Employee ON EmployeeNumber = Employee._Pkey_EmployeeID
-                               JOIN _Atwell_BI_DIM_EM AS Supervisor ON SupervisorNumber = Supervisor._PKey_EmployeeID";
+                string sql = """
+                             SELECT [Id]
+                                   ,[EmployeeNumber]
+                                   ,[SupervisorNumber]
+                                   ,[CreatedDate]
+                                   ,[CreatedBy]
+                                   ,[IsCalendar]
+                                   ,[IsNotified]
+                                   ,CONCAT(Employee.Name_First, ' ',Employee.Name_Last) AS [EmployeeName]
+                                   ,CONCAT(Supervisor.Name_First, ' ', Supervisor.Name_Last) AS [SupervisorName]
+                             FROM PTODelegate
+                             JOIN _Atwell_BI_DIM_EM AS Employee ON EmployeeNumber = Employee._Pkey_EmployeeID
+                             JOIN _Atwell_BI_DIM_EM AS Supervisor ON SupervisorNumber = Supervisor._PKey_EmployeeID
+                             """;
                 IEnumerable<PTODelegate> delegates = await connection.QueryAsync<PTODelegate>(sql);
                 return delegates;
             }
@@ -220,31 +226,33 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             using (var connection = new SqlConnection(biConnectionString))
             {
                 await connection.OpenAsync();
-                string sql = @"SELECT 
-                               [PTOEmployees].[EmployeeNumber]
-                              ,[FirstName]
-                              ,[LastName]
-                              ,[Email]
-                              ,[PTOEmployees].[SupervisorNumber]
-                              ,[Status]
-                              ,[Office]
-                              ,[SupervisorFirstName]
-                              ,[SupervisorLastName]
-                              ,[PTOAccrualRate]
-                              ,[PTOBalance]
-                              ,[YTDPTOTaken]
-                              ,[YTDPTOStandard]
-                              ,[YTDPTOOther]
-                              ,[YTDHolidaysTaken]
-                              ,[PTOTaken3Months]
-                              ,[UtilizationTarget]
-                              ,[UtilizationActual]
-                              ,[UtilizationDelta]
-                              ,[PTOPercentOfStandard]
-                              FROM [AtwellBI].[dbo].[PTOEmployees]
-                              JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber 
-                              WHERE PTODelegate.SupervisorNumber = @Id
-                                AND IsNotified = 1";
+                string sql = """
+                             SELECT 
+                                 [PTOEmployees].[EmployeeNumber]
+                                ,[FirstName]
+                                ,[LastName]
+                                ,[Email]
+                                ,[PTOEmployees].[SupervisorNumber]
+                                ,[Status]
+                                ,[Office]
+                                ,[SupervisorFirstName]
+                                ,[SupervisorLastName]
+                                ,[PTOAccrualRate]
+                                ,[PTOBalance]
+                                ,[YTDPTOTaken]
+                                ,[YTDPTOStandard]
+                                ,[YTDPTOOther]
+                                ,[YTDHolidaysTaken]
+                                ,[PTOTaken3Months]
+                                ,[UtilizationTarget]
+                                ,[UtilizationActual]
+                                ,[UtilizationDelta]
+                                ,[PTOPercentOfStandard]
+                             FROM [PTOEmployees]
+                             JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber 
+                             WHERE PTODelegate.SupervisorNumber = @Id
+                             AND IsNotified = 1
+                             """;
                 IEnumerable<PTOEmployee> dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
                 return dg;
             }
@@ -259,31 +267,33 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             using (var connection = new SqlConnection(biConnectionString))
             {
                 await connection.OpenAsync();
-                string sql = @"SELECT 
-                               [PTOEmployees].[EmployeeNumber]
-                              ,[FirstName]
-                              ,[LastName]
-                              ,[Email]
-                              ,[PTOEmployees].[SupervisorNumber]
-                              ,[Status]
-                              ,[Office]
-                              ,[SupervisorFirstName]
-                              ,[SupervisorLastName]
-                              ,[PTOAccrualRate]
-                              ,[PTOBalance]
-                              ,[YTDPTOTaken]
-                              ,[YTDPTOStandard]
-                              ,[YTDPTOOther]
-                              ,[YTDHolidaysTaken]
-                              ,[PTOTaken3Months]
-                              ,[UtilizationTarget]
-                              ,[UtilizationActual]
-                              ,[UtilizationDelta]
-                              ,[PTOPercentOfStandard]
-                              FROM [AtwellBI].[dbo].[PTOEmployees]
-                              JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber 
-                              WHERE PTODelegate.SupervisorNumber = @Id
-                                AND IsCalendar = 1";
+                string sql = """
+                             SELECT 
+                                 [PTOEmployees].[EmployeeNumber]
+                                ,[FirstName]
+                                ,[LastName]
+                                ,[Email]
+                                ,[PTOEmployees].[SupervisorNumber]
+                                ,[Status]
+                                ,[Office]
+                                ,[SupervisorFirstName]
+                                ,[SupervisorLastName]
+                                ,[PTOAccrualRate]
+                                ,[PTOBalance]
+                                ,[YTDPTOTaken]
+                                ,[YTDPTOStandard]
+                                ,[YTDPTOOther]
+                                ,[YTDHolidaysTaken]
+                                ,[PTOTaken3Months]
+                                ,[UtilizationTarget]
+                                ,[UtilizationActual]
+                                ,[UtilizationDelta]
+                                ,[PTOPercentOfStandard]
+                            FROM PTOEmployees
+                            JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber 
+                            WHERE PTODelegate.SupervisorNumber = @Id
+                            AND IsCalendar = 1
+                            """;
                 IEnumerable<PTOEmployee> dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
                 return dg;
             }

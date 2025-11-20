@@ -1,4 +1,3 @@
-using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Dapper;
@@ -34,8 +33,10 @@ namespace UnifiedPlatform.WebApi.Files.Services
             await using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
                 return await connection.QueryFirstOrDefaultAsync<FileAttachmentViewModel>(
-                    @"SELECT * FROM FileAttachments
-                           WHERE Id = @AttachmentId",
+                    """
+                    SELECT * FROM FileAttachments
+                    WHERE Id = @AttachmentId
+                    """,
                     new { AttachmentId = id });
             }
         }
@@ -77,9 +78,11 @@ namespace UnifiedPlatform.WebApi.Files.Services
                 };
 
                 var id = await connection.ExecuteScalarAsync<int>(
-                    @"INSERT INTO FileAttachments (UniqueId, FileName, ContentType, AzureUri)
-                                       VALUES (@UniqueId, @FileName, @ContentType, @AzureUri);
-                                       SELECT CAST(SCOPE_IDENTITY() as int)",
+                    """
+                    INSERT INTO FileAttachments (UniqueId, FileName, ContentType, AzureUri)
+                    VALUES (@UniqueId, @FileName, @ContentType, @AzureUri);
+                    SELECT CAST(SCOPE_IDENTITY() as int)
+                    """,
                     new
                     {
                         UniqueId = attachment.UniqueId,
@@ -127,11 +130,13 @@ namespace UnifiedPlatform.WebApi.Files.Services
                     };
 
                     await connection.ExecuteAsync(
-                        @"UPDATE FileAttachments SET
+                        """
+                        UPDATE FileAttachments SET
                         FileName = @FileName,
                         ContentType = @ContentType,
                         AzureUri = @AzureUri
-                        WHERE Id = @Id", updatedAttachment);
+                        WHERE Id = @Id
+                        """, updatedAttachment);
 
                     return updatedAttachment;
                 }
