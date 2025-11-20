@@ -4,7 +4,7 @@ trigger:
 variables:
   system.debug: 'false'
 
-stages: 
+stages:
   - stage: API
     displayName: 'Build API'
     jobs:
@@ -19,7 +19,7 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: 'sdk'
-              version: '9.x'
+              version: '10.x'
           - task: DotNetCoreCLI@2
             displayName: 'dotnet publish'
             inputs:

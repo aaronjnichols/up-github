@@ -10,7 +10,6 @@ namespace UnifiedPlatform.WebApi.Feedback.Endpoints
         {
             app.MapPost("/feedback", SubmitFeedback)
                 .WithName("SubmitFeedback")
-                .WithOpenApi()
                 .WithSummary("Submit user feedback")
                 .WithDescription("Submits feedback from the authenticated user. The feedback is associated with the current user's identity.")
                 .Produces(StatusCodes.Status200OK, typeof(void), "application/json")

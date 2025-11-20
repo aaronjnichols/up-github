@@ -13,12 +13,13 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Endpoints
                 .WithName("GetProjectsForDay")
                 .WithSummary("Gets newly signed projects and proposals")
                 .WithDescription("Retrieves a list of projects and proposals signed within the specified date range. The date range cannot exceed 100 days.")
-                .WithOpenApi(operation =>
+                .AddOpenApiOperationTransformer((operation, context, ct) =>
                 {
-                    operation.Parameters[0].Description = "Start date as Unix timestamp in milliseconds";
-                    operation.Parameters[1].Description = "End date as Unix timestamp in milliseconds";
-                    operation.Parameters[2].Description = "Timezone offset in hours (default: -5.0 for EST)";
-                    return operation;
+                    operation.Parameters?[0].Description = "Start date as Unix timestamp in milliseconds";
+                    operation.Parameters?[1].Description = "End date as Unix timestamp in milliseconds";
+                    operation.Parameters?[2].Description = "Timezone offset in hours (default: -5.0 for EST)";
+
+                    return Task.CompletedTask;
                 })
                 .Produces<List<ProjectSummary>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest);
@@ -27,7 +28,6 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Endpoints
                 .WithName("GetOrgCodesFlattned")
                 .WithSummary("Gets the flattened organizational codes from Vision.")
                 .WithDescription("Retrieves the flattened organizational codes.")
-                .WithOpenApi()
                 .Produces<List<OrgCodeNode>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status500InternalServerError);
@@ -35,7 +35,6 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Endpoints
             app.MapGet("/new-projects/org-codes-hierarchy", GetOrgCodesHierarchyAsync)
                 .WithName("GetOrgCodesHierarchy")
                 .WithSummary("Gets the org code hierarchy from Vision.")
-                .WithOpenApi()
                 .Produces<List<OrgCode>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status500InternalServerError);
