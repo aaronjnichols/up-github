@@ -1,10 +1,12 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.WebApi.NewProjects.ViewModels;
 using UnifiedPlatform.WebApi.ProjectsByDay.ViewModels;
 using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
 {
+    /// <inheritdoc />
     public class VisionService : IVisionService
     {
         private readonly string _visionConnectionString;
@@ -14,10 +16,152 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
             _visionConnectionString = connectionStringsService.VisionConnectionString;
         }
 
+
+        /// <inheritdoc />
+        public async Task<List<FlattenedOrgCode>> GetFlattenedOrgCodesAsync()
+        {
+            var orgCodes = await GetOrgCodesAsync();
+            var organizations = await GetOrganizationsAsync();
+            var flattenedOrgCodes = new List<FlattenedOrgCode>();
+
+            foreach (var organization in organizations)
+            {
+                var organizationCodeParts = organization.Org.Split('.');
+                var name = string.Empty;
+                var fullCode = string.Empty;
+                string? parentCode = null;
+
+                for (int i = 0; i < organizationCodeParts.Length; i++)
+                {
+                    var organizationCodePart = organizationCodeParts[i];
+
+                    var orgCode = orgCodes.FirstOrDefault(x => x.Code == organizationCodePart && x.OrgLevel == i + 1);
+
+                    if (orgCode == null)
+                        continue;
+
+                    name += $" - {orgCode.Label}";
+                    fullCode += "." + organizationCodePart;
+                    fullCode = fullCode.TrimStart('.');
+
+                    if (!flattenedOrgCodes.Any(x => x.FullCode == fullCode))
+                    {
+                        flattenedOrgCodes.Add(new FlattenedOrgCode
+                        {
+                            Code = organizationCodePart,
+                            ParentCode = parentCode,
+                            FullCode = fullCode,
+                            Name = orgCode.Label,
+                            FullName = name.TrimStart(" - ".ToCharArray()),
+                            Level = i + 1,
+                            LevelLabel = orgCode.OrgLevelLabel,
+                            Status = orgCode.Status
+                        });
+                    }
+
+                    parentCode = fullCode;
+                }
+            }
+
+            return flattenedOrgCodes;
+        }
+
+
+        /// <inheritdoc />
+        public List<OrgCodeNode> CreateHierarchy(IEnumerable<FlattenedOrgCode> flattenedOrgCodes)
+        {
+            var hierarchy = new List<OrgCodeNode>();
+            var topLevel = flattenedOrgCodes.Min(x => x.Level);
+            var rootNodes = flattenedOrgCodes.Where(x => x.Level == topLevel);
+
+            foreach (var rootNode in rootNodes)
+            {
+                hierarchy.Add(AddChildren(rootNode, flattenedOrgCodes, level: topLevel));
+            }
+
+            return hierarchy;
+        }
+
+        private OrgCodeNode AddChildren(FlattenedOrgCode flattedOrgCode, IEnumerable<FlattenedOrgCode> flattenedOrgCodes, int level)
+        {
+
+            var children = flattenedOrgCodes.Where(x => x.ParentCode == flattedOrgCode.FullCode && x.Level == level + 1);
+            var childNodes = new List<OrgCodeNode>();
+
+            foreach (var child in children)
+            {
+                childNodes.Add(AddChildren(child, flattenedOrgCodes, level + 1));
+            }
+
+            return new OrgCodeNode
+            {
+                OrgCode = flattedOrgCode,
+                Children = childNodes
+            };
+        }
+
+        /// <inheritdoc />
+        public async Task<List<OrgCode>> GetOrgCodesAsync()
+        {
+            string sql = """
+                ;WITH OrgLevels AS (
+                    SELECT
+                        CAST(SUBSTRING(LabelName, 4, 1) AS INT) AS [Level],
+                        LabelValue
+                    FROM
+                        FW_CFGLabels
+                    WHERE
+                        LabelName IN ('org1Label', 'org2Label', 'org3Label', 'org4Label', 'org5Label')
+                )
+                SELECT
+                    Code,
+                    OrgLevel,
+                    OrgLevels.LabelValue AS OrgLevelLabel,
+                    Label,
+                    Status
+                FROM
+                    CFGOrgCodes
+                    JOIN OrgLevels ON CFGOrgCodes.OrgLevel = OrgLevels.[Level]
+                WHERE
+                    Status = 'A'
+                ORDER BY
+                    OrgLevel, Label;
+            """;
+            using (var connection = new SqlConnection(_visionConnectionString))
+            {
+                await connection.OpenAsync();
+                return (await connection.QueryAsync<OrgCode>(sql)).AsList();
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<List<Organization>> GetOrganizationsAsync()
+        {
+            string sql = """
+                SELECT
+                    Org,
+                    Name,
+                    Status
+                FROM
+                    Organization
+                WHERE
+                    Status = 'A'
+                ORDER BY
+                    Org;
+            """;
+            using (var connection = new SqlConnection(_visionConnectionString))
+            {
+                await connection.OpenAsync();
+                return (await connection.QueryAsync<Organization>(sql)).AsList();
+            }
+        }
+
+        /// <inheritdoc />
         public async Task<List<ProjectSummary>> GetProjectSummariesForDayAsync(DateOnly date)
         {
             string sql = """
                 SELECT
+                    PR.Org as ProfitCenter,
                     CONCAT(ISNULL(EM.LastName, ''), ', ', ISNULL(EM.FirstName, '')) AS ProjectManager,
                     CONCAT(ISNULL(Contacts.LastName, ''), ', ', ISNULL(Contacts.FirstName, '')) AS Contact,
                     CL.Name AS Client,
@@ -64,10 +208,12 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
             }
         }
 
+        /// <inheritdoc />
         public async Task<List<ProjectSummary>> GetProjectSummariesForDateRangeAsync(DateOnly startDate, DateOnly endDate)
         {
             string projectsQuery = """
                 SELECT
+                    PR.Org as ProfitCenter,
                     CONCAT(ISNULL(EM.LastName, ''), ', ', ISNULL(EM.FirstName, '')) AS ProjectManager,
                     CONCAT(ISNULL(Contacts.LastName, ''), ', ', ISNULL(Contacts.FirstName, '')) AS Contact,
                     CL.Name AS Client,
@@ -110,6 +256,7 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
 
             string proposalsQuery = """
                 SELECT
+                    PR.Org as ProfitCenter,
                     CONCAT(ISNULL(EM.LastName, ''), ', ', ISNULL(EM.FirstName, '')) AS ProjectManager,
                     CONCAT(ISNULL(Contacts.LastName, ''), ', ', ISNULL(Contacts.FirstName, '')) AS Contact,
                     CL.Name AS Client,

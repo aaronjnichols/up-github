@@ -1,5 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  computed,
+  contentChild,
   effect,
   ElementRef,
   input,
@@ -7,19 +10,22 @@ import {
   OnInit,
   output,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { Button } from '../button/button';
 
+export type ModalHeight = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge' | 'Auto';
+export type ModalWidth = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge' | 'Auto';
 @Component({
   selector: 'app-modal',
   host: {
     '[attr.title]': 'null',
   },
-  imports: [Button],
+  imports: [Button, NgTemplateOutlet],
   template: `
     <dialog #dialog class="modal">
-      <div class="modal-box">
+      <div class="modal-box flex flex-col" [class]="boxClasses()">
         @if (visible()) {
           <div class="flex justify-between">
             <h2 class="self-end">{{ title() }}</h2>
@@ -34,9 +40,14 @@ import { Button } from '../button/button';
               (click)="visible.set(false)"
             />
           </div>
-          <div class="">
+          <div class="overflow-auto">
             <ng-content></ng-content>
           </div>
+          @if (footerTemplate()) {
+            <div class="mt-4">
+              <ng-container [ngTemplateOutlet]="footerTemplate()" />
+            </div>
+          }
         } @else {
           <div class="flex justify-center items-center h-48">
             <span class="loading loading-ring loading-xl"></span>
@@ -50,6 +61,7 @@ import { Button } from '../button/button';
   `,
 })
 export class Modal implements OnInit {
+  footerTemplate = contentChild<TemplateRef<void>>('footer');
   dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   errorMessage = signal('');
@@ -57,9 +69,53 @@ export class Modal implements OnInit {
   visible = model<boolean>(false);
 
   title = input<string>('');
+  height = input<ModalHeight>('Auto');
+  width = input<ModalWidth>('Auto');
 
   closed = output<void>();
   opened = output<void>();
+
+  boxClasses = computed(() => {
+    const classes = new Set<string>();
+
+    switch (this.height()) {
+      case 'ExtraSmall':
+        classes.add('max-h-1/4');
+        break;
+      case 'Small':
+        classes.add('max-h-1/3');
+        break;
+      case 'Medium':
+        classes.add('max-h-1/2');
+        break;
+      case 'Large':
+        classes.add('max-h-2/3');
+        break;
+      case 'ExtraLarge':
+        classes.add('max-h-3/4');
+        break;
+    }
+
+    switch (this.width()) {
+      case 'ExtraSmall':
+        classes.add('max-w-1/4');
+        break;
+      case 'Small':
+        classes.add('max-w-1/3');
+        break;
+      case 'Medium':
+        classes.add('max-w-1/2');
+        break;
+      case 'Large':
+        classes.add('max-w-2/3');
+        break;
+      case 'ExtraLarge':
+        classes.add('max-w-3/4');
+        break;
+    }
+
+    return Array.from(classes).join(' ');
+  });
 
   ngOnInit(): void {
     this.dialog().nativeElement.onclose = () => {

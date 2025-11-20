@@ -10,6 +10,11 @@ export type ChargeType = 'R' | 'P';
  */
 export type ProjectSummary = {
   /**
+   * The profit center associated with the project.
+   */
+  profitCenter: string;
+
+  /**
    * The project manager.
    */
   projectManager: string;
@@ -58,4 +63,22 @@ export type ProjectSummary = {
    * The charge type of the project.
    */
   chargeType: ChargeType;
+};
+
+export type ProjectSummaryWithProfitCenter = ProjectSummary & {
+  level1?: string;
+  level1Label?: string;
+  level1Code?: string;
+  level2?: string;
+  level2Label?: string;
+  level2Code?: string;
+  level3?: string;
+  level3Label?: string;
+  level3Code?: string;
+  level4?: string;
+  level4Label?: string;
+  level4Code?: string;
+  level5?: string;
+  level5Label?: string;
+  level5Code?: string;
 };

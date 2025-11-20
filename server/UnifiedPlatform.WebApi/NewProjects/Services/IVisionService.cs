@@ -1,10 +1,53 @@
+using UnifiedPlatform.WebApi.NewProjects.ViewModels;
 using UnifiedPlatform.WebApi.ProjectsByDay.ViewModels;
 
 namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
 {
+    /// <summary>
+    /// Defines methods for retrieving organizational codes and project summary information from Vision.
+    /// </summary>
     public interface IVisionService
     {
+        /// <summary>
+        /// Retrieves the organizational code, flattened for hierarchy creation
+        /// </summary>
+        /// <returns>The task result contains a list of <see cref="FlattenedOrgCode"/> objects</returns>
+        Task<List<FlattenedOrgCode>> GetFlattenedOrgCodesAsync();
+
+        /// <summary>
+        /// Builds a hierarchical tree of organization code nodes from a flat collection of organization codes.
+        /// </summary>
+        /// <remarks>The returned hierarchy reflects the parent-child relationships defined in the input
+        /// collection. The method does not modify the input collection.</remarks>
+        /// <param name="flattenedOrgCodes">A collection of flattened organization codes to be organized into a hierarchy. Each item represents a node
+        /// with its parent-child relationships defined by its properties. Cannot be null.</param>
+        /// <returns>A list of root-level organization code nodes, each containing its child nodes in hierarchical order. Returns
+        /// an empty list if the input collection is empty.</returns>
+        List<OrgCodeNode> CreateHierarchy(IEnumerable<FlattenedOrgCode> flattenedOrgCodes);
+
+        /// <summary>
+        /// Gets the list of org codes from Vision.
+        /// </summary>
+        Task<List<OrgCode>> GetOrgCodesAsync();
+
+        /// <summary>
+        /// Gets the list of organizations from Vision.
+        /// </summary>
+        Task<List<Organization>> GetOrganizationsAsync();
+
+        /// <summary>
+        /// Retrieves a list of project summaries for the specified date.
+        /// </summary>
+        /// <param name="date">The date for which to retrieve projects and proposals.</param>
+        /// <returns>The task result contains a list of project summaries for the specified date. The list is empty if no projects are found for that day.</returns>
         Task<List<ProjectSummary>> GetProjectSummariesForDayAsync(DateOnly date);
+
+        /// <summary>
+        /// Retrieves a list of project summaries within the specified date range.
+        /// </summary>
+        /// <param name="startDate">The start date of the range. Only project summaries with dates on or after this date are included.</param>
+        /// <param name="endDate">The end date of the range. Only project summaries with dates on or before this date are included.</param>
+        /// <returns>The task result contains a list of project summaries for the specified date range. The list is empty if no projects are found within the range.</returns>
         Task<List<ProjectSummary>> GetProjectSummariesForDateRangeAsync(DateOnly startDate, DateOnly endDate);
     }
 }

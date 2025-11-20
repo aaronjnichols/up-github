@@ -11,7 +11,9 @@ export type ButtonColor =
   | 'Info'
   | 'Success'
   | 'Warning'
-  | 'Error';
+  | 'Error'
+  | 'Ghost'
+  | 'Link';
 
 export type ButtonSize = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge';
 
@@ -104,6 +106,12 @@ export class Button {
         break;
       case 'Error':
         classes.add('btn-error');
+        break;
+      case 'Ghost':
+        classes.add('btn-ghost');
+        break;
+      case 'Link':
+        classes.add('btn-link');
         break;
     }
 
