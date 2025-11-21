@@ -11,7 +11,7 @@ namespace UnifiedPlatform.WebApi.ProjectLocator.Endpoints
             app.MapGet("/projectlocator/serverfolders", GetServerFoldersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
             app.MapGet("/projectlocator/serverfolders/{id:int}", GetServerFolderByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
             app.MapPost("/projectlocator/serverfolders", AddServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPut("/projectlocator/serverfolders/{id:int}", UpdateServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapPut("/projectlocator/serverfolders/{id:int}", UpdateServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOrApiKey");
             app.MapDelete("/projectlocator/serverfolders/{id:int}", RemoveServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
         }
 
