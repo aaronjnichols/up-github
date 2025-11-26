@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -22,7 +22,7 @@ import {
 
 @Component({
   selector: 'app-index-server-edit-form',
-  imports: [Button, Checkbox, CommonModule, ReactiveFormsModule, InputText, TextArea],
+  imports: [Button, Checkbox, ReactiveFormsModule, InputText, TextArea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="editForm" (ngSubmit)="onSave()" class="flex flex-col gap-y-4">

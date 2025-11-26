@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, computed, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
@@ -18,7 +18,7 @@ import { ServerFolderForm } from './server-folder-form';
 
 @Component({
   selector: 'app-server-folders-grid',
-  imports: [CommonModule, FormsModule, Modal, ServerFolderForm, Table, Button],
+  imports: [FormsModule, Modal, ServerFolderForm, Table, Button],
   template: `
     @if (serverFolders().length === 0) {
       <p class="text-base-content-200">No server folders found</p>

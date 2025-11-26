@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
@@ -18,7 +18,7 @@ import { IndexServerEditForm } from './index-server-edit-form';
 @Component({
   selector: 'app-index-servers-grid',
   host: { class: 'flex flex-auto flex-col h-full' },
-  imports: [CommonModule, FormsModule, IndexServerEditForm, Modal, Table, Button],
+  imports: [FormsModule, IndexServerEditForm, Modal, Table, Button],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (indexServers().length === 0) {

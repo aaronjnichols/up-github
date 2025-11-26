@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,7 +8,7 @@ import { ProjectLocatorService, ServerViewModel } from '../../services/project-l
 
 @Component({
   selector: 'app-server-form',
-  imports: [Button, CommonModule, ReactiveFormsModule, InputText],
+  imports: [Button, ReactiveFormsModule, InputText],
   template: `
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="flex flex-col space-y-2">

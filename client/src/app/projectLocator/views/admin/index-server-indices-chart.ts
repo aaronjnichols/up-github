@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +13,7 @@ import { IndexServerIndicesViewModel } from '../../services/admin.service';
 
 @Component({
   selector: 'app-index-server-indices-chart',
-  imports: [CommonModule],
+  imports: [],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">

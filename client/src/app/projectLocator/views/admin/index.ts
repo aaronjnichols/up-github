@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { NavBar } from '../../../components/nav-bar/nav-bar';
@@ -17,15 +17,14 @@ import { ServersGrid } from './servers-grid';
 @Component({
   selector: 'app-project-locator-admin-index',
   imports: [
-    CommonModule,
     IndexServerIndicesChart,
     IndexServersGrid,
     OverdueScanAlert,
     PageComponent,
     NavBar,
     ServerFoldersGrid,
-    ServersGrid,
-  ],
+    ServersGrid
+],
   template: `
     <app-page>
       <ng-template #navBar>

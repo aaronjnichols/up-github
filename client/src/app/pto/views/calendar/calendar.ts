@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
 import { CalendarOptions, EventInput } from '@fullcalendar/core/index.js';
@@ -19,12 +19,11 @@ import { PTORequest } from '../../viewmodels/pto-request';
   imports: [
     CalendarRequestDetails,
     CalendarTourDriver,
-    CommonModule,
     FullCalendarModule,
     Modal,
     PageComponent,
-    PtoNavBar,
-  ],
+    PtoNavBar
+],
   template: `
     <app-page>
       <ng-template #navBar>

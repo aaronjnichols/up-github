@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -23,7 +23,7 @@ import {
 
 @Component({
   selector: 'app-server-folder-form',
-  imports: [Button, Checkbox, CommonModule, InputText, ReactiveFormsModule],
+  imports: [Button, Checkbox, InputText, ReactiveFormsModule],
   template: `
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="py-4">
       <div class="flex flex-col gap-y-2">

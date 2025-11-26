@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -23,9 +23,8 @@ import { IndexSearchResult } from '../viewmodels/indexSearchResult';
     Table,
     ReactiveFormsModule,
     Button,
-    CommonModule,
-    TourDriver,
-  ],
+    TourDriver
+],
   template: `
     <app-page>
       <ng-template #navBar>
