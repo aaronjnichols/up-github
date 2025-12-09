@@ -1,7 +1,7 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.PTO.ViewModels;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.PTO.Services
 {
@@ -10,10 +10,10 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         private readonly string visionConnectionString;
         private readonly string biConnectionString;
 
-        public EmployeesService(IConnectionStringsService connectionStringsService)
+        public EmployeesService(IConfigurationService configurationService)
         {
-            visionConnectionString = connectionStringsService.VisionConnectionString;
-            biConnectionString = connectionStringsService.BIConnectionString;
+            visionConnectionString = configurationService.VisionConnectionString;
+            biConnectionString = configurationService.BIConnectionString;
         }
 
         public async Task<IEnumerable<PTOEmployee>> GetEmployeesAsync()
@@ -227,7 +227,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             {
                 await connection.OpenAsync();
                 string sql = """
-                             SELECT 
+                             SELECT
                                  [PTOEmployees].[EmployeeNumber]
                                 ,[FirstName]
                                 ,[LastName]
@@ -249,7 +249,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                 ,[UtilizationDelta]
                                 ,[PTOPercentOfStandard]
                              FROM [PTOEmployees]
-                             JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber 
+                             JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
                              WHERE PTODelegate.SupervisorNumber = @Id
                              AND IsNotified = 1
                              """;
@@ -268,7 +268,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             {
                 await connection.OpenAsync();
                 string sql = """
-                             SELECT 
+                             SELECT
                                  [PTOEmployees].[EmployeeNumber]
                                 ,[FirstName]
                                 ,[LastName]
@@ -290,7 +290,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                 ,[UtilizationDelta]
                                 ,[PTOPercentOfStandard]
                             FROM PTOEmployees
-                            JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber 
+                            JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
                             WHERE PTODelegate.SupervisorNumber = @Id
                             AND IsCalendar = 1
                             """;

@@ -8,7 +8,7 @@ namespace UnifiedPlatform.WebApi.Logging.Endpoints
     {
         public static void AddLoggingEndpoints(this WebApplication app)
         {
-            app.MapPost("/api/log", async ([FromBody] ClientLogViewModel log, [FromServices] ILoggingService loggingService, HttpContext context) =>
+            app.MapPost("/api/log", async ([FromBody] ClientLogViewModel log, ILoggingService loggingService, HttpContext context) =>
             {
                 var userName = context.User.Identity?.Name;
                 var source = context.Request.Headers["Referer"].ToString();

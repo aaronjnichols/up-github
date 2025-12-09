@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { ElementIdService } from '../../services/element-id-service';
 import { Icon, IconCode } from '../icon/icon';
 
@@ -23,6 +23,7 @@ export type ButtonSize = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLar
   host: {
     '[class]': 'hostClasses()',
   },
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
       class="btn flex items-center justify-center gap-2 transition-all duration-300 ease-in-out"

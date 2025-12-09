@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { RequestDownloadRenderer } from './request-download-renderer';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { RequestOutlookRenderer } from './request-outlook-renderer';
 
-describe('RequestDownloadRenderer', () => {
-  let component: RequestDownloadRenderer;
-  let fixture: ComponentFixture<RequestDownloadRenderer>;
+describe('RequestOutlookRenderer', () => {
+  let component: RequestOutlookRenderer;
+  let fixture: ComponentFixture<RequestOutlookRenderer>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [RequestDownloadRenderer],
+      imports: [RequestOutlookRenderer],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -19,7 +19,7 @@ describe('RequestDownloadRenderer', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(RequestDownloadRenderer);
+    fixture = TestBed.createComponent(RequestOutlookRenderer);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

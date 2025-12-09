@@ -3,9 +3,10 @@ using Azure.Storage.Blobs.Models;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
+using Microsoft.Graph.Models;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Files.ViewModels;
 using UnifiedPlatform.WebApi.Logging.Services;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.Files.Services
 {
@@ -16,9 +17,9 @@ namespace UnifiedPlatform.WebApi.Files.Services
         private const string ptoContainer = "portal-pto";
         private readonly ILoggingService _loggingService;
 
-        public FileService(IConnectionStringsService connectionStringsService, BlobServiceClient blobServiceClient, ILoggingService loggingService)
+        public FileService(IConfigurationService configurationService, BlobServiceClient blobServiceClient, ILoggingService loggingService)
         {
-            unifiedPlatformConnectionString = connectionStringsService.UnifiedPlatformConnectionString;
+            unifiedPlatformConnectionString = configurationService.UnifiedPlatformConnectionString;
             _blobServiceClient = blobServiceClient;
             _loggingService = loggingService;
         }
@@ -178,5 +179,47 @@ namespace UnifiedPlatform.WebApi.Files.Services
                 return false;
             }
         }
+
+        public async Task<Message> AttachFilesToEmailAsync(Message message, List<FileAttachmentViewModel> attachments)
+        {
+            if (message.Attachments == null)
+            {
+                message.Attachments = new List<Attachment>();
+            }
+
+            var containerClient = _blobServiceClient.GetBlobContainerClient(ptoContainer);
+
+            foreach (var attachment in attachments)
+            {
+                try
+                {
+                    var blobClient = containerClient.GetBlobClient(attachment.UniqueId.ToString());
+
+                    using (var memoryStream = new MemoryStream())
+                    {
+                        await blobClient.DownloadToAsync(memoryStream);
+                        memoryStream.Position = 0;
+
+                        var graphAttachment = new FileAttachment
+                        {
+                            Name = attachment.FileName,
+                            ContentType = attachment.ContentType,
+                            ContentBytes = memoryStream.ToArray(),
+                            IsInline = false
+                        };
+
+                        message.Attachments!.Add(graphAttachment);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // TODO: logging
+                    Console.WriteLine($"Error attaching file {attachment.FileName}: {ex.Message}");
+                }
+            }
+
+            return message;
+        }
     }
 }
+

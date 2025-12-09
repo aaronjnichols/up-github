@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -23,6 +24,7 @@ export type ModalWidth = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLar
     '[attr.title]': 'null',
   },
   imports: [Button, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #dialog class="modal">
       <div class="modal-box flex flex-col" [class]="boxClasses()">

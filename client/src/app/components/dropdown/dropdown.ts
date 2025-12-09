@@ -1,6 +1,7 @@
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -23,6 +24,7 @@ import { ElementIdService } from '../../services/element-id-service';
   host: {
     class: 'flex flex-col items-center',
   },
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .dropdown-enter {
       animation: dropdownSlideIn 0.15s ease-out forwards;

@@ -1,5 +1,5 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
-import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Button } from '../../../components/button/button';
 import { DropDown } from '../../../components/dropdown/dropdown';
@@ -18,6 +18,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
 
 @Component({
   selector: 'app-index',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Button,
     DropDown,

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PTORequest } from '../../viewmodels/pto-request';
@@ -6,6 +6,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
 @Component({
   selector: 'app-request-name-renderer',
   imports: [],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!isPinnedRow()) {
       <button class="text-info" (click)="clicked()">

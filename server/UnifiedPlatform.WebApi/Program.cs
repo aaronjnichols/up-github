@@ -5,14 +5,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.ProjectLocator.Models.Models;
+using UnifiedPlatform.WebApi.Configuration;
 using UnifiedPlatform.WebApi.CurrentUser.Services;
 using UnifiedPlatform.WebApi.Feedback.Services;
 using UnifiedPlatform.WebApi.Files.Services;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.ProjectsByDay.Services;
 using UnifiedPlatform.WebApi.PTO.Services;
-using UnifiedPlatform.WebApi.Services;
 using UnifiedPlatform.WebApi.TypeHandlers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -56,13 +57,17 @@ builder.Services.AddDbContext<ProjectLocatorDataContext>(options =>
 });
 
 builder.Services.AddSingleton<INavigationMenuService, NavigationMenuService>();
-builder.Services.AddSingleton<IConnectionStringsService, ConnectionStringsService>();
+builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddSingleton<IEmployeesService, EmployeesService>();
 builder.Services.AddSingleton<IRequestsService, RequestsService>();
+builder.Services.AddSingleton<EmailService>();
 builder.Services.AddSingleton<ILoggingService, LoggingService>();
 builder.Services.AddSingleton<IVisionService, VisionService>();
 builder.Services.AddSingleton<IFileService, FileService>();
 builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
+builder.Services.AddSingleton<IUserService, GraphService>();
+builder.Services.AddSingleton<IEmailService, GraphService>();
+builder.Services.AddSingleton<ICalendarService, GraphService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddAzureClients(clientBuilder =>

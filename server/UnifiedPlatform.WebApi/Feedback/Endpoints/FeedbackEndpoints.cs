@@ -19,7 +19,7 @@ namespace UnifiedPlatform.WebApi.Feedback.Endpoints
 
         private static async Task<IResult> SubmitFeedback(
             [FromBody] FeedbackSubmission feedback,
-            [FromServices] IFeedbackService feedbackService,
+            IFeedbackService feedbackService,
             HttpContext context)
         {
             try

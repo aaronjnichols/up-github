@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
-using Azure.Core;
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Files.Services;
 using UnifiedPlatform.WebApi.Files.ViewModels;
 using UnifiedPlatform.WebApi.PTO.Services;
@@ -103,18 +104,18 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/requests/{id}/download", DownloadPTORequest)
-               .WithName("DownloadPTORequest")
-               .Produces<PTORequest>(StatusCodes.Status200OK)
-               .Produces<string>(StatusCodes.Status400BadRequest)
-               .Produces<string>(StatusCodes.Status401Unauthorized)
-               .Produces<string>(StatusCodes.Status403Forbidden);
-
             app.MapGet("/pto/holidays", GetHolidays)
                .WithName("GetHolidays")
                .Produces<IEnumerable<PTOHoliday>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized);
+
+            app.MapPost("/pto/requests/AddAttendee", AddAttendeeToEvent)
+               .WithName("AddAttendeeToEvent")
+               .Produces<PTORequest>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized)
+               .Produces<string>(StatusCodes.Status403Forbidden);
         }
 
         public static async Task<IResult> GetPTORequestById(IRequestsService requestsService, int id, HttpContext httpContext)
@@ -251,8 +252,17 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             return Results.Ok(histories);
         }
 
-        public static async Task<IResult> AddPTORequest([FromServices] IFileService fileService, IRequestsService requestsService, HttpRequest request)
+        public static async Task<IResult> AddPTORequest(IFileService fileService,
+                                                        ICalendarService calendarService,
+                                                        IEmployeesService employeesService,
+                                                        IRequestsService requestsService,
+                                                        EmailService emailService,
+                                                        HttpContext httpContext,
+                                                        HttpRequest request)
         {
+            var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
+            if (username == null) { return Results.Unauthorized(); }
+
             var form = await request.ReadFormAsync();
             var formdata = form["request"].FirstOrDefault();
             if (string.IsNullOrEmpty(formdata)) { return Results.BadRequest("Request data not provided."); }
@@ -263,7 +273,40 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             HashSet<DateTime> holidays = await requestsService.GetHolidaysAsDateTimeAsync();
             ptoRequest.TotalHours = requestsService.CalculateWorkHours(ptoRequest.StartDate, ptoRequest.EndDate, holidays);
 
-            await requestsService.AddRequestAsync(ptoRequest);
+            try
+            {
+                await requestsService.AddRequestAsync(ptoRequest);
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to create new PTO Request", ex);
+            }
+
+            PTOEmployee? user = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            PTOEmployee? supervisor = await employeesService.GetEmployeeByIdOrUsernameAsync(user!.SupervisorNumber);
+            List<string> attendees = new List<string>() { user.Email, supervisor!.Email };
+
+            CalendarEvent newCalendarEvent = new()
+            {
+                Title = $"{ptoRequest.NameToString()} PTO: {ptoRequest.StartDate}",
+                StartDate = new DateTimeOffset(ptoRequest.StartDate),
+                EndDate = new DateTimeOffset(ptoRequest.EndDate),
+                Description = $"{ptoRequest.EmployeeNotes}",
+                ShowAs = CalendarEventShowAs.Busy,
+                Attendees = attendees
+            };
+
+            try
+            {
+                var eventId = await calendarService.CreateEventAsync(username, newCalendarEvent);
+                await requestsService.AddEventToRequestAsync(eventId, ptoRequest.Id);
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to create new Outlook event", ex);
+            }
 
             foreach (var file in form.Files)
             {
@@ -271,10 +314,16 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
                 await requestsService.AddAttachmentToRequestAsync(ptoRequest.Id, attachment.Id);
             }
 
-            return Results.Created($"/pto/request/add", ptoRequest);
+            await emailService.SendNewRequestNotification(username, ptoRequest, user, supervisor);
+            return Results.Created($"/pto/requests", ptoRequest);
         }
 
-        public static async Task<IResult> UpdatePTORequest([FromServices] IFileService fileService, IRequestsService requestsService, HttpRequest request, HttpContext httpContext)
+        public static async Task<IResult> UpdatePTORequest(IFileService fileService,
+                                                           ICalendarService calendarService,
+                                                           IRequestsService requestsService,
+                                                           IEmployeesService employeesService,
+                                                           HttpRequest request,
+                                                           HttpContext httpContext)
         {
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
@@ -295,8 +344,42 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             HashSet<DateTime> holidays = await requestsService.GetHolidaysAsDateTimeAsync();
             newRequest.TotalHours = requestsService.CalculateWorkHours(newRequest.StartDate, newRequest.EndDate, holidays);
 
+            PTOEmployee? user = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            PTOEmployee? supervisor = await employeesService.GetEmployeeByIdOrUsernameAsync(user!.SupervisorNumber);
+
+            try
+            {
+                await requestsService.UpdateRequestAsync(oldRequest, newRequest);
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to update PTO Request", ex);
+            }
+
+            List<string> attendees = new List<string>() { user.Email, supervisor!.Email };
+            CalendarEvent newCalendarEvent = new()
+            {
+                Title = $"{newRequest.NameToString()} PTO: {newRequest.StartDate}",
+                StartDate = new DateTimeOffset(newRequest.StartDate),
+                EndDate = new DateTimeOffset(newRequest.EndDate),
+                Description = $"{newRequest.EmployeeNotes}",
+                ShowAs = CalendarEventShowAs.Tentative,
+                Attendees = attendees
+            };
+
+            try
+            {
+                string eventId = await requestsService.GetEventIdByRequestIdAsync(oldRequest.Id);
+                await calendarService.UpdateEventAsync(username, eventId, newCalendarEvent);
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to update Outlook event", ex);
+            }
+
             IEnumerable<FileAttachmentViewModel> existingAttachments = await requestsService.GetAttachmentsByRequestIdAsync(newRequest.Id);
-            await requestsService.UpdateRequestAsync(oldRequest, newRequest);
 
             if (request.Form.Files.Count() > 0)
             {
@@ -354,7 +437,12 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             return Results.Ok(newRequest);
         }
 
-        public static async Task<IResult> ApprovePTORequest(IRequestsService requestsService, [FromBody] PTORequest request, HttpContext httpContext)
+        public static async Task<IResult> ApprovePTORequest(IRequestsService requestsService,
+                                                            ICalendarService calendarService,
+                                                            IEmployeesService employeesService,
+                                                            EmailService emailService,
+                                                            [FromBody] PTORequest request,
+                                                            HttpContext httpContext)
         {
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
@@ -362,11 +450,40 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
             if (!authorized) { return Results.Unauthorized(); }
 
-            await requestsService.ApproveRequestAsync(request, request.ApprovedBy, request.ApprovedNotes ?? "");
+            var currentUser = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUser == null) { return Results.NotFound(); }
+
+            try
+            {
+                await requestsService.ApproveRequestAsync(request, request.ApprovedBy, request.ApprovedNotes ?? "");
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to approve PTO Request", ex);
+            }
+
+            try
+            {
+                var eventId = await requestsService.GetEventIdByRequestIdAsync(request.Id);
+                await calendarService.UpdateEventShowAsToBusyAsync(username, eventId);
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to update event status.", ex);
+            }
+
+            await emailService.SendApprovedRequestNotification(username, request, currentUser);
             return Results.Ok(request);
         }
 
-        public static async Task<IResult> DenyPTORequest(IRequestsService requestsService, [FromBody] PTORequest request, HttpContext httpContext)
+        public static async Task<IResult> DenyPTORequest(IRequestsService requestsService,
+                                                         ICalendarService calendarService,
+                                                         IEmployeesService employeesService,
+                                                         EmailService emailService,
+                                                         [FromBody] PTORequest request,
+                                                         HttpContext httpContext)
         {
             var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
             if (username == null) { return Results.Unauthorized(); }
@@ -374,32 +491,68 @@ namespace UnifiedPlatform.WebApi.PTO.Endpoints
             bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
             if (!authorized) { return Results.Unauthorized(); }
 
-            await requestsService.DenyRequestAsync(request, request.DeletedBy, request.DeletedNotes ?? "");
+            var currentUser = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUser == null) { return Results.NotFound(); }
+
+            try
+            {
+                await requestsService.DenyRequestAsync(request, request.DeletedBy, request.DeletedNotes ?? "");
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.WriteLine("Failed to deny or delete PTO Request", ex);
+            }
+
+            try
+            {
+                string eventId = await requestsService.GetEventIdByRequestIdAsync(request.Id);
+                await calendarService.DeleteEventAsync(username, eventId);
+                await requestsService.RemoveEventFromRequestAsync(eventId, request.Id);
+            }
+            catch (Exception ex)
+            {
+                // TODO: logging
+                Console.Write(ex);
+            }
+
+            if (request.DeletedNotes == "Deleted")
+            {
+                await emailService.SendDeletedRequestNotification(username, request, currentUser);
+            }
+            else
+            {
+                await emailService.SendDeniedRequestNotification(username, request, currentUser);
+            }
+
             return Results.Ok();
-        }
-
-        public static async Task<IResult> DownloadPTORequest(IRequestsService requestsService, IEmployeesService employeesService, HttpContext httpContext, int id)
-        {
-            var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
-            if (username == null) { return Results.Unauthorized(); }
-
-            PTORequest? request = await requestsService.GetRequestByIdAsync(id);
-            if (request == null) { return Results.NotFound(); }
-
-            bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
-            if (!authorized) { return Results.Unauthorized(); }
-
-            PTOEmployee? requestor = await employeesService.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber);
-            if (requestor == null) { return Results.NotFound(); }
-
-            byte[] icsContent = requestsService.GenerateICSFile(request, requestor.Email);
-            return Results.File(icsContent, ContentType.ApplicationOctetStream.ToString(), $"PTO: {request.NameToString()} - {request.StartDate}");
         }
 
         public static async Task<IResult> GetHolidays(IRequestsService requestsService)
         {
             IEnumerable<PTOHoliday> holidays = await requestsService.GetHolidaysAsync();
             return Results.Ok(holidays);
+        }
+
+        public static async Task<IResult> AddAttendeeToEvent(IRequestsService requestsService,
+                                                             IEmployeesService employeesService,
+                                                             ICalendarService calendarService,
+                                                             [FromBody] PTORequest request,
+                                                             HttpContext httpContext)
+        {
+            var username = httpContext.User.Identity?.Name?.Replace("AHI\\", "");
+            if (username == null) { return Results.Unauthorized(); }
+
+            bool authorized = await requestsService.CanUserAccessRequestAsync(request, username);
+            if (!authorized) { return Results.Unauthorized(); }
+
+            var user = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (user == null) { return Results.NotFound(); }
+
+            var eventId = await requestsService.GetEventIdByRequestIdAsync(request.Id);
+            await calendarService.AddAttendeeToEventAsync(username, eventId, user.Email);
+
+            return Results.Ok();
         }
     }
 }

@@ -66,6 +66,8 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         Task<HashSet<DateTime>> GetHolidaysAsDateTimeAsync();
         float CalculateWorkHours(DateTime startDate, DateTime endDate, HashSet<DateTime> holidays);
         DateTime RoundToNearestHalfHour(DateTime dateTime);
-        byte[] GenerateICSFile(PTORequest request, string email);
+        Task AddEventToRequestAsync(string eventId, int ptoRequestId);
+        Task RemoveEventFromRequestAsync(string eventId, int ptoRequestId);
+        Task<string> GetEventIdByRequestIdAsync(int id);
     }
 }

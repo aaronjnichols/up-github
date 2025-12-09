@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 import { Store } from '../../services/store';
@@ -7,6 +7,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
 @Component({
   selector: 'app-request-actions-renderer',
   imports: [],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!isPinnedRow()) {
       @if (isSupervisor() || isAdmin()) {

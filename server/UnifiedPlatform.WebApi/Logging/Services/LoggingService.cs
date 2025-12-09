@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Logging.ViewModels;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.Logging.Services
 {
@@ -10,9 +10,9 @@ namespace UnifiedPlatform.WebApi.Logging.Services
     {
         private readonly string biConnectionString;
 
-        public LoggingService(IConnectionStringsService connectionStringsService)
+        public LoggingService(IConfigurationService configurationService)
         {
-            biConnectionString = connectionStringsService.BIConnectionString;
+            biConnectionString = configurationService.BIConnectionString;
         }
 
         public async Task Log(ClientLogViewModel log)

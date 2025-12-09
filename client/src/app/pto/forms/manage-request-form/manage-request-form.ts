@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from '../../../components/button/button';
 import { FileAttachmentViewModel } from '../../../services/files/viewmodels/file-attachment';
@@ -13,6 +13,7 @@ type IPTOManagementForm = {
 @Component({
   selector: 'app-manage-request-form',
   imports: [Button, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="ptoManagementForm" (ngSubmit)="submitManagementForm()">
       @if (selectedRequestToManageAction() !== 'delete') {

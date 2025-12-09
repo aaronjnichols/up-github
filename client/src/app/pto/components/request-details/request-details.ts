@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, input, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { Button } from '../../../components/button/button';
 import { DetailItem } from '../../../components/detail-item/detail-item';
 import { Icon } from '../../../components/icon/icon';
@@ -10,6 +10,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
 @Component({
   selector: 'app-request-details',
   imports: [DetailItem, Icon, Button],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="">
       <div class="flex py-4 gap-x-2">

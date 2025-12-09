@@ -1,5 +1,12 @@
-
-import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
 import { CalendarOptions, EventInput } from '@fullcalendar/core/index.js';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -16,14 +23,15 @@ import { PTORequest } from '../../viewmodels/pto-request';
 
 @Component({
   selector: 'app-calendar',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CalendarRequestDetails,
     CalendarTourDriver,
     FullCalendarModule,
     Modal,
     PageComponent,
-    PtoNavBar
-],
+    PtoNavBar,
+  ],
   template: `
     <app-page>
       <ng-template #navBar>

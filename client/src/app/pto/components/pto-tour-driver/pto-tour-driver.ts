@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, viewChild, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild, WritableSignal } from '@angular/core';
 import { TourDriver } from '../../../components/tour-driver/tour-driver';
 import { TourConfig, TourStep } from '../../../services/tour-service/tour-service';
 import { Store } from '../../services/store';
@@ -6,6 +6,7 @@ import { Store } from '../../services/store';
 @Component({
   selector: 'app-pto-tour-driver',
   imports: [TourDriver],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-tour-driver
       #tourDriver

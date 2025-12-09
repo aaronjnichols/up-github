@@ -1,4 +1,4 @@
-import { Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, Validators } from '@angular/forms';
 import { ElementIdService } from '../../services/element-id-service';
 
@@ -12,6 +12,7 @@ import { ElementIdService } from '../../services/element-id-service';
     '[attr.placeholder]': 'null',
     '[attr.type]': 'null',
   },
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="w-full">
       @if (label()) {

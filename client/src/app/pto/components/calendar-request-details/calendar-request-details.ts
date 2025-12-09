@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, input, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { Button } from '../../../components/button/button';
 import { DetailItem } from '../../../components/detail-item/detail-item';
 import { Icon } from '../../../components/icon/icon';
@@ -12,6 +12,7 @@ import { PTORequest } from '../../viewmodels/pto-request';
 @Component({
   selector: 'app-calendar-request-details',
   imports: [Button, DetailItem, Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="">
       @if (requestType() === 'request') {
@@ -60,9 +61,9 @@ import { PTORequest } from '../../viewmodels/pto-request';
           <div class="mt-1">
             <app-button
               classes="btn-sm btn-secondary bg-base-300 text-neutral"
-              (click)="downloadRequest()"
-              text="Download Request as Calendar Event"
-              icon="download"
+              (click)="addAttendee()"
+              text="Add to my Outlook calendar"
+              icon="person_add"
             />
           </div>
         </div>
@@ -171,11 +172,11 @@ export class CalendarRequestDetails implements OnInit {
     return new Date(str).toLocaleString();
   }
 
-  downloadRequest() {
-    if (this.requestType() !== 'request') {
+  addAttendee() {
+    if (this.requestType() !== 'request' || !this.requestData()) {
       return;
     }
-    return this.requestsService.downloadRequest(this.requestData() as PTORequest);
+    this.requestsService.addAttendeeToEvent(this.requestData() as PTORequest).subscribe();
   }
 
   downloadFile(file: FileAttachmentViewModel) {

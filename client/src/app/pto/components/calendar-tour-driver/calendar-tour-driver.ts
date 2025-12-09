@@ -1,10 +1,11 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
 import { TourDriver } from '../../../components/tour-driver/tour-driver';
 import { Store } from '../../services/store';
 
 @Component({
   selector: 'app-calendar-tour-driver',
   imports: [TourDriver],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <app-tour-driver #tourDriver [config]="tourSteps()" /> `,
 })
 export class CalendarTourDriver {

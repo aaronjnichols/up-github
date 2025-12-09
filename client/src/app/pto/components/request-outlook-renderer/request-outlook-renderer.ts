@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 import { Button } from '../../../components/button/button';
@@ -6,22 +6,23 @@ import { RequestsService } from '../../services/requests-service/requests-servic
 import { PTORequest } from '../../viewmodels/pto-request';
 
 @Component({
-  selector: 'app-request-download-renderer',
+  selector: 'app-request-outlook-renderer',
   imports: [Button],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!isPinnedRow()) {
       <div class="mt-1">
         <app-button
           classes="btn-sm btn-secondary bg-base-300 text-neutral"
-          (click)="download(requestData()!)"
+          (click)="addAttendee(requestData()!)"
           text=""
-          icon="download"
+          icon="calendar_add_on"
         />
       </div>
     }
   `,
 })
-export class RequestDownloadRenderer implements ICellRendererAngularComp {
+export class RequestOutlookRenderer implements ICellRendererAngularComp {
   private requestsService = inject(RequestsService);
 
   requestData = signal<PTORequest | null>(null);
@@ -48,7 +49,7 @@ export class RequestDownloadRenderer implements ICellRendererAngularComp {
     return false;
   }
 
-  download(request: PTORequest) {
-    return this.requestsService.downloadRequest(request);
+  addAttendee(request: PTORequest) {
+    this.requestsService.addAttendeeToEvent(request).subscribe();
   }
 }

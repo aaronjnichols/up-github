@@ -79,6 +79,7 @@
     <Build Include="Tables\PTORequests\PTORequests.sql" />
     <Build Include="Tables\dbo\FileAttachments.sql" />
     <Build Include="Tables\dbo\NavigationRoutes.sql" />
+    <Build Include="Tables\PTORequests\PTORequestCalendarEvents.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />

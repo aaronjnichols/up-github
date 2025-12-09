@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { ColDef } from 'ag-grid-community';
 import { Table } from '../../../components/table/table';
 import { Store } from '../../services/store';
@@ -6,12 +6,13 @@ import { PTOEmployee } from '../../viewmodels/pto-employee';
 import { PTOHistory } from '../../viewmodels/pto-history';
 import { PTORequest } from '../../viewmodels/pto-request';
 import { RequestActionsRenderer } from '../request-actions-renderer/request-actions-renderer';
-import { RequestDownloadRenderer } from '../request-download-renderer/request-download-renderer';
 import { RequestNameRenderer } from '../request-name-renderer/request-name-renderer';
+import { RequestOutlookRenderer } from '../request-outlook-renderer/request-outlook-renderer';
 
 @Component({
   selector: 'app-pto-tables',
   imports: [Table],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col mb-5">
       <div class="my-5" id="summaryTable">
@@ -271,12 +272,11 @@ export class PTOTables {
     },
     { headerName: 'Approval Notes', field: 'approvedNotes', filter: false },
     {
-      headerName: 'Download',
+      headerName: 'Add To Calendar',
       sortable: false,
       filter: false,
-      cellRenderer: RequestDownloadRenderer,
-      headerTooltip:
-        'Downloads the PTO request as a calendar event. These events can then be imported to outlook simply by opening the downloaded file.',
+      cellRenderer: RequestOutlookRenderer,
+      headerTooltip: 'Add this event to your Outlook calendar.',
     },
   ];
 

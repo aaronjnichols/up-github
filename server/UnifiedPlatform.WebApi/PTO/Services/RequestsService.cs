@@ -1,9 +1,8 @@
-﻿using System.Text;
-using Dapper;
+﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Files.ViewModels;
 using UnifiedPlatform.WebApi.PTO.ViewModels;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.PTO.Services
 {
@@ -14,14 +13,15 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         private readonly string visionConnectionString;
         private readonly IEmployeesService _employeesService;
 
-        public RequestsService(IConnectionStringsService connectionStringsService, IEmployeesService employeesService)
+        public RequestsService(IConfigurationService configurationService, IEmployeesService employeesService)
         {
-            biConnectionString = connectionStringsService.BIConnectionString;
-            unifiedPlatformConnectionString = connectionStringsService.UnifiedPlatformConnectionString;
-            visionConnectionString = connectionStringsService.VisionConnectionString;
+            biConnectionString = configurationService.BIConnectionString;
+            unifiedPlatformConnectionString = configurationService.UnifiedPlatformConnectionString;
+            visionConnectionString = configurationService.VisionConnectionString;
             _employeesService = employeesService;
         }
 
+        #region Requests
         public async Task<PTORequest?> GetRequestByIdAsync(int id)
         {
             string sql = """
@@ -44,7 +44,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[IsDeleted]
                                ,[DeletedDate]
                                ,[DeletedNotes]
-                         FROM PTORequests WHERE Id = @Id
+                         FROM PTORequests.PTORequests WHERE Id = @Id
                          """;
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
@@ -78,7 +78,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[IsDeleted]
                                ,[DeletedDate]
                                ,[DeletedNotes]
-                         FROM PTORequests
+                         FROM PTORequests.PTORequests
                          WHERE EndDate > CAST(GETDATE() AS DATE)
                             AND IsApproved = 1
                          """;
@@ -114,7 +114,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[IsDeleted]
                                ,[DeletedDate]
                                ,[DeletedNotes]
-                         FROM PTORequests
+                         FROM PTORequests.PTORequests
                          WHERE IsDeleted = 0
                             AND StartDate >= CAST(GETDATE() AS DATE)
                             AND EmployeeNumber = @EmployeeNumber AND IsApproved = 1
@@ -151,7 +151,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[IsDeleted]
                                ,[DeletedDate]
                                ,[DeletedNotes]
-                         FROM PTORequests
+                         FROM PTORequests.PTORequests
                          WHERE IsDeleted = 0
                             AND StartDate >= CAST(GETDATE() AS DATE)
                             AND EmployeeNumber = @EmployeeNumber
@@ -190,7 +190,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[IsDeleted]
                                ,[DeletedDate]
                                ,[DeletedNotes]
-                         FROM PTORequests
+                         FROM PTORequests.PTORequests
                          WHERE IsDeleted = 0
                             AND StartDate >= CAST(GETDATE() AS DATE)
                             AND EmployeeNumber IN @Employees
@@ -229,7 +229,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[IsDeleted]
                                ,[DeletedDate]
                                ,[DeletedNotes]
-                         FROM PTORequests
+                         FROM PTORequests.PTORequests
                          WHERE IsDeleted = 0
                            AND StartDate >= CAST(GETDATE() AS DATE)
                            AND EmployeeNumber IN @Employees
@@ -261,8 +261,8 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                                ,[PTOOther]
                                ,[Id]
                          FROM PTOHistory
-                         WHERE EmployeeNumber = @EmployeeNumber 
-                            AND TransactionDate >= DATEADD(YEAR, -1, GETDATE()) 
+                         WHERE EmployeeNumber = @EmployeeNumber
+                            AND TransactionDate >= DATEADD(YEAR, -1, GETDATE())
                             AND TransactionDate <= GETDATE()
                          """;
 
@@ -308,11 +308,11 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         public async Task AddRequestAsync(PTORequest request)
         {
             string sql = """
-                         INSERT INTO PTORequests 
-                             (EmployeeNumber, FirstName, LastName, SupervisorNumber, SupervisorFirstName, SupervisorLastName, 
-                             RequestDate, StartDate, EndDate, TotalHours, EmployeeNotes) 
-                         VALUES 
-                             (@EmployeeNumber, @FirstName, @LastName, @SupervisorNumber, @SupervisorFirstName, @SupervisorLastName, 
+                         INSERT INTO PTORequests.PTORequests
+                             (EmployeeNumber, FirstName, LastName, SupervisorNumber, SupervisorFirstName, SupervisorLastName,
+                             RequestDate, StartDate, EndDate, TotalHours, EmployeeNotes)
+                         VALUES
+                             (@EmployeeNumber, @FirstName, @LastName, @SupervisorNumber, @SupervisorFirstName, @SupervisorLastName,
                              @RequestDate, @StartDate, @EndDate, @TotalHours, @EmployeeNotes);
                          SELECT CAST(SCOPE_IDENTITY() as int)
                          """;
@@ -344,7 +344,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
             DateTime approvedDate = DateTime.UtcNow;
             string sql = """
-                         UPDATE PTORequests 
+                         UPDATE PTORequests.PTORequests
                          SET StartDate = @StartDate,
                              EndDate = @EndDate,
                              TotalHours = @TotalHours,
@@ -383,7 +383,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                 request.ApprovedBy = approvedBy;
                 request.ApprovedNotes = approvedNotes;
                 string sql = """
-                             UPDATE PTORequests
+                             UPDATE PTORequests.PTORequests
                              SET IsApproved = 1,
                                  ApprovedDate = @ApprovedDate,
                                  ApprovedBy = @ApprovedBy,
@@ -394,7 +394,13 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                 using (var connection = new SqlConnection(unifiedPlatformConnectionString))
                 {
                     await connection.OpenAsync();
-                    await connection.ExecuteScalarAsync<PTORequest>(sql, new { Id = request.Id, ApprovedDate = approvedDate, ApprovedBy = approvedBy, ApprovedNotes = approvedNotes });
+                    await connection.ExecuteScalarAsync<PTORequest>(sql, new
+                    {
+                        Id = request.Id,
+                        ApprovedDate = approvedDate,
+                        ApprovedBy = approvedBy,
+                        ApprovedNotes = approvedNotes
+                    });
                 }
             }
         }
@@ -407,12 +413,25 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                 request.DeletedDate = deletedDate;
                 request.DeletedBy = deletedBy;
                 request.DeletedNotes = deletedNotes;
-                string sql = "UPDATE PTORequests SET IsDeleted = 1, DeletedDate = @DeletedDate, DeletedNotes = @DeletedNotes WHERE Id = @Id";
+                string sql = """
+                             UPDATE PTORequests.PTORequests
+                             SET IsDeleted = 1,
+                                 DeletedDate = @DeletedDate,
+                                 DeletedBy = @DeletedBy,
+                                 DeletedNotes = @DeletedNotes
+                             WHERE Id = @Id
+                             """;
 
                 using (var connection = new SqlConnection(unifiedPlatformConnectionString))
                 {
                     await connection.OpenAsync();
-                    await connection.QueryAsync<PTORequest>(sql, new { Id = request.Id, DeletedDate = deletedDate, DeletedNotes = deletedNotes });
+                    await connection.QueryAsync<PTORequest>(sql, new
+                    {
+                        Id = request.Id,
+                        DeletedDate = deletedDate,
+                        DeletedBy = deletedBy,
+                        DeletedNotes = deletedNotes
+                    });
                 }
             }
         }
@@ -459,12 +478,13 @@ namespace UnifiedPlatform.WebApi.PTO.Services
 
             return false;
         }
+        #endregion Requests
 
         #region Attachments
 
         public async Task AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
-            string sql = "INSERT INTO PTORequestFileAttachments (PTORequestId, FileAttachmentId) VALUES (@PTORequestId, @FileAttachmentId)";
+            string sql = "INSERT INTO PTORequests.PTORequestFileAttachments (PTORequestId, FileAttachmentId) VALUES (@PTORequestId, @FileAttachmentId)";
 
             using (var connection = new SqlConnection(unifiedPlatformConnectionString))
             {
@@ -476,7 +496,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
         public async Task RemoveAttachmentFromRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
             string sql = """
-                         DELETE FROM PTORequestFileAttachments
+                         DELETE FROM PTORequests.PTORequestFileAttachments
                          WHERE PTORequestId = @PTORequestId
                             AND FileAttachmentId = @FileAttachmentId
                          """;
@@ -503,7 +523,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                       ,[FileName]
                       ,[ContentType]
                       ,[AzureUri]
-                 FROM PTORequestFileAttachments
+                 FROM PTORequests.PTORequestFileAttachments
                       LEFT JOIN FileAttachments ON FileAttachmentId = FileAttachments.Id
                  WHERE PTORequestId = @PTORequestId
                  """,
@@ -520,7 +540,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                     """
                     SELECT [PTORequestId]
                           ,[FileAttachmentId]
-                    FROM PTORequestFileAttachments
+                    FROM PTORequests.PTORequestFileAttachments
                     WHERE FileAttachmentId = @FileAttachmentId
                     """,
                     new { FileAttachmentId = id });
@@ -534,7 +554,7 @@ namespace UnifiedPlatform.WebApi.PTO.Services
                 var result = await connection.QueryFirstOrDefaultAsync<int>(
                     """
                     SELECT COUNT(1)
-                    FROM PTORequestFileAttachments
+                    FROM PTORequests.PTORequestFileAttachments
                     WHERE PTORequestId = @PTORequestId
                     """,
                     new { PTORequestId = id });
@@ -648,36 +668,51 @@ namespace UnifiedPlatform.WebApi.PTO.Services
             return dateTime;
         }
 
-        public byte[] GenerateICSFile(PTORequest request, string email)
+        public async Task AddEventToRequestAsync(string eventId, int ptoRequestId)
         {
-            StringBuilder icsContent = new StringBuilder();
-            icsContent.AppendLine("BEGIN:VCALENDAR");
-            icsContent.AppendLine("VERSION:2.0");
-            icsContent.AppendLine("PRODID:-//Atwell//PTOScheduler//EN");
-            icsContent.AppendLine("CALSCALE:GREGORIAN");
-            icsContent.AppendLine("METHOD:PUBLISH");
-            icsContent.AppendLine("BEGIN:VEVENT");
-            icsContent.AppendLine($"UID:{Guid.NewGuid()}");
-            icsContent.AppendLine($"DTSTAMP:{DateTime.UtcNow:yyyyMMddTHHmmssZ}");
-            icsContent.AppendLine($"DTSTART:{request.StartDate:yyyyMMddTHHmmssZ}");
-            icsContent.AppendLine($"DTEND:{request.EndDate:yyyyMMddTHHmmssZ}");
-            icsContent.AppendLine($"SUMMARY:PTO - {request.NameToString()}");
-            icsContent.AppendLine($"DESCRIPTION:{request.EmployeeNotes}");
-            icsContent.AppendLine($"ORGANIZER:mailto:{email}");
-            icsContent.AppendLine("TRANSP:OPAQUE");
-            icsContent.AppendLine("STATUS:CONFIRMED");
-            icsContent.AppendLine("CLASS:PUBLIC");
+            string sql = "INSERT INTO PTORequests.PTORequestCalendarEvents (Id, PTORequestId) VALUES (@Id, @PTORequestId)";
 
-            icsContent.AppendLine("BEGIN:VALARM");
-            icsContent.AppendLine("TRIGGER:PT1D");
-            icsContent.AppendLine("ACTION:DISPLAY");
-            icsContent.AppendLine("DESCRIPTION:PTO Reminder");
-            icsContent.AppendLine("END:VALARM");
+            using (var connection = new SqlConnection(unifiedPlatformConnectionString))
+            {
+                await connection.OpenAsync();
+                await connection.ExecuteAsync(sql, new { Id = eventId, PTORequestId = ptoRequestId });
+            }
+        }
 
-            icsContent.AppendLine("END:VEVENT");
-            icsContent.AppendLine("END:VCALENDAR");
+        public async Task RemoveEventFromRequestAsync(string eventId, int ptoRequestId)
+        {
+            string sql = """
+                         DELETE FROM PTORequests.PTORequestCalendarEvents
+                         WHERE Id = @Id
+                            AND PTORequestId = @PTORequestId
+                         """;
 
-            return Encoding.UTF8.GetBytes(icsContent.ToString());
+            using (var connection = new SqlConnection(unifiedPlatformConnectionString))
+            {
+                await connection.OpenAsync();
+                await connection.ExecuteAsync(sql, new { Id = eventId, PTORequestId = ptoRequestId });
+            }
+        }
+
+        public async Task<string> GetEventIdByRequestIdAsync(int id)
+        {
+            await using (var connection = new SqlConnection(unifiedPlatformConnectionString))
+            {
+                string? eventId = await connection.QueryFirstOrDefaultAsync<string>(
+                 """
+                 SELECT Id
+                 FROM PTORequests.PTORequestCalendarEvents
+                 WHERE PTORequestId = @Id
+                 """,
+                 new { Id = id });
+
+                if (string.IsNullOrWhiteSpace(eventId))
+                {
+                    throw new InvalidOperationException($"No calendar event found for PTO Request Id {id}.");
+                }
+
+                return eventId;
+            }
         }
 
         #endregion Calendar

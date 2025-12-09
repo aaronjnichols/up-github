@@ -1,8 +1,8 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.NewProjects.ViewModels;
 using UnifiedPlatform.WebApi.ProjectsByDay.ViewModels;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
 {
@@ -11,11 +11,10 @@ namespace UnifiedPlatform.WebApi.ProjectsByDay.Services
     {
         private readonly string _visionConnectionString;
 
-        public VisionService(IConnectionStringsService connectionStringsService)
+        public VisionService(IConfigurationService configurationService)
         {
-            _visionConnectionString = connectionStringsService.VisionConnectionString;
+            _visionConnectionString = configurationService.VisionConnectionString;
         }
-
 
         /// <inheritdoc />
         public async Task<List<FlattenedOrgCode>> GetFlattenedOrgCodesAsync()

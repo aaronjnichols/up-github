@@ -1,9 +1,10 @@
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Icon, IconCode } from '../icon/icon';
 
 @Component({
   selector: 'app-drawer-item',
   imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <li>
       @if (openInNewTab()) {

@@ -1,7 +1,7 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.CurrentUser.ViewModels;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.CurrentUser.Services
 {
@@ -9,9 +9,9 @@ namespace UnifiedPlatform.WebApi.CurrentUser.Services
     {
         private readonly string unifiedPlatformConnectionString;
 
-        public NavigationMenuService(IConnectionStringsService connectionStringsService)
+        public NavigationMenuService(IConfigurationService configurationService)
         {
-            unifiedPlatformConnectionString = connectionStringsService.UnifiedPlatformConnectionString;
+            unifiedPlatformConnectionString = configurationService.UnifiedPlatformConnectionString;
         }
 
         /// <inheritdoc/>

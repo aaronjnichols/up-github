@@ -1,7 +1,8 @@
-import { Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-file-input',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <label
       class="flex items-center border rounded cursor-pointer hover:bg-base-200"

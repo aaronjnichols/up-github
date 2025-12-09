@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { Component, inject, input, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from '../../../components/button/button';
 import { DateTimeSelect } from '../../../components/date-time-select/date-time-select';
@@ -20,6 +20,7 @@ type IPTORequestForm = {
   selector: 'app-new-edit-request-form',
   standalone: true,
   imports: [Button, DateTimeSelect, ReactiveFormsModule, FileInput],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="ptoRequestForm" (ngSubmit)="submitRequestForm()" (resetForm)="resetForm()">
       <div class="mt-2">

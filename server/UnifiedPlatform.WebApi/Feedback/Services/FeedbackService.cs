@@ -1,7 +1,7 @@
 using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Feedback.ViewModels;
-using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.Feedback.Services
 {
@@ -9,9 +9,9 @@ namespace UnifiedPlatform.WebApi.Feedback.Services
     {
         private readonly string _unifiedPlatformConnectionString;
 
-        public FeedbackService(IConnectionStringsService connectionStringsService)
+        public FeedbackService(IConfigurationService configurationService)
         {
-            _unifiedPlatformConnectionString = connectionStringsService.UnifiedPlatformConnectionString;
+            _unifiedPlatformConnectionString = configurationService.UnifiedPlatformConnectionString;
         }
 
         public async Task SubmitFeedback(FeedbackSubmission feedback, string? userName)

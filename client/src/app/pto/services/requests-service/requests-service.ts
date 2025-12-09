@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
@@ -92,22 +91,11 @@ export class RequestsService {
     return this.http.post(`${this.apiBaseUrl}/pto/requests/${request.id}/deny`, request);
   }
 
-  downloadRequest(request: PTORequest) {
-    return this.http
-      .get(`${this.apiBaseUrl}/pto/requests/${request.id}/download`, {
-        responseType: 'blob',
-      })
-      .subscribe((blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${request.firstName} ${request.lastName} PTO- ${formatDate(request.startDate, 'yyyy-MM-dd', 'en-US')}.ics`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-      });
-  }
-
   getPTOHolidays() {
     return this.http.get<PTOHoliday[]>(`${this.apiBaseUrl}/pto/holidays`);
+  }
+
+  addAttendeeToEvent(request: PTORequest) {
+    return this.http.post(`${this.apiBaseUrl}/pto/requests/AddAttendee`, request);
   }
 }
