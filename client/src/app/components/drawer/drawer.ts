@@ -73,11 +73,11 @@ import { Icon } from '../icon/icon';
         <label for="my-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
         <div class="menu text-base-content min-h-full w-64 p-0">
           <div class="h-dvh flex flex-col bg-base-100">
-            <a href="/" title="View Dashboard">
-              <img src="/ATWELL-Logo-Color.svg" alt="Atwell Logo" class="w-60 h-12 mt-4 mb-2" />
+            <a href="/" title="View Dashboard" class="h-16 flex items-center justify-center px-4">
+              <img [src]="logoUrl()" alt="Atwell Family of Companies Logo" />
             </a>
 
-            <div class="overflow-auto flex-1 border-t border-base-300">
+            <div class="overflow-auto flex-1 border-t border-atwell-gray">
               <div class="">
                 @for (item of navItems(); track item.id) {
                   <app-drawer-item
@@ -92,7 +92,7 @@ import { Icon } from '../icon/icon';
               </div>
             </div>
 
-            <div class="p-3 border-t border-base-300">
+            <div class="p-3 border-t border-atwell-gray">
               <div class="flex flex-col gap-3">
                 <button
                   type="button"
@@ -165,6 +165,11 @@ export class Drawer {
   });
   protected readonly currentThemeIsDark = computed(() => {
     return this.themeSwitcher.selectedTheme() === 'dark';
+  });
+  protected readonly logoUrl = computed(() => {
+    return this.themeSwitcher.selectedTheme() === 'dark'
+      ? '/family-of-companies-icons-white-mini.png'
+      : '/family-of-companies-icons-black-mini.png';
   });
 
   updateTheme(themeName: 'light' | 'dark'): void {

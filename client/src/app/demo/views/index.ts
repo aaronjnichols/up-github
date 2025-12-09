@@ -379,45 +379,45 @@ type DropdownItem = {
           </details>
         </section>
 
-          <section class="card bg-base-100 shadow-xl p-6">
-            <h2 class="text-2xl font-bold mb-4">Drawer Item Component</h2>
-            <p class="text-sm mb-4">Navigation drawer items</p>
-            <div class="bg-base-200 rounded-lg p-4 max-w-md">
-              <ul>
-                <app-drawer-item
-                  href="/home"
-                  text="Home"
-                  iconCode="home"
-                  routeCode="home"
-                  title="Go to Home"
-                />
-                <app-drawer-item
-                  href="/settings"
-                  text="Settings"
-                  iconCode="settings"
-                  routeCode="settings"
-                  title="Go to Settings"
-                />
-                <app-drawer-item
-                  href="/profile"
-                  text="Profile"
-                  iconCode="person"
-                  routeCode="profile"
-                  title="Go to Profile"
-                />
-              </ul>
-            </div>
-            <details class="mt-4">
-              <summary
-                class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-              >
-                View Code
-              </summary>
-              <pre
-                class="m-0 rounded-lg overflow-x-auto mt-2"
-              ><code class="block p-4 text-sm leading-relaxed" [highlight]="drawerItemCode" language="xml"></code></pre>
-            </details>
-          </section>
+        <section class="card bg-base-100 shadow-xl p-6">
+          <h2 class="text-2xl font-bold mb-4">Drawer Item Component</h2>
+          <p class="text-sm mb-4">Navigation drawer items</p>
+          <div class="bg-base-200 rounded-lg p-4 max-w-md">
+            <ul>
+              <app-drawer-item
+                href="/home"
+                text="Home"
+                iconCode="home"
+                routeCode="home"
+                title="Go to Home"
+              />
+              <app-drawer-item
+                href="/settings"
+                text="Settings"
+                iconCode="settings"
+                routeCode="settings"
+                title="Go to Settings"
+              />
+              <app-drawer-item
+                href="/profile"
+                text="Profile"
+                iconCode="person"
+                routeCode="profile"
+                title="Go to Profile"
+              />
+            </ul>
+          </div>
+          <details class="mt-4">
+            <summary
+              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
+            >
+              View Code
+            </summary>
+            <pre
+              class="m-0 rounded-lg overflow-x-auto mt-2"
+            ><code class="block p-4 text-sm leading-relaxed" [highlight]="drawerItemCode" language="xml"></code></pre>
+          </details>
+        </section>
 
         <section class="card bg-base-100 shadow-xl p-6">
           <h2 class="text-2xl font-bold mb-4">Text Colors</h2>
@@ -454,6 +454,49 @@ type DropdownItem = {
               class="m-0 rounded-lg overflow-x-auto mt-2"
             ><code class="block p-4 text-sm leading-relaxed" [highlight]="textColorsCode" language="xml"></code></pre>
           </details>
+        </section>
+
+        <section class="card bg-base-100 shadow-xl p-6">
+          <h2 class="text-2xl font-bold mb-4">Atwell Colors</h2>
+          <p class="text-sm mb-6">Color swatches with CSS class names</p>
+
+          <div class="space-y-8">
+            <div>
+              <h3 class="font-semibold mb-4 text-lg">Primary Colors</h3>
+              <div class="grid grid-cols-3 gap-4">
+                <div class="flex flex-col items-center">
+                  <div class="bg-atwell-red w-32 h-32 rounded-lg shadow mb-2"></div>
+                  <span class="text-xs text-center font-mono">bg-atwell-red</span>
+                </div>
+                <div class="flex flex-col items-center">
+                  <div class="bg-atwell-blue w-32 h-32 rounded-lg shadow mb-2"></div>
+                  <span class="text-xs text-center font-mono">bg-atwell-blue</span>
+                </div>
+                <div class="flex flex-col items-center">
+                  <div class="bg-atwell-gray w-32 h-32 rounded-lg shadow mb-2"></div>
+                  <span class="text-xs text-center font-mono">bg-atwell-gray</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="font-semibold mb-4 text-lg">Secondary Colors</h3>
+              <div class="grid grid-cols-3 gap-4">
+                <div class="flex flex-col items-center">
+                  <div class="bg-atwell-dark-blue w-32 h-32 rounded-lg shadow mb-2"></div>
+                  <span class="text-xs text-center font-mono">bg-atwell-dark-blue</span>
+                </div>
+                <div class="flex flex-col items-center">
+                  <div class="bg-atwell-light-blue w-32 h-32 rounded-lg shadow mb-2"></div>
+                  <span class="text-xs text-center font-mono">bg-atwell-light-blue</span>
+                </div>
+                <div class="flex flex-col items-center">
+                  <div class="bg-atwell-yellow w-32 h-32 rounded-lg shadow mb-2"></div>
+                  <span class="text-xs text-center font-mono">bg-atwell-yellow</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
     </app-page>

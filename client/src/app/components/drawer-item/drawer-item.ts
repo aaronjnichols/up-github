@@ -12,7 +12,7 @@ import { Icon, IconCode } from '../icon/icon';
           [href]="href()"
           target="_blank"
           rel="noopener noreferrer"
-          class="flex px-3 py-2 rounded text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap"
+          class="flex px-3 py-2 text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap border-l-2 border-transparent rounded-none hover:border-l-2 hover:border-atwell-red"
           [attr.title]="title()"
         >
           <app-icon [iconCode]="iconCode()" class="items-center justify-center" />
@@ -21,7 +21,7 @@ import { Icon, IconCode } from '../icon/icon';
       } @else {
         <button
           type="button"
-          class="flex px-3 py-2 rounded text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap"
+          class="flex px-3 py-2 text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap border-l-2 border-transparent rounded-none hover:border-l-2 hover:border-atwell-red"
           [attr.title]="title()"
           (click)="selected.emit(routeCode())"
         >
