@@ -3,8 +3,8 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideHttpClient } from '@angular/common/http';
-import { LoggingService } from './logging-service';
-import { ClientLog } from './viewmodels';
+import { LoggingService } from 'app/services/logging/logging-service';
+import { ClientLog } from 'app/services/logging/viewmodels';
 
 describe('LoggingService', () => {
   let service: LoggingService;

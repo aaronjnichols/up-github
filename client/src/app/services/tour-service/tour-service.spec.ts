@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TourService } from './tour-service';
+import { TourService } from 'app/services/tour-service/tour-service';
 
 describe('TourService', () => {
   let service: TourService;

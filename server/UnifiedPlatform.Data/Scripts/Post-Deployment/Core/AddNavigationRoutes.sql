@@ -16,6 +16,7 @@ VALUES
     ('LMS', 'lms', 'book_ribbon', 'https://atwellgroup.myabsorb.com/', 'Domain Users', 1, 1),
     ('New Projects', 'new-projects', 'calendar_today', NULL, 'Domain Users', 0, 1),
     ('Pinnacle Series', 'pinnacle-series', 'pinnacle_series', 'https://portal.pinnacleseries.com/#/home', 'Domain Users', 1, 1),
+    ('Project Folder Creator', 'project-folder-creator', 'create_new_folder', NULL, 'Portal - Project Folder Creator Users', 0, 1),
     ('Project Locator', 'project-locator', 'manage_search', NULL, 'Domain Users', 0, 1),
     ('Project Mapper', 'mapper', 'globe_location_pin', 'https://projectmapper.atwell-group.com', 'Domain Users', 0, 1),
     ('Project Review', 'review', 'contract_edit', 'https://projectreview.atwell-group.com', 'Domain Users', 0, 1),

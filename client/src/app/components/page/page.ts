@@ -1,12 +1,13 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { Component, contentChild, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, contentChild, TemplateRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-page',
   host: {
     class: 'grid min-h-0 h-dvh',
   },
-  imports: [NgTemplateOutlet],
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="grid grid-cols-1 grid-rows-[auto_1fr] min-h-0">
       @if (navBarTemplate()) {

@@ -1,6 +1,6 @@
 import { Component, inject, input } from '@angular/core';
-import { Icon } from '../../icon/icon';
-import { NavBar } from '../nav-bar';
+import { Icon } from 'app/components/icon/icon';
+import { NavBar } from 'app/components/nav-bar/nav-bar';
 
 @Component({
   selector: 'app-nav-bar-item-external-link',

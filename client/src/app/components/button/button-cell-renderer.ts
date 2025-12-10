@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
-import { Button, ButtonColor } from './button';
+import { Button, ButtonColor } from 'app/components/button/button';
 
 export type ButtonCellRendererParams<T> = ICellRendererParams & {
   text: string;

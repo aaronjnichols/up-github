@@ -1,4 +1,6 @@
-﻿namespace UnifiedPlatform.Common.Services
+﻿using UnifiedPlatform.Common.Configuration;
+
+namespace UnifiedPlatform.Common.Services
 {
     public interface IConfigurationService
     {
@@ -9,5 +11,9 @@
         string MicrosoftGraphAppId { get; }
         string MicrosoftGraphClientSecret { get; }
         string MicrosoftGraphTenantId { get; }
+
+        ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; }
+        ProjectLocatorConfig ProjectLocatorConfig { get; }
+        PTOConfig PTOConfig { get; }
     }
 }

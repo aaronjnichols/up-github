@@ -1,5 +1,13 @@
-import { Component, input, OnInit, output, signal, WritableSignal } from '@angular/core';
-import { TreeNodeComponent } from './tree-node';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  OnInit,
+  output,
+  signal,
+  WritableSignal,
+} from '@angular/core';
+import { TreeNodeComponent } from 'app/components/tree/tree-node';
 
 export type TreeNode<T> = {
   id: string;
@@ -22,6 +30,7 @@ export type TreeNode<T> = {
     ></app-tree-node>
   }`,
   imports: [TreeNodeComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TreeComponent<T> implements OnInit {
   readonly treeNodes = input.required<TreeNode<T>[]>();

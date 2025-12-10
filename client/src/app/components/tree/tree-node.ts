@@ -1,12 +1,22 @@
-import { Component, computed, inject, input, output, signal, viewChildren } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ElementIdService } from '../../services/element-id-service';
-import { Icon } from '../icon/icon';
-import { TreeNode } from './tree';
+import { Icon } from 'app/components/icon/icon';
+import { TreeNode } from 'app/components/tree/tree';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-tree-node',
   imports: [Icon, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="flex flex-col">
     <div class="flex items-center">
       @if (children().length > 0) {
@@ -14,7 +24,7 @@ import { TreeNode } from './tree';
           <app-icon [iconCode]="iconCode()" />
         </button>
       }
-      <div [class.ml-4]="!children().length" class="flex items-center">
+      <div [class.ml-6]="!children().length" class="flex items-center">
         @if (showCheckboxes()) {
           <input
             [id]="elementId()"

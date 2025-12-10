@@ -66,7 +66,8 @@
     <Folder Include="Tables" />
     <Folder Include="Tables\dbo" />
     <Folder Include="Tables\ProjectLocator" />
-    <Folder Include="Tables\PTORequests" />
+    <Folder Include="Tables\PTO" />
+    <Folder Include="Tables\ProjectFolderCreator" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="Security\Schemas\ProjectLocator.sql" />
@@ -75,11 +76,19 @@
     <Build Include="Tables\ProjectLocator\IndexServers.sql" />
     <Build Include="Tables\ProjectLocator\ServerFolders.sql" />
     <Build Include="Tables\ProjectLocator\Servers.sql" />
-    <Build Include="Tables\PTORequests\PTORequestFileAttachments.sql" />
-    <Build Include="Tables\PTORequests\PTORequests.sql" />
+    <Build Include="Tables\PTO\FileAttachments.sql" />
+    <Build Include="Tables\PTO\Requests.sql" />
     <Build Include="Tables\dbo\FileAttachments.sql" />
     <Build Include="Tables\dbo\NavigationRoutes.sql" />
-    <Build Include="Tables\PTORequests\PTORequestCalendarEvents.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Servers.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Offices.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Standards.sql" />
+    <Build Include="Tables\ProjectFolderCreator\ServerStandards.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Folders.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Files.sql" />
+    <Build Include="Tables\ProjectFolderCreator\ProjectFolderQueueEntries.sql" />
+    <Build Include="Tables\PTO\CalendarEvents.sql" />
+    <Build Include="Tables\PTO\Holidays.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
@@ -87,6 +96,9 @@
     <None Include="Scripts\Post-Deployment\Core\AddNavigationRoutes.sql" />
   </ItemGroup>
   <ItemGroup>
-    <Build Include="Security\Schemas\PTORequests.sql" />
+    <Build Include="Security\Schemas\PTO.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
   </ItemGroup>
 </Project>

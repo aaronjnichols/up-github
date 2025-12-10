@@ -1,0 +1,14 @@
+﻿[
+   {
+      "SchemaName": "ProjectFolderCreator",
+      "UseSchemaName": true
+   },
+   {
+      "SchemaName": "ProjectLocator",
+      "UseSchemaName": true
+   },
+   {
+      "SchemaName": "PTO",
+      "UseSchemaName": true
+   }
+]

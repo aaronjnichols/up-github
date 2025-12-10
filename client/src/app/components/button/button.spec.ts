@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Button } from './button';
+import { Button } from 'app/components/button/button';
 
 describe('Button', () => {
   let component: Button;

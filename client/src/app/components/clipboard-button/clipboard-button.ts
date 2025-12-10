@@ -1,10 +1,11 @@
-import { Component, input, OnInit, output, signal } from '@angular/core';
-import { Button, ButtonColor } from '../button/button';
-import { IconCode } from '../icon/icon';
+import { ChangeDetectionStrategy, Component, input, OnInit, output, signal } from '@angular/core';
+import { Button, ButtonColor } from 'app/components/button/button';
+import { IconCode } from 'app/components/icon/icon';
 
 @Component({
   selector: 'app-clipboard-button',
   imports: [Button],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-button
       (click)="copyToClipboard()"

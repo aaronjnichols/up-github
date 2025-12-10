@@ -1,0 +1,117 @@
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
+
+namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
+{
+    public class ServerService : IServerService
+    {
+        private readonly UnifiedPlatformDataContext _dbContext;
+
+        public ServerService(UnifiedPlatformDataContext dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public async Task<IEnumerable<ProjectFolderCreatorServer>> GetAllAsync()
+        {
+            return await _dbContext.ProjectFolderCreatorServers
+                .Include(s => s.Office)
+                .Include(s => s.Standards.Where(st => !st.IsDeleted))
+                .Where(s => !s.IsDeleted)
+                .ToListAsync();
+        }
+
+        public async Task<ProjectFolderCreatorServer?> GetByIdAsync(int id)
+        {
+            return await _dbContext.ProjectFolderCreatorServers
+                .Include(s => s.Office)
+                .Include(s => s.Standards.Where(st => !st.IsDeleted))
+                .FirstOrDefaultAsync(s => s.Id == id);
+        }
+
+        public async Task<IEnumerable<ProjectFolderCreatorServer>> GetByOfficeIdAsync(int officeId)
+        {
+            return await _dbContext.ProjectFolderCreatorServers
+                .Include(s => s.Office)
+                .Include(s => s.Standards.Where(st => !st.IsDeleted))
+                .Where(s => s.OfficeId == officeId)
+                .ToListAsync();
+        }
+
+        public async Task<ProjectFolderCreatorServer> CreateAsync(ProjectFolderCreatorServer server)
+        {
+            _dbContext.ProjectFolderCreatorServers.Add(server);
+            await _dbContext.SaveChangesAsync();
+            return server;
+        }
+
+        public async Task<ProjectFolderCreatorServer?> UpdateAsync(int id, ProjectFolderCreatorServer server)
+        {
+            var existing = await _dbContext.ProjectFolderCreatorServers.FindAsync(id);
+            if (existing == null)
+                return null;
+
+            existing.Name = server.Name;
+            existing.Alias = server.Alias;
+            existing.BaseDirectory = server.BaseDirectory;
+            existing.OfficeId = server.OfficeId;
+
+            await _dbContext.SaveChangesAsync();
+            return existing;
+        }
+
+        public async Task<bool> DeleteAsync(int id)
+        {
+            var server = await _dbContext.ProjectFolderCreatorServers.FindAsync(id);
+            if (server == null)
+                return false;
+
+            _dbContext.ProjectFolderCreatorServers.Remove(server);
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> AddStandardToServerAsync(int serverId, int standardId)
+        {
+            var server = await _dbContext.ProjectFolderCreatorServers
+                .Include(s => s.Standards)
+                .FirstOrDefaultAsync(s => s.Id == serverId);
+
+            if (server == null)
+                return false;
+
+            var standard = await _dbContext.ProjectFolderCreatorStandards.FindAsync(standardId);
+            if (standard == null)
+                return false;
+
+            if (server.Standards.Any(s => s.Id == standardId))
+                return false;
+
+            server.Standards.Add(standard);
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> RemoveStandardFromServerAsync(int serverId, int standardId)
+        {
+            var server = await _dbContext
+                .ProjectFolderCreatorServers
+                .Include(x => x.Standards)
+                .FirstOrDefaultAsync(s => s.Id == serverId);
+
+            if (server == null)
+                return false;
+
+            var standard = server.Standards.FirstOrDefault(s => s.Id == standardId);
+
+            if (standard == null)
+                return false;
+
+            server.Standards.Remove(standard);
+
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+    }
+}

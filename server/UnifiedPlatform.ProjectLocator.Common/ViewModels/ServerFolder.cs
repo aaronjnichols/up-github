@@ -27,6 +27,8 @@
 
         public long CreatedUtc { get; set; }
 
+        public string? CreatedBy { get; set; }
+
         public long ModifiedUtc { get; set; }
 
         public string? ModifiedBy { get; set; }

@@ -1,6 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { NavBar } from '../nav-bar';
+import { NavBar } from 'app/components/nav-bar/nav-bar';
 
 @Component({
   selector: 'app-nav-bar-item-internal-link',

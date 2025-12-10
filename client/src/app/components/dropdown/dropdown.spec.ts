@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DropDown } from './dropdown';
+import { DropDown } from 'app/components/dropdown/dropdown';
 
 describe('DropDown', () => {
   let component: DropDown;
@@ -104,5 +104,62 @@ describe('DropDown', () => {
     fixture.detectChanges();
     listbox = fixture.nativeElement.querySelector('[role="listbox"]');
     expect(listbox).toBeFalsy();
+  });
+
+  it('should disable button when disabled input is true', () => {
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.classList.contains('cursor-not-allowed')).toBe(true);
+    expect(button.classList.contains('opacity-50')).toBe(true);
+  });
+
+  it('should not open dropdown when disabled', () => {
+    fixture.componentRef.setInput('disabled', true);
+    fixture.componentRef.setInput('items', ['Apple', 'Banana']);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('.input') as HTMLElement;
+    trigger.click();
+    fixture.detectChanges();
+    expect(component['open']()).toBe(false);
+  });
+
+  it('should disable input when disabled input is true', () => {
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+  });
+
+  it('should enable button when disabled input is false', () => {
+    fixture.componentRef.setInput('disabled', false);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.classList.contains('cursor-pointer')).toBe(true);
+  });
+
+  it('should open dropdown when not disabled', () => {
+    fixture.componentRef.setInput('disabled', false);
+    fixture.componentRef.setInput('items', ['Apple', 'Banana']);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('.input') as HTMLElement;
+    trigger.click();
+    fixture.detectChanges();
+    expect(component['open']()).toBe(true);
+  });
+
+  it('should maintain height after selection', () => {
+    const items = ['Apple', 'Banana', 'Cherry'];
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('itemSize', 48);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const initialHeight = button.getBoundingClientRect().height;
+    component['selectItem']('Banana', 1);
+    fixture.detectChanges();
+    const postSelectHeight = button.getBoundingClientRect().height;
+    expect(postSelectHeight).toBeCloseTo(initialHeight, 0);
   });
 });

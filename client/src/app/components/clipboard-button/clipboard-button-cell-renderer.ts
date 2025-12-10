@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
-import { ClipboardButton } from './clipboard-button';
+import { ClipboardButton } from 'app/components/clipboard-button/clipboard-button';
 
 @Component({
   imports: [ClipboardButton],

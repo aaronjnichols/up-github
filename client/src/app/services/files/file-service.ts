@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { environment } from '../../../environments/environment';
-import { FileAttachmentViewModel } from './viewmodels/file-attachment';
+import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-attachment';
+import { environment } from 'environments/environment';
 
 @Injectable({
   providedIn: 'root',

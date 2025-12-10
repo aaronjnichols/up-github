@@ -1,9 +1,9 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { Drawer } from './components/drawer/drawer';
-import { NavigationRouteViewModel } from './services/current-user/viewmodels/navigation-route-viewmodel';
-import { NavigationService } from './services/navigation-service';
-import { ThemeSwitcher } from './services/theme-switcher/theme-switcher';
+import { Drawer } from 'app/components/drawer/drawer';
+import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { NavigationService } from 'app/services/navigation-service';
+import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 
 @Component({
   selector: 'app-root',

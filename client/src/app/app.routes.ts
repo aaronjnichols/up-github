@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { IFrameRenderer } from './components/iframe-renderer/iframe-renderer';
+import { IFrameRenderer } from 'app/components/iframe-renderer/iframe-renderer';
 
 export const routes: Routes = [
   { path: 'adp', component: IFrameRenderer },
@@ -21,13 +21,13 @@ export const routes: Routes = [
   },
   {
     path: 'demo',
-    loadComponent: () => import('./demo/views').then((m) => m.default),
+    loadComponent: () => import('./modules/demo/views').then((m) => m.default),
   },
   { path: 'em', component: IFrameRenderer },
   { path: 'empdir', component: IFrameRenderer },
   {
     path: 'feedback',
-    loadComponent: () => import('./feedback/views/index').then((m) => m.FeedbackView),
+    loadComponent: () => import('app/modules/feedback/views/index').then((m) => m.FeedbackView),
   },
   { path: 'forecast', component: IFrameRenderer },
   { path: 'lms', component: IFrameRenderer },
@@ -35,17 +35,26 @@ export const routes: Routes = [
   { path: 'mapper', component: IFrameRenderer },
   {
     path: 'new-projects',
-    loadComponent: () => import('./newProjects/views/index/index').then((m) => m.default),
+    loadComponent: () => import('app/modules/newProjects/views/index/index').then((m) => m.default),
   },
   { path: 'pinnacle-series', component: IFrameRenderer },
   {
+    path: 'project-folder-creator',
+    loadChildren: () =>
+      import('app/modules/projectFolderCreator/project-folder-creator.routes').then(
+        (m) => m.projectFolderCreatorRoutes,
+      ),
+  },
+  {
     path: 'project-locator',
     loadChildren: () =>
-      import('./projectLocator/project-locator.routes').then((m) => m.projectLocatorRoutes),
+      import('app/modules/projectLocator/project-locator.routes').then(
+        (m) => m.projectLocatorRoutes,
+      ),
   },
   {
     path: 'pto',
-    loadChildren: () => import('./pto/pto.routes').then((m) => m.ptoRoutes),
+    loadChildren: () => import('app/modules/pto/pto.routes').then((m) => m.ptoRoutes),
   },
   { path: 'purchases', component: IFrameRenderer },
   { path: 'review', component: IFrameRenderer },

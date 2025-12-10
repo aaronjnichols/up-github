@@ -1,19 +1,12 @@
-using Atwell.ProjectLocator.WebApi.Security;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.ProjectLocator.Models.Models;
+using UnifiedPlatform.Models;
 using UnifiedPlatform.WebApi.Configuration;
-using UnifiedPlatform.WebApi.CurrentUser.Services;
-using UnifiedPlatform.WebApi.Feedback.Services;
-using UnifiedPlatform.WebApi.Files.Services;
-using UnifiedPlatform.WebApi.Logging.Services;
-using UnifiedPlatform.WebApi.ProjectsByDay.Services;
-using UnifiedPlatform.WebApi.PTO.Services;
+using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.TypeHandlers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,21 +15,12 @@ builder.Services.AddOpenApi();
 builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
    .AddNegotiate();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<IAuthorizationHandler, ApiKeyHandler>();
-builder.Services.AddSingleton<IAuthorizationHandler, ApiKeyOrAdminHandler>();
 
-string ptoAdminGroup = builder.Configuration.GetValue<string>("PTOAdminGroup")!;
-string projectLocatorAdminGroup = builder.Configuration.GetValue<string>("ProjectLocatorAdminGroup") ?? "AHI\\Network Services";
-
-
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("PTOAdminOnly", policy => policy.RequireRole(ptoAdminGroup));
-    options.AddPolicy("ProjectLocatorAdminOrApiKey", policy => policy.Requirements.Add(new ProjectLocatorApiKeyOrAdminRequirement(projectLocatorAdminGroup)));
-    options.AddPolicy("ProjectLocatorAdminOnly", policy => policy.RequireRole(projectLocatorAdminGroup));
-    options.AddPolicy("ProjectLocatorApiKey", policy => policy.Requirements.Add(new ProjectLocatorApiKeyRequirement()));
-    options.FallbackPolicy = options.DefaultPolicy;
-});
+var moduleTypes = typeof(IModule).Assembly
+    .GetTypes()
+    .Where(t => typeof(IModule).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface)
+    .ToList();
+var modules = new List<IModule>(moduleTypes.Count);
 
 builder.Services.AddCors(options =>
 {
@@ -51,25 +35,19 @@ builder.Services.AddCors(options =>
      });
 });
 
-builder.Services.AddDbContext<ProjectLocatorDataContext>(options =>
+builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
 });
 
-builder.Services.AddSingleton<INavigationMenuService, NavigationMenuService>();
-builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
-builder.Services.AddSingleton<IEmployeesService, EmployeesService>();
-builder.Services.AddSingleton<IRequestsService, RequestsService>();
-builder.Services.AddSingleton<EmailService>();
-builder.Services.AddSingleton<ILoggingService, LoggingService>();
-builder.Services.AddSingleton<IVisionService, VisionService>();
-builder.Services.AddSingleton<IFileService, FileService>();
-builder.Services.AddSingleton<IFeedbackService, FeedbackService>();
-builder.Services.AddSingleton<IUserService, GraphService>();
-builder.Services.AddSingleton<IEmailService, GraphService>();
-builder.Services.AddSingleton<ICalendarService, GraphService>();
+builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<IUserService, GraphService>();
+builder.Services.AddScoped<IEmailService, GraphService>();
+builder.Services.AddScoped<ICalendarService, GraphService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
+
 builder.Services.AddAzureClients(clientBuilder =>
 {
     clientBuilder.AddBlobServiceClient(azureConnectionString);
@@ -83,7 +61,25 @@ builder.Services.Configure<FormOptions>(x =>
 });
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
 
+var configurationServiceInstance = new ConfigurationService(builder.Configuration);
+foreach (var moduleType in moduleTypes)
+{
+    if (Activator.CreateInstance(moduleType) is not IModule moduleInstance)
+    {
+        throw new InvalidOperationException($"Unable to create module instance for {moduleType.FullName}.");
+    }
+
+    moduleInstance.Initialize(builder, configurationServiceInstance);
+    modules.Add(moduleInstance);
+    builder.Services.AddSingleton(moduleInstance);
+}
+
 var app = builder.Build();
+
+foreach (var module in modules)
+{
+    module.Configure(app);
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -92,23 +88,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors();
-
 app.UseAuthentication();
 app.UseAuthorization();
 
 SqlMapper.AddTypeHandler(new SqlDateOnlyTypeHandler());
-
-UnifiedPlatform.WebApi.CurrentUser.Endpoints.CurrentUserEndpoints.AddCurrentUserEndpoints(app);
-UnifiedPlatform.WebApi.PTO.Endpoints.PTOEmployeeEndpoints.AddPTOEmployeeEndpoints(app);
-UnifiedPlatform.WebApi.PTO.Endpoints.PTORequestEndpoints.AddPTORequestEndpoints(app);
-UnifiedPlatform.WebApi.Logging.Endpoints.LoggingEndpoints.AddLoggingEndpoints(app);
-UnifiedPlatform.WebApi.Feedback.Endpoints.FeedbackEndpoints.AddFeedbackEndpoints(app);
-UnifiedPlatform.WebApi.ProjectsByDay.Endpoints.Endpoints.AddNewProjectsEndpoints(app);
-UnifiedPlatform.WebApi.ProjectLocator.Endpoints.IndexServerEndpoints.AddIndexServerEndpoints(app);
-UnifiedPlatform.WebApi.ProjectLocator.Endpoints.ServerEndpoints.AddServerEndpoints(app);
-UnifiedPlatform.WebApi.ProjectLocator.Endpoints.ServerFolderEndpoints.AddServerFolderEndpoints(app);
-UnifiedPlatform.WebApi.ProjectLocator.Endpoints.Search.AddSearchEndpoints(app);
-UnifiedPlatform.WebApi.ProjectLocator.Endpoints.UserEndpoints.AddUserEndpoints(app, projectLocatorAdminGroup);
 
 app.Run();
 

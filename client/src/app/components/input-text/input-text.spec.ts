@@ -1,7 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { InputText } from './input-text';
+import { InputText } from 'app/components/input-text/input-text';
 
 describe('InputText', () => {
   let component: InputText;
@@ -10,9 +10,7 @@ describe('InputText', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InputText],
-      providers: [
-        provideZonelessChangeDetection(),
-      ],
+      providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(InputText);

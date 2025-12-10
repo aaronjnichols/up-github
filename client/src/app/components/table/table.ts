@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import {
   AllCommunityModule,
@@ -10,9 +19,9 @@ import {
   ModuleRegistry,
   themeQuartz,
 } from 'ag-grid-community';
-import { PTOHistory } from '../../pto/viewmodels/pto-history';
-import { PTORequest } from '../../pto/viewmodels/pto-request';
-import { ThemeSwitcher } from '../../services/theme-switcher/theme-switcher';
+import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
+import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
+import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 @Component({

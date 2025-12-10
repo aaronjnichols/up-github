@@ -1,11 +1,11 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
-import { ADPIcon } from './icons/adp';
-import { AdvisorIcon } from './icons/advisor';
-import { BrandfolderIcon } from './icons/brandfolder';
-import { MaterialIconCodes } from './icons/material-icons';
-import { PinnacleSeriesIcon } from './icons/pinnacle-series';
-import { VisionIcon } from './icons/vision';
+import { ADPIcon } from 'app/components/icon/icons/adp';
+import { AdvisorIcon } from 'app/components/icon/icons/advisor';
+import { BrandfolderIcon } from 'app/components/icon/icons/brandfolder';
+import { MaterialIconCodes } from 'app/components/icon/icons/material-icons';
+import { PinnacleSeriesIcon } from 'app/components/icon/icons/pinnacle-series';
+import { VisionIcon } from 'app/components/icon/icons/vision';
 
 export type IconCode = MaterialIconCodes | AppIcons;
 

@@ -1,11 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { DrawerItem } from 'app/components/drawer-item/drawer-item';
+import { Icon } from 'app/components/icon/icon';
+import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { filter, map } from 'rxjs';
-import { NavigationRouteViewModel } from '../../services/current-user/viewmodels/navigation-route-viewmodel';
-import { ThemeSwitcher } from '../../services/theme-switcher/theme-switcher';
-import { DrawerItem } from '../drawer-item/drawer-item';
-import { Icon } from '../icon/icon';
 
 @Component({
   selector: 'app-drawer',
@@ -54,7 +62,7 @@ import { Icon } from '../icon/icon';
               title="Give Feedback"
               class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
             >
-              <app-icon iconCode="feedback" />
+              <app-icon iconCode="chat" />
             </a>
             <button
               id="theme-toggle"
@@ -101,7 +109,7 @@ import { Icon } from '../icon/icon';
                   routerLink="/feedback"
                   (click)="drawerOpen.set(false)"
                 >
-                  <app-icon iconCode="feedback" />
+                  <app-icon iconCode="chat" />
                   Give Feedback
                 </button>
                 <div class="dropdown dropdown-top dropdown-center w-full">

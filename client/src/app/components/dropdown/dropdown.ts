@@ -16,15 +16,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ElementIdService } from '../../services/element-id-service';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-dropdown',
   imports: [CommonModule, ScrollingModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'flex flex-col items-center',
   },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .dropdown-enter {
       animation: dropdownSlideIn 0.15s ease-out forwards;
@@ -60,7 +60,14 @@ import { ElementIdService } from '../../services/element-id-service';
     <div class="relative inline-block w-full">
       <div class="relative">
         <button
-          class="input border-2 border-base-300 outline-none w-full pr-10 flex items-center cursor-pointer"
+          type="button"
+          class="input border-2 border-base-300 outline-none w-full pr-10 flex items-center"
+          [style.height.px]="itemSize()"
+          [style.minHeight.px]="itemSize()"
+          [class.cursor-pointer]="!disabled()"
+          [class.cursor-not-allowed]="disabled()"
+          [class.opacity-50]="disabled()"
+          [disabled]="disabled()"
           (click)="onTriggerClick()"
         >
           @if (selectedItem() && !open()) {
@@ -82,10 +89,13 @@ import { ElementIdService } from '../../services/element-id-service';
             <input
               #triggerInput
               type="text"
-              class="flex-1 outline-none bg-transparent cursor-pointer overflow-hidden truncate"
+              class="flex-1 outline-none bg-transparent overflow-hidden truncate"
+              [class.cursor-pointer]="!disabled()"
+              [class.cursor-not-allowed]="disabled()"
               [id]="inputId()"
               [placeholder]="placeholder()"
               [title]="placeholder()"
+              [disabled]="disabled()"
               autocomplete="off"
               (input)="onSearchInput($event)"
               (keydown)="onInputKeydown($event)"
@@ -128,6 +138,7 @@ import { ElementIdService } from '../../services/element-id-service';
             class="w-full"
           >
             <button
+              type="button"
               *cdkVirtualFor="let item of filteredItems(); let i = index; trackBy: trackBy"
               class="block w-full text-left cursor-pointer hover:bg-base-200"
               (click)="selectItem(item, i)"
@@ -180,6 +191,7 @@ export class DropDown<T = unknown> {
   readonly maxItems = input<number>(6);
   readonly trackBy = input<(index: number, item: T) => unknown>((index) => index);
   readonly filterFn = input<(item: T, filterText: string) => boolean>();
+  readonly disabled = input<boolean>(false);
 
   readonly selectionChange = output<T>();
 
@@ -276,7 +288,7 @@ export class DropDown<T = unknown> {
   }
 
   protected onTriggerClick(): void {
-    if (!this.open()) {
+    if (!this.open() && !this.disabled()) {
       this.openDropdown();
     }
   }

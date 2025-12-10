@@ -1,7 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Iframe } from './iframe';
+import { Iframe } from 'app/components/iframe/iframe';
 
 describe('Iframe', () => {
   let component: Iframe;
@@ -10,9 +10,7 @@ describe('Iframe', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Iframe],
-      providers: [
-        provideZonelessChangeDetection(),
-      ],
+      providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Iframe);

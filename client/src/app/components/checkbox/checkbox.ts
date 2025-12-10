@@ -1,9 +1,19 @@
-import { Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  forwardRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { ElementIdService } from '../../services/element-id-service';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-checkbox',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.id]': 'null',
     '[attr.name]': 'null',

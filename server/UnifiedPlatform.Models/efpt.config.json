@@ -1,0 +1,121 @@
+﻿{
+   "CodeGenerationMode": 6,
+   "ContextClassName": "UnifiedPlatformDataContext",
+   "ContextNamespace": null,
+   "FilterSchemas": false,
+   "IncludeConnectionString": false,
+   "IrregularWords": null,
+   "MinimumProductVersion": "2.6.1248",
+   "ModelNamespace": null,
+   "OutputContextPath": null,
+   "OutputPath": "",
+   "PluralRules": null,
+   "PreserveCasingWithRegex": true,
+   "ProjectRootNamespace": "UnifiedPlatform.Models",
+   "Schemas": null,
+   "SelectedHandlebarsLanguage": 2,
+   "SelectedToBeGenerated": 0,
+   "SingularRules": null,
+   "T4TemplatePath": null,
+   "Tables": [
+      {
+         "Name": "[dbo].[ClientLogs]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[FeedbackEntries]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[FileAttachments]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[NavigationRoutes]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[Files]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[Folders]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[Offices]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[ProjectFolderQueueEntries]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[Servers]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[ServerStandards]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectFolderCreator].[Standards]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectLocator].[IndexServers]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectLocator].[ServerFolders]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[ProjectLocator].[Servers]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[PTO].[CalendarEvents]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[PTO].[FileAttachments]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[PTO].[Holidays]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[PTO].[Requests]",
+         "ObjectType": 0
+      }
+   ],
+   "UiHint": null,
+   "UncountableWords": null,
+   "UseAsyncStoredProcedureCalls": true,
+   "UseBoolPropertiesWithoutDefaultSql": false,
+   "UseDatabaseNames": false,
+   "UseDatabaseNamesForRoutines": true,
+   "UseDateOnlyTimeOnly": true,
+   "UseDbContextSplitting": false,
+   "UseDecimalDataAnnotationForSprocResult": true,
+   "UseFluentApiOnly": true,
+   "UseHandleBars": false,
+   "UseHierarchyId": false,
+   "UseInflector": true,
+   "UseInternalAccessModifiersForSprocsAndFunctions": false,
+   "UseLegacyPluralizer": false,
+   "UseManyToManyEntity": false,
+   "UseNoDefaultConstructor": false,
+   "UseNoNavigations": false,
+   "UseNoObjectFilter": false,
+   "UseNodaTime": false,
+   "UseNullableReferences": true,
+   "UsePrefixNavigationNaming": false,
+   "UseSchemaFolders": true,
+   "UseSchemaNamespaces": true,
+   "UseSpatial": false,
+   "UseT4": false,
+   "UseT4Split": false
+}

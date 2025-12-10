@@ -1,11 +1,20 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, input, output } from '@angular/core';
-import { TourConfig, TourService } from '../../services/tour-service/tour-service';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { TourConfig, TourService } from 'app/services/tour-service/tour-service';
 
 @Component({
   selector: 'app-tour-driver',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [TourService],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TourDriver implements OnDestroy {
   readonly tourService = inject(TourService);

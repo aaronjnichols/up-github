@@ -1,10 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { credentialsInterceptor } from '../../services/credentials-interceptor';
-import { NavigationService } from '../../services/navigation-service';
-import { IFrameRenderer } from './iframe-renderer';
+import { IFrameRenderer } from 'app/components/iframe-renderer/iframe-renderer';
+import { credentialsInterceptor } from 'app/services/credentials-interceptor';
+import { NavigationService } from 'app/services/navigation-service';
 
 describe('IFrameRenderer', () => {
   let component: IFrameRenderer;

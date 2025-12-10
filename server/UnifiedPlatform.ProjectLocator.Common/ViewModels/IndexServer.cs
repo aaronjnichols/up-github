@@ -23,6 +23,8 @@
 
         public long CreatedUtc { get; set; }
 
+        public required string CreatedBy { get; set; }
+
         public long ModifiedUtc { get; set; }
 
         public required string ModifiedBy { get; set; }

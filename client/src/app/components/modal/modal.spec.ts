@@ -1,7 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Modal } from './modal';
+import { Modal } from 'app/components/modal/modal';
 
 describe('Modal', () => {
   let component: Modal;
@@ -10,9 +10,7 @@ describe('Modal', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Modal],
-      providers: [
-        provideZonelessChangeDetection(),
-      ],
+      providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Modal);

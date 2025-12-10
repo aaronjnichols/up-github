@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { ElementIdService } from '../../services/element-id-service';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-textarea',
@@ -25,7 +25,7 @@ import { ElementIdService } from '../../services/element-id-service';
     <div class="w-full">
       @if (label()) {
         <label class="label" [for]="id()">
-          <span class="label-text">{{ label() }}</span>
+          <span>{{ label() }}</span>
           @if (required()) {
             <span class="text-error">*</span>
           }

@@ -1,10 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  forwardRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, Validators } from '@angular/forms';
-import { ElementIdService } from '../../services/element-id-service';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-input-text',
   imports: [],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.id]': 'null',
     '[attr.name]': 'null',
@@ -12,12 +22,11 @@ import { ElementIdService } from '../../services/element-id-service';
     '[attr.placeholder]': 'null',
     '[attr.type]': 'null',
   },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="w-full">
       @if (label()) {
         <label class="label" [for]="inputId()">
-          <span class="label-text">{{ label() }}</span>
+          <span>{{ label() }}</span>
           @if (required()) {
             <span class="text-error" title="This field is required">*</span>
           }

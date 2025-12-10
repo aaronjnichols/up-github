@@ -1,9 +1,10 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 
 @Component({
   selector: 'app-iframe',
   imports: [],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <iframe [src]="sanitizedUrl()" class="w-full h-full border-0" title="Embedded Content"></iframe>
   `,

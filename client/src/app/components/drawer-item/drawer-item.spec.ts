@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DrawerItem } from './drawer-item';
+import { DrawerItem } from 'app/components/drawer-item/drawer-item';
 
 describe('DrawerItem', () => {
   let component: DrawerItem;

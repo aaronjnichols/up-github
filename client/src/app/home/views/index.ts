@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
-import { Button } from '../../components/button/button';
-import { TourDriver } from '../../components/tour-driver/tour-driver';
-import { TourConfig } from '../../services/tour-service/tour-service';
+import { Button } from 'app/components/button/button';
+import { TourDriver } from 'app/components/tour-driver/tour-driver';
+import { TourConfig } from 'app/services/tour-service/tour-service';
 
 @Component({
   selector: 'app-home-index',

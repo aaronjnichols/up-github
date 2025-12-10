@@ -1,6 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { DateTimeSelect } from './date-time-select';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
 
 describe('DateTimeSelect', () => {
   let component: DateTimeSelect;
@@ -9,9 +9,7 @@ describe('DateTimeSelect', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DateTimeSelect],
-      providers: [
-        provideZonelessChangeDetection(),
-      ],
+      providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DateTimeSelect);

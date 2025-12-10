@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { ClientLog } from './viewmodels';
+import { ClientLog } from 'app/services/logging/viewmodels';
 
 @Injectable({
   providedIn: 'root',

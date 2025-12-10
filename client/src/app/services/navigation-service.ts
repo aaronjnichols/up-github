@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
 import { map, Observable, of } from 'rxjs';
-import { CurrentUserService } from './current-user/current-user-service';
-import { NavigationRouteViewModel } from './current-user/viewmodels/navigation-route-viewmodel';
 
 @Injectable({
   providedIn: 'root',

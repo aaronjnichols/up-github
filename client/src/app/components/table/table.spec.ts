@@ -2,8 +2,8 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GridReadyEvent } from 'ag-grid-community';
 
-import { PTORequest } from '../../pto/viewmodels/pto-request';
-import { Table } from './table';
+import { Table } from 'app/components/table/table';
+import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 
 describe('Table', () => {
   let component: Table<PTORequest>;

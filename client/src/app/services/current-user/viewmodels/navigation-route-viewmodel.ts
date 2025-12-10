@@ -1,4 +1,4 @@
-import { IconCode } from '../../../components/icon/icon';
+import { IconCode } from 'app/components/icon/icon';
 
 export type NavigationRouteViewModel = {
   id: number;

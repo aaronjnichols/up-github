@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
@@ -86,6 +87,7 @@ const machine = setup({
 @Component({
   selector: 'app-date-range-picker',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
       popovertarget="cally-popover1"

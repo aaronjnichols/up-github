@@ -1,8 +1,8 @@
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NavBar } from '../nav-bar';
-import { NavBarItemInternalLink } from './internal-link';
+import { NavBarItemInternalLink } from 'app/components/nav-bar/internal-link/internal-link';
+import { NavBar } from 'app/components/nav-bar/nav-bar';
 
 @Component({
   selector: 'app-test-host',

@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NavBar } from './nav-bar';
+import { NavBar } from 'app/components/nav-bar/nav-bar';
 
 describe('NavBar', () => {
   let component: NavBar;

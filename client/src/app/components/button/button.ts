@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { ElementIdService } from '../../services/element-id-service';
-import { Icon, IconCode } from '../icon/icon';
+import { Icon, IconCode } from 'app/components/icon/icon';
+import { ElementIdService } from 'app/services/element-id-service';
 
 export type ButtonColor =
   | 'Default'
@@ -20,10 +20,10 @@ export type ButtonSize = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLar
 @Component({
   selector: 'app-button',
   imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class]': 'hostClasses()',
   },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
       class="btn flex items-center justify-center gap-2 transition-all duration-300 ease-in-out"

@@ -1,6 +1,6 @@
 import { CUSTOM_ELEMENTS_SCHEMA, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DateRangePicker } from './date-range-picker';
+import { DateRangePicker } from 'app/components/date-range-picker/date-range-picker';
 
 describe('DateRangePicker', () => {
   let component: DateRangePicker;

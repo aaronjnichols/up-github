@@ -5,9 +5,9 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { routes } from 'app/app.routes';
+import { credentialsInterceptor } from 'app/services/credentials-interceptor';
 import { provideHighlightOptions } from 'ngx-highlightjs';
-import { routes } from './app.routes';
-import { credentialsInterceptor } from './services/credentials-interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [

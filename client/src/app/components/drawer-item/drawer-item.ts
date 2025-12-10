@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { Icon, IconCode } from '../icon/icon';
+import { Icon, IconCode } from 'app/components/icon/icon';
 
 @Component({
   selector: 'app-drawer-item',

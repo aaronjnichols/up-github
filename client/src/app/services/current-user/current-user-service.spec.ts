@@ -1,8 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { CurrentUserService } from './current-user-service';
+import { TestBed } from '@angular/core/testing';
+import { CurrentUserService } from 'app/services/current-user/current-user-service';
 
 describe('CurrentUserService', () => {
   let service: CurrentUserService;

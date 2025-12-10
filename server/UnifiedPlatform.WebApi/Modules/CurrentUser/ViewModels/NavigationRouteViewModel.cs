@@ -1,0 +1,14 @@
+﻿namespace UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels
+{
+    public class NavigationRouteViewModel
+    {
+        public int Id { get; set; }
+        public required string Name { get; set; }
+        public required string RouteCode { get; set; }
+        public required string IconCode { get; set; }
+        public required string ExternalURI { get; set; }
+        public required string SecurityGroup { get; set; }
+        public required bool OpenInNewTab { get; set; }
+        public required bool IsEnabled { get; set; }
+    }
+}

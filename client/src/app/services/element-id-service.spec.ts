@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { provideZonelessChangeDetection } from '@angular/core';
-import { ElementIdService } from './element-id-service';
+import { ElementIdService } from 'app/services/element-id-service';
 
 describe('ElementIdService', () => {
   let service: ElementIdService;

@@ -1,13 +1,14 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { Iframe } from 'app/components/iframe/iframe';
+import { NavigationService } from 'app/services/navigation-service';
 import { map } from 'rxjs';
-import { NavigationService } from '../../services/navigation-service';
-import { Iframe } from '../iframe/iframe';
 
 @Component({
   selector: 'app-iframe-renderer',
   imports: [Iframe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="content container-fluid flex flex-auto overflow-hidden relative">
       <app-iframe [src]="iframeUrl()" class="h-full w-full" />

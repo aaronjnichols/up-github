@@ -14,7 +14,7 @@ import {
   TemplateRef,
   viewChild,
 } from '@angular/core';
-import { Button } from '../button/button';
+import { Button } from 'app/components/button/button';
 
 export type ModalHeight = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge' | 'Auto';
 export type ModalWidth = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge' | 'Auto';
