@@ -44,9 +44,11 @@ import { filter, map } from 'rxjs';
               <app-drawer-item
                 class="opacity-50 hover:opacity-100 transition-opacity duration-150"
                 [class.opacity-100]="currentRoute()?.routeCode === item.routeCode"
+                [showText]="false"
                 [href]="item.externalURI === null ? item.routeCode : item.externalURI"
                 [title]="item.name"
                 [text]="''"
+                [description]="item.description"
                 [iconCode]="item.iconCode"
                 [routeCode]="item.routeCode"
                 [openInNewTab]="item.openInNewTab"
@@ -89,8 +91,10 @@ import { filter, map } from 'rxjs';
               <div class="">
                 @for (item of navItems(); track item.id) {
                   <app-drawer-item
+                    [showText]="true"
                     [href]="item.externalURI === null ? item.routeCode : item.externalURI"
                     [text]="item.name"
+                    [description]="item.description"
                     [iconCode]="item.iconCode"
                     [routeCode]="item.routeCode"
                     [openInNewTab]="item.openInNewTab"

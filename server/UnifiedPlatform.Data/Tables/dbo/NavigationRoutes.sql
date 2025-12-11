@@ -1,6 +1,7 @@
 ﻿CREATE TABLE [dbo].[NavigationRoutes] (
     [Id]            INT            IDENTITY NOT NULL PRIMARY KEY,
     [Name]          NVARCHAR (200) NOT NULL,
+    [Description]   NVARCHAR (500) NULL,
     [RouteCode]     NVARCHAR (100) NOT NULL UNIQUE,
     [IconCode]      NVARCHAR (50)  NULL,
     [ExternalURI]   NVARCHAR (200) NULL,

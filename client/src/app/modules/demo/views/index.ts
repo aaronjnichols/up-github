@@ -390,6 +390,8 @@ type DropdownItem = {
                 iconCode="home"
                 routeCode="home"
                 title="Go to Home"
+                [showText]="true"
+                description="Navigate to the homepage"
               />
               <app-drawer-item
                 href="/settings"
@@ -397,6 +399,8 @@ type DropdownItem = {
                 iconCode="settings"
                 routeCode="settings"
                 title="Go to Settings"
+                [showText]="true"
+                description="Adjust your preferences"
               />
               <app-drawer-item
                 href="/profile"
@@ -404,6 +408,8 @@ type DropdownItem = {
                 iconCode="person"
                 routeCode="profile"
                 title="Go to Profile"
+                [showText]="true"
+                description="View and edit your profile"
               />
             </ul>
           </div>

@@ -20,6 +20,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
             string sql = """
                          SELECT [Id]
                                ,[Name]
+                               ,[Description]
                                ,[RouteCode]
                                ,[IconCode]
                                ,[ExternalURI]

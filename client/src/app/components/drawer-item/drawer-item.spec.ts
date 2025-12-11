@@ -18,6 +18,8 @@ describe('DrawerItem', () => {
     fixture.componentRef.setInput('text', 'Test');
     fixture.componentRef.setInput('iconCode', 'groups');
     fixture.componentRef.setInput('routeCode', 'home');
+    fixture.componentRef.setInput('description', 'test description');
+    fixture.componentRef.setInput('showText', true);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

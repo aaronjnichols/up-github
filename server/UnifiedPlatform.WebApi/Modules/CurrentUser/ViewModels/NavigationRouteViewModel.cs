@@ -4,6 +4,7 @@
     {
         public int Id { get; set; }
         public required string Name { get; set; }
+        public required string Description { get; set; }
         public required string RouteCode { get; set; }
         public required string IconCode { get; set; }
         public required string ExternalURI { get; set; }
