@@ -1,6 +1,7 @@
 ﻿using Microsoft.Graph.Models;
 using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO.Services
@@ -23,7 +24,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             this.environment = environment;
         }
 
-        public async Task SendNewRequestNotification(string username, string containerName, PTORequestViewModel newRequest, PTOEmployee requestor, PTOEmployee supervisor)
+        public async Task SendNewRequestNotification(string username, string containerName, PtoRequest newRequest, PTOEmployee requestor, PTOEmployee supervisor)
         {
             var message = new Message();
             List<string> recipients = new();
@@ -55,7 +56,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             {
                 ContentType = BodyType.Html,
                 Content = $"<b>Request Id:</b> {newRequest.Id}</br>" +
-                          $"<b>Requested By:</b> {newRequest.NameToString()}</br>" +
+                          $"<b>Requested By:</b> {newRequest.FirstName} {newRequest.LastName}</br>" +
                           $"<b>Request Date:</b> {newRequest.RequestDate.ToLocalTime()} <br/>" +
                           $"<b>Employee Utilization Target:</b> {requestor.UtilizationTarget.ToString("P2")}</br>" +
                           $"<b>Employee Utilization Actual:</b> {requestor.UtilizationActual.ToString("P2")}</br>" +
@@ -70,7 +71,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           "PTO details can be viewed at https://portal.atwell.com/pto"
             };
 
-            message.Subject = $"New PTO Request from {newRequest.NameToString()}";
+            message.Subject = $"New PTO Request from {newRequest.FirstName} {newRequest.LastName}";
 
             IEnumerable<FileAttachmentViewModel> attachments = await _requestsService.GetAttachmentsByRequestIdAsync(newRequest.Id);
             var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments.ToList());

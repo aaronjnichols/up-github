@@ -41,7 +41,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         Task<IEnumerable<PTORequestViewModel>> GetPendingUpcomingEmployeesRequestsAsync(string[] employees);
         Task<IEnumerable<PTOHistory>> GetPTOUsedYTDAsync(string empNo);
         Task<IEnumerable<PTOHistory>> GetPTOUsedYTDsAsync(string[] employees);
-        Task AddRequestAsync(PTORequestViewModel request);
+        Task AddRequestAsync(PtoRequest request);
         Task UpdateRequestAsync(PTORequestViewModel request, PTORequestViewModel oldRequest);
         Task ApproveRequestAsync(PTORequestViewModel request, string approvedBy, string approvedNotes);
         Task DenyRequestAsync(PTORequestViewModel request, string deletedBy, string deletedNotes);

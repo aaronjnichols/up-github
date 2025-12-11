@@ -356,8 +356,6 @@ export class Store {
   }
 
   addNewRequest(request: PTORequest) {
-    request.startDate = new Date(request.startDateUnix);
-    request.endDate = new Date(request.endDateUnix);
     this.pendingRequests.update((x) => [...x, request]);
   }
 

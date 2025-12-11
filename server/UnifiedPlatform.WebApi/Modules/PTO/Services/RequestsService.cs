@@ -161,10 +161,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             }
         }
 
-        public async Task AddRequestAsync(PTORequestViewModel request)
+        public async Task AddRequestAsync(PtoRequest request)
         {
-            var ptoRequest = MapToPTORequest(request);
-            _unifiedPlatformDataContext.PtoRequests.Add(ptoRequest);
+            _unifiedPlatformDataContext.PtoRequests.Add(request);
             await _unifiedPlatformDataContext.SaveChangesAsync();
         }
 

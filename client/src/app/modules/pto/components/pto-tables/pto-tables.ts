@@ -162,28 +162,28 @@ export class PTOTables {
     },
     {
       headerName: 'Request Date',
-      field: 'requestDateUnix',
+      field: 'requestDate',
       valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
       tooltipValueGetter: (params) =>
-        `Requested at: ${new Date(params.data!.requestDateUnix!).toLocaleTimeString()}`,
+        `Requested at: ${new Date(params.data!.requestDate).toLocaleTimeString()}`,
       headerTooltip:
         'Date when the PTO request was submitted. Hover the cell to see the exact time.',
     },
     {
       headerName: 'Start Date',
-      field: 'startDateUnix',
+      field: 'startDate',
       valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
       tooltipValueGetter: (params) =>
-        `Starts at: ${new Date(params.data!.startDateUnix!).toLocaleTimeString()}`,
+        `Starts at: ${new Date(params.data!.startDate).toLocaleTimeString()}`,
       headerTooltip:
         'Date when the requested PTO event will begin. Hover over the cell to see the exact time.',
     },
     {
       headerName: 'End Date',
-      field: 'endDateUnix',
+      field: 'endDate',
       valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
       tooltipValueGetter: (params) =>
-        `Ends at: ${new Date(params.data!.endDateUnix!).toLocaleTimeString()}`,
+        `Ends at: ${new Date(params.data!.endDate).toLocaleTimeString()}`,
       headerTooltip:
         'Date when the requested PTO event will end. Hover over the cell to see the exact time.',
     },

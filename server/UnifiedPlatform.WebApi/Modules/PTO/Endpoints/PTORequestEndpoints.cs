@@ -257,7 +257,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var form = await request.ReadFormAsync();
             var formdata = form["request"].FirstOrDefault();
             if (string.IsNullOrEmpty(formdata)) { return Results.BadRequest("Request data not provided."); }
-            var ptoRequest = JsonSerializer.Deserialize<PTORequestViewModel>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var ptoRequest = JsonSerializer.Deserialize<PtoRequest>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
             ptoRequest!.StartDate = requestsService.RoundToNearestHalfHour(ptoRequest.StartDate);
             ptoRequest.EndDate = requestsService.RoundToNearestHalfHour(ptoRequest.EndDate);
@@ -280,7 +280,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             CalendarEvent newCalendarEvent = new()
             {
-                Title = $"{ptoRequest.NameToString()} PTO: {ptoRequest.StartDate}",
+                Title = $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {ptoRequest.StartDate}",
                 StartDate = new DateTimeOffset(ptoRequest.StartDate),
                 EndDate = new DateTimeOffset(ptoRequest.EndDate),
                 Description = $"{ptoRequest.EmployeeNotes}",
