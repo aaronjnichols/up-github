@@ -53,6 +53,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'project-review',
+    loadChildren: () =>
+      import('./projectReview/project-review.routes').then((m) => m.projectReviewRoutes),
+  },
+  {
     path: 'pto',
     loadChildren: () => import('app/modules/pto/pto.routes').then((m) => m.ptoRoutes),
   },

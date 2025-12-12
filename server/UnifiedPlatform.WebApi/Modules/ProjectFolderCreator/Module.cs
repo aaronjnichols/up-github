@@ -5,6 +5,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
 {
     public class ProjectFolderCreatorModule : IModule
     {
+        public string RootPath => "/projectfoldercreator";
+
         private string projectFolderCreatorUserGroup = string.Empty;
         private string projectFolderCreatorAdminGroup = string.Empty;
 

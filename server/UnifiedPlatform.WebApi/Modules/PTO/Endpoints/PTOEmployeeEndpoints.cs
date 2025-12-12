@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.PTO.Services;
 using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
 
@@ -7,65 +8,65 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 {
     public static class PTOEmployeeEndpoints
     {
-        public static void AddPTOEmployeeEndpoints(this WebApplication app)
+        public static void AddPTOEmployeeEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/pto/employee/all", GetEmployees)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/all"), GetEmployees)
                 .WithName("GetPTOEmployees")
                 .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/employee/{id}", GetEmployeeByIdOrUsername)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/{id}"), GetEmployeeByIdOrUsername)
                 .WithName("GetPTOEmployeeByIdOrUsername")
                 .Produces<PTOEmployee>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/employees/{ids}", GetEmployeesById)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employees/{ids}"), GetEmployeesById)
                 .WithName("GetPTOEmployeesById")
                 .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/employee/IsDirector/{id}", EmployeeIsDirector)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/IsDirector/{id}"), EmployeeIsDirector)
                 .WithName("PTOEmployeeIsDirector")
                 .Produces<bool>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/employee/direct/{id}", GetDirectlySupervisedEmployees)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/direct/{id}"), GetDirectlySupervisedEmployees)
                 .WithName("GetDirectlySupervisedPTOEmployees")
                 .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized)
                 .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/employee/indirect/{id}", GetEmployeesUnderSupervisor)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/indirect/{id}"), GetEmployeesUnderSupervisor)
                 .WithName("GetPTOEmployeesUnderSupervisor")
                 .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized)
                 .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/delegate/all", GetPTODelegates)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/all"), GetPTODelegates)
                .WithName("GetDelegates")
                .Produces<IEnumerable<PTODelegate>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/delegate/{id}", GetPTODelegatesById)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/{id}"), GetPTODelegatesById)
                .WithName("GetDelegatesById")
                .Produces<PTODelegate>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapGet("/pto/delegate/calendar/{id}", GetPTODelegatesByIdForCalendar)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/calendar/{id}"), GetPTODelegatesByIdForCalendar)
                .WithName("GetDelegatesByIdForCalendar")
                .Produces<PTODelegate>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapPost("/pto/delegate/add", AddPTODelegate)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/add"), AddPTODelegate)
                .WithName("AddPTODelegate")
                .Produces<PTODelegate>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
@@ -73,7 +74,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status403Forbidden)
                .RequireAuthorization("PTOAdminOnly");
 
-            app.MapPost("/pto/delegate/delete/{id}", DeletePTODelegate)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/delete/{id}"), DeletePTODelegate)
                .WithName("DeletePTODelegate")
                .Produces<PTODelegate>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)

@@ -52,6 +52,7 @@ import { filter, map } from 'rxjs';
                 [iconCode]="item.iconCode"
                 [routeCode]="item.routeCode"
                 [openInNewTab]="item.openInNewTab"
+                [isBeta]="item.isBeta"
                 (selected)="selected.emit($event)"
               />
             }
@@ -98,6 +99,7 @@ import { filter, map } from 'rxjs';
                     [iconCode]="item.iconCode"
                     [routeCode]="item.routeCode"
                     [openInNewTab]="item.openInNewTab"
+                    [isBeta]="item.isBeta"
                     (selected)="selected.emit($event); drawerOpen.set(false)"
                   />
                 }

@@ -6,9 +6,9 @@ namespace UnifiedPlatform.WebApi.Modules.Feedback
 {
     public static class FeedbackEndpoints
     {
-        public static void AddFeedbackEndpoints(this WebApplication app)
+        public static void AddFeedbackEndpoints(this WebApplication app, IModule module)
         {
-            app.MapPost("/feedback", SubmitFeedback)
+            app.MapPost(module.RootPath, SubmitFeedback)
                 .WithName("SubmitFeedback")
                 .WithSummary("Submit user feedback")
                 .WithDescription("Submits feedback from the authenticated user. The feedback is associated with the current user's identity.")

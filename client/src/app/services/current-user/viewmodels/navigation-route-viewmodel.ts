@@ -10,4 +10,5 @@ export type NavigationRouteViewModel = {
   securityGroup: string;
   openInNewTab: boolean;
   isEnabled: boolean;
+  isBeta: boolean;
 };

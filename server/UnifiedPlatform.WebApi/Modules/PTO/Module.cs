@@ -1,10 +1,12 @@
-﻿using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Modules.PTO.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO
 {
     public class Module : IModule
     {
+        public string RootPath => "/pto";
+
         private string ptoAdminGroup = string.Empty;
 
         public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
@@ -17,8 +19,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
         public void Configure(WebApplication app)
         {
-            PTOEmployeeEndpoints.AddPTOEmployeeEndpoints(app);
-            PTORequestEndpoints.AddPTORequestEndpoints(app);
+            PTOEmployeeEndpoints.AddPTOEmployeeEndpoints(app, this);
+            PTORequestEndpoints.AddPTORequestEndpoints(app, this);
         }
 
         public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.NewProjects.Services;
 using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
@@ -6,9 +7,9 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
 {
     public static class Endpoints
     {
-        public static void AddNewProjectsEndpoints(this WebApplication app)
+        public static void AddNewProjectsEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/new-projects", GetProjectSummariesForDateRangeAsync)
+            app.MapGet(module.RootPath, GetProjectSummariesForDateRangeAsync)
                 .WithName("GetProjectsForDay")
                 .WithSummary("Gets newly signed projects and proposals")
                 .WithDescription("Retrieves a list of projects and proposals signed within the specified date range. The date range cannot exceed 100 days.")
@@ -23,7 +24,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
                 .Produces<List<ProjectSummary>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest);
 
-            app.MapGet("/new-projects/org-codes-flattened", GetOrgCodesFlattenedAsync)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/org-codes-flattened"), GetOrgCodesFlattenedAsync)
                 .WithName("GetOrgCodesFlattned")
                 .WithSummary("Gets the flattened organizational codes from Vision.")
                 .WithDescription("Retrieves the flattened organizational codes.")
@@ -31,7 +32,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status500InternalServerError);
 
-            app.MapGet("/new-projects/org-codes-hierarchy", GetOrgCodesHierarchyAsync)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/org-codes-hierarchy"), GetOrgCodesHierarchyAsync)
                 .WithName("GetOrgCodesHierarchy")
                 .WithSummary("Gets the org code hierarchy from Vision.")
                 .Produces<List<OrgCode>>(StatusCodes.Status200OK)

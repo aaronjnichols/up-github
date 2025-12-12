@@ -17,6 +17,8 @@ export type ButtonColor =
 
 export type ButtonSize = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge';
 
+export type ButtonShape = 'Square' | 'Circle' | 'Wide' | 'Block';
+
 @Component({
   selector: 'app-button',
   imports: [Icon],
@@ -51,6 +53,7 @@ export class Button {
   fab = input(false);
   icon = input<IconCode>();
   size = input<ButtonSize>('Medium');
+  shape = input<ButtonShape | null>(null);
   text = input.required<string>();
   title = input<string>();
   type = input<'submit' | 'reset' | 'button'>('button');
@@ -131,6 +134,21 @@ export class Button {
         break;
       case 'ExtraLarge':
         classes.add('btn-xl');
+        break;
+    }
+
+    switch (this.shape()) {
+      case 'Square':
+        classes.add('btn-square');
+        break;
+      case 'Circle':
+        classes.add('btn-circle');
+        break;
+      case 'Wide':
+        classes.add('btn-wide');
+        break;
+      case 'Block':
+        classes.add('btn-block');
         break;
     }
 

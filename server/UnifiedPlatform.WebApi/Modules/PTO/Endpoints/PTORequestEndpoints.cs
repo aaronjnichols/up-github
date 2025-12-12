@@ -1,9 +1,11 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.Modules.PTO.Services;
 using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
 
@@ -13,106 +15,106 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
     {
         private static string containerName = "portal-pto";
 
-        public static void AddPTORequestEndpoints(this WebApplication app)
+        public static void AddPTORequestEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/pto/requests/{id}", GetPTORequestById)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/{id}"), GetPTORequestById)
                .WithName("GetPTORequestById")
                .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/requests/attachments/{id}", GetAttachmentsById)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/attachments/{id}"), GetAttachmentsById)
                .WithName("GetAttachmentsById")
                .Produces<IEnumerable<FileAttachmentViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/requests", GetAllScheduledRequests)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests"), GetAllScheduledRequests)
                .WithName("GetAllScheduledRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/requests/approved/{id}", GetApprovedUpcomingEmployeeRequests)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/approved/{id}"), GetApprovedUpcomingEmployeeRequests)
                .WithName("GetApprovedUpcomingEmployeeRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/requests/pending/{id}", GetPendingUpcomingEmployeeRequests)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/pending/{id}"), GetPendingUpcomingEmployeeRequests)
                .WithName("GetPendingUpcomingEmployeeRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost("/pto/requests/approved", GetApprovedUpcomingEmployeesRequests)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/approved"), GetApprovedUpcomingEmployeesRequests)
                .WithName("GetApprovedUpcomingEmployeesRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost("/pto/requests/pending", GetPendingUpcomingEmployeesRequests)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/pending"), GetPendingUpcomingEmployeesRequests)
                .WithName("GetPendingUpcomingEmployeesRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/requests/ytd/{id}", GetPTOUsedYTD)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/ytd/{id}"), GetPTOUsedYTD)
                .WithName("GetPTOUsedYTD")
                .Produces<IEnumerable<PTOHistory>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost("/pto/requests/ytd", GetPTOUsedYTDs)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/ytd"), GetPTOUsedYTDs)
                .WithName("GetPTOUsedYTDs")
                .Produces<IEnumerable<PTOHistory>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost("/pto/requests", AddPTORequest)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests"), AddPTORequest)
                .WithName("AddPTORequest")
                .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPut("/pto/requests/{id}", UpdatePTORequest)
+            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/{id}"), UpdatePTORequest)
                .WithName("UpdatePTORequest")
                .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost("/pto/requests/{id}/approve", ApprovePTORequest)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/{id}/approve"), ApprovePTORequest)
                .WithName("ApprovePTORequest")
                .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost("/pto/requests/{id}/deny", DenyPTORequest)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/{id}/deny"), DenyPTORequest)
                .WithName("DenyPTORequest")
                .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet("/pto/holidays", GetHolidays)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/holidays"), GetHolidays)
                .WithName("GetHolidays")
                .Produces<IEnumerable<PtoHoliday>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized);
 
-            app.MapPost("/pto/requests/AddAttendee", AddAttendeeToEvent)
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/AddAttendee"), AddAttendeeToEvent)
                .WithName("AddAttendeeToEvent")
                .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)

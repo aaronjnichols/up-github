@@ -11,5 +11,6 @@
         public required string SecurityGroup { get; set; }
         public required bool OpenInNewTab { get; set; }
         public required bool IsEnabled { get; set; }
+        public required bool IsBeta { get; set; }
     }
 }

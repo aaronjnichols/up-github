@@ -35,6 +35,8 @@ builder.Services.AddCors(options =>
      });
 });
 
+builder.Services.AddMemoryCache();
+
 builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
@@ -76,11 +78,6 @@ foreach (var moduleType in moduleTypes)
 
 var app = builder.Build();
 
-foreach (var module in modules)
-{
-    module.Configure(app);
-}
-
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -92,6 +89,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 SqlMapper.AddTypeHandler(new SqlDateOnlyTypeHandler());
+
+foreach (var module in modules)
+{
+    module.Configure(app);
+}
 
 app.Run();
 

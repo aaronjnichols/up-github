@@ -1,7 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using OpenSearch.Client;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
@@ -15,9 +16,9 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 
     public static class Search
     {
-        public static void AddSearchEndpoints(this WebApplication app)
+        public static void AddSearchEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/projectlocator/search/{searchString}", SearchIndices);
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/search/{searchString}"), SearchIndices);
         }
 
         private static async Task<IResult> SearchIndices(string searchString, UnifiedPlatformDataContext dbContext, CancellationToken cancellationToken)

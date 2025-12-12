@@ -1,19 +1,20 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
     public static class ServerFolderEndpoints
     {
-        public static void AddServerFolderEndpoints(this WebApplication app)
+        public static void AddServerFolderEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/projectlocator/serverfolders", GetServerFoldersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet("/projectlocator/serverfolders/{id:int}", GetServerFolderByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPost("/projectlocator/serverfolders", AddServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPut("/projectlocator/serverfolders/{id:int}", UpdateServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOrApiKey");
-            app.MapDelete("/projectlocator/serverfolders/{id:int}", RemoveServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders"), GetServerFoldersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), GetServerFolderByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders"), AddServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), UpdateServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOrApiKey");
+            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), RemoveServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
         }
 
         public static async Task<IResult> AddServerFolderAsync(HttpContext httpContext, UnifiedPlatformDataContext dbContext, ServerFolderBindingModel serverFolder)

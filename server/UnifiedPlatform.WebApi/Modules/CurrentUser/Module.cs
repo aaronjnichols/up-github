@@ -6,6 +6,8 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
 {
     public class Module : IModule
     {
+        public string RootPath => "/users";
+
         public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
         { }
 

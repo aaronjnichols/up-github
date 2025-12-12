@@ -1,24 +1,25 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using OpenSearch.Client;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
     public static class IndexServerEndpoints
     {
-        public static void AddIndexServerEndpoints(this WebApplication app)
+        public static void AddIndexServerEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/projectlocator/indexservers", GetIndexServersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet("/projectlocator/indexservers-expanded", GetIndexServersExpandedAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet("/projectlocator/indexservers/{id:int}", GetIndexServerByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet("/projectlocator/indexservers/{id:int}/indices", GetIndices).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapDelete("/projectlocator/indexservers/{id:int}/indices/{indexName}", DeleteIndex).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet("/projectlocator/indexservers/config/{serverName}", GetIndexServerConfig).RequireAuthorization("ProjectLocatorApiKey");
-            app.MapPost("/projectlocator/indexservers", AddIndexServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPut("/projectlocator/indexservers/{id:int}", UpdateIndexServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapDelete("/projectlocator/indexservers/{id:int}", RemoveIndexServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers"), GetIndexServersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers-expanded"), GetIndexServersExpandedAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers/{id:int}"), GetIndexServerByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers/{id:int}/indices"), GetIndices).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers/{id:int}/indices/{indexName}"), DeleteIndex).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers/config/{serverName}"), GetIndexServerConfig).RequireAuthorization("ProjectLocatorApiKey");
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers"), AddIndexServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers/{id:int}"), UpdateIndexServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/indexservers/{id:int}"), RemoveIndexServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
         }
 
         public static async Task<IResult> AddIndexServerAsync(HttpContext httpContext, UnifiedPlatformDataContext dbContext, IndexServerBindingModel indexServer)

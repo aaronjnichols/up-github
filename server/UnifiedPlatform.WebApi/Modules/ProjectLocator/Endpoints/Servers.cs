@@ -1,19 +1,21 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
+using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
     public static class ServerEndpoints
     {
-        public static void AddServerEndpoints(this WebApplication app)
+        public static void AddServerEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet("/projectlocator/servers", GetServersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet("/projectlocator/servers/{id:int}", GetServerByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPost("/projectlocator/servers", AddServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPut("/projectlocator/servers/{id:int}", UpdateServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapDelete("/projectlocator/servers/{id:int}", RemoveServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/servers"), GetServersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), GetServerByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/servers"), AddServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), UpdateServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), RemoveServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
         }
 
         public static async Task<IResult> AddServerAsync(HttpContext httpContext, UnifiedPlatformDataContext dbContext, ServerBindingModel server)

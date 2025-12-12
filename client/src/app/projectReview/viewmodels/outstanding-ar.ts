@@ -1,0 +1,20 @@
+export type OutstandingARItem = {
+  project: string;
+  task: string;
+  projectName: string;
+  taskName: string;
+  clientId: string;
+  clientName: string;
+  projectManager: string;
+  projectManagerNumber: string;
+  taskManager: string;
+  taskManagerNumber: string;
+  invoiceNumber: string;
+  invoiceBalance: number;
+  ar30Less: number;
+  ar31To45: number;
+  ar46To60: number;
+  ar61To90: number;
+  ar91To120: number;
+  ar120Plus: number;
+};

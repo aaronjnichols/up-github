@@ -27,6 +27,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
                                ,[SecurityGroup]
                                ,[OpenInNewTab]
                                ,[IsEnabled]
+                               ,[IsBeta]
                          FROM NavigationRoutes
                          WHERE IsEnabled = 1
                          """;

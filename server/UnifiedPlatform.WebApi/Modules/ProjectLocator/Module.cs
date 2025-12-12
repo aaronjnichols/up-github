@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Modules.ProjectLocator.Security;
 
@@ -6,14 +6,16 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
     public class Module : IModule
     {
+        public string RootPath => "/projectlocator";
+
         private string projectLocatorAdminGroup = string.Empty;
 
         public void Configure(WebApplication app)
         {
-            IndexServerEndpoints.AddIndexServerEndpoints(app);
-            ServerEndpoints.AddServerEndpoints(app);
-            ServerFolderEndpoints.AddServerFolderEndpoints(app);
-            Search.AddSearchEndpoints(app);
+            IndexServerEndpoints.AddIndexServerEndpoints(app, this);
+            ServerEndpoints.AddServerEndpoints(app, this);
+            ServerFolderEndpoints.AddServerFolderEndpoints(app, this);
+            Search.AddSearchEndpoints(app, this);
         }
 
         public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)

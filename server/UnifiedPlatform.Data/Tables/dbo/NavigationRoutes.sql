@@ -7,5 +7,6 @@
     [ExternalURI]   NVARCHAR (200) NULL,
     [SecurityGroup] NVARCHAR (100) NOT NULL,
     [OpenInNewTab]  BIT            DEFAULT 0 NOT NULL,
-    [IsEnabled]     BIT            DEFAULT 0 NOT NULL
+    [IsEnabled]     BIT            DEFAULT 0 NOT NULL,
+    [IsBeta]        BIT            DEFAULT 0 NOT NULL,
 );
