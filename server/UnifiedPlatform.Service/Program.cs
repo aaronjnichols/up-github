@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
@@ -15,6 +16,7 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 });
 
 builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
+builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddAzureClients(clientBuilder =>

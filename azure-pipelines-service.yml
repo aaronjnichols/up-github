@@ -4,7 +4,7 @@ trigger:
     - main
   paths:
     include:
-    - server/UnifiedPlatform.Service
+    - server/UnifiedPlatform.Service/**
 
 variables:
   system.debug: 'false'

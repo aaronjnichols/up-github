@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
-using UnifiedPlatform.WebApi.Configuration;
 using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.TypeHandlers;
 

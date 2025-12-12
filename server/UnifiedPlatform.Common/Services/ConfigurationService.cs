@@ -1,7 +1,7 @@
-﻿using UnifiedPlatform.Common.Configuration;
-using UnifiedPlatform.Common.Services;
+﻿using Microsoft.Extensions.Configuration;
+using UnifiedPlatform.Common.Configuration;
 
-namespace UnifiedPlatform.WebApi.Configuration
+namespace UnifiedPlatform.Common.Services
 {
     public class ConfigurationService : IConfigurationService
     {
@@ -31,20 +31,20 @@ namespace UnifiedPlatform.WebApi.Configuration
 
             this.ProjectFolderCreatorConfig = new ProjectFolderCreatorConfig
             {
-                UserGroup = config.GetValue<string>("ProjectFolderCreator:UserGroup") ?? "AHI\\Portal - Developers",
-                AdminGroup = config.GetValue<string>("ProjectFolderCreator:AdminGroup") ?? "AHI\\Portal - Developers",
-                ContainerName = config.GetValue<string>("ProjectFolderCreator:ContainerName") ?? "portal-projectfoldercreator"
+                UserGroup = config["ProjectFolderCreator:UserGroup"] ?? "AHI\\Portal - Developers",
+                AdminGroup = config["ProjectFolderCreator:AdminGroup"] ?? "AHI\\Portal - Developers",
+                ContainerName = config["ProjectFolderCreator:ContainerName"] ?? "portal-projectfoldercreator"
             };
 
             this.ProjectLocatorConfig = new ProjectLocatorConfig
             {
-                AdminGroup = config.GetValue<string>("ProjectLocator:AdminGroup")!,
-                ApiKey = config.GetValue<string>("ProjectLocator:ApiKey")!
+                AdminGroup = config["ProjectLocator:AdminGroup"]!,
+                ApiKey = config["ProjectLocator:ApiKey"]!
             };
 
             this.PTOConfig = new PTOConfig
             {
-                AdminGroup = config.GetValue<string>("PTOAdminGroup")!
+                AdminGroup = config["PTOAdminGroup"]!
             };
         }
     }
