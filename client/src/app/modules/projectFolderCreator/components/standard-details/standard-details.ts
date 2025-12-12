@@ -125,13 +125,23 @@ import { catchError, switchMap } from 'rxjs/operators';
                   Structure ({{ selectedStandard()!.folders.length }} folders,
                   {{ selectedStandard()!.files.length }} files)
                 </h4>
-                <app-button
-                  text="Replace Structure"
-                  icon="refresh"
-                  color="Neutral"
-                  size="Small"
-                  (click)="isEditingStructure.set(true)"
-                />
+                <div class="flex gap-2">
+                  <app-button
+                    text="Export"
+                    icon="download"
+                    classes="btn-soft"
+                    color="Secondary"
+                    size="Small"
+                    (click)="exportHierarchy()"
+                  />
+                  <app-button
+                    text="Replace Structure"
+                    icon="refresh"
+                    color="Neutral"
+                    size="Small"
+                    (click)="isEditingStructure.set(true)"
+                  />
+                </div>
               </div>
               @if (folderTreeNodes().length > 0) {
                 <div class="bg-base-200 rounded p-3 max-h-96 overflow-auto">
@@ -711,5 +721,110 @@ export class StandardDetailsComponent {
     checkStates[serverId] = !currentState;
     this.serverCheckStates.set(checkStates);
     this.onServerCheckChange(serverId, !currentState);
+  }
+
+  protected exportHierarchy(): void {
+    const standard = this.selectedStandard();
+    if (!standard) return;
+
+    let markdownContent = `# ${standard.name}\n\n`;
+
+    if (
+      (!standard.folders || standard.folders.length === 0) &&
+      (!standard.files || standard.files.length === 0)
+    ) {
+      markdownContent += 'No folders or files in this standard.\n';
+    } else {
+      const folderMap = new Map(
+        standard.folders.map((f) => [
+          f.id,
+          {
+            folder: f,
+            treeNode: {
+              id: `folder-${f.id}`,
+              data: { type: 'folder' as const, id: f.id, name: f.name },
+              label: `📁 ${f.name}`,
+              parent: null as TreeNode<{
+                type: 'folder' | 'file';
+                id: number;
+                name: string;
+              }> | null,
+              children: [] as TreeNode<{ type: 'folder' | 'file'; id: number; name: string }>[],
+              checked: signal(false),
+              indeterminate: signal(false),
+            },
+          },
+        ]),
+      );
+
+      const rootNodes: TreeNode<{ type: 'folder' | 'file'; id: number; name: string }>[] = [];
+
+      standard.folders.forEach((folder) => {
+        const entry = folderMap.get(folder.id);
+        if (!entry) return;
+        if (folder.parentFolderId === null || folder.parentFolderId === undefined) {
+          rootNodes.push(entry.treeNode);
+        } else {
+          const parentEntry = folderMap.get(folder.parentFolderId);
+          if (parentEntry) {
+            entry.treeNode.parent = parentEntry.treeNode;
+            parentEntry.treeNode.children!.push(entry.treeNode);
+          } else {
+            rootNodes.push(entry.treeNode);
+          }
+        }
+      });
+
+      standard.files.forEach((file) => {
+        const fileNode: TreeNode<{ type: 'folder' | 'file'; id: number; name: string }> = {
+          id: `file-${file.id}`,
+          data: { type: 'file', id: file.id, name: file.name },
+          label: `📄 ${file.name}`,
+          parent: null,
+          children: [],
+          checked: signal(false),
+          indeterminate: signal(false),
+        };
+
+        const parentEntry = folderMap.get(file.folderId);
+        if (parentEntry) {
+          fileNode.parent = parentEntry.treeNode;
+          parentEntry.treeNode.children!.push(fileNode);
+        } else {
+          rootNodes.push(fileNode);
+        }
+      });
+
+      const generateMarkdown = (
+        nodes: TreeNode<{ type: 'folder' | 'file'; id: number; name: string }>[],
+        depth = 0,
+      ): string => {
+        let content = '';
+        nodes.forEach((node) => {
+          const indent = '  '.repeat(depth);
+          if (node.data.type === 'folder') {
+            content += `${indent}📁 ${node.data.name}\n`;
+            if (node.children && node.children.length > 0) {
+              content += generateMarkdown(node.children, depth + 1);
+            }
+          } else {
+            content += `${indent}📄 ${node.data.name}\n`;
+          }
+        });
+        return content;
+      };
+
+      markdownContent += generateMarkdown(rootNodes);
+    }
+
+    const blob = new Blob([markdownContent], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${standard.name.replace(/\s+/g, '_')}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
   }
 }

@@ -12,3 +12,8 @@
     CONSTRAINT [FK_Folders_Standards] FOREIGN KEY ([StandardId]) REFERENCES [ProjectFolderCreator].[Standards] ([Id]),
     CONSTRAINT [FK_Folders_ParentFolders] FOREIGN KEY ([ParentFolderId]) REFERENCES [ProjectFolderCreator].[Folders] ([Id])
 );
+
+
+GO
+CREATE NONCLUSTERED INDEX [IX_Folders_StandardId]
+    ON [ProjectFolderCreator].[Folders]([StandardId]);

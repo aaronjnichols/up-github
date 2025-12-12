@@ -16,21 +16,26 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         public async Task<IEnumerable<ProjectFolderCreatorStandard>> GetAllAsync()
         {
             return await _dbContext.ProjectFolderCreatorStandards
+                .AsNoTracking()
                 .Include(s => s.ProjectFolderCreatorFiles.Where(file => file.IsDeleted == false))
                 .Include(s => s.ProjectFolderCreatorFolders.Where(folder => folder.IsDeleted == false))
                 .Include(s => s.Servers.Where(server => server.IsDeleted == false))
                     .ThenInclude(server => server.Office)
                 .Where(x => !x.IsDeleted)
+                .OrderBy(x => x.Name)
+                .AsSplitQuery()
                 .ToListAsync();
         }
 
         public async Task<ProjectFolderCreatorStandard?> GetByIdAsync(int id)
         {
             return await _dbContext.ProjectFolderCreatorStandards
+                .AsNoTracking()
                 .Include(s => s.ProjectFolderCreatorFiles.Where(file => file.IsDeleted == false))
                 .Include(s => s.ProjectFolderCreatorFolders.Where(folder => folder.IsDeleted == false))
                 .Include(s => s.Servers.Where(server => server.IsDeleted == false))
                     .ThenInclude(server => server.Office)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(s => s.Id == id);
         }
 

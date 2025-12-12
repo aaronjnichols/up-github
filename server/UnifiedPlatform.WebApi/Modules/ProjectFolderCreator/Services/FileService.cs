@@ -24,6 +24,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             return await _dbContext.ProjectFolderCreatorFiles
                 .Include(f => f.Folder)
                 .Where(f => f.FolderId == folderId && !f.IsDeleted)
+                .OrderBy(f => f.Name)
                 .ToListAsync();
         }
 

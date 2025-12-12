@@ -19,6 +19,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
                 .Include(s => s.Office)
                 .Include(s => s.Standards.Where(st => !st.IsDeleted))
                 .Where(s => !s.IsDeleted)
+                .OrderBy(x => x.Name)
                 .ToListAsync();
         }
 
@@ -27,6 +28,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             return await _dbContext.ProjectFolderCreatorServers
                 .Include(s => s.Office)
                 .Include(s => s.Standards.Where(st => !st.IsDeleted))
+                .OrderBy(x => x.Name)
                 .FirstOrDefaultAsync(s => s.Id == id);
         }
 
@@ -36,6 +38,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
                 .Include(s => s.Office)
                 .Include(s => s.Standards.Where(st => !st.IsDeleted))
                 .Where(s => s.OfficeId == officeId)
+                .OrderBy(x => x.Name)
                 .ToListAsync();
         }
 
@@ -48,7 +51,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
 
         public async Task<ProjectFolderCreatorServer?> UpdateAsync(int id, ProjectFolderCreatorServer server)
         {
-            var existing = await _dbContext.ProjectFolderCreatorServers.FindAsync(id);
+            var existing = await _dbContext.ProjectFolderCreatorServers.Include(x => x.Office).Where(x => x.Id == id).FirstOrDefaultAsync();
+
             if (existing == null)
                 return null;
 
@@ -75,7 +79,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         public async Task<bool> AddStandardToServerAsync(int serverId, int standardId)
         {
             var server = await _dbContext.ProjectFolderCreatorServers
-                .Include(s => s.Standards)
+                .Include(s => s.Standards.Where(standard => standard.IsDeleted == false))
                 .FirstOrDefaultAsync(s => s.Id == serverId);
 
             if (server == null)
@@ -97,7 +101,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         {
             var server = await _dbContext
                 .ProjectFolderCreatorServers
-                .Include(x => x.Standards)
+                .Include(x => x.Standards.Where(standard => standard.IsDeleted == false))
                 .FirstOrDefaultAsync(s => s.Id == serverId);
 
             if (server == null)

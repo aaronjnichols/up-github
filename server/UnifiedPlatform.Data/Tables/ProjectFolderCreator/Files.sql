@@ -14,3 +14,8 @@
     CONSTRAINT [FK_Files_Folders] FOREIGN KEY ([FolderId]) REFERENCES [ProjectFolderCreator].[Folders] ([Id]),
     CONSTRAINT [FK_Files_FileAttachments] FOREIGN KEY ([FileAttachmentId]) REFERENCES [dbo].[FileAttachments] ([Id])
 );
+
+
+GO
+CREATE NONCLUSTERED INDEX [IX_Files_StandardId]
+    ON [ProjectFolderCreator].[Files]([StandardId]);
