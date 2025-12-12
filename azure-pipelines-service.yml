@@ -61,7 +61,7 @@ stages:
             inputs:
               targetType: 'inline'
               script: |
-                Remove-Item -Path '$(Build.ArtifactStagingDirectory)/service/UnifiedPlatform.Service' -Recurse -Force -ErrorAction SilentlyContinue
+                Get-ChildItem -Path '$(Build.ArtifactStagingDirectory)' -Exclude 'UnifiedPlatform.Service.zip' | Remove-Item -Recurse -Force
                 Write-Host "Cleaned up loose files, only UnifiedPlatform.Service.zip remains."
 
           - task: PublishBuildArtifacts@1
