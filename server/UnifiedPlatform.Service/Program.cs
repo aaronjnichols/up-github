@@ -1,14 +1,27 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
+using Microsoft.Extensions.Logging.EventLog;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
 using UnifiedPlatform.Service.Workers;
 
-var builder = Host.CreateApplicationBuilder(args);
+var settings = new HostApplicationBuilderSettings
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory
+};
+
+var builder = Host.CreateApplicationBuilder(settings);
 
 builder.Services.AddWindowsService(opt => opt.ServiceName = "Unified Platform Service");
+
+builder.Services.Configure<EventLogSettings>(config =>
+{
+    config.LogName = "Application";
+    config.SourceName = "Unified Platform Service";
+});
 
 builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 {
@@ -27,4 +40,20 @@ builder.Services.AddAzureClients(clientBuilder =>
 builder.Services.AddHostedService<ProjectFolderCreatorWorker>();
 
 var host = builder.Build();
-host.Run();
+
+try
+{
+    host.Run();
+}
+catch (Exception ex)
+{
+    try
+    {
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "startup_error.txt"), ex.ToString());
+    }
+    catch { }
+
+    var logger = host.Services.GetRequiredService<ILogger<Program>>();
+    logger.LogCritical(ex, "Application terminated unexpectedly");
+    throw;
+}
