@@ -31,6 +31,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles
         public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
         {
             roleUserGroup = configurationService.RoleConfig.UserGroup;
+            roleAdminGroup = configurationService.RoleConfig.AdminGroup;
 
             builder.Services.AddAuthorization(options =>
             {
