@@ -5,12 +5,19 @@ import { AdvisorIcon } from 'app/components/icon/icons/advisor';
 import { BrandfolderIcon } from 'app/components/icon/icons/brandfolder';
 import { MaterialIconCodes } from 'app/components/icon/icons/material-icons';
 import { PinnacleSeriesIcon } from 'app/components/icon/icons/pinnacle-series';
+import { PowerBIIcon } from 'app/components/icon/icons/power-bi';
 import { VisionIcon } from 'app/components/icon/icons/vision';
 
 export type IconCode = MaterialIconCodes | AppIcons;
 
-const APP_ICONS = ['adp', 'advisor', 'brandfolder', 'pinnacle_series', 'vision'] as const;
-
+const APP_ICONS = [
+  'adp',
+  'advisor',
+  'brandfolder',
+  'pinnacle_series',
+  'power-bi',
+  'vision',
+] as const;
 export type AppIcons = (typeof APP_ICONS)[number];
 
 @Component({
@@ -41,6 +48,8 @@ export class Icon {
         return BrandfolderIcon;
       case 'pinnacle_series':
         return PinnacleSeriesIcon;
+      case 'power-bi':
+        return PowerBIIcon;
       case 'vision':
         return VisionIcon;
     }
