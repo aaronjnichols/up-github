@@ -64,6 +64,7 @@ export const routes: Routes = [
   { path: 'purchases', component: IFrameRenderer },
   { path: 'review', component: IFrameRenderer },
   { path: 'rvi-intranet', component: IFrameRenderer },
+  { path: 'roles', loadChildren: () => import('app/modules/roles/roles.routes').then((m) => m.rolesRoutes) },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },
   { path: 'vendors', component: IFrameRenderer },

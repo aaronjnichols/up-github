@@ -16,6 +16,8 @@ public partial class NavigationRoute
 
     public string Name { get; set; } = null!;
 
+    public string? Description { get; set; }
+
     public string RouteCode { get; set; } = null!;
 
     public string? IconCode { get; set; }
@@ -27,4 +29,8 @@ public partial class NavigationRoute
     public bool OpenInNewTab { get; set; }
 
     public bool IsEnabled { get; set; }
+
+    public bool IsBeta { get; set; }
+
+    public virtual ICollection<Role> Roles { get; set; } = new List<Role>();
 }

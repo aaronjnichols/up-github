@@ -49,6 +49,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<PtoRequest> PtoRequests { get; set; }
 
+    public virtual DbSet<Role> Roles { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ClientLog>(entity =>
@@ -83,6 +85,7 @@ public partial class UnifiedPlatformDataContext : DbContext
         {
             entity.HasIndex(e => e.RouteCode, "IX_NavigationRoutes_RouteCode").IsUnique();
 
+            entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.ExternalUri)
                 .HasMaxLength(200)
                 .HasColumnName("ExternalURI");
@@ -90,11 +93,30 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.RouteCode).HasMaxLength(100);
             entity.Property(e => e.SecurityGroup).HasMaxLength(100);
+
+            entity.HasMany(d => d.Roles).WithMany(p => p.NavigationRoutes)
+                .UsingEntity<Dictionary<string, object>>(
+                    "NavigationRoutesRole",
+                    r => r.HasOne<Role>().WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_NavigationRoutesRoles_Roles"),
+                    l => l.HasOne<NavigationRoute>().WithMany()
+                        .HasForeignKey("NavigationRouteId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_NavigationRoutesRoles_NavigationRoutes"),
+                    j =>
+                    {
+                        j.HasKey("NavigationRouteId", "RoleId");
+                        j.ToTable("NavigationRoutesRoles");
+                    });
         });
 
         modelBuilder.Entity<ProjectFolderCreatorFile>(entity =>
         {
             entity.ToTable("Files", "ProjectFolderCreator");
+
+            entity.HasIndex(e => e.StandardId, "IX_Files_StandardId");
 
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
@@ -120,6 +142,8 @@ public partial class UnifiedPlatformDataContext : DbContext
         modelBuilder.Entity<ProjectFolderCreatorFolder>(entity =>
         {
             entity.ToTable("Folders", "ProjectFolderCreator");
+
+            entity.HasIndex(e => e.StandardId, "IX_Folders_StandardId");
 
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
@@ -341,6 +365,19 @@ public partial class UnifiedPlatformDataContext : DbContext
                         j.ToTable("FileAttachments", "PTO");
                         j.IndexerProperty<int>("PtorequestId").HasColumnName("PTORequestId");
                     });
+        });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.HasIndex(e => e.Name, "UQ_Roles_Name").IsUnique();
+
+            entity.Property(e => e.CreatedBy)
+                .HasMaxLength(50)
+                .HasDefaultValue("");
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(100);
         });
 
         OnModelCreatingPartial(modelBuilder);

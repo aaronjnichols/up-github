@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  OnInit,
   output,
   signal,
 } from '@angular/core';
@@ -11,6 +12,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { DrawerItem } from 'app/components/drawer-item/drawer-item';
 import { Icon } from 'app/components/icon/icon';
+import { RolesService } from 'app/modules/roles/services';
+import { RoleViewModel } from 'app/modules/roles/viewmodels';
+import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { filter, map } from 'rxjs';
@@ -40,7 +44,7 @@ import { filter, map } from 'rxjs';
           </label>
 
           <div id="nav-items" class="flex-1 overflow-y-auto overflow-x-hidden">
-            @for (item of navItems(); track item.id) {
+            @for (item of currentNavItems(); track item.id) {
               <app-drawer-item
                 class="opacity-50 hover:opacity-100 transition-opacity duration-150"
                 [class.opacity-100]="currentRoute()?.routeCode === item.routeCode"
@@ -90,7 +94,7 @@ import { filter, map } from 'rxjs';
 
             <div class="overflow-auto flex-1 border-t border-atwell-gray">
               <div class="">
-                @for (item of navItems(); track item.id) {
+                @for (item of currentNavItems(); track item.id) {
                   <app-drawer-item
                     [showText]="true"
                     [href]="item.externalURI === null ? item.routeCode : item.externalURI"
@@ -108,6 +112,38 @@ import { filter, map } from 'rxjs';
 
             <div class="p-3 border-t border-atwell-gray">
               <div class="flex flex-col gap-3">
+                @if (isRoleUser()) {
+                  <div class="dropdown dropdown-top dropdown-center w-full">
+                    <button type="button" class="btn btn-sm w-full" aria-label="switch role">
+                      Switch Role
+                      <app-icon iconCode="expand_more" class="opacity-60" />
+                    </button>
+                    <ul class="dropdown-content bg-base-300 rounded-box w-48 p-2 shadow-2xl max-h-60 overflow-y-auto">
+                      <li>
+                        <button 
+                          type="button" 
+                          class="btn btn-sm btn-block btn-ghost justify-start text-error"
+                          (click)="resetRole()"
+                        >
+                          <app-icon iconCode="restart_alt" />
+                          Reset to Default
+                        </button>
+                      </li>
+                      <div class="divider my-0"></div>
+                      @for (role of roles(); track role.id) {
+                        <li>
+                          <button 
+                            type="button" 
+                            class="btn btn-sm btn-block btn-ghost justify-start"
+                            (click)="switchRole(role)"
+                          >
+                            {{ role.name }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
                 <button
                   type="button"
                   class="btn btn-sm w-full"
@@ -121,15 +157,7 @@ import { filter, map } from 'rxjs';
                 <div class="dropdown dropdown-top dropdown-center w-full">
                   <button type="button" class="btn btn-sm w-full" aria-label="select theme">
                     Site Theme
-                    <svg
-                      width="12px"
-                      height="12px"
-                      class="inline-block h-2 w-2 fill-current opacity-60"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 2048 2048"
-                    >
-                      <path d="M1799 349l242 241-1017 1017L7 590l242-241 775 775 775-775z"></path>
-                    </svg>
+                    <app-icon iconCode="expand_more" class="opacity-60" />
                   </button>
                   <ul class="dropdown-content bg-base-300 rounded-box w-30 p-3 shadow-2xl">
                     <li>
@@ -160,7 +188,9 @@ import { filter, map } from 'rxjs';
     </div>
   `,
 })
-export class Drawer {
+export class Drawer implements OnInit {
+  private readonly currentUserService = inject(CurrentUserService);
+  private readonly rolesService = inject(RolesService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
 
@@ -174,6 +204,10 @@ export class Drawer {
       map((event) => event.url),
     ),
   );
+  protected readonly activeNavItems = signal<NavigationRouteViewModel[] | null>(null);
+  protected readonly currentNavItems = computed(() => {
+    return this.activeNavItems() ?? this.navItems();
+  });
   protected readonly currentRoute = computed<NavigationRouteViewModel | null>(() => {
     return this.navItems().find((x) => this.currentUrl()?.includes(x.routeCode)) ?? null;
   });
@@ -185,9 +219,36 @@ export class Drawer {
       ? '/family-of-companies-icons-white-mini.png'
       : '/family-of-companies-icons-black-mini.png';
   });
+  protected readonly isRoleUser = signal<boolean>(false);
+  protected readonly roles = signal<RoleViewModel[]>([]);
+
+  ngOnInit() {
+    this.currentUserService.getUser().subscribe({
+      next: (user) => {
+        if (user.claims.includes('ROLE_USER')) {
+          this.isRoleUser.set(true);
+          this.rolesService.getRoles().subscribe({
+            next: (roles) => {
+              this.roles.set(roles);
+            }
+          });
+        }
+      }
+    });
+  }
 
   updateTheme(themeName: 'light' | 'dark'): void {
     this.themeSwitcher.setTheme(themeName);
     (document.activeElement as HTMLElement)?.blur();
+  }
+
+  switchRole(role: RoleViewModel) {
+    this.activeNavItems.set(role.navigationRoutes);
+    this.drawerOpen.set(false);
+  }
+
+  resetRole() {
+    this.activeNavItems.set(null);
+    this.drawerOpen.set(false);
   }
 }

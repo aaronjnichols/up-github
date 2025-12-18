@@ -19,6 +19,8 @@ namespace UnifiedPlatform.Common.Services
 
         public ProjectLocatorConfig ProjectLocatorConfig { get; init; }
 
+        public RoleConfig RoleConfig { get; init; }
+
         public ConfigurationService(IConfiguration config)
         {
             this.AzureConnectionString = config.GetConnectionString("azureConnectionString")!;
@@ -45,6 +47,12 @@ namespace UnifiedPlatform.Common.Services
             this.PTOConfig = new PTOConfig
             {
                 AdminGroup = config["PTOAdminGroup"]!
+            };
+
+            this.RoleConfig = new RoleConfig
+            {
+                AdminGroup = config["Role:AdminGroup"] ?? "AHI\\Portal - Developers",
+                UserGroup = config["Role:UserGroup"] ?? "AHI\\Portal - Developers",
             };
         }
     }

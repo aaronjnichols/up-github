@@ -35,6 +35,14 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[NavigationRoutesRoles]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Roles]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[ProjectFolderCreator].[Files]",
          "ObjectType": 0
       },

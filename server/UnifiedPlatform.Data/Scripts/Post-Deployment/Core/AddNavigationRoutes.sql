@@ -24,6 +24,7 @@ VALUES
     ('PTO Dashboard', 'Request Time Off', 'pto', 'travel', NULL, 'Domain Users', 0, 1, 0),
     ('Purchases', 'Request Hardware, Software, or Anything Else', 'purchases', 'attach_money', 'https://purchases.atwell-group.com', 'Domain Users', 0, 1, 0),
     ('RVi Intranet', '', 'rvi-intranet', 'landscape_2', 'https://rvi.myintranet.com/', 'Domain Users', 1, 1, 0),
+    ('Roles', 'Manage Demo Roles', 'roles', 'supervisor_account', NULL, 'Portal - Developers', 0, 1, 1),
     ('Secure Vendors', '', 'vendors', 'recent_actors', 'https://securevendors.atwell-group.com/', 'Secure Vendor Users', 0, 1, 0),
     ('Timesheet Approval', '', 'timesheet', 'punch_clock', 'https://timesheetapproval.atwell-group.com/', 'IT', 0, 0, 0),
     ('Vision', 'Deltek Vision', 'vision', 'vision', 'http://vision/vision', 'Domain Users', 0, 1, 0),

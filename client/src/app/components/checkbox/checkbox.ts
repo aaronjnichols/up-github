@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   forwardRef,
   inject,
   input,
@@ -55,11 +56,19 @@ export class Checkbox implements ControlValueAccessor {
   name = input<string>();
   id = input<string>();
   label = input<string>('');
+  checked = input<boolean>(false);
 
   generatedId = output<string>();
+  checkedChange = output<boolean>();
 
   protected readonly _checked = signal<boolean>(false);
   protected readonly _isDisabled = signal<boolean>(false);
+
+  constructor() {
+    effect(() => {
+      this._checked.set(this.checked());
+    });
+  }
 
   inputId = computed(() => {
     if (this.id()) return this.id();
@@ -83,6 +92,7 @@ export class Checkbox implements ControlValueAccessor {
   handleChange() {
     this._checked.set(!this._checked());
     this.onModelChange(this._checked());
+    this.checkedChange.emit(this._checked());
   }
 
   writeValue(value: boolean | null | undefined): void {

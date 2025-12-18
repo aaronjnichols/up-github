@@ -15,5 +15,6 @@ namespace UnifiedPlatform.Common.Services
         ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; }
         ProjectLocatorConfig ProjectLocatorConfig { get; }
         PTOConfig PTOConfig { get; }
+        RoleConfig RoleConfig { get; }
     }
 }
