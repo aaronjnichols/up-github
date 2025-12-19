@@ -48,9 +48,15 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
 
             foreach (var navItem in allNavItems)
             {
-                if (context.User.IsInRole(navItem.SecurityGroup))
+                var securityGroups = navItem.SecurityGroup.Split('|', StringSplitOptions.RemoveEmptyEntries);
+
+                foreach (var securityGroup in securityGroups)
                 {
-                    navItems.Add(navItem);
+                    if (context.User.IsInRole(securityGroup))
+                    {
+                        navItems.Add(navItem);
+                        break;
+                    }
                 }
             }
 
