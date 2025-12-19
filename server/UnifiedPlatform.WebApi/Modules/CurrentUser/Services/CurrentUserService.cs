@@ -15,7 +15,14 @@ public class CurrentUserService : ICurrentUserService
 
     public string GetCurrentUser()
     {
-        return _httpContextAccessor.HttpContext?.User?.Identity?.Name?.Replace("AHI\\", "") ?? UnknownUserName;
+        var identityName = _httpContextAccessor.HttpContext?.User?.Identity?.Name;
+        if (string.IsNullOrWhiteSpace(identityName))
+            return UnknownUserName;
+
+        if (identityName.Contains("\\"))
+            return identityName.Split('\\')[^1];
+
+        return identityName;
     }
 
     public bool HasClaim(string claimValue)
