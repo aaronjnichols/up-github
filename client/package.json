@@ -8,19 +8,10 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test-no-watch": "ng test --no-watch --no-progress --browsers=ChromeHeadless",
-    "lint": "ng lint"
-  },
-  "prettier": {
-    "printWidth": 100,
-    "singleQuote": true,
-    "overrides": [
-      {
-        "files": "*.html",
-        "options": {
-          "parser": "angular"
-        }
-      }
-    ]
+    "lint": "ng lint",
+    "format": "prettier --write \"src/**/*.{ts,html,css,scss}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,css,scss}\"",
+    "prepare": "cd .. && git config core.hooksPath .githooks"
   },
   "private": true,
   "dependencies": {
@@ -44,6 +35,7 @@
     "echarts": "6.0.0",
     "highlight.js": "11.11.1",
     "ngx-highlightjs": "14.0.1",
+    "pdfjs-dist": "5.4.449",
     "postcss": "8.5.6",
     "rxjs": "7.8.2",
     "tailwindcss": "4.1.17",

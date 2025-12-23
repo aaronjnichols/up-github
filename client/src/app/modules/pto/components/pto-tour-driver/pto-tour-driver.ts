@@ -21,8 +21,7 @@ import { TourConfig, TourStep } from 'app/services/tour-service/tour-service';
       (highlighted)="tourStepHighlighted($event)"
       (deselected)="handleTourStepChange()"
       (destroyed)="handleTourDestroyed()"
-      [config]="tourConfig()"
-    />
+      [config]="tourConfig()" />
   `,
 })
 export class PTOTourDriver {

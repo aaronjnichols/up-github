@@ -9,7 +9,7 @@ import { OutstandingARItem } from '../viewmodels/outstanding-ar';
   imports: [Button, CurrencyPipe],
   template: `<div>
     <h2>Outstanding AR Alerts</h2>
-    <table class="table table-sm table-zebra">
+    <table class="table table-zebra table-sm">
       <thead>
         <tr>
           <th>Project</th>
@@ -35,8 +35,7 @@ import { OutstandingARItem } from '../viewmodels/outstanding-ar';
                   text=""
                   [icon]="
                     expandedClients()[$index] ? 'keyboard_arrow_down' : 'keyboard_arrow_right'
-                  "
-                />
+                  " />
                 <span>{{ group.clientName }}</span>
               </div>
             </td>

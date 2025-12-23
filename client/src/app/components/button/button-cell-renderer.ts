@@ -16,8 +16,7 @@ export type ButtonCellRendererParams<T> = ICellRendererParams & {
     [text]="buttonText()"
     [classes]="classes()"
     [color]="buttonColor()"
-    (click)="onButtonClick()"
-  ></app-button>`,
+    (click)="onButtonClick()"></app-button>`,
 })
 export class ButtonCellRenderer<T> implements ICellRendererAngularComp {
   protected readonly buttonText = signal('');

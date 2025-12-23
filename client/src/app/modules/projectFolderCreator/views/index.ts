@@ -50,25 +50,23 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
       <app-project-folder-creator-nav-bar [isAdmin]="isAdmin()" (helpRequested)="showTour()" />
     </ng-template>
 
-    <div class="flex flex-col h-full overflow-hidden">
+    <div class="flex h-full flex-col overflow-hidden">
       <h2 class="my-2">Recent Project Folder Creation Queue</h2>
       <app-table
         id="project-folder-queue-table"
         [rowData]="projectFolders()"
         [columnDefs]="columnDefs()"
         [fullScreen]="true"
-        class="flex-1"
-      />
+        class="flex-1" />
 
-      <div class="fixed bottom-8 right-8">
+      <div class="fixed right-8 bottom-8">
         <app-button
           id="create-project-folder"
           [fab]="true"
           icon="add"
           text="Create Project Folder"
           color="Primary"
-          (click)="showCreateModal.set(true)"
-        />
+          (click)="showCreateModal.set(true)" />
       </div>
     </div>
 
@@ -84,8 +82,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
               [items]="offices()"
               placeholder="Select an office"
               (selectionChange)="onOfficeSelected($event)"
-              class="w-full"
-            >
+              class="w-full">
               <ng-template #selected let-item>
                 <div>
                   {{ item.name }}
@@ -109,8 +106,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
               [disabled]="!selectedOfficeId() || isSubmitting()"
               placeholder="Select a standard"
               (selectionChange)="onStandardSelected($event)"
-              class="w-full"
-            >
+              class="w-full">
               <ng-template #selected let-item>
                 <div>
                   {{ item.name }}
@@ -128,15 +124,13 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
             [formControl]="form.controls.projectNumber"
             placeholder="Enter project number"
             label="Project Number"
-            patternError="Project number must be 8 numeric digits"
-          />
+            patternError="Project number must be 8 numeric digits" />
 
           <app-input-text
             [formControl]="form.controls.projectName"
             placeholder="Enter project name (optional)"
             label="Project Name"
-            patternError="Project name must contain only alphanumeric characters and spaces"
-          />
+            patternError="Project name must contain only alphanumeric characters and spaces" />
 
           @if (errorMessage()) {
             <div class="alert alert-error">
@@ -150,14 +144,12 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
               text="Cancel"
               color="Ghost"
               (click)="showCreateModal.set(false)"
-              [disabled]="isSubmitting()"
-            />
+              [disabled]="isSubmitting()" />
             <app-button
               type="submit"
               text="Create Project Folder"
               color="Primary"
-              [disabled]="form.invalid || isSubmitting()"
-            />
+              [disabled]="form.invalid || isSubmitting()" />
           </div>
         </form>
       </div>
@@ -165,7 +157,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
 
     <app-modal [(visible)]="showSuccessModal" title="Success" width="Small">
       <div class="flex flex-col items-center gap-4 py-4">
-        <app-icon iconCode="check_circle" class="text-success text-6xl!" />
+        <app-icon iconCode="check_circle" class="text-6xl! text-success" />
         <p>The project folder creation has been queued successfully.</p>
       </div>
       <ng-template #footer>
@@ -174,17 +166,16 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
             text="Close"
             color="Primary"
             classes="btn-sm"
-            (click)="showSuccessModal.set(false)"
-          />
+            (click)="showSuccessModal.set(false)" />
         </div>
       </ng-template>
     </app-modal>
 
     <app-modal [(visible)]="showLogModal" title="Project Folder Log" width="Large">
-      <div class="flex flex-col h-96 overflow-auto gap-4">
+      <div class="flex h-96 flex-col gap-4 overflow-auto">
         @if (logLoading()) {
-          <div class="flex items-center justify-center h-full">
-            <span class="loading loading-spinner loading-lg"></span>
+          <div class="flex h-full items-center justify-center">
+            <span class="loading loading-lg loading-spinner"></span>
           </div>
         } @else if (logError()) {
           <div class="alert alert-error">
@@ -192,7 +183,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
             <span>{{ logError() }}</span>
           </div>
         } @else {
-          <pre class="text-sm whitespace-pre-wrap break-all p-4 bg-base-300 rounded">{{
+          <pre class="rounded bg-base-300 p-4 text-sm break-all whitespace-pre-wrap">{{
             folderLog()
           }}</pre>
         }
@@ -203,8 +194,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
             text="Close"
             color="Primary"
             classes="btn-sm"
-            (click)="showLogModal.set(false)"
-          />
+            (click)="showLogModal.set(false)" />
         </div>
       </ng-template>
     </app-modal>
@@ -212,8 +202,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
       <app-tour-driver
         [config]="tourConfig"
         [autoPlay]="true"
-        (destroyed)="isShowingTour.set(false)"
-      />
+        (destroyed)="isShowingTour.set(false)" />
     }
   </app-page>`,
   changeDetection: ChangeDetectionStrategy.OnPush,

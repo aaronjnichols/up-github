@@ -3,7 +3,6 @@ using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
 using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Modules;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {

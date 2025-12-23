@@ -6,7 +6,7 @@ import { DomSanitizer } from '@angular/platform-browser';
   imports: [],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <iframe [src]="sanitizedUrl()" class="w-full h-full border-0" title="Embedded Content"></iframe>
+    <iframe [src]="sanitizedUrl()" class="h-full w-full border-0" title="Embedded Content"></iframe>
   `,
 })
 export class Iframe {

@@ -54,7 +54,7 @@
     <VisualStudioVersion Condition="'$(SSDTExists)' == ''">11.0</VisualStudioVersion>
   </PropertyGroup>
   <Import Condition="'$(NetCoreBuild)' != 'true' AND '$(SQLDBExtensionsRefPath)' != ''" Project="$(SQLDBExtensionsRefPath)\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
-  <Import Condition="'$(NetCoreBuild)' != 'true' AND '$(SQLDBExtensionsRefPath)' == ''" Project="$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
+  <Import Condition="'$(NetCoreBuild)' != 'true' AND '$(SQLDBExtensionsRefPath)' == '' AND '$(SSDTExists)' == 'True'" Project="$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
   <ItemGroup>
     <Folder Include="Properties" />
     <Folder Include="dbo" />
@@ -68,11 +68,13 @@
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />
     <Folder Include="Tables\ProjectFolderCreator" />
+    <Folder Include="Tables\DocumentProcessing" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="Security\Schemas\ProjectLocator.sql" />
     <Build Include="Tables\dbo\FeedbackEntries.sql" />
     <Build Include="Tables\dbo\ClientLogs.sql" />
+    <Build Include="Tables\DocumentProcessing\Documents.sql" />
     <Build Include="Tables\ProjectLocator\IndexServers.sql" />
     <Build Include="Tables\ProjectLocator\ServerFolders.sql" />
     <Build Include="Tables\ProjectLocator\Servers.sql" />
@@ -91,6 +93,8 @@
     <Build Include="Tables\PTO\Holidays.sql" />
     <Build Include="Tables\dbo\Roles.sql" />
     <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
+    <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
+    <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
@@ -108,6 +112,9 @@
       <Version>1.0.0</Version>
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Build Include="Security\Schemas\DocumentProcessing.sql" />
   </ItemGroup>
   <Import Project="$(NETCoreTargetsPath)\Microsoft.Data.Tools.Schema.SqlTasks.targets" Condition="'$(NetCoreBuild)' == 'true'" />
   <Target Name="BeforeBuild">

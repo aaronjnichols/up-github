@@ -16,8 +16,22 @@ import {
 } from '@angular/core';
 import { Button } from 'app/components/button/button';
 
-export type ModalHeight = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge' | 'Auto';
-export type ModalWidth = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLarge' | 'Auto';
+export type ModalHeight =
+  | 'ExtraSmall'
+  | 'Small'
+  | 'Medium'
+  | 'Large'
+  | 'ExtraLarge'
+  | 'Auto'
+  | 'Full';
+export type ModalWidth =
+  | 'ExtraSmall'
+  | 'Small'
+  | 'Medium'
+  | 'Large'
+  | 'ExtraLarge'
+  | 'Auto'
+  | 'Full';
 @Component({
   selector: 'app-modal',
   host: {
@@ -39,8 +53,7 @@ export type ModalWidth = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLar
               title="Close"
               color="Default"
               classes="btn-ghost btn-circle self-start btn-sm"
-              (click)="visible.set(false)"
-            />
+              (click)="visible.set(false)" />
           </div>
           <div class="overflow-auto">
             <ng-content></ng-content>
@@ -51,8 +64,8 @@ export type ModalWidth = 'ExtraSmall' | 'Small' | 'Medium' | 'Large' | 'ExtraLar
             </div>
           }
         } @else {
-          <div class="flex justify-center items-center h-48">
-            <span class="loading loading-ring loading-xl"></span>
+          <div class="flex h-48 items-center justify-center">
+            <span class="loading loading-xl loading-ring"></span>
           </div>
         }
       </div>
@@ -96,6 +109,9 @@ export class Modal implements OnInit {
       case 'ExtraLarge':
         classes.add('max-h-3/4');
         break;
+      case 'Full':
+        classes.add('max-h-full');
+        break;
     }
 
     switch (this.width()) {
@@ -113,6 +129,9 @@ export class Modal implements OnInit {
         break;
       case 'ExtraLarge':
         classes.add('max-w-3/4');
+        break;
+      case 'Full':
+        classes.add('max-w-full');
         break;
     }
 

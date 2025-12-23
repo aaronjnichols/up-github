@@ -12,9 +12,8 @@ import { Icon, IconCode } from 'app/components/icon/icon';
           [href]="href()"
           target="_blank"
           rel="noopener noreferrer"
-          class="flex px-3 py-2 text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap border-l-2 border-transparent rounded-none relative hover:border-l-2 hover:border-atwell-red"
-          [attr.title]="description()"
-        >
+          class="relative my-1 flex w-full cursor-pointer items-center rounded-none border-l-2 border-transparent px-3 py-2 text-center text-lg text-nowrap transition hover:border-l-2 hover:border-atwell-red"
+          [attr.title]="description()">
           <app-icon [iconCode]="iconCode()" class="items-center justify-center" />
           @if (showText()) {
             <div class="flex flex-col items-start">
@@ -22,8 +21,7 @@ import { Icon, IconCode } from 'app/components/icon/icon';
                 <span class="text-base">{{ text() }}</span>
                 @if (isBeta()) {
                   <span
-                    class="badge badge-xs badge-primary absolute top-0 right-0 -mr-8 opacity-80"
-                  >
+                    class="absolute top-0 right-0 -mr-8 badge badge-xs opacity-80 badge-primary">
                     Beta
                   </span>
                 }
@@ -33,18 +31,16 @@ import { Icon, IconCode } from 'app/components/icon/icon';
           } @else {
             @if (isBeta()) {
               <span
-                class="w-2 h-2 rounded-full absolute top-0 right-0 mt-1 mr-2 bg-primary-500"
-              ></span>
+                class="absolute top-0 right-0 mt-1 mr-2 h-2 w-2 rounded-full bg-primary-500"></span>
             }
           }
         </a>
       } @else {
         <button
           type="button"
-          class="flex px-3 py-2 text-lg text-center transition my-1 w-full items-center cursor-pointer text-nowrap border-l-2 border-transparent rounded-none relative hover:border-l-2 hover:border-atwell-red"
+          class="relative my-1 flex w-full cursor-pointer items-center rounded-none border-l-2 border-transparent px-3 py-2 text-center text-lg text-nowrap transition hover:border-l-2 hover:border-atwell-red"
           [attr.title]="description()"
-          (click)="selected.emit(routeCode())"
-        >
+          (click)="selected.emit(routeCode())">
           <app-icon [iconCode]="iconCode()" class="items-center justify-center" />
           @if (showText()) {
             <div class="flex flex-col items-start">
@@ -52,8 +48,7 @@ import { Icon, IconCode } from 'app/components/icon/icon';
                 <span class="text-base">{{ text() }}</span>
                 @if (isBeta()) {
                   <span
-                    class="badge badge-xs badge-primary absolute top-0 right-0 bg-primary-500 -mr-8 opacity-80"
-                  >
+                    class="absolute top-0 right-0 -mr-8 badge bg-primary-500 badge-xs opacity-80 badge-primary">
                     Beta
                   </span>
                 }
@@ -63,8 +58,7 @@ import { Icon, IconCode } from 'app/components/icon/icon';
           } @else {
             @if (isBeta()) {
               <span
-                class="w-2 h-2 rounded-full absolute top-0 right-0 mt-1 mr-2 bg-primary-500"
-              ></span>
+                class="absolute top-0 right-0 mt-1 mr-2 h-2 w-2 rounded-full bg-primary-500"></span>
             }
           }
         </button>

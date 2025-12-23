@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, contentChild, TemplateRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, contentChild, TemplateRef } from '@angular/core';
 
 @Component({
   selector: 'app-page',
@@ -9,7 +9,7 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="grid grid-cols-1 grid-rows-[auto_1fr] min-h-0">
+    <div class="grid min-h-0 grid-cols-1 grid-rows-[auto_1fr]">
       @if (navBarTemplate()) {
         <ng-container [ngTemplateOutlet]="navBarTemplate()" />
       }

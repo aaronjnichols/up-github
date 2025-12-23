@@ -7,12 +7,11 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
   imports: [RouterLink, RouterLinkActive],
   template: `
     <a
-      class="flex text-base-content font-semibold opacity-60 hover:underline px-2 py-1"
+      class="flex px-2 py-1 font-semibold text-base-content opacity-60 hover:underline"
       [routerLink]="routerLink()"
       [routerLinkActive]="'opacity-100'"
       [routerLinkActiveOptions]="{ exact: true }"
-      [attr.title]="title()"
-    >
+      [attr.title]="title()">
       <ng-content />
     </a>
   `,

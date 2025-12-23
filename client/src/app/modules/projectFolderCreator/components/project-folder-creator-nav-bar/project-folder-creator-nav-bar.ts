@@ -9,16 +9,14 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
     <app-nav-bar
       pageTitle="Project Folder Creator"
       [showHelp]="true"
-      (helpRequested)="helpRequested.emit()"
-    >
+      (helpRequested)="helpRequested.emit()">
       <app-nav-bar-item-internal-link [routerLink]="'/project-folder-creator'">
         Home
       </app-nav-bar-item-internal-link>
       @if (isAdmin()) {
         <app-nav-bar-item-internal-link
           id="project-folder-creator-admin-nav-link"
-          [routerLink]="'/project-folder-creator/admin'"
-        >
+          [routerLink]="'/project-folder-creator/admin'">
           Admin
         </app-nav-bar-item-internal-link>
       }

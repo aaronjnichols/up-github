@@ -21,61 +21,54 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="">
-      <div class="flex py-4 gap-x-2">
-        <div class="flex flex-col gap-y-4 w-1/2">
+      <div class="flex gap-x-2 py-4">
+        <div class="flex w-1/2 flex-col gap-y-4">
           <app-detail-item
             itemTitle="Date Requested"
-            itemValue="{{ getDateString(selectedRequestData()?.requestDate!) }}"
-          />
+            itemValue="{{ getDateString(selectedRequestData()?.requestDate!) }}" />
           <app-detail-item
             itemTitle="Start Date"
-            itemValue="{{ getDateString(selectedRequestData()?.startDate!) }}"
-          />
+            itemValue="{{ getDateString(selectedRequestData()?.startDate!) }}" />
         </div>
-        <div class="flex flex-col gap-y-4 w-1/2">
+        <div class="flex w-1/2 flex-col gap-y-4">
           <app-detail-item
             itemTitle="Total Hours"
-            itemValue="{{ selectedRequestData()?.totalHours }}"
-          />
+            itemValue="{{ selectedRequestData()?.totalHours }}" />
           <app-detail-item
             itemTitle="End Date"
-            itemValue="{{ getDateString(selectedRequestData()?.endDate!) }}"
-          />
+            itemValue="{{ getDateString(selectedRequestData()?.endDate!) }}" />
         </div>
       </div>
       <div class="flex">
         <app-detail-item itemTitle="Notes" itemValue="{{ selectedRequestData()?.employeeNotes }}" />
       </div>
-      <div class="flex py-4 gap-x-2">
-        <div class="flex flex-col gap-y-4 w-1/2">
+      <div class="flex gap-x-2 py-4">
+        <div class="flex w-1/2 flex-col gap-y-4">
           <app-detail-item
             itemTitle="Approved By"
-            itemValue="{{ selectedRequestData()?.approvedBy }}"
-          />
+            itemValue="{{ selectedRequestData()?.approvedBy }}" />
         </div>
-        <div class="flex flex-col gap-y-4 w-1/2">
+        <div class="flex w-1/2 flex-col gap-y-4">
           <app-detail-item
             itemTitle="Approval Date"
-            itemValue="{{ getDateString(selectedRequestData()?.approvedDate!) }}"
-          />
+            itemValue="{{ getDateString(selectedRequestData()?.approvedDate!) }}" />
         </div>
       </div>
       @if (selectedRequestData()?.approvedNotes) {
         <div class="flex">
           <app-detail-item
             itemTitle="Approval Notes"
-            [itemValue]="selectedRequestData()?.approvedNotes!"
-          />
+            [itemValue]="selectedRequestData()?.approvedNotes!" />
         </div>
       }
       @if (filesToDisplay().length > 0) {
-        <div class="flex flex-col my-4">
+        <div class="my-4 flex flex-col">
           <span class="text-base-content-200">File attachments:</span>
-          <ul class="list-inside ml-4">
+          <ul class="ml-4 list-inside">
             @for (file of filesToDisplay(); track file.uniqueId) {
               <li class="row flex gap-1">
                 <app-icon iconCode="file_save" />
-                <button class="text-info-600 underline cursor-pointer" (click)="downloadFile(file)">
+                <button class="cursor-pointer text-info-600 underline" (click)="downloadFile(file)">
                   {{ file.fileName }}
                 </button>
               </li>
@@ -88,8 +81,7 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
           color="Secondary"
           type="button"
           text="Close"
-          (click)="this.dialogClosed.emit()"
-        />
+          (click)="this.dialogClosed.emit()" />
       </div>
     </div>
   `,

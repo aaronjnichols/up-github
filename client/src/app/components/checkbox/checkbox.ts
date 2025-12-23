@@ -31,14 +31,12 @@ import { ElementIdService } from 'app/services/element-id-service';
       [checked]="_checked()"
       [disabled]="_isDisabled()"
       (change)="handleChange()"
-      class="checkbox"
-    />
+      class="checkbox" />
     <label
       [for]="inputId()"
       [class.cursor-pointer]="!_isDisabled()"
       [class.cursor-not-allowed]="_isDisabled()"
-      [class.text-base-content-100]="_isDisabled()"
-    >
+      [class.text-base-content-100]="_isDisabled()">
       {{ label() }}
     </label>
   `,

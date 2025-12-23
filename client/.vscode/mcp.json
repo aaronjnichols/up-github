@@ -2,9 +2,7 @@
   "servers": {
     "ag-mcp": {
       "command": "npx",
-      "args": [
-        "ag-mcp"
-      ],
+      "args": ["ag-mcp"],
       "type": "stdio"
     },
     "angular-cli": {
@@ -17,9 +15,7 @@
     },
     "playwright": {
       "command": "npx",
-      "args": [
-        "@playwright/mcp@latest"
-      ]
+      "args": ["@playwright/mcp@latest"]
     }
   }
 }

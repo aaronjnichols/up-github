@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.cs$' || true)
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+args=()
+for f in $staged; do
+  args+=(--include "$f")
+done
+
+dotnet format style "UnifiedPlatform.sln" --severity warn "${args[@]}"
+dotnet format analyzers "UnifiedPlatform.sln" --severity warn "${args[@]}"
+
+git add $staged

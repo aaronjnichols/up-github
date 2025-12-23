@@ -8,8 +8,7 @@ import { Component } from '@angular/core';
     height="24"
     preserveAspectRatio="xMidYMid meet"
     fill="none"
-    viewBox="0 0 1200 1600"
-  >
+    viewBox="0 0 1200 1600">
     <mask
       id="a"
       width="1200"
@@ -17,31 +16,26 @@ import { Component } from '@angular/core';
       x="200"
       y="0"
       mask-type="alpha"
-      maskUnits="userSpaceOnUse"
-    >
+      maskUnits="userSpaceOnUse">
       <path
         fill="#fff"
-        d="M1333.25 0c36.86 0 66.75 29.885 66.75 66.75v1466.5c0 36.86-29.89 66.75-66.75 66.75H266.667c-36.819 0-66.667-29.85-66.667-66.67V866.667C200 829.848 229.848 800 266.667 800H525V466.667C525 429.848 554.848 400 591.667 400H850V66.75C850 29.885 879.885 0 916.75 0Z"
-      />
+        d="M1333.25 0c36.86 0 66.75 29.885 66.75 66.75v1466.5c0 36.86-29.89 66.75-66.75 66.75H266.667c-36.819 0-66.667-29.85-66.667-66.67V866.667C200 829.848 229.848 800 266.667 800H525V466.667C525 429.848 554.848 400 591.667 400H850V66.75C850 29.885 879.885 0 916.75 0Z" />
     </mask>
     <g mask="url(#a)" transform="translate(-200)">
       <path
         fill="url(#b)"
         d="M1400 66.75v1466.5c0 36.86-29.89 66.75-66.75 66.75h-416.5c-36.865 0-66.75-29.89-66.75-66.75V66.75C850 29.885 879.885 0 916.75 0h416.5c36.87 0 66.75 29.885 66.75 66.75"
-        style="fill:url(#b)"
-      />
+        style="fill:url(#b)" />
       <g filter="url(#c)">
         <path
           fill="url(#d)"
           d="M1075 466.667V1600H525V466.667C525 429.848 554.848 400 591.667 400h416.663c36.82 0 66.67 29.848 66.67 66.667"
-          style="fill:url(#d)"
-        />
+          style="fill:url(#d)" />
       </g>
       <path
         fill="url(#e)"
         d="M200 866.667v666.663c0 36.82 29.848 66.67 66.667 66.67H750V866.667C750 829.848 720.152 800 683.333 800H266.667C229.848 800 200 829.848 200 866.667"
-        style="fill:url(#e)"
-      />
+        style="fill:url(#e)" />
     </g>
     <defs>
       <linearGradient
@@ -50,8 +44,7 @@ import { Component } from '@angular/core';
         x2="1447.82"
         y1="0"
         y2="1507.15"
-        gradientUnits="userSpaceOnUse"
-      >
+        gradientUnits="userSpaceOnUse">
         <stop stop-color="#e6ad10" />
         <stop offset="1" stop-color="#c87e0e" />
       </linearGradient>
@@ -61,8 +54,7 @@ import { Component } from '@angular/core';
         x2="1105.79"
         y1="400"
         y2="1561.67"
-        gradientUnits="userSpaceOnUse"
-      >
+        gradientUnits="userSpaceOnUse">
         <stop stop-color="#f6d751" />
         <stop offset="1" stop-color="#e6ad10" />
       </linearGradient>
@@ -72,8 +64,7 @@ import { Component } from '@angular/core';
         x2="519.784"
         y1="800"
         y2="1581.68"
-        gradientUnits="userSpaceOnUse"
-      >
+        gradientUnits="userSpaceOnUse">
         <stop stop-color="#f9e589" />
         <stop offset="1" stop-color="#f6d751" />
       </linearGradient>
@@ -84,8 +75,7 @@ import { Component } from '@angular/core';
         x="519.667"
         y="396"
         color-interpolation-filters="sRGB"
-        filterUnits="userSpaceOnUse"
-      >
+        filterUnits="userSpaceOnUse">
         <feFlood flood-opacity="0" result="BackgroundImageFix" />
         <feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" />
         <feOffset dy=".253" />

@@ -22,14 +22,12 @@ import { OrgCodeNode } from 'app/modules/newProjects/viewmodels/org-code-node';
       [(visible)]="visible"
       [height]="'Medium'"
       [width]="'Medium'"
-      title="Select Profit Center"
-    >
+      title="Select Profit Center">
       @if (visible()) {
         <app-org-code-tree
           [orgCodes]="orgCodeHierarchy()"
           [selectedOrgCodeIds]="selectedOrgCodeIds()"
-          (selectedOrgCodes)="onOrgCodesSelected($event)"
-        ></app-org-code-tree>
+          (selectedOrgCodes)="onOrgCodesSelected($event)"></app-org-code-tree>
         <ng-template #footer>
           <div class="flex justify-between">
             <button (click)="clear()" class="btn btn-ghost" type="button">Clear</button>
@@ -43,8 +41,7 @@ import { OrgCodeNode } from 'app/modules/newProjects/viewmodels/org-code-node';
                 text="Save"
                 color="Primary"
                 [disabled]="!filterUpdated()"
-                (click)="save()"
-              />
+                (click)="save()" />
             </div>
           </div>
         </ng-template>

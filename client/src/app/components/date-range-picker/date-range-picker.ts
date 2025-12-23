@@ -91,19 +91,17 @@ const machine = setup({
   template: `
     <button
       popovertarget="cally-popover1"
-      class="input input-border"
+      class="input-border input"
       id="cally1"
-      style="anchor-name:--cally1"
-    >
+      style="anchor-name:--cally1">
       {{ selectedDateText() }}
     </button>
     <div
       #popover
       popover
       id="cally-popover1"
-      class="dropdown bg-base-100 rounded-box shadow-lg"
-      style="position-anchor:--cally1"
-    >
+      class="dropdown rounded-box bg-base-100 shadow-lg"
+      style="position-anchor:--cally1">
       <calendar-range
         class="cally"
         [value]="value()"
@@ -112,31 +110,28 @@ const machine = setup({
         (change)="complete()"
         (rangestart)="startDateSelected($event)"
         (rangeend)="endDateSelected($event)"
-        [showOutsideDays]="true"
-      >
+        [showOutsideDays]="true">
         <svg
           aria-label="Previous"
-          class="fill-current size-4"
+          class="size-4 fill-current"
           slot="previous"
           xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-        >
+          viewBox="0 0 24 24">
           <path d="M15.75 19.5 8.25 12l7.5-7.5"></path>
         </svg>
         <svg
           aria-label="Next"
-          class="fill-current size-4"
+          class="size-4 fill-current"
           slot="next"
           xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-        >
+          viewBox="0 0 24 24">
           <path d="m8.25 4.5 7.5 7.5-7.5 7.5"></path>
         </svg>
         <calendar-month></calendar-month>
       </calendar-range>
       @if (prompt()) {
         <div class="px-4 py-2">
-          <span class="text-base-content text-xs">{{ prompt() }}</span>
+          <span class="text-xs text-base-content">{{ prompt() }}</span>
         </div>
       }
     </div>

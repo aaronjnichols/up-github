@@ -15,18 +15,16 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
       icon="help"
       text=""
       title="View Help Tour"
-      classes="btn-ghost btn-circle absolute top-4 right-4 z-10"
-    />
+      classes="btn-ghost btn-circle absolute top-4 right-4 z-10" />
 
-    <div class="flex flex-col justify-center items-center h-full relative px-8">
-      <div class="text-center space-y-6 animate-fade-in">
+    <div class="relative flex h-full flex-col items-center justify-center px-8">
+      <div class="animate-fade-in space-y-6 text-center">
         <div class="space-y-2">
           <h1
-            class="lg:text-2xl! xl:text-7xl! 2xl:text-9xl! font-bold bg-linear-to-r from-primary to-secondary bg-clip-text text-transparent"
-          >
+            class="bg-linear-to-r from-primary to-secondary bg-clip-text font-bold text-transparent lg:text-2xl! xl:text-7xl! 2xl:text-9xl!">
             Welcome to the Portal
           </h1>
-          <p class="lg:text-xl xl:text-3xl text-base-content/70 max-w-2xl mx-auto">
+          <p class="mx-auto max-w-2xl text-base-content/70 lg:text-xl xl:text-3xl">
             Your central hub for applications and tools
           </p>
         </div>
@@ -36,8 +34,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
         <app-tour-driver
           [config]="tourConfig"
           [autoPlay]="true"
-          (destroyed)="isShowingTour.set(false)"
-        />
+          (destroyed)="isShowingTour.set(false)" />
       }
     </div>`,
   styles: `

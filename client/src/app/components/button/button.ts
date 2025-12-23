@@ -33,8 +33,7 @@ export type ButtonShape = 'Square' | 'Circle' | 'Wide' | 'Block';
       [attr.id]="buttonId()"
       [type]="type()"
       [disabled]="disabled()"
-      [attr.title]="title()"
-    >
+      [attr.title]="title()">
       @if (icon()) {
         <app-icon [iconCode]="icon()!" />
       }

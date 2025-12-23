@@ -61,25 +61,25 @@ import { ElementIdService } from 'app/services/element-id-service';
       <div class="relative">
         <button
           type="button"
-          class="input border-2 border-base-300 outline-none w-full pr-10 flex items-center"
+          class="input flex w-full items-center border-2 border-base-300 pr-10 outline-none"
           [style.height.px]="itemSize()"
           [style.minHeight.px]="itemSize()"
           [class.cursor-pointer]="!disabled()"
           [class.cursor-not-allowed]="disabled()"
           [class.opacity-50]="disabled()"
           [disabled]="disabled()"
-          (click)="onTriggerClick()"
-        >
+          (click)="onTriggerClick()">
           @if (selectedItem() && !open()) {
             <div
-              class="absolute inset-0 pl-3 pr-10 flex items-center pointer-events-none overflow-hidden"
-            >
+              class="pointer-events-none absolute inset-0 flex items-center overflow-hidden pr-10 pl-3">
               <div class="truncate">
                 @if (selectedTemplate()) {
                   <ng-container
                     [ngTemplateOutlet]="selectedTemplate()"
-                    [ngTemplateOutletContext]="{ $implicit: selectedItem(), item: selectedItem() }"
-                  ></ng-container>
+                    [ngTemplateOutletContext]="{
+                      $implicit: selectedItem(),
+                      item: selectedItem(),
+                    }"></ng-container>
                 } @else {
                   <span>{{ selectedItem() }}</span>
                 }
@@ -89,7 +89,7 @@ import { ElementIdService } from 'app/services/element-id-service';
             <input
               #triggerInput
               type="text"
-              class="flex-1 outline-none bg-transparent overflow-hidden truncate"
+              class="flex-1 truncate overflow-hidden bg-transparent outline-none"
               [class.cursor-pointer]="!disabled()"
               [class.cursor-not-allowed]="disabled()"
               [id]="inputId()"
@@ -98,24 +98,21 @@ import { ElementIdService } from 'app/services/element-id-service';
               [disabled]="disabled()"
               autocomplete="off"
               (input)="onSearchInput($event)"
-              (keydown)="onInputKeydown($event)"
-            />
+              (keydown)="onInputKeydown($event)" />
           }
-          <span class="absolute right-3 top-1/2 -translate-y-1/2 p-1" tabindex="-1">
+          <span class="absolute top-1/2 right-3 -translate-y-1/2 p-1" tabindex="-1">
             <svg
               class="h-4 w-4 transition-transform"
               [class.rotate-180]="open()"
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
+              stroke="currentColor">
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 stroke-width="2"
-                d="M19 9l-7 7-7-7"
-              />
+                d="M19 9l-7 7-7-7" />
             </svg>
           </span>
         </button>
@@ -125,29 +122,26 @@ import { ElementIdService } from 'app/services/element-id-service';
         <div
           id="dropdown-list"
           role="listbox"
-          class="absolute z-10 mt-1 w-full bg-base-100 rounded-box shadow-lg overflow-hidden"
+          class="absolute z-10 mt-1 w-full overflow-hidden rounded-box bg-base-100 shadow-lg"
           [class.dropdown-enter]="open() && animating()"
           [class.dropdown-exit]="!open() && animating()"
           [style.maxHeight.px]="maxHeight()"
-          (animationend)="onAnimationEnd()"
-        >
+          (animationend)="onAnimationEnd()">
           <cdk-virtual-scroll-viewport
             #viewport
             [itemSize]="itemSize()"
             [style.height.px]="viewportHeight()"
-            class="w-full"
-          >
+            class="w-full">
             <button
               type="button"
               *cdkVirtualFor="let item of filteredItems(); let i = index; trackBy: trackBy"
-              class="block w-full text-left cursor-pointer hover:bg-base-200"
+              class="block w-full cursor-pointer text-left hover:bg-base-200"
               (click)="selectItem(item, i)"
               [attr.data-index]="i"
               [class.bg-base-200]="i === activeIndex()"
               role="option"
               [attr.aria-selected]="isSelected(item)"
-              [attr.tabindex]="i === activeIndex() ? 0 : -1"
-            >
+              [attr.tabindex]="i === activeIndex() ? 0 : -1">
               <ng-container
                 [ngTemplateOutlet]="itemTemplate()!"
                 [ngTemplateOutletContext]="{
@@ -156,8 +150,7 @@ import { ElementIdService } from 'app/services/element-id-service';
                   index: i,
                   selected: isSelected(item),
                   active: i === activeIndex(),
-                }"
-              ></ng-container>
+                }"></ng-container>
             </button>
           </cdk-virtual-scroll-viewport>
         </div>

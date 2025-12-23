@@ -10,8 +10,7 @@ import { OrgCodeCheckboxNode, OrgCodeNode } from 'app/modules/newProjects/viewmo
     [treeNodes]="treeNodes()"
     [showCheckboxes]="true"
     [selectedTreeNodes]="initiallySelectedTreeNodes()"
-    (selectionChange)="onSelectedOrgsChanged($event)"
-  />`,
+    (selectionChange)="onSelectedOrgsChanged($event)" />`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrgCodeTreeComponent implements OnInit {

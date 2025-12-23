@@ -43,6 +43,21 @@
          "ObjectType": 0
       },
       {
+         "ExcludedColumns": [
+            "Embedding"
+         ],
+         "Name": "[DocumentProcessing].[DocumentChunks]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DocumentProcessing].[DocumentGroups]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DocumentProcessing].[Documents]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[ProjectFolderCreator].[Files]",
          "ObjectType": 0
       },

@@ -17,20 +17,20 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
       </ng-template>
 
       <div class="p-8">
-        <div class="max-w-2xl mx-auto">
+        <div class="mx-auto max-w-2xl">
           @if (!submitSuccess()) {
-            <div class="card bg-base-200 shadow-xl p-8 mb-8">
+            <div class="card mb-8 bg-base-200 p-8 shadow-xl">
               <div class="space-y-6">
                 <div>
-                  <h2 class="text-2xl font-bold mb-2">We Value Your Feedback</h2>
+                  <h2 class="mb-2 text-2xl font-bold">We Value Your Feedback</h2>
                   <p class="text-base-content-400">
                     Your insights help us improve and prioritize features that matter most to you.
                   </p>
                 </div>
 
                 <div>
-                  <h3 class="text-lg font-semibold mb-3">What we'd love to hear about:</h3>
-                  <ul class="list-disc list-inside space-y-2 text-base-content-400">
+                  <h3 class="mb-3 text-lg font-semibold">What we'd love to hear about:</h3>
+                  <ul class="list-inside list-disc space-y-2 text-base-content-400">
                     <li>Features you'd like to see in future releases</li>
                     <li>Improvements to existing functionality</li>
                     <li>User experience suggestions</li>
@@ -41,15 +41,14 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
 
                 <form [formGroup]="feedbackForm" (ngSubmit)="onSubmit()" class="space-y-4">
                   <div>
-                    <label for="feedback" class="block mb-2 font-medium">Your Feedback</label>
+                    <label for="feedback" class="mb-2 block font-medium">Your Feedback</label>
                     <textarea
                       id="feedback"
                       formControlName="feedback"
-                      class="textarea textarea-bordered w-full h-40"
-                      placeholder="Share your ideas and suggestions..."
-                    ></textarea>
+                      class="textarea-bordered textarea h-40 w-full"
+                      placeholder="Share your ideas and suggestions..."></textarea>
                     @if (feedbackControl.touched && feedbackControl.invalid) {
-                      <p class="text-error text-sm mt-2">Please provide your feedback</p>
+                      <p class="mt-2 text-sm text-error">Please provide your feedback</p>
                     }
                   </div>
 
@@ -58,8 +57,7 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
                       text="Submit"
                       type="submit"
                       color="Primary"
-                      [disabled]="feedbackForm.invalid || isSubmitting()"
-                    />
+                      [disabled]="feedbackForm.invalid || isSubmitting()" />
                   </div>
                 </form>
 
@@ -72,11 +70,10 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
               </div>
             </div>
           } @else {
-            <div class="card bg-base-200 shadow-xl p-12 mb-8">
-              <div class="flex flex-col items-center text-center space-y-6">
+            <div class="card mb-8 bg-base-200 p-12 shadow-xl">
+              <div class="flex flex-col items-center space-y-6 text-center">
                 <div
-                  class="w-20 h-20 rounded-full bg-success bg-opacity-10 flex items-center justify-center"
-                >
+                  class="bg-opacity-10 flex h-20 w-20 items-center justify-center rounded-full bg-success">
                   <div>
                     <app-icon iconCode="check_circle" class="text-5xl! text-success-100" />
                   </div>

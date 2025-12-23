@@ -43,10 +43,9 @@ import { ElementIdService } from 'app/services/element-id-service';
         "
         (input)="handleInput($event)"
         (blur)="handleTouch()"
-        class="textarea textarea-bordered w-full"
-      ></textarea>
+        class="textarea-bordered textarea w-full"></textarea>
       @if (formControl()?.invalid && (formControl()?.dirty || formControl()?.touched)) {
-        <div class="text-error text-xs">
+        <div class="text-xs text-error">
           {{ getErrorMessage() }}
         </div>
       }

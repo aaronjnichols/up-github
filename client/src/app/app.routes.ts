@@ -23,6 +23,13 @@ export const routes: Routes = [
     path: 'demo',
     loadComponent: () => import('./modules/demo/views').then((m) => m.default),
   },
+  {
+    path: 'document-processor',
+    loadChildren: () =>
+      import('app/modules/documentProcessor/document-processor.routes').then(
+        (m) => m.documentProcessorRoutes,
+      ),
+  },
   { path: 'em', component: IFrameRenderer },
   { path: 'empdir', component: IFrameRenderer },
   {
@@ -33,6 +40,14 @@ export const routes: Routes = [
   { path: 'lms', component: IFrameRenderer },
   { path: 'locator', component: IFrameRenderer },
   { path: 'mapper', component: IFrameRenderer },
+
+  {
+    path: 'navigation-routes',
+    loadChildren: () =>
+      import('app/modules/navigation-routes/navigation-routes.routes').then(
+        (m) => m.navigationRoutesRoutes,
+      ),
+  },
   {
     path: 'new-projects',
     loadComponent: () => import('app/modules/newProjects/views/index/index').then((m) => m.default),
@@ -68,10 +83,6 @@ export const routes: Routes = [
   {
     path: 'roles',
     loadChildren: () => import('app/modules/roles/roles.routes').then((m) => m.rolesRoutes),
-  },
-  {
-    path: 'navigation-routes',
-    loadChildren: () => import('app/modules/navigation-routes/navigation-routes.routes').then((m) => m.navigationRoutesRoutes),
   },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },

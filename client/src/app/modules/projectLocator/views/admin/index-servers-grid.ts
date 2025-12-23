@@ -23,34 +23,30 @@ import { IndexServerEditForm } from 'app/modules/projectLocator/views/admin/inde
     @if (indexServers().length === 0) {
       <p class="text-base-content-200">No index servers found</p>
     } @else {
-      <div class="flex justify-between mb-4">
+      <div class="mb-4 flex justify-between">
         <input
           type="text"
           placeholder="Filter folders..."
-          class="input input-bordered w-full"
+          class="input-bordered input w-full"
           [(ngModel)]="filterText"
-          (input)="onFilterTextBoxChanged()"
-        />
+          (input)="onFilterTextBoxChanged()" />
         <app-button
           text="Add Index Server"
-          class="shrink-0 ml-2"
-          (click)="openNewModal()"
-        ></app-button>
+          class="ml-2 shrink-0"
+          (click)="openNewModal()"></app-button>
       </div>
       <app-table
         [rowData]="indexServers()"
         [columnDefs]="columnDefs()"
         [fullScreen]="true"
         (gridReadyEvent)="onGridReady($event)"
-        class="flex flex-auto flex-col h-full"
-      />
+        class="flex h-full flex-auto flex-col" />
       <app-modal [(visible)]="editFormOpen" title="Index Server">
         @if (editFormOpen()) {
           <app-index-server-edit-form
             [server]="currentEditingServer()"
             (submitted)="saveChanges($event)"
-            (cancelled)="editFormOpen.set(false)"
-          />
+            (cancelled)="editFormOpen.set(false)" />
         }
       </app-modal>
     }

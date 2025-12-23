@@ -9,7 +9,7 @@ import { ServerFolderExpandedViewModel } from 'app/modules/projectLocator/servic
   imports: [CommonModule, Icon, Button],
   template: `
     @if (overdueScans().length > 0) {
-      <div class="p-4 border border-warning rounded-lg">
+      <div class="rounded-lg border border-warning p-4">
         <div class="mb-2 flex justify-between">
           <div class="flex items-center gap-2">
             <app-icon iconCode="warning" class="text-warning" />
@@ -20,11 +20,10 @@ import { ServerFolderExpandedViewModel } from 'app/modules/projectLocator/servic
             text=""
             classes="btn-ghost btn-sm btn-circle"
             color="Default"
-            (click)="onDismiss()"
-          />
+            (click)="onDismiss()" />
         </div>
-        <div class="overflow-hidden max-h-60">
-          <div class="overflow-auto max-h-60">
+        <div class="max-h-60 overflow-hidden">
+          <div class="max-h-60 overflow-auto">
             <table class="table table-xs whitespace-nowrap">
               <thead>
                 <tr>

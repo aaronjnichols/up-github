@@ -31,39 +31,35 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
         <app-nav-bar
           [pageTitle]="'Project Locator Admin Panel'"
           [showFeedback]="false"
-          [showHelp]="false"
-        />
+          [showHelp]="false" />
       </ng-template>
-      <div class="flex flex-col flex-auto h-full">
-        <div class="flex flex-1 flex-col h-full gap-y-4">
+      <div class="flex h-full flex-auto flex-col">
+        <div class="flex h-full flex-1 flex-col gap-y-4">
           @if (isLoading()) {
             <div class="flex flex-1 items-center justify-center">
-              <span class="loading loading-spinner loading-lg"></span>
+              <span class="loading loading-lg loading-spinner"></span>
             </div>
           } @else {
             @if (overdueScans().length > 0 && showOverdueAlert()) {
               <app-overdue-scan-alert
                 [overdueScans]="overdueScans()"
-                (dismiss)="hideOverdueAlert()"
-              />
+                (dismiss)="hideOverdueAlert()" />
             }
-            <div class="flex flex-col flex-auto overflow-hidden pb-1">
-              <div class="tabs tabs-box h-full">
+            <div class="flex flex-auto flex-col overflow-hidden pb-1">
+              <div class="tabs-box tabs h-full">
                 <label class="tab">
                   <input
                     [checked]="activeTab() === 'overview'"
                     (change)="activeTab.set('overview')"
                     type="radio"
-                    name="tab"
-                  />
+                    name="tab" />
                   <div class="flex gap-2">Overview</div>
                 </label>
-                <div class="tab-content bg-base-100 border-base-300 p-6">
+                <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'overview') {
                     <app-index-server-indices-chart
                       [indexServerIndices]="indexServerIndices()"
-                      class="flex flex-auto flex-col h-full overflow-auto"
-                    />
+                      class="flex h-full flex-auto flex-col overflow-auto" />
                   }
                 </div>
                 <label class="tab">
@@ -71,19 +67,17 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
                     [checked]="activeTab() === 'indexServers'"
                     (change)="activeTab.set('indexServers')"
                     type="radio"
-                    name="tab"
-                  />
+                    name="tab" />
                   <div class="flex gap-2">
                     Index Servers
                     <div class="badge badge-xs badge-info">{{ indexServers().length }}</div>
                   </div>
                 </label>
-                <div class="tab-content bg-base-100 border-base-300 p-6">
+                <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'indexServers') {
                     <app-index-servers-grid
                       [indexServers]="indexServers()"
-                      class="flex flex-auto flex-col h-full"
-                    />
+                      class="flex h-full flex-auto flex-col" />
                   }
                 </div>
 
@@ -92,19 +86,17 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
                     [checked]="activeTab() === 'servers'"
                     (change)="activeTab.set('servers')"
                     type="radio"
-                    name="tab"
-                  />
+                    name="tab" />
                   <div class="flex gap-2">
                     Servers
                     <div class="badge badge-xs badge-info">{{ servers().length }}</div>
                   </div>
                 </label>
-                <div class="tab-content bg-base-100 border-base-300 p-6">
+                <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'servers') {
                     <app-servers-grid
                       [servers]="servers()"
-                      class="flex flex-auto flex-col h-full"
-                    />
+                      class="flex h-full flex-auto flex-col" />
                   }
                 </div>
 
@@ -113,21 +105,19 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
                     [checked]="activeTab() === 'serverFolders'"
                     (change)="activeTab.set('serverFolders')"
                     type="radio"
-                    name="tab"
-                  />
+                    name="tab" />
                   <div class="flex gap-2">
                     Server Folders
                     <div class="badge badge-xs badge-info">{{ serverFolders().length }}</div>
                   </div>
                 </label>
-                <div class="tab-content bg-base-100 border-base-300 p-6">
+                <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'serverFolders') {
                     <app-server-folders-grid
                       [serverFolders]="serverFolders()"
                       [servers]="servers()"
                       [indexServers]="indexServers()"
-                      class="flex flex-auto flex-col h-full"
-                    />
+                      class="flex h-full flex-auto flex-col" />
                   }
                 </div>
               </div>

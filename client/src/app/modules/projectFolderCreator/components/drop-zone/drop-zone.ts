@@ -8,28 +8,27 @@ import { FolderHierarchyNode } from 'app/modules/projectFolderCreator/types/fold
   imports: [Icon, TreeComponent],
   template: `
     <div
-      class="border-2 border-dashed rounded-lg p-8 text-center transition-colors"
+      class="rounded-lg border-2 border-dashed p-8 text-center transition-colors"
       [class.border-primary]="isDragging()"
       [class.bg-primary-300]="isDragging()"
       [class.border-base-300]="!isDragging()"
       (drop)="onDrop($event)"
       (dragover)="onDragOver($event)"
       (dragleave)="onDragLeave($event)"
-      (dragenter)="onDragEnter($event)"
-    >
+      (dragenter)="onDragEnter($event)">
       @if (folderHierarchy()) {
         <div class="text-left">
-          <div class="flex items-center gap-2 mb-2">
+          <div class="mb-2 flex items-center gap-2">
             <app-icon [iconCode]="'check_circle'" class="text-success"></app-icon>
             <span class="font-medium">Folder structure loaded:</span>
           </div>
-          <div class="bg-base-200 rounded p-3 max-h-96 overflow-auto">
+          <div class="max-h-96 overflow-auto rounded bg-base-200 p-3">
             <app-tree [treeNodes]="previewTreeNodes()" [showCheckboxes]="false" />
           </div>
           <div class="mt-2 text-sm text-base-content/60">
             Total: {{ folderCount() }} folders, {{ fileCount() }} files
           </div>
-          <button type="button" class="btn btn-sm btn-neutral mt-3" (click)="clearHierarchy()">
+          <button type="button" class="btn mt-3 btn-sm btn-neutral" (click)="clearHierarchy()">
             Clear
           </button>
         </div>
@@ -38,7 +37,7 @@ import { FolderHierarchyNode } from 'app/modules/projectFolderCreator/types/fold
           <app-icon [iconCode]="'folder_open'" class="text-4xl text-base-content/40"></app-icon>
           <div>
             <p class="font-medium">Drag and drop a root folder here</p>
-            <p class="text-sm text-base-content/60 mt-1">
+            <p class="mt-1 text-sm text-base-content/60">
               The folder structure will be replicated in the standard
             </p>
           </div>

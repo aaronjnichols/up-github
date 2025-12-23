@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "client"
+		},
+		{
+			"path": "server"
+		}
+	],
+	"settings": {
+		"editor.formatOnSave": true,
+		"powershell.cwd": "server",
+	}
+}

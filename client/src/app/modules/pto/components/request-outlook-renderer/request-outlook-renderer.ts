@@ -16,8 +16,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           classes="btn-sm btn-secondary bg-base-300 text-neutral"
           (click)="addAttendee(requestData()!)"
           text=""
-          icon="calendar_add_on"
-        />
+          icon="calendar_add_on" />
       </div>
     }
   `,

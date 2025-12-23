@@ -1,16 +1,16 @@
 {
-    "bracketSameLine": true,
-    "overrides": [
-        {
-            "files": "*.html",
-            "options": {
-                "parser": "angular"
-            }
-        }
-    ],
-    "tailwindStylesheet": "./src/styles.css",
-    "plugins": [
-        "prettier-plugin-organize-imports",
-        "prettier-plugin-tailwindcss"
-    ]
+  "printWidth": 100,
+  "singleQuote": true,
+  "bracketSameLine": true,
+  "endOfLine": "auto",
+  "tailwindStylesheet": "./src/styles.css",
+  "plugins": ["prettier-plugin-organize-imports", "prettier-plugin-tailwindcss"],
+  "overrides": [
+    {
+      "files": "*.html",
+      "options": {
+        "parser": "angular"
+      }
+    }
+  ]
 }

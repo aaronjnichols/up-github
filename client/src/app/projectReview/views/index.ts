@@ -25,10 +25,9 @@ import { Employee } from '../viewmodels/employee';
         <input
           [(ngModel)]="currentEmployee"
           placeholder="Employee Number"
-          class="ml-4 p-2 border rounded"
-        />
+          class="ml-4 rounded border p-2" />
         <app-button class="ml-2" (click)="updateEmployeeNumber()" text="Set Employee Number" />
-        <input [(ngModel)]="pmNumber" placeholder="PM Number" class="ml-4 p-2 border rounded" />
+        <input [(ngModel)]="pmNumber" placeholder="PM Number" class="ml-4 rounded border p-2" />
         <app-button class="ml-2" (click)="updateProjectManagerNumber()" text="Set PM Number" />
       </app-nav-bar>
     </ng-template>

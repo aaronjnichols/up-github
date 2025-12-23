@@ -9,13 +9,12 @@ import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
   selector: 'app-root',
   imports: [Drawer, RouterOutlet],
   template: `
-    <div class="grid grid-cols-[56px_1fr] min-h-0">
+    <div class="grid min-h-0 grid-cols-[56px_1fr]">
       <app-drawer
         [navItems]="navItems()"
         (selected)="navigateToRoute($event)"
-        class="z-20 w-14 shrink-0"
-      />
-      <div class="flex flex-col min-h-0">
+        class="z-20 w-14 shrink-0" />
+      <div class="flex min-h-0 flex-col">
         <router-outlet />
       </div>
     </div>

@@ -22,22 +22,20 @@ import { ServerFolderForm } from 'app/modules/projectLocator/views/admin/server-
     @if (serverFolders().length === 0) {
       <p class="text-base-content-200">No server folders found</p>
     } @else {
-      <div class="flex justify-between mb-4">
+      <div class="mb-4 flex justify-between">
         <input
           type="text"
           placeholder="Filter folders..."
-          class="input input-bordered w-full"
-          [(ngModel)]="filterText"
-        />
-        <app-button text="Add Server Folder" class="shrink-0 ml-2" (click)="openNewModal()" />
+          class="input-bordered input w-full"
+          [(ngModel)]="filterText" />
+        <app-button text="Add Server Folder" class="ml-2 shrink-0" (click)="openNewModal()" />
       </div>
       <app-table
         [rowData]="filteredFolders()"
         [columnDefs]="columnDefs()"
         [fullScreen]="true"
         (gridReadyEvent)="onGridReady($event)"
-        class="flex flex-auto flex-col h-full"
-      />
+        class="flex h-full flex-auto flex-col" />
     }
     <app-modal title="Server Folder" [(visible)]="isEditModalVisible">
       @if (isEditModalVisible()) {
@@ -46,8 +44,7 @@ import { ServerFolderForm } from 'app/modules/projectLocator/views/admin/server-
           [servers]="servers()"
           [indexServers]="indexServers()"
           (submitted)="onFormSave($event)"
-          (cancelled)="onFormCancel()"
-        />
+          (cancelled)="onFormCancel()" />
       }
     </app-modal>
   `,

@@ -10,7 +10,7 @@ import { map } from 'rxjs';
   imports: [Iframe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="content container-fluid flex flex-auto overflow-hidden relative">
+    <div class="content container-fluid relative flex flex-auto overflow-hidden">
       <app-iframe [src]="iframeUrl()" class="h-full w-full" />
     </div>
   `,

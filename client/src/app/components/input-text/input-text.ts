@@ -42,10 +42,9 @@ import { ElementIdService } from 'app/services/element-id-service';
         [class.input-error]="formControl()?.invalid && formControl()?.touched"
         (input)="handleInput($event)"
         (blur)="handleTouch()"
-        class="input input-bordered w-full"
-      />
+        class="input-bordered input w-full" />
       @if (formControl()?.invalid && formControl()?.touched) {
-        <div class="text-error text-xs">{{ getErrorMessage() }}</div>
+        <div class="text-xs text-error">{{ getErrorMessage() }}</div>
       }
     </div>
   `,

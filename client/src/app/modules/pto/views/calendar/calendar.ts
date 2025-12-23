@@ -38,9 +38,9 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
         <app-pto-nav-bar id="header" (startTour)="startTour()" />
       </ng-template>
 
-      <main class="flex flex-col flex-1 min-h-0 h-full px-4 py-6">
-        <div class="flex justify-between items-center">
-          <div id="status-legend" class="flex gap-2 mt-2">
+      <main class="flex h-full min-h-0 flex-1 flex-col px-4 py-6">
+        <div class="flex items-center justify-between">
+          <div id="status-legend" class="mt-2 flex gap-2">
             <span class="legend-item bg-success-200 text-neutral">Holiday</span>
             <span class="legend-item bg-info-300 text-neutral">Historical PTO</span>
             <span class="legend-item bg-error-100 text-neutral">Approved PTO</span>
@@ -58,8 +58,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                   [class.bg-base-300]="!isDownstream()"
                   [class.bg-base-100]="isDownstream()"
                   (click)="loadDownstreamData()"
-                  [disabled]="store.loadingDownstream()"
-                >
+                  [disabled]="store.loadingDownstream()">
                   <h3>No</h3>
                 </button>
                 <button
@@ -69,8 +68,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                   [class.bg-base-300]="isDownstream()"
                   [class.bg-base-100]="!isDownstream()"
                   (click)="loadDownstreamData()"
-                  [disabled]="store.loadingDownstream()"
-                >
+                  [disabled]="store.loadingDownstream()">
                   <h3>Yes</h3>
                 </button>
               </div>
@@ -78,7 +76,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           </div>
         </div>
 
-        <div class="flex flex-col flex-1 min-h-0">
+        <div class="flex min-h-0 flex-1 flex-col">
           <full-calendar id="calendar" class="mt-3" [options]="calendarOptions()"> </full-calendar>
         </div>
       </main>
@@ -86,14 +84,12 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
       <app-modal
         [(visible)]="detailsVisible"
         (closed)="selectedRequest.set(null)"
-        [title]="eventTitle()"
-      >
+        [title]="eventTitle()">
         @if (detailsVisible()) {
           <app-calendar-request-details
             [requestData]="selectedRequest()"
             [requestType]="selectedRequestType()"
-            (dialogClosed)="detailsVisible.set(false)"
-          />
+            (dialogClosed)="detailsVisible.set(false)" />
         }
       </app-modal>
 

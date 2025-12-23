@@ -53,23 +53,20 @@ type ViewState = 'Projects' | 'Proposals';
         <app-nav-bar
           [pageTitle]="'New Projects/Proposals'"
           [showFeedback]="false"
-          [showHelp]="false"
-        />
+          [showHelp]="false" />
       </ng-template>
-      <div class="flex flex-col flex-auto space-y-2 py-2 px-2 h-full">
+      <div class="flex h-full flex-auto flex-col space-y-2 px-2 py-2">
         <div class="flex justify-between">
           <div class="flex flex-wrap items-center gap-2">
             <app-date-range-picker
               [startDate]="startDate()"
               [endDate]="endDate()"
               [maxDate]="maxDate()"
-              (dateRangeSelected)="dateRangeSelected($event)"
-            />
+              (dateRangeSelected)="dateRangeSelected($event)" />
             <button
               (click)="exporting.set(true)"
               [disabled]="!projectsToDisplay().length"
-              class="btn btn-neutral btn-sm ml-2"
-            >
+              class="btn ml-2 btn-sm btn-neutral">
               <app-icon iconCode="download" />
               Export
             </button>
@@ -77,8 +74,7 @@ type ViewState = 'Projects' | 'Proposals';
               (click)="filteringByProfitCenter.set(true)"
               [disabled]="!orgCodeHierarchy().length"
               class="btn btn-soft btn-sm"
-              type="button"
-            >
+              type="button">
               Filter by Profit Center
               @if (selectedOrgCodes().length) {
                 <span class="badge badge-xs badge-info">{{ selectedOrgCodes().length }}</span>
@@ -88,8 +84,7 @@ type ViewState = 'Projects' | 'Proposals';
               <button
                 (click)="filterByOrgLevel(orgLevel.level)"
                 class="btn btn-soft btn-sm"
-                type="button"
-              >
+                type="button">
                 Filter By {{ orgLevel.label }}
                 @if (orgLevel.level === 1 && selectedLevelOneOrgCodes().length) {
                   <span class="badge badge-xs badge-info">{{
@@ -126,8 +121,7 @@ type ViewState = 'Projects' | 'Proposals';
               [class.btn-active]="viewState() === 'Projects'"
               [class.btn-primary]="viewState() === 'Projects'"
               type="button"
-              title="View Project"
-            >
+              title="View Project">
               Projects
             </button>
             <button
@@ -136,8 +130,7 @@ type ViewState = 'Projects' | 'Proposals';
               [class.btn-active]="viewState() === 'Proposals'"
               [class.btn-primary]="viewState() === 'Proposals'"
               type="button"
-              title="View Proposals"
-            >
+              title="View Proposals">
               Proposals
             </button>
           </div>
@@ -153,17 +146,16 @@ type ViewState = 'Projects' | 'Proposals';
             [fullScreen]="true"
             [pinnedData]="footerRowData()"
             (displayedRowsChanged)="onDisplayedRowsChanged($event)"
-            (gridReadyEvent)="onGridReady($event)"
-          />
+            (gridReadyEvent)="onGridReady($event)" />
         } @else {
-          <div class="flex flex-col flex-auto justify-center items-center">
-            <span class="loading loading-spinner loading-xl"></span>
+          <div class="flex flex-auto flex-col items-center justify-center">
+            <span class="loading loading-xl loading-spinner"></span>
           </div>
         }
       </div>
     </app-page>
     <app-modal [(visible)]="exporting">
-      <div class="flex items-center mb-4 gap-4">
+      <div class="mb-4 flex items-center gap-4">
         <app-icon iconCode="table_convert" class="text-4xl!" />
         <h2 class="text-2xl font-semibold">Export {{ viewState() }}</h2>
       </div>
@@ -172,17 +164,16 @@ type ViewState = 'Projects' | 'Proposals';
           type="checkbox"
           [(ngModel)]="exportDescription"
           id="exportDescription"
-          class="checkbox"
-        />
+          class="checkbox" />
         <label for="exportDescription" class="ml-2">
           Include Description (may disrupt formatting)
         </label>
       </div>
       <div class="flex justify-end">
-        <button (click)="exporting.set(false)" class="btn btn-neutral flex flex-col mr-2">
+        <button (click)="exporting.set(false)" class="btn mr-2 flex flex-col btn-neutral">
           Cancel
         </button>
-        <button (click)="exportAsCsv()" class="btn btn-primary flex flex-col">Export CSV</button>
+        <button (click)="exportAsCsv()" class="btn flex flex-col btn-primary">Export CSV</button>
       </div>
     </app-modal>
     @if (orgCodeHierarchy().length) {
@@ -191,8 +182,7 @@ type ViewState = 'Projects' | 'Proposals';
         [orgCodeHierarchy]="orgCodeHierarchy()"
         [selectedOrgCodes]="selectedOrgCodes()"
         (cleared)="clearOrgCodeFilter()"
-        (saved)="saveOrgCodeFilter($event)"
-      />
+        (saved)="saveOrgCodeFilter($event)" />
     }
     <app-level-filter
       [(visible)]="filteringByLevelOne"
@@ -201,8 +191,7 @@ type ViewState = 'Projects' | 'Proposals';
       [selectedOrgCodes]="selectedLevelOneOrgCodes()"
       (cleared)="clearSelectedLevelOrgCodes(1)"
       (closed)="filteringByLevelOne.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(1, $event)"
-    />
+      (saved)="saveSelectedLevelOrgCodes(1, $event)" />
     <app-level-filter
       [(visible)]="filteringByLevelTwo"
       [title]="levelTwoLabel()"
@@ -210,8 +199,7 @@ type ViewState = 'Projects' | 'Proposals';
       [selectedOrgCodes]="selectedLevelTwoOrgCodes()"
       (cleared)="clearSelectedLevelOrgCodes(2)"
       (closed)="filteringByLevelTwo.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(2, $event)"
-    />
+      (saved)="saveSelectedLevelOrgCodes(2, $event)" />
     <app-level-filter
       [(visible)]="filteringByLevelThree"
       [title]="levelThreeLabel()"
@@ -219,8 +207,7 @@ type ViewState = 'Projects' | 'Proposals';
       [selectedOrgCodes]="selectedLevelThreeOrgCodes()"
       (cleared)="clearSelectedLevelOrgCodes(3)"
       (closed)="filteringByLevelThree.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(3, $event)"
-    />
+      (saved)="saveSelectedLevelOrgCodes(3, $event)" />
     <app-level-filter
       [(visible)]="filteringByLevelFour"
       [title]="levelFourLabel()"
@@ -228,8 +215,7 @@ type ViewState = 'Projects' | 'Proposals';
       [selectedOrgCodes]="selectedLevelFourOrgCodes()"
       (cleared)="clearSelectedLevelOrgCodes(4)"
       (closed)="filteringByLevelFour.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(4, $event)"
-    />
+      (saved)="saveSelectedLevelOrgCodes(4, $event)" />
     <app-level-filter
       [(visible)]="filteringByLevelFive"
       [title]="levelFiveLabel()"
@@ -237,8 +223,7 @@ type ViewState = 'Projects' | 'Proposals';
       [selectedOrgCodes]="selectedLevelFiveOrgCodes()"
       (cleared)="clearSelectedLevelOrgCodes(5)"
       (closed)="filteringByLevelFive.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(5, $event)"
-    />
+      (saved)="saveSelectedLevelOrgCodes(5, $event)" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,5 +1,9 @@
 You are an expert in TypeScript, Angular, and scalable web application development. You write maintainable, performant, and accessible code following Angular and TypeScript best practices. Do NOT add code comments.
 
+## General Best Practices
+
+- Use UnixTimeMilliseconds for all timestamps, never UnixTimeSeconds
+
 ## TypeScript Best Practices
 
 - Use strict type checking

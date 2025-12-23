@@ -34,8 +34,7 @@ import {
             class="select w-full"
             [formControl]="form.controls.serverId"
             id="serverId"
-            name="serverId"
-          >
+            name="serverId">
             @for (server of servers(); track server.id) {
               <option [ngValue]="server.id">{{ server.name }}</option>
             }
@@ -49,8 +48,7 @@ import {
             class="select w-full"
             [formControl]="form.controls.indexServerId"
             id="indexServerId"
-            name="indexServerId"
-          >
+            name="indexServerId">
             @for (indexServer of indexServers(); track indexServer.id) {
               <option [ngValue]="indexServer.id">{{ indexServer.name }}</option>
             }
@@ -62,42 +60,37 @@ import {
           label="Folder Path"
           placeholder="Z:\\Server Backups\\..."
           [required]="true"
-          [formControl]="form.controls.absolutePath"
-        />
+          [formControl]="form.controls.absolutePath" />
         <app-input-text
           id="indexName"
           name="indexName"
           label="Index Name"
           placeholder="server-share"
           [required]="true"
-          [formControl]="form.controls.indexName"
-        />
+          [formControl]="form.controls.indexName" />
         <app-input-text
           id="pathAlias"
           name="pathAlias"
           label="Path Alias"
           placeholder="\\\\SERVER\\Share"
-          [formControl]="form.controls.pathAlias"
-        />
+          [formControl]="form.controls.pathAlias" />
         <app-input-text
           id="minutesBetweenScans"
           name="minutesBetweenScans"
           label="Scan Interval (minutes)"
           type="number"
           placeholder="1440"
-          [formControl]="form.controls.minutesBetweenScans"
-        />
+          [formControl]="form.controls.minutesBetweenScans" />
         <div class="w-full">
           <app-checkbox
             id="isEnabled"
             name="isEnabled"
             label="Enabled"
-            [formControl]="form.controls.isEnabled"
-          />
+            [formControl]="form.controls.isEnabled" />
         </div>
       </div>
       <div class="divider my-6"></div>
-      <div class="flex gap-3 justify-end">
+      <div class="flex justify-end gap-3">
         <app-button text="Cancel" color="Neutral" (click)="onCancel()" />
         <app-button text="Save" color="Primary" type="submit" [disabled]="form.invalid" />
       </div>

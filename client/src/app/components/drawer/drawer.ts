@@ -30,23 +30,21 @@ import { filter, map } from 'rxjs';
         type="checkbox"
         class="drawer-toggle"
         [checked]="drawerOpen()"
-        (change)="drawerOpen.set($event.target.checked)"
-      />
+        (change)="drawerOpen.set($event.target.checked)" />
       <div class="drawer-content">
-        <div class="w-14 h-screen flex flex-col items-center border-r border-base-300 bg-base-100">
+        <div class="flex h-screen w-14 flex-col items-center border-r border-base-300 bg-base-100">
           <label
             id="drawer-toggle"
             title="Open Navigation Menu"
             for="my-drawer"
-            class="btn btn-circle btn-ghost my-4"
-          >
+            class="btn my-4 btn-circle btn-ghost">
             <app-icon iconCode="menu" />
           </label>
 
-          <div id="nav-items" class="flex-1 overflow-y-auto overflow-x-hidden">
+          <div id="nav-items" class="flex-1 overflow-x-hidden overflow-y-auto">
             @for (item of currentNavItems(); track item.id) {
               <app-drawer-item
-                class="opacity-50 hover:opacity-100 transition-opacity duration-150"
+                class="opacity-50 transition-opacity duration-150 hover:opacity-100"
                 [class.opacity-100]="currentRoute()?.routeCode === item.routeCode"
                 [showText]="false"
                 [href]="item.externalURI === null ? item.routeCode : item.externalURI"
@@ -57,8 +55,7 @@ import { filter, map } from 'rxjs';
                 [routeCode]="item.routeCode"
                 [openInNewTab]="item.openInNewTab"
                 [isBeta]="item.isBeta"
-                (selected)="selected.emit($event)"
-              />
+                (selected)="selected.emit($event)" />
             }
           </div>
 
@@ -67,17 +64,15 @@ import { filter, map } from 'rxjs';
               id="feedback-link"
               routerLink="/feedback"
               title="Give Feedback"
-              class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
-            >
+              class="btn btn-circle py-4 opacity-50 btn-ghost hover:opacity-100">
               <app-icon iconCode="chat" />
             </a>
             <button
               id="theme-toggle"
               type="button"
               title="Toggle Theme"
-              class="btn btn-circle btn-ghost py-4 opacity-50 hover:opacity-100"
-              (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')"
-            >
+              class="btn btn-circle py-4 opacity-50 btn-ghost hover:opacity-100"
+              (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')">
               <app-icon [iconCode]="currentThemeIsDark() ? 'light_mode' : 'dark_mode'" />
             </button>
           </div>
@@ -86,13 +81,13 @@ import { filter, map } from 'rxjs';
 
       <div class="drawer-side">
         <label for="my-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
-        <div class="menu text-base-content min-h-full w-64 p-0">
-          <div class="h-dvh flex flex-col bg-base-100">
-            <a href="/" title="View Dashboard" class="h-16 flex items-center justify-center px-4">
+        <div class="menu min-h-full w-64 p-0 text-base-content">
+          <div class="flex h-dvh flex-col bg-base-100">
+            <a href="/" title="View Dashboard" class="flex h-16 items-center justify-center px-4">
               <img [src]="logoUrl()" alt="Atwell Family of Companies Logo" />
             </a>
 
-            <div class="overflow-auto flex-1 border-t border-atwell-gray">
+            <div class="flex-1 overflow-auto border-t border-atwell-gray">
               <div class="">
                 @for (item of currentNavItems(); track item.id) {
                   <app-drawer-item
@@ -104,27 +99,26 @@ import { filter, map } from 'rxjs';
                     [routeCode]="item.routeCode"
                     [openInNewTab]="item.openInNewTab"
                     [isBeta]="item.isBeta"
-                    (selected)="selected.emit($event); drawerOpen.set(false)"
-                  />
+                    (selected)="selected.emit($event); drawerOpen.set(false)" />
                 }
               </div>
             </div>
 
-            <div class="p-3 border-t border-atwell-gray">
+            <div class="border-t border-atwell-gray p-3">
               <div class="flex flex-col gap-3">
                 @if (isRoleUser()) {
-                  <div class="dropdown dropdown-top dropdown-center w-full">
-                    <button type="button" class="btn btn-sm w-full" aria-label="switch role">
+                  <div class="dropdown dropdown-center dropdown-top w-full">
+                    <button type="button" class="btn w-full btn-sm" aria-label="switch role">
                       Switch Role
                       <app-icon iconCode="expand_more" class="opacity-60" />
                     </button>
-                    <ul class="dropdown-content bg-base-300 rounded-box w-48 p-2 shadow-2xl max-h-60 overflow-y-auto">
+                    <ul
+                      class="dropdown-content max-h-60 w-48 overflow-y-auto rounded-box bg-base-300 p-2 shadow-2xl">
                       <li>
-                        <button 
-                          type="button" 
-                          class="btn btn-sm btn-block btn-ghost justify-start text-error"
-                          (click)="resetRole()"
-                        >
+                        <button
+                          type="button"
+                          class="btn btn-block justify-start text-error btn-ghost btn-sm"
+                          (click)="resetRole()">
                           <app-icon iconCode="restart_alt" />
                           Reset to Default
                         </button>
@@ -132,11 +126,10 @@ import { filter, map } from 'rxjs';
                       <div class="divider my-0"></div>
                       @for (role of roles(); track role.id) {
                         <li>
-                          <button 
-                            type="button" 
-                            class="btn btn-sm btn-block btn-ghost justify-start"
-                            (click)="switchRole(role)"
-                          >
+                          <button
+                            type="button"
+                            class="btn btn-block justify-start btn-ghost btn-sm"
+                            (click)="switchRole(role)">
                             {{ role.name }}
                           </button>
                         </li>
@@ -146,37 +139,34 @@ import { filter, map } from 'rxjs';
                 }
                 <button
                   type="button"
-                  class="btn btn-sm w-full"
+                  class="btn w-full btn-sm"
                   aria-label="give feedback"
                   routerLink="/feedback"
-                  (click)="drawerOpen.set(false)"
-                >
+                  (click)="drawerOpen.set(false)">
                   <app-icon iconCode="chat" />
                   Give Feedback
                 </button>
-                <div class="dropdown dropdown-top dropdown-center w-full">
-                  <button type="button" class="btn btn-sm w-full" aria-label="select theme">
+                <div class="dropdown dropdown-center dropdown-top w-full">
+                  <button type="button" class="btn w-full btn-sm" aria-label="select theme">
                     Site Theme
                     <app-icon iconCode="expand_more" class="opacity-60" />
                   </button>
-                  <ul class="dropdown-content bg-base-300 rounded-box w-30 p-3 shadow-2xl">
+                  <ul class="dropdown-content w-30 rounded-box bg-base-300 p-3 shadow-2xl">
                     <li>
                       <input
                         type="radio"
                         name="theme-dropdown"
-                        class="theme-controller btn btn-sm btn-block btn-ghost justify-start"
+                        class="theme-controller btn btn-block justify-start btn-ghost btn-sm"
                         aria-label="Light"
-                        (change)="updateTheme('light')"
-                      />
+                        (change)="updateTheme('light')" />
                     </li>
                     <li>
                       <input
                         type="radio"
                         name="theme-dropdown"
-                        class="theme-controller btn btn-sm btn-block btn-ghost justify-start"
+                        class="theme-controller btn btn-block justify-start btn-ghost btn-sm"
                         aria-label="Dark"
-                        (change)="updateTheme('dark')"
-                      />
+                        (change)="updateTheme('dark')" />
                     </li>
                   </ul>
                 </div>
@@ -230,10 +220,10 @@ export class Drawer implements OnInit {
           this.rolesService.getRoles().subscribe({
             next: (roles) => {
               this.roles.set(roles);
-            }
+            },
           });
         }
-      }
+      },
     });
   }
 

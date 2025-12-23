@@ -9,6 +9,7 @@ VALUES
     ('Brandfolder', 'Marketing Assets', 'brandfolder', 'brandfolder', 'https://brandfolder.com/portals/familyofcompanies', 'Domain Users', 1, 1, 0),
     ('Change Control', 'Create and Manage Change Requests', 'change', 'list_alt_check', 'https://changecontrol.atwell-group.com/', 'IT', 0, 1, 0),
     ('Component Showcase', '', 'demo', 'category', NULL, 'Enterprise Systems', 0, 1, 0),
+    ('Document Processor', 'Process and Analyze Documents', 'document-processor', 'description', NULL, 'Domain Users', 0, 1, 1),
     ('Employee Directory', 'Employee Content Information', 'empdir', 'groups', 'https://employees.atwell-group.com', 'Domain Users', 0, 1, 0),
     ('Employee Management', '', 'em', 'group_add', 'https://em.atwell-group.com/', 'IT', 0, 1, 0),
     ('Feedback', 'Provide Portal Feedback', 'feedback', 'feedback', NULL, 'Domain Users', 0, 1, 0),

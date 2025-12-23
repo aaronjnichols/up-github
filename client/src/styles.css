@@ -1,18 +1,18 @@
 /* You can add global styles to this file, and also import other style files */
-@source "src/**/*.{ts,tsx}";
-@import "tailwindcss";
+@source 'src/**/*.{ts,tsx}';
+@import 'tailwindcss';
 @import 'driver.js/dist/driver.css';
 @import 'highlight.js/styles/github-dark.css';
-@plugin "daisyui"{
+@plugin 'daisyui' {
   exclude: rootscrollgutter;
   logs: false;
-};
+}
 
-@plugin "daisyui/theme" {
-  name: "light";
+@plugin 'daisyui/theme' {
+  name: 'light';
   default: true;
   prefersdark: false;
-  color-scheme: "light";
+  color-scheme: 'light';
   --color-base-100: oklch(98% 0.002 247.839);
   --color-base-200: oklch(96% 0.001 286.375);
   --color-base-300: oklch(92% 0 0);
@@ -40,11 +40,11 @@
   --color-error-content: oklch(98% 0.01 25);
 }
 
-@plugin "daisyui/theme" {
-  name: "dark";
+@plugin 'daisyui/theme' {
+  name: 'dark';
   default: false;
   prefersdark: true;
-  color-scheme: "dark";
+  color-scheme: 'dark';
   --color-base-100: oklch(18% 0.01 252);
   --color-base-200: oklch(12% 0.008 252);
   --color-base-300: oklch(6% 0.005 252);
@@ -58,7 +58,7 @@
   --color-primary-content: oklch(98% 0.01 252);
   --color-secondary: oklch(62% 0.04 252);
   --color-secondary-content: oklch(98% 0.005 252);
-  --color-accent: oklch(70% 0.20 195);
+  --color-accent: oklch(70% 0.2 195);
   --color-accent-content: oklch(98% 0.01 195);
   --color-neutral: oklch(50% 0.02 252);
   --color-neutral-content: oklch(95% 0.01 252);
@@ -95,7 +95,7 @@
   --color-primary-800: color-mix(in oklch, var(--color-primary) 60%, black);
   --color-primary-900: color-mix(in oklch, var(--color-primary) 50%, black);
 
-  --color-secondary-50:  color-mix(in oklch, var(--color-secondary) 12%, white);
+  --color-secondary-50: color-mix(in oklch, var(--color-secondary) 12%, white);
   --color-secondary-100: color-mix(in oklch, var(--color-secondary) 20%, white);
   --color-secondary-200: color-mix(in oklch, var(--color-secondary) 30%, white);
   --color-secondary-300: color-mix(in oklch, var(--color-secondary) 45%, white);
@@ -106,7 +106,7 @@
   --color-secondary-800: color-mix(in oklch, var(--color-secondary) 60%, black);
   --color-secondary-900: color-mix(in oklch, var(--color-secondary) 50%, black);
 
-  --color-accent-50:  color-mix(in oklch, var(--color-accent) 12%, white);
+  --color-accent-50: color-mix(in oklch, var(--color-accent) 12%, white);
   --color-accent-100: color-mix(in oklch, var(--color-accent) 20%, white);
   --color-accent-200: color-mix(in oklch, var(--color-accent) 30%, white);
   --color-accent-300: color-mix(in oklch, var(--color-accent) 45%, white);
@@ -117,7 +117,7 @@
   --color-accent-800: color-mix(in oklch, var(--color-accent) 60%, black);
   --color-accent-900: color-mix(in oklch, var(--color-accent) 50%, black);
 
-  --color-neutral-50:  color-mix(in oklch, var(--color-neutral) 12%, white);
+  --color-neutral-50: color-mix(in oklch, var(--color-neutral) 12%, white);
   --color-neutral-100: color-mix(in oklch, var(--color-neutral) 20%, white);
   --color-neutral-200: color-mix(in oklch, var(--color-neutral) 30%, white);
   --color-neutral-300: color-mix(in oklch, var(--color-neutral) 45%, white);
@@ -128,7 +128,7 @@
   --color-neutral-800: color-mix(in oklch, var(--color-neutral) 60%, black);
   --color-neutral-900: color-mix(in oklch, var(--color-neutral) 50%, black);
 
-  --color-info-50:  color-mix(in oklch, var(--color-info) 12%, white);
+  --color-info-50: color-mix(in oklch, var(--color-info) 12%, white);
   --color-info-100: color-mix(in oklch, var(--color-info) 20%, white);
   --color-info-200: color-mix(in oklch, var(--color-info) 30%, white);
   --color-info-300: color-mix(in oklch, var(--color-info) 45%, white);
@@ -139,7 +139,7 @@
   --color-info-800: color-mix(in oklch, var(--color-info) 60%, black);
   --color-info-900: color-mix(in oklch, var(--color-info) 50%, black);
 
-  --color-success-50:  color-mix(in oklch, var(--color-success) 12%, white);
+  --color-success-50: color-mix(in oklch, var(--color-success) 12%, white);
   --color-success-100: color-mix(in oklch, var(--color-success) 20%, white);
   --color-success-200: color-mix(in oklch, var(--color-success) 30%, white);
   --color-success-300: color-mix(in oklch, var(--color-success) 45%, white);
@@ -150,7 +150,7 @@
   --color-success-800: color-mix(in oklch, var(--color-success) 60%, black);
   --color-success-900: color-mix(in oklch, var(--color-success) 50%, black);
 
-  --color-warning-50:  color-mix(in oklch, var(--color-warning) 12%, white);
+  --color-warning-50: color-mix(in oklch, var(--color-warning) 12%, white);
   --color-warning-100: color-mix(in oklch, var(--color-warning) 20%, white);
   --color-warning-200: color-mix(in oklch, var(--color-warning) 30%, white);
   --color-warning-300: color-mix(in oklch, var(--color-warning) 45%, white);
@@ -161,7 +161,7 @@
   --color-warning-800: color-mix(in oklch, var(--color-warning) 60%, black);
   --color-warning-900: color-mix(in oklch, var(--color-warning) 50%, black);
 
-  --color-error-50:  color-mix(in oklch, var(--color-error) 12%, white);
+  --color-error-50: color-mix(in oklch, var(--color-error) 12%, white);
   --color-error-100: color-mix(in oklch, var(--color-error) 20%, white);
   --color-error-200: color-mix(in oklch, var(--color-error) 30%, white);
   --color-error-300: color-mix(in oklch, var(--color-error) 45%, white);
@@ -189,27 +189,45 @@
   --noise: 0;
 }
 
-h1{
-  @apply font-semibold text-2xl;
+h1 {
+  @apply text-2xl font-semibold;
 }
 
-h2{
-  @apply font-semibold text-xl;
+h2 {
+  @apply text-xl font-semibold;
 }
 
-h3{
-  @apply font-semibold text-lg;
+h3 {
+  @apply text-lg font-semibold;
 }
 
-app-iframe-renderer{
- @apply flex flex-auto flex-col
+app-iframe-renderer {
+  @apply flex flex-auto flex-col;
 }
 
 .legend-item {
-  @apply px-2 py-1 rounded text-sm;
+  @apply rounded px-2 py-1 text-sm;
 }
 
 input::placeholder,
 textarea::placeholder {
   opacity: 0.5;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.modal-box:has(app-pdf-viewer) .overflow-auto {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.modal-box:has(app-pdf-viewer) .overflow-auto::-webkit-scrollbar {
+  display: none;
 }

@@ -25,30 +25,28 @@ import {
         <label class="label" for="office-name"><span>Office Name</span></label>
         <input
           id="office-name"
-          class="input input-bordered"
+          class="input-bordered input"
           type="text"
-          [formControl]="form.controls.name"
-        />
+          [formControl]="form.controls.name" />
         @if (
           form.controls.name.invalid && (form.controls.name.dirty || form.controls.name.touched)
         ) {
-          <span class="text-error text-sm">Name is required</span>
+          <span class="text-sm text-error">Name is required</span>
         }
       </div>
 
-      <div class="flex gap-2 justify-end">
+      <div class="flex justify-end gap-2">
         <app-button text="Cancel" color="Secondary" classes="btn-sm" (click)="cancelled.emit()" />
         <app-button
           type="submit"
           [text]="submitText()"
           color="Primary"
           classes="btn-sm"
-          [disabled]="form.invalid || isSubmitting()"
-        />
+          [disabled]="form.invalid || isSubmitting()" />
       </div>
 
       @if (errorMessage()) {
-        <p class="text-error text-sm">{{ errorMessage() }}</p>
+        <p class="text-sm text-error">{{ errorMessage() }}</p>
       }
     </form>
   `,

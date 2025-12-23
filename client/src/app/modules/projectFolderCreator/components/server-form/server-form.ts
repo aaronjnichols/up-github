@@ -31,52 +31,48 @@ import { forkJoin } from 'rxjs';
         <label class="label mb-1" for="server-name"> Server Name </label>
         <input
           id="server-name"
-          class="input input-bordered w-full"
+          class="input-bordered input w-full"
           type="text"
-          formControlName="name"
-        />
+          formControlName="name" />
         @if (
           form.controls.name.invalid && (form.controls.name.dirty || form.controls.name.touched)
         ) {
-          <span class="text-error text-xs mt-1">Name is required</span>
+          <span class="mt-1 text-xs text-error">Name is required</span>
         }
       </div>
       <div>
         <label class="label mb-1" for="server-alias"><span>Alias</span></label>
         <input
           id="server-alias"
-          class="input input-bordered w-full"
+          class="input-bordered input w-full"
           type="text"
-          formControlName="alias"
-        />
+          formControlName="alias" />
       </div>
       <div>
         <label class="label mb-1" for="server-base-directory"><span>Base Directory</span></label>
         <input
           id="server-base-directory"
-          class="input input-bordered w-full"
+          class="input-bordered input w-full"
           type="text"
-          formControlName="baseDirectory"
-        />
+          formControlName="baseDirectory" />
         @if (
           form.controls.baseDirectory.invalid &&
           (form.controls.baseDirectory.dirty || form.controls.baseDirectory.touched)
         ) {
-          <span class="text-error text-xs mt-1">Base directory is required</span>
+          <span class="mt-1 text-xs text-error">Base directory is required</span>
         }
       </div>
       <div>
-        <div class="flex items-center justify-between mb-1">
+        <div class="mb-1 flex items-center justify-between">
           <label class="label" for="office-selection"><span>Office</span></label>
-          <button type="button" class="btn btn-xs btn-outline" (click)="showOfficeForm.set(true)">
+          <button type="button" class="btn btn-outline btn-xs" (click)="showOfficeForm.set(true)">
             Add Office
           </button>
         </div>
         <select
           id="office-selection"
-          class="select select-bordered w-full"
-          formControlName="officeId"
-        >
+          class="select-bordered select w-full"
+          formControlName="officeId">
           <option [ngValue]="0" disabled>Choose an office</option>
           @for (office of offices(); track office.id) {
             <option [ngValue]="office.id">{{ office.name }}</option>
@@ -86,15 +82,14 @@ import { forkJoin } from 'rxjs';
           form.controls.officeId.invalid &&
           (form.controls.officeId.dirty || form.controls.officeId.touched)
         ) {
-          <span class="text-error text-xs mt-1">Office is required</span>
+          <span class="mt-1 text-xs text-error">Office is required</span>
         }
         @if (showOfficeForm()) {
-          <div class="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-            <div class="bg-base-100 rounded shadow-lg p-6 min-w-[320px] max-w-[90vw]">
+          <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+            <div class="max-w-[90vw] min-w-[320px] rounded bg-base-100 p-6 shadow-lg">
               <app-office-form
                 (success)="onOfficeCreated($event)"
-                (cancelled)="showOfficeForm.set(false)"
-              />
+                (cancelled)="showOfficeForm.set(false)" />
             </div>
           </div>
         }
@@ -103,35 +98,32 @@ import { forkJoin } from 'rxjs';
         <span class="label mb-1">Standards</span>
         <div class="flex flex-col gap-2">
           @for (std of standards(); track std.id) {
-            <label class="flex items-center gap-2 cursor-pointer">
+            <label class="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 class="checkbox"
                 [checked]="(form.value.standardIds ?? []).includes(std.id)"
-                (change)="onStandardToggle(std.id, $event.target.checked)"
-              />
+                (change)="onStandardToggle(std.id, $event.target.checked)" />
               <span>{{ std.name }}</span>
             </label>
           }
         </div>
       </div>
-      <div class="flex gap-2 justify-end mt-4">
+      <div class="mt-4 flex justify-end gap-2">
         <app-button
           text="Cancel"
           color="Secondary"
           classes="btn-sm min-w-20"
-          (click)="cancelled.emit()"
-        />
+          (click)="cancelled.emit()" />
         <app-button
           type="submit"
           [text]="submitText()"
           color="Primary"
           classes="btn-sm min-w-20"
-          [disabled]="form.invalid || isSubmitting()"
-        />
+          [disabled]="form.invalid || isSubmitting()" />
       </div>
       @if (errorMessage()) {
-        <p class="text-error text-xs mt-2">{{ errorMessage() }}</p>
+        <p class="mt-2 text-xs text-error">{{ errorMessage() }}</p>
       }
     </form>
   `,

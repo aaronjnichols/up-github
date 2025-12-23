@@ -44,8 +44,7 @@ ModuleRegistry.registerModules([AllCommunityModule]);
       [pinnedBottomRowData]="pinnedData()"
       (gridReady)="gridReady($event)"
       (modelUpdated)="modelUpdated()"
-      (filterChanged)="modelUpdated()"
-    />
+      (filterChanged)="modelUpdated()" />
   `,
 })
 export class Table<T> {

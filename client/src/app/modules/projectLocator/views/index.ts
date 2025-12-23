@@ -24,8 +24,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
           [pageTitle]="'Project Locator'"
           [showFeedback]="false"
           [showHelp]="true"
-          (helpRequested)="isShowingTour.set(true)"
-        />
+          (helpRequested)="isShowingTour.set(true)" />
       </ng-template>
       @if (isLoading() || hasResults() || hasSearched()) {
         <div class="flex h-full flex-col">
@@ -36,9 +35,8 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
                   type="text"
                   placeholder="Project or Folder Name"
                   formControlName="searchQuery"
-                  class="input join-item input-bordered w-full"
-                />
-                <button type="submit" class="btn btn-primary join-item">
+                  class="input-bordered input join-item w-full" />
+                <button type="submit" class="btn join-item btn-primary">
                   <span class="material-symbols-outlined">search</span>
                   Search
                 </button>
@@ -49,25 +47,23 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
                 text="Config"
                 icon="search_gear"
                 [color]="'Default'"
-                (click)="navigateToAdmin()"
-              />
+                (click)="navigateToAdmin()" />
             }
           </div>
           @if (isLoading()) {
             <div class="flex flex-1 items-center justify-center">
-              <span class="loading loading-ring loading-xl"></span>
+              <span class="loading loading-xl loading-ring"></span>
             </div>
           } @else if (hasResults()) {
-            <div class="flex flex-1 flex-col py-2 px-1 overflow-hidden">
-              <div class="tabs tabs-box flex flex-1">
-                <label class="ml-px tab">
+            <div class="flex flex-1 flex-col overflow-hidden px-1 py-2">
+              <div class="tabs-box tabs flex flex-1">
+                <label class="tab ml-px">
                   <input
                     type="radio"
                     [checked]="activeTab() === 'folders'"
-                    (change)="activeTab.set('folders')"
-                  />
+                    (change)="activeTab.set('folders')" />
                   <div class="flex items-center">
-                    <app-icon iconCode="folder" class="inline-block mr-1" />
+                    <app-icon iconCode="folder" class="mr-1 inline-block" />
                     Folders ({{ folderCount() }})
                   </div>
                 </label>
@@ -76,18 +72,16 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
                     <app-table
                       [rowData]="folders()"
                       [columnDefs]="columnDefs"
-                      [fullScreen]="true"
-                    />
+                      [fullScreen]="true" />
                   }
                 </div>
                 <label class="tab">
                   <input
                     type="radio"
                     [checked]="activeTab() === 'files'"
-                    (change)="activeTab.set('files')"
-                  />
+                    (change)="activeTab.set('files')" />
                   <div class="flex items-center">
-                    <app-icon iconCode="files" class="inline-block mr-1" />
+                    <app-icon iconCode="files" class="mr-1 inline-block" />
                     Files ({{ fileCount() }})
                   </div>
                 </label>
@@ -115,14 +109,12 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
                   type="text"
                   placeholder="Project or Folder Name"
                   formControlName="searchQuery"
-                  class="input join-item input-bordered w-full"
-                />
+                  class="input-bordered input join-item w-full" />
                 <button
                   id="search-button"
                   name="search-button"
                   type="submit"
-                  class="btn btn-primary join-item"
-                >
+                  class="btn join-item btn-primary">
                   <span class="material-symbols-outlined">search</span>
                   Search
                 </button>
@@ -136,8 +128,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
                 icon="search_gear"
                 classes="ml-2"
                 [color]="'Default'"
-                (click)="navigateToAdmin()"
-              />
+                (click)="navigateToAdmin()" />
             }
           </div>
         </div>
@@ -147,8 +138,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
       <app-tour-driver
         [config]="tourConfig()"
         [autoPlay]="true"
-        (destroyed)="isShowingTour.set(false)"
-      />
+        (destroyed)="isShowingTour.set(false)" />
     }
   `,
 })

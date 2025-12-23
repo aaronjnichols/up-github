@@ -15,6 +15,12 @@ namespace UnifiedPlatform.Common.Services
 
         public ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; init; }
 
+        public DocumentProcessorConfig DocumentProcessorConfig { get; init; }
+
+        public DocumentSearchConfig DocumentSearchConfig { get; init; }
+
+        public OpenAIConfig OpenAIConfig { get; init; }
+
         public PTOConfig PTOConfig { get; init; }
 
         public ProjectLocatorConfig ProjectLocatorConfig { get; init; }
@@ -33,6 +39,15 @@ namespace UnifiedPlatform.Common.Services
             this.MicrosoftGraphClientSecret = config["MicrosoftGraph:ClientSecret"]!;
             this.MicrosoftGraphTenantId = config["MicrosoftGraph:TenantId"]!;
 
+            this.OpenAIConfig = new OpenAIConfig
+            {
+                EmbeddingEndpointUrl = config["OpenAI:EmbeddingEndpointUrl"] ?? "https://api.openai.com/v1",
+                ChatEndpointUrl = config["OpenAI:ChatEndpointUrl"] ?? "https://api.openai.com/v1",
+                ApiKey = config["OpenAI:ApiKey"] ?? string.Empty,
+                EmbeddingModel = config["OpenAI:EmbeddingModel"] ?? "text-embedding-3-small",
+                ChatModel = config["OpenAI:ChatModel"] ?? "gpt-3.5-turbo"
+            };
+
             this.ProjectFolderCreatorConfig = new ProjectFolderCreatorConfig
             {
                 UserGroup = config["ProjectFolderCreator:UserGroup"] ?? "AHI\\Portal - Developers",
@@ -44,6 +59,20 @@ namespace UnifiedPlatform.Common.Services
             {
                 AdminGroup = config["ProjectLocator:AdminGroup"]!,
                 ApiKey = config["ProjectLocator:ApiKey"]!
+            };
+
+            this.DocumentSearchConfig = new DocumentSearchConfig
+            {
+                ContextBufferCount = int.Parse(config["DocumentSearch:ContextBufferCount"] ?? "3")
+            };
+
+            this.DocumentProcessorConfig = new DocumentProcessorConfig
+            {
+                ContainerName = config["AzureStorage:ContainerName"] ?? "docproc",
+                QueueName = config["AzureStorage:QueueName"] ?? "docproc",
+                EmbeddingQueueName = config["AzureStorage:EmbeddingQueueName"] ?? "embedding",
+                UserGroup = config["DocumentProcessor:UserGroup"] ?? "AHI\\Portal - Developers",
+                AdminGroup = config["DocumentProcessor:AdminGroup"] ?? "AHI\\Portal - Developers"
             };
 
             this.PTOConfig = new PTOConfig

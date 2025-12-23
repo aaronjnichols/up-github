@@ -14,6 +14,9 @@ namespace UnifiedPlatform.Common.Services
 
         ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; }
         ProjectLocatorConfig ProjectLocatorConfig { get; }
+        DocumentProcessorConfig DocumentProcessorConfig { get; }
+        DocumentSearchConfig DocumentSearchConfig { get; }
+        OpenAIConfig OpenAIConfig { get; }
         PTOConfig PTOConfig { get; }
         RoleConfig RoleConfig { get; }
         NavigationRouteConfig NavigationRouteConfig { get; }

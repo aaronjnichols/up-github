@@ -7,12 +7,11 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
   imports: [Icon],
   template: `
     <a
-      class="flex text-base-content font-semibold opacity-60 hover:underline px-2 py-1"
+      class="flex px-2 py-1 font-semibold text-base-content opacity-60 hover:underline"
       [href]="externalLink()"
       [attr.title]="title()"
       target="_blank"
-      rel="noopener noreferrer"
-    >
+      rel="noopener noreferrer">
       <ng-content />
       <app-icon iconCode="open_in_new" [class]="'ml-1 !text-xs'" />
     </a>

@@ -13,10 +13,9 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav
-      class="flex items-center gap-4 p-4 border-b border-base-200 shadow-md sticky top-0 z-10 h-[65px]"
+      class="sticky top-0 z-10 flex h-[65px] items-center gap-4 border-b border-base-200 p-4 shadow-md"
       role="navigation"
-      aria-label="Page Navigation"
-    >
+      aria-label="Page Navigation">
       <h1 class="truncate">{{ pageTitle() }}</h1>
       <div class="flex items-center gap-2">
         <ng-content />
@@ -24,19 +23,17 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
       <div class="ml-auto flex gap-2">
         @if (showFeedback()) {
           <button
-            class="btn btn-ghost btn-circle"
+            class="btn btn-circle btn-ghost"
             [title]="feedbackText()"
-            (click)="gatherFeedback()"
-          >
+            (click)="gatherFeedback()">
             <app-icon iconCode="chat" />
           </button>
         }
         @if (showHelp()) {
           <button
-            class="btn btn-ghost btn-circle"
+            class="btn btn-circle btn-ghost"
             [title]="helpText()"
-            (click)="helpRequested.emit()"
-          >
+            (click)="helpRequested.emit()">
             <app-icon iconCode="help" />
           </button>
         }
@@ -47,7 +44,7 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
       <app-modal [(visible)]="gatheringFeedback">
         @if (feedbackSubmissionSuccess()) {
           <div class="flex flex-col items-center gap-4 py-8">
-            <app-icon iconCode="check_circle" class="text-success text-6xl" />
+            <app-icon iconCode="check_circle" class="text-6xl text-success" />
             <div class="text-center">
               <h2 class="text-lg font-semibold">Thank you!</h2>
               <p class="text-base-content/70">Your feedback has been received.</p>
@@ -61,54 +58,48 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
               <p class="text-sm">{{ feedbackSubmissionError() }}</p>
             </div>
           </div>
-          <div class="flex justify-end gap-2 mt-4">
+          <div class="mt-4 flex justify-end gap-2">
             <app-button
               type="button"
               text="Retry"
               color="Primary"
               [disabled]="isSubmittingFeedback()"
-              (click)="onSubmitFeedback()"
-            />
+              (click)="onSubmitFeedback()" />
             <app-button
               type="button"
               text="Close"
               color="Ghost"
               [disabled]="isSubmittingFeedback()"
-              (click)="closeFeedbackModal()"
-            />
+              (click)="closeFeedbackModal()" />
           </div>
         } @else {
           <form
             [formGroup]="feedbackForm"
             (ngSubmit)="onSubmitFeedback()"
-            class="flex flex-col gap-4"
-          >
+            class="flex flex-col gap-4">
             <div>
               <h2 class="text-lg font-semibold">Give us some feedback</h2>
               <p class="text-base-content/70">We would love to hear from you!</p>
-              <p class="text-sm text-base-content/60 mt-2">
+              <p class="mt-2 text-sm text-base-content/60">
                 Is this data incorrect? What can be improved? What should we build next?
               </p>
             </div>
             <app-textarea
               [formControl]="feedbackForm.controls.feedback"
               placeholder="Share your feedback..."
-              label="Feedback"
-            />
+              label="Feedback" />
             <div class="flex justify-end gap-2">
               <app-button
                 type="button"
                 text="Cancel"
                 color="Ghost"
                 [disabled]="isSubmittingFeedback()"
-                (click)="closeFeedbackModal()"
-              />
+                (click)="closeFeedbackModal()" />
               <app-button
                 type="submit"
                 text="Submit"
                 color="Primary"
-                [disabled]="feedbackForm.invalid || isSubmittingFeedback()"
-              />
+                [disabled]="feedbackForm.invalid || isSubmittingFeedback()" />
             </div>
           </form>
         }

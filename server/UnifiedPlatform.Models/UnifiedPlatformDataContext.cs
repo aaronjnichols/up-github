@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models.dboSchema;
+using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
@@ -18,6 +19,12 @@ public partial class UnifiedPlatformDataContext : DbContext
     }
 
     public virtual DbSet<ClientLog> ClientLogs { get; set; }
+
+    public virtual DbSet<DocumentProcessingDocument> DocumentProcessingDocuments { get; set; }
+
+    public virtual DbSet<DocumentProcessingDocumentChunk> DocumentProcessingDocumentChunks { get; set; }
+
+    public virtual DbSet<DocumentProcessingDocumentGroup> DocumentProcessingDocumentGroups { get; set; }
 
     public virtual DbSet<FeedbackEntry> FeedbackEntries { get; set; }
 
@@ -62,6 +69,80 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.LogLevel).HasMaxLength(50);
             entity.Property(e => e.TimestampUtc).HasColumnName("TimestampUTC");
             entity.Property(e => e.UserName).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<DocumentProcessingDocument>(entity =>
+        {
+            entity.ToTable("Documents", "DocumentProcessing");
+
+            entity.Property(e => e.ChunkingEndUtc).HasColumnName("ChunkingEndUTC");
+            entity.Property(e => e.ChunkingStartUtc).HasColumnName("ChunkingStartUTC");
+            entity.Property(e => e.CreatedBy)
+                .HasMaxLength(50)
+                .HasDefaultValue("");
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.EmbedEndUtc).HasColumnName("EmbedEndUTC");
+            entity.Property(e => e.EmbedStartUtc).HasColumnName("EmbedStartUTC");
+            entity.Property(e => e.FileName).HasMaxLength(4000);
+            entity.Property(e => e.FileType).HasMaxLength(100);
+            entity.Property(e => e.FileUrl).HasMaxLength(4000);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+
+            entity.HasOne(d => d.DocumentGroup).WithMany(p => p.DocumentProcessingDocuments)
+                .HasForeignKey(d => d.DocumentGroupId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Document_DocumentGroups");
+        });
+
+        modelBuilder.Entity<DocumentProcessingDocumentChunk>(entity =>
+        {
+            entity.ToTable("DocumentChunks", "DocumentProcessing");
+
+            entity.Property(e => e.BboxB)
+                .HasColumnType("decimal(6, 3)")
+                .HasColumnName("BBoxB");
+            entity.Property(e => e.BboxL)
+                .HasColumnType("decimal(6, 3)")
+                .HasColumnName("BBoxL");
+            entity.Property(e => e.BboxOrigin)
+                .HasMaxLength(50)
+                .HasColumnName("BBoxOrigin");
+            entity.Property(e => e.BboxR)
+                .HasColumnType("decimal(6, 3)")
+                .HasColumnName("BBoxR");
+            entity.Property(e => e.BboxT)
+                .HasColumnType("decimal(6, 3)")
+                .HasColumnName("BBoxT");
+            entity.Property(e => e.CreatedBy)
+                .HasMaxLength(50)
+                .HasDefaultValue("");
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ElementType).HasMaxLength(100);
+            entity.Property(e => e.Headings).HasMaxLength(4000);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+
+            entity.HasOne(d => d.Document).WithMany(p => p.DocumentProcessingDocumentChunks)
+                .HasForeignKey(d => d.DocumentId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DocumentChunks_Documents");
+        });
+
+        modelBuilder.Entity<DocumentProcessingDocumentGroup>(entity =>
+        {
+            entity.ToTable("DocumentGroups", "DocumentProcessing");
+
+            entity.Property(e => e.CreatedBy)
+                .HasMaxLength(50)
+                .HasDefaultValue("");
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.SearchHint).HasMaxLength(2000);
         });
 
         modelBuilder.Entity<FeedbackEntry>(entity =>

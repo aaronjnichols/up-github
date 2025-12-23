@@ -17,11 +17,16 @@ var builder = Host.CreateApplicationBuilder(settings);
 
 builder.Services.AddWindowsService(opt => opt.ServiceName = "Unified Platform Service");
 
-builder.Services.Configure<EventLogSettings>(config =>
+if (OperatingSystem.IsWindows())
 {
-    config.LogName = "Application";
-    config.SourceName = "Unified Platform Service";
-});
+#pragma warning disable CA1416
+    builder.Services.Configure<EventLogSettings>(config =>
+    {
+        config.LogName = "Application";
+        config.SourceName = "Unified Platform Service";
+    });
+#pragma warning restore CA1416
+}
 
 builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 {

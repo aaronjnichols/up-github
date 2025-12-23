@@ -16,8 +16,7 @@ import { IconCode } from 'app/components/icon/icon';
       [text]="text()"
       [title]="title()"
       [type]="type()"
-      class="block"
-    />
+      class="block" />
   `,
 })
 export class ClipboardButton implements OnInit {

@@ -14,7 +14,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
   imports: [Table],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col mb-5">
+    <div class="mb-5 flex flex-col">
       <div class="my-5" id="summaryTable">
         <h3>
           YTD PTO Summary For
@@ -31,8 +31,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           [rowData]="store.pendingRequests()"
           [columnDefs]="pendingColDef"
           [pinnedData]="pinnedPendingData()"
-          (displayedRowsChanged)="refreshPendingFooter($event)"
-        />
+          (displayedRowsChanged)="refreshPendingFooter($event)" />
       </div>
       <div class="my-5" id="approvedTable">
         <h3>
@@ -44,8 +43,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           [rowData]="store.approvedRequests()"
           [columnDefs]="approvedColDef"
           [pinnedData]="pinnedApprovedData()"
-          (displayedRowsChanged)="refreshApprovedFooter($event)"
-        />
+          (displayedRowsChanged)="refreshApprovedFooter($event)" />
       </div>
       <div class="my-5" id="historyTable">
         <h3>
@@ -56,8 +54,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           [rowData]="store.historicalRequests()"
           [columnDefs]="historicalColDef"
           [pinnedData]="pinnedHistoricalData()"
-          (displayedRowsChanged)="refreshHistoricalFooter($event)"
-        />
+          (displayedRowsChanged)="refreshHistoricalFooter($event)" />
       </div>
     </div>
   `,

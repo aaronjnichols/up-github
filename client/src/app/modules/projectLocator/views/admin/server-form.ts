@@ -19,29 +19,26 @@ import {
           name="name"
           label="Server Name"
           placeholder="SERVER01"
-          [formControl]="form.controls.name"
-        />
+          [formControl]="form.controls.name" />
         <app-input-text
           id="description"
           name="description"
           label="Description"
           placeholder="Server description..."
-          [formControl]="form.controls.description"
-        />
+          [formControl]="form.controls.description" />
       </div>
       <div class="divider my-6"></div>
-      <div class="flex gap-3 justify-end">
+      <div class="flex justify-end gap-3">
         <app-button text="Cancel" color="Neutral" (click)="onCancel()" />
         <app-button
           text="Save"
           color="Primary"
           type="submit"
           [disabled]="form.invalid || isSubmitting()"
-          [loading]="isSubmitting()"
-        />
+          [loading]="isSubmitting()" />
       </div>
       @if (errorMessage()) {
-        <div class="alert alert-error alert-soft mt-4 flex justify-between">
+        <div class="mt-4 alert flex justify-between alert-soft alert-error">
           {{ errorMessage() }}
           <app-button
             icon="close"
@@ -49,8 +46,7 @@ import {
             class="self-start"
             classes="btn-ghost btn-sm btn-circle"
             color="Default"
-            (click)="errorMessage.set(null)"
-          />
+            (click)="errorMessage.set(null)" />
         </div>
       }
     </form>

@@ -20,17 +20,16 @@ type IPTOManagementForm = {
         <div class="my-2">
           <textarea
             [formControl]="ptoManagementForm.controls.notes"
-            class="border w-full px-2"
+            class="w-full border px-2"
             style="height: 8rem;"
-            placeholder="Add some notes! (Optional)"
-          ></textarea>
+            placeholder="Add some notes! (Optional)"></textarea>
         </div>
       } @else {
-        <div class="text-center my-8">
+        <div class="my-8 text-center">
           <h3 class="font-medium">Are you sure you want to delete this request?</h3>
         </div>
       }
-      <div class="flex row gap-3 justify-between">
+      <div class="row flex justify-between gap-3">
         <app-button color="Secondary" text="Cancel" (click)="this.dialogClosed.emit()" />
         <app-button
           [color]="selectedRequestToManageAction() === 'approve' ? 'Success' : 'Error'"
@@ -41,8 +40,7 @@ type IPTOManagementForm = {
               : selectedRequestToManageAction() === 'deny'
                 ? 'Deny Request'
                 : 'Delete Request'
-          "
-        />
+          " />
       </div>
     </form>
   `,

@@ -18,8 +18,7 @@ import { OrgLevelCode } from 'app/modules/newProjects/viewmodels/org-code';
               [label]="orgCode.label"
               [(ngModel)]="checkedStates[orgCode.code]"
               (ngModelChange)="onCheckboxChange(orgCode, $event)"
-              class="mb-2"
-            />
+              class="mb-2" />
           </li>
         }
       </ul>

@@ -32,8 +32,7 @@ import { ElementIdService } from 'app/services/element-id-service';
             [indeterminate]="treeNode().indeterminate()"
             (ngModelChange)="toggleChecked()"
             type="checkbox"
-            class="checkbox checkbox-sm mr-2"
-          />
+            class="checkbox mr-2 checkbox-sm" />
         }
         <label [for]="elementId()" [class.cursor-pointer]="showCheckboxes()">
           {{ treeNode().label }}
@@ -47,8 +46,7 @@ import { ElementIdService } from 'app/services/element-id-service';
           [showCheckboxes]="showCheckboxes()"
           (selected)="childSelected($event)"
           (deselected)="childDeselected($event)"
-          class="ml-6"
-        ></app-tree-node>
+          class="ml-6"></app-tree-node>
       }
     }
   </div> `,

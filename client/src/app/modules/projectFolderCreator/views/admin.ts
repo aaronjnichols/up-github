@@ -56,30 +56,27 @@ import { forkJoin } from 'rxjs';
         <app-project-folder-creator-nav-bar [isAdmin]="isAdmin()" (helpRequested)="showTour()" />
       </ng-template>
       <div>
-        <div class="mb-6 flex gap-2 items-center">
-          <div class="flex-1 tabs tabs-box">
+        <div class="mb-6 flex items-center gap-2">
+          <div class="tabs-box tabs flex-1">
             <button
               id="standards-tab"
               class="tab"
               [class.tab-active]="selectedTab() === 'Standards'"
-              (click)="selectTab('Standards')"
-            >
+              (click)="selectTab('Standards')">
               Standards
             </button>
             <button
               id="servers-tab"
               class="tab"
               [class.tab-active]="selectedTab() === 'Servers'"
-              (click)="selectTab('Servers')"
-            >
+              (click)="selectTab('Servers')">
               Servers
             </button>
             <button
               id="offices-tab"
               class="tab"
               [class.tab-active]="selectedTab() === 'Offices'"
-              (click)="selectTab('Offices')"
-            >
+              (click)="selectTab('Offices')">
               Offices
             </button>
           </div>
@@ -89,14 +86,13 @@ import { forkJoin } from 'rxjs';
             text="Refresh"
             icon="refresh"
             color="Secondary"
-            classes="btn-soft"
-          />
+            classes="btn-soft" />
         </div>
 
         @if (selectedTab() === 'Standards') {
           @if (isLoading()) {
-            <div class="flex justify-center items-center h-64">
-              <span class="loading loading-spinner loading-lg"></span>
+            <div class="flex h-64 items-center justify-center">
+              <span class="loading loading-lg loading-spinner"></span>
             </div>
           } @else {
             <app-button
@@ -105,10 +101,9 @@ import { forkJoin } from 'rxjs';
               icon="add"
               color="Primary"
               [fab]="true"
-              (click)="openCreateModal()"
-            />
+              (click)="openCreateModal()" />
             @if (standards().length === 0) {
-              <div class="card bg-base-200 border border-base-300">
+              <div class="card border border-base-300 bg-base-200">
                 <div class="card-body text-center">
                   <p class="text-base-content/60">
                     No standards found. Create your first standard to get started.
@@ -119,11 +114,10 @@ import { forkJoin } from 'rxjs';
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 @for (standard of standards(); track standard.id) {
                   <div
-                    class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md transition-shadow"
-                  >
+                    class="card border border-base-300 bg-base-200 shadow-sm transition-shadow hover:shadow-md">
                     <div class="card-body">
                       <h2 class="card-title text-lg">{{ standard.name }}</h2>
-                      <div class="flex gap-2 mt-2">
+                      <div class="mt-2 flex gap-2">
                         <span class="badge badge-sm badge-info">
                           {{ standard.folders.length || 0 }} folders
                         </span>
@@ -134,13 +128,12 @@ import { forkJoin } from 'rxjs';
                           {{ standard.servers.length || 0 }} servers
                         </span>
                       </div>
-                      <div class="card-actions justify-end mt-4">
+                      <div class="mt-4 card-actions justify-end">
                         <app-button
                           text="View Details"
                           color="Primary"
                           classes="btn-sm"
-                          (click)="viewStandard(standard)"
-                        />
+                          (click)="viewStandard(standard)" />
                       </div>
                     </div>
                   </div>
@@ -153,16 +146,14 @@ import { forkJoin } from 'rxjs';
             [servers]="servers()"
             (add)="openCreateServerModal()"
             (edit)="openEditServerModal($event)"
-            (delete)="openDeleteServerModal($event)"
-          />
+            (delete)="openDeleteServerModal($event)" />
         } @else if (selectedTab() === 'Offices') {
           <app-office-list
             [items]="offices()"
             (add)="openCreateOfficeModal()"
             (edit)="openEditOfficeModal($event)"
             (delete)="openDeleteOfficeModal($event)"
-            (refreshed)="setOffices($event)"
-          />
+            (refreshed)="setOffices($event)" />
         }
       </div>
     </app-page>
@@ -172,8 +163,7 @@ import { forkJoin } from 'rxjs';
         <app-create-standard-form
           [(errorMessage)]="errorMessage"
           (success)="onStandardCreated()"
-          (cancelled)="closeCreateModal()"
-        />
+          (cancelled)="closeCreateModal()" />
       }
     </app-modal>
 
@@ -184,8 +174,7 @@ import { forkJoin } from 'rxjs';
       (deleted)="standardDeleted()"
       (updated)="loadStandards()"
       (serversUpdated)="onServersUpdated($event)"
-      (standardUpdated)="onStandardUpdated($event)"
-    />
+      (standardUpdated)="onStandardUpdated($event)" />
 
     <app-modal title="Create Office" [(visible)]="isCreateOfficeModalVisible" width="Medium">
       @if (isCreateOfficeModalVisible()) {
@@ -198,8 +187,7 @@ import { forkJoin } from 'rxjs';
         <app-office-form
           [office]="selectedOffice()"
           (success)="onOfficeSaved()"
-          (cancelled)="closeEditOfficeModal()"
-        />
+          (cancelled)="closeEditOfficeModal()" />
       }
     </app-modal>
 
@@ -214,8 +202,7 @@ import { forkJoin } from 'rxjs';
         <app-server-form
           [server]="selectedServer()"
           (success)="onServerSaved()"
-          (cancelled)="closeEditServerModal()"
-        />
+          (cancelled)="closeEditServerModal()" />
       }
     </app-modal>
 
@@ -223,13 +210,12 @@ import { forkJoin } from 'rxjs';
       title="Delete Server?"
       [(visible)]="isDeleteServerModalVisible"
       width="Medium"
-      height="Auto"
-    >
+      height="Auto">
       @if (isDeleteServerModalVisible()) {
         <div class="space-y-4">
           @if (isLoadingServerDetail()) {
-            <div class="flex justify-center items-center py-8">
-              <span class="loading loading-spinner loading-lg"></span>
+            <div class="flex items-center justify-center py-8">
+              <span class="loading loading-lg loading-spinner"></span>
             </div>
           } @else {
             <p>
@@ -251,7 +237,7 @@ import { forkJoin } from 'rxjs';
                   </p>
                 </div>
               </div>
-              <div class="bg-base-200 rounded-lg p-3 max-h-60 overflow-auto">
+              <div class="max-h-60 overflow-auto rounded-lg bg-base-200 p-3">
                 <ul class="space-y-1">
                   @for (standard of serverDetailToDelete()!.standards; track standard.id) {
                     <li class="flex items-center gap-2">
@@ -263,23 +249,21 @@ import { forkJoin } from 'rxjs';
               </div>
             }
 
-            <div class="flex gap-2 justify-end">
+            <div class="flex justify-end gap-2">
               <button
                 type="button"
                 class="btn btn-outline"
                 [disabled]="isDeletingServer()"
-                (click)="closeDeleteServerModal()"
-              >
+                (click)="closeDeleteServerModal()">
                 Cancel
               </button>
               <button
                 type="button"
                 class="btn btn-error"
                 [disabled]="isDeletingServer()"
-                (click)="confirmDeleteServer()"
-              >
+                (click)="confirmDeleteServer()">
                 @if (isDeletingServer()) {
-                  <span class="loading loading-spinner loading-sm"></span>
+                  <span class="loading loading-sm loading-spinner"></span>
                 }
                 Delete
               </button>
@@ -293,13 +277,12 @@ import { forkJoin } from 'rxjs';
       title="Delete Office?"
       [(visible)]="isDeleteOfficeModalVisible"
       width="Medium"
-      height="Auto"
-    >
+      height="Auto">
       @if (isDeleteOfficeModalVisible()) {
         <div class="space-y-4">
           @if (isLoadingOfficeDetail()) {
-            <div class="flex justify-center items-center py-8">
-              <span class="loading loading-spinner loading-lg"></span>
+            <div class="flex items-center justify-center py-8">
+              <span class="loading loading-lg loading-spinner"></span>
             </div>
           } @else {
             <p>
@@ -319,7 +302,7 @@ import { forkJoin } from 'rxjs';
                   </p>
                 </div>
               </div>
-              <div class="bg-base-200 rounded-lg p-3 max-h-60 overflow-auto">
+              <div class="max-h-60 overflow-auto rounded-lg bg-base-200 p-3">
                 <ul class="space-y-1">
                   @for (server of officeDetailToDelete()!.servers; track server.id) {
                     <li class="flex items-center gap-2">
@@ -331,23 +314,21 @@ import { forkJoin } from 'rxjs';
               </div>
             }
 
-            <div class="flex gap-2 justify-end">
+            <div class="flex justify-end gap-2">
               <button
                 type="button"
                 class="btn btn-outline"
                 [disabled]="isDeletingOffice()"
-                (click)="closeDeleteOfficeModal()"
-              >
+                (click)="closeDeleteOfficeModal()">
                 Cancel
               </button>
               <button
                 type="button"
                 class="btn btn-error"
                 [disabled]="isDeletingOffice() || hasAssociatedServers()"
-                (click)="confirmDeleteOffice()"
-              >
+                (click)="confirmDeleteOffice()">
                 @if (isDeletingOffice()) {
-                  <span class="loading loading-spinner loading-sm"></span>
+                  <span class="loading loading-sm loading-spinner"></span>
                 }
                 Delete
               </button>
@@ -361,8 +342,7 @@ import { forkJoin } from 'rxjs';
       <app-tour-driver
         [config]="tourConfig"
         [autoPlay]="true"
-        (destroyed)="isShowingTour.set(false)"
-      />
+        (destroyed)="isShowingTour.set(false)" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -24,38 +24,34 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
   template: `
     <div class="">
       @if (requestType() === 'request') {
-        <div class="flex py-4 gap-x-2">
-          <div class="flex flex-col gap-y-4 w-1/2">
+        <div class="flex gap-x-2 py-4">
+          <div class="flex w-1/2 flex-col gap-y-4">
             <app-detail-item
               itemTitle="Request Date"
-              [itemValue]="getDateString(request()?.requestDate!)"
-            />
+              [itemValue]="getDateString(request()?.requestDate!)" />
             <app-detail-item
               itemTitle="Start Date"
-              [itemValue]="getDateString(request()?.startDate!)"
-            />
+              [itemValue]="getDateString(request()?.startDate!)" />
           </div>
-          <div class="flex flex-col gap-y-4 w-1/2">
+          <div class="flex w-1/2 flex-col gap-y-4">
             <app-detail-item itemTitle="Total Hours" [itemValue]="request()?.totalHours!" />
             <app-detail-item
               itemTitle="End Date"
-              [itemValue]="getDateString(request()?.endDate!)"
-            />
+              [itemValue]="getDateString(request()?.endDate!)" />
           </div>
         </div>
         <div class="flex">
           <app-detail-item itemTitle="Notes" [itemValue]="request()?.employeeNotes!" />
         </div>
         @if (request()?.isApproved) {
-          <div class="flex py-4 gap-x-2">
-            <div class="flex flex-col gap-y-4 w-1/2">
+          <div class="flex gap-x-2 py-4">
+            <div class="flex w-1/2 flex-col gap-y-4">
               <app-detail-item itemTitle="Approved By" [itemValue]="request()?.approvedBy!" />
             </div>
-            <div class="flex flex-col gap-y-4 w-1/2">
+            <div class="flex w-1/2 flex-col gap-y-4">
               <app-detail-item
                 itemTitle="Approved Date"
-                [itemValue]="getDateString(request()?.approvedDate!)"
-              />
+                [itemValue]="getDateString(request()?.approvedDate!)" />
             </div>
           </div>
           @if (request()?.approvedNotes) {
@@ -65,28 +61,26 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
           }
         }
 
-        <div class="flex flex-auto my-4">
+        <div class="my-4 flex flex-auto">
           <div class="mt-1">
             <app-button
               classes="btn-sm btn-secondary bg-base-300 text-neutral"
               (click)="addAttendee()"
               text="Add to my Outlook calendar"
-              icon="person_add"
-            />
+              icon="person_add" />
           </div>
         </div>
 
         @if (filesToDisplay().length > 0) {
-          <div class="flex flex-col my-4">
+          <div class="my-4 flex flex-col">
             <span class="text-base-content-200">Download Attachments:</span>
-            <ul class="list-inside ml-4">
+            <ul class="ml-4 list-inside">
               @for (file of filesToDisplay(); track file.id) {
                 <li class="row flex gap-1">
                   <app-icon iconCode="file_save" />
                   <button
-                    class="text-info-600 underline cursor-pointer"
-                    (click)="downloadFile(file)"
-                  >
+                    class="cursor-pointer text-info-600 underline"
+                    (click)="downloadFile(file)">
                     {{ file.fileName }}
                   </button>
                 </li>
@@ -96,27 +90,25 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
         }
       } @else if (requestType() === 'history') {
         <div class="flex">
-          <div class="flex flex-col gap-y-4 py-2 w-1/2">
+          <div class="flex w-1/2 flex-col gap-y-4 py-2">
             <app-detail-item
               itemTitle="Date (Week of)"
-              itemValue="{{ getDateString(history()?.transactionDate!) }}"
-            />
+              itemValue="{{ getDateString(history()?.transactionDate!) }}" />
             <app-detail-item
               itemTitle="Vacation/Sick Hrs"
-              itemValue="{{ history()?.ptoStandard }}"
-            />
+              itemValue="{{ history()?.ptoStandard }}" />
           </div>
-          <div class="flex flex-col gap-y-4 py-2 w-1/2">
+          <div class="flex w-1/2 flex-col gap-y-4 py-2">
             <app-detail-item itemTitle="Notes" itemValue="{{ history()?.timesheetComment }}" />
             <app-detail-item itemTitle="Holiday/Other Hrs" itemValue="{{ history()?.ptoOther }}" />
           </div>
         </div>
       } @else if (requestType() === 'holiday') {
         <div class="flex">
-          <div class="flex flex-col gap-y-4 py-2 w-full">
+          <div class="flex w-full flex-col gap-y-4 py-2">
             <app-detail-item itemTitle="Holiday Name" [itemValue]="holiday()?.name!.toString()" />
           </div>
-          <div class="flex flex-col gap-y-4 py-2 w-full">
+          <div class="flex w-full flex-col gap-y-4 py-2">
             <app-detail-item itemTitle="Holiday Date" [itemValue]="getDateOnly(holiday()?.date!)" />
           </div>
         </div>
@@ -132,8 +124,7 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
           color="Secondary"
           type="button"
           text="Close"
-          (click)="this.dialogClosed.emit()"
-        />
+          (click)="this.dialogClosed.emit()" />
       </div>
     </div>
   `,

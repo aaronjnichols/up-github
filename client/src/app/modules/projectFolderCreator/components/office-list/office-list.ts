@@ -19,17 +19,17 @@ import { forkJoin } from 'rxjs';
   selector: 'app-office-list',
   imports: [Button],
   template: `
-    <div class="flex justify-between items-center mb-4">
+    <div class="mb-4 flex items-center justify-between">
       <h2 class="text-xl font-semibold">Offices</h2>
       <app-button [fab]="true" text="Add Office" icon="add" color="Primary" (click)="add.emit()" />
     </div>
 
     @if (isLoading()) {
-      <div class="flex justify-center items-center h-40">
+      <div class="flex h-40 items-center justify-center">
         <span class="loading loading-spinner"></span>
       </div>
     } @else if (displayed().length === 0) {
-      <div class="card bg-base-200 border border-base-300">
+      <div class="card border border-base-300 bg-base-200">
         <div class="card-body text-center">
           <p class="text-base-content/60">
             No offices found. Create your first office to get started.
@@ -39,22 +39,20 @@ import { forkJoin } from 'rxjs';
     } @else {
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         @for (office of displayed(); track office.id) {
-          <div class="card bg-base-200 border border-base-300">
+          <div class="card border border-base-300 bg-base-200">
             <div class="card-body">
               <h3 class="card-title text-lg">{{ office.name }}</h3>
-              <div class="card-actions justify-end mt-4">
+              <div class="mt-4 card-actions justify-end">
                 <app-button
                   text="Edit"
                   color="Primary"
                   classes="btn-sm"
-                  (click)="edit.emit(office)"
-                />
+                  (click)="edit.emit(office)" />
                 <app-button
                   text="Delete"
                   color="Error"
                   classes="btn-sm btn-soft"
-                  (click)="delete.emit(office)"
-                />
+                  (click)="delete.emit(office)" />
               </div>
             </div>
           </div>

@@ -38,8 +38,7 @@ import { CreateStandardRequest } from 'app/modules/projectFolderCreator/viewmode
             formControlName="name"
             class="input w-full"
             placeholder="Enter standard name"
-            [class.input-error]="form.controls.name.invalid && form.controls.name.touched"
-          />
+            [class.input-error]="form.controls.name.invalid && form.controls.name.touched" />
           @if (form.controls.name.invalid && form.controls.name.touched) {
             <div class="label">
               <span class="text-error">Standard name is required</span>
@@ -58,49 +57,45 @@ import { CreateStandardRequest } from 'app/modules/projectFolderCreator/viewmode
               [fileCount]="fileCount()"
               (hierarchyChange)="onHierarchyChange($event)"
               (countsChange)="onCountsChange($event)"
-              (errorMessage)="errorMessageValue.set($event)"
-            />
+              (errorMessage)="errorMessageValue.set($event)" />
           </div>
         }
       </div>
 
       <div class="divider my-6"></div>
 
-      <div class="flex gap-3 justify-end">
+      <div class="flex justify-end gap-3">
         <app-button text="Cancel" color="Neutral" (click)="cancelled.emit()" />
         <app-button
           [text]="editMode() ? 'Save Changes' : 'Create Standard'"
           color="Primary"
           type="submit"
           [disabled]="form.invalid || isSubmitting()"
-          [loading]="isSubmitting()"
-        />
+          [loading]="isSubmitting()" />
       </div>
 
       @if (errorMessageValue()) {
-        <div class="alert alert-error mt-4 flex justify-between">
+        <div class="mt-4 alert flex justify-between alert-error">
           <span>{{ errorMessageValue() }}</span>
           <app-button
             icon="close"
             text=""
             classes="btn-ghost btn-sm btn-circle"
             color="Default"
-            (click)="errorMessageValue.set(null)"
-          />
+            (click)="errorMessageValue.set(null)" />
         </div>
       }
 
       @if (uploadProgress()) {
         <div class="mt-4">
-          <div class="flex justify-between text-sm mb-2">
+          <div class="mb-2 flex justify-between text-sm">
             <span>Creating folder structure...</span>
             <span>{{ uploadProgress() }}</span>
           </div>
           <progress
-            class="progress progress-primary w-full"
+            class="progress w-full progress-primary"
             [value]="uploadProgressValue()"
-            max="100"
-          ></progress>
+            max="100"></progress>
         </div>
       }
     </form>

@@ -28,19 +28,16 @@ import {
       <app-input-text
         [formControl]="editForm.controls.name"
         label="Name"
-        placeholder="Server Name"
-      />
+        placeholder="Server Name" />
       <app-textarea
         [formControl]="editForm.controls.description"
         label="Description"
-        placeholder="Server Description"
-      />
+        placeholder="Server Description" />
       <app-input-text
         [formControl]="editForm.controls.url"
         label="URL"
         patternError="URL must start with http:// or https://"
-        placeholder="http://server:port"
-      />
+        placeholder="http://server:port" />
       <app-checkbox [formControl]="editForm.controls.isEnabled" label="Enabled" />
       <div class="divider"></div>
       <div class="flex justify-end gap-2">
@@ -48,19 +45,17 @@ import {
           text="Cancel"
           color="Neutral"
           (click)="onCancel()"
-          [disabled]="isSubmitting()"
-        />
+          [disabled]="isSubmitting()" />
         <app-button
           text="Save Changes"
           type="submit"
           color="Primary"
           [disabled]="!editForm.valid || isSubmitting()"
-          [loading]="isSubmitting()"
-        />
+          [loading]="isSubmitting()" />
       </div>
     </form>
     @if (errorMessage()) {
-      <div class="alert alert-error alert-soft mt-4 flex justify-between">
+      <div class="mt-4 alert flex justify-between alert-soft alert-error">
         {{ errorMessage() }}
         <app-button
           icon="close"
@@ -68,8 +63,7 @@ import {
           class="self-start"
           classes="btn-ghost btn-sm btn-circle"
           color="Default"
-          (click)="errorMessage.set(null)"
-        />
+          (click)="errorMessage.set(null)" />
       </div>
     }
   `,

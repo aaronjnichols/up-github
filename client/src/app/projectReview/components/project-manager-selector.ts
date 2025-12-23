@@ -15,8 +15,7 @@ import { Employee } from '../viewmodels/employee';
       [items]="projectManagers()"
       [placeholder]="'Select a project manager'"
       (selectionChange)="onManagerSelected($event)"
-      class="w-56"
-    >
+      class="w-56">
       <ng-template #selected let-item>
         <div class="font-medium">{{ item.firstName }} {{ item.lastName }}</div>
       </ng-template>

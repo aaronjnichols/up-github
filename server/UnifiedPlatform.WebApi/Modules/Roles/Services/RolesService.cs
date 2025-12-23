@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.dboSchema;
-using UnifiedPlatform.WebApi.Modules.Roles.ViewModels;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels;
+using UnifiedPlatform.WebApi.Modules.Roles.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.Roles.Services
 {
@@ -79,7 +79,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
 
         public async Task<RoleViewModel> CreateRoleAsync(RoleSubmission roleSubmission, string user)
         {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var role = new Role
             {
                 Name = roleSubmission.Name,
@@ -132,7 +132,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
             }
 
             role.Name = roleSubmission.Name;
-            role.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            role.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             role.ModifiedBy = user;
 
             role.NavigationRoutes.Clear();
@@ -159,7 +159,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
             }
 
             role.IsDeleted = true;
-            role.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            role.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             role.ModifiedBy = user;
 
             await _dbContext.SaveChangesAsync();

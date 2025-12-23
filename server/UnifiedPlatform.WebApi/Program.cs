@@ -35,6 +35,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient();
 
 builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 {

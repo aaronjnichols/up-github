@@ -49,10 +49,10 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
       </ng-template>
 
       <div class="flex-auto overflow-auto px-4 py-6">
-        <div class="flex justify-between items-center">
+        <div class="flex items-center justify-between">
           <div class="flex gap-2" id="status-legend">
             <span class="legend-item bg-green-100 text-green-950">Above Target</span>
-            <span class="legend-item bg-white text-gray-950 border border-base-200">At Target</span>
+            <span class="legend-item border border-base-200 bg-white text-gray-950">At Target</span>
             <span class="legend-item bg-yellow-100 text-yellow-950">0% - 5% Below Target</span>
             <span class="legend-item bg-orange-300 text-orange-950">>5% Below Target</span>
           </div>
@@ -66,8 +66,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                   placeholder="Impersonate Employee"
                   [itemSize]="48"
                   (selectionChange)="employeeSelected($event)"
-                  class="w-60"
-                >
+                  class="w-60">
                   <ng-template #selected let-item>
                     {{ item.firstName }} {{ item.lastName }}
                   </ng-template>
@@ -92,8 +91,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                       [class.bg-base-300]="!isDownstream()"
                       [class.bg-base-100]="isDownstream()"
                       (click)="loadDownstreamData()"
-                      [disabled]="store.loadingDownstream()"
-                    >
+                      [disabled]="store.loadingDownstream()">
                       <h3>No</h3>
                     </button>
                     <button
@@ -103,8 +101,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                       [class.bg-base-300]="isDownstream()"
                       [class.bg-base-100]="!isDownstream()"
                       (click)="loadDownstreamData()"
-                      [disabled]="store.loadingDownstream()"
-                    >
+                      [disabled]="store.loadingDownstream()">
                       <h3>Yes</h3>
                     </button>
                   </div>
@@ -119,8 +116,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           (managementActionSelected)="selectedRequestToManageAction.set($event)"
           (requestFormVisible)="requestFormVisible.set($event)"
           (managementFormVisible)="managementFormVisible.set($event)"
-          (requestDetailsVisible)="requestDetailsVisible.set($event)"
-        />
+          (requestDetailsVisible)="requestDetailsVisible.set($event)" />
       </div>
 
       <app-button
@@ -129,23 +125,20 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
         text="New PTO Request"
         (click)="this.requestFormVisible.set(true)"
         (generatedButtonId)="newPTORequestButtonId.set($event)"
-        [fab]="true"
-      />
+        [fab]="true" />
 
       <app-modal
         id="new-request-modal-container"
         [(visible)]="requestFormVisible"
         (closed)="selectedRequestData.set(null)"
-        [title]="selectedRequestData() ? 'Edit PTO Request' : 'New PTO Request'"
-      >
+        [title]="selectedRequestData() ? 'Edit PTO Request' : 'New PTO Request'">
         @if (requestFormVisible()) {
           <app-new-edit-request-form
             id="new-request-modal"
             [selectedRequestData]="selectedRequestData()"
             (dialogClosed)="requestFormVisible.set(false)"
             (newRequestAdded)="submittedFormData()"
-            (requestRevised)="submittedFormData()"
-          />
+            (requestRevised)="submittedFormData()" />
           @if (errorMessage()) {
             <p class="text-danger">{{ errorMessage() }}</p>
           }
@@ -160,14 +153,12 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           selectedRequestToManageAction() === 'deny'
             ? 'Notes'
             : ''
-        "
-      >
+        ">
         @if (managementFormVisible()) {
           <app-manage-request-form
             [selectedRequestData]="selectedRequestData()"
             [selectedRequestToManageAction]="selectedRequestToManageAction()"
-            (dialogClosed)="managementFormVisible.set(false)"
-          />
+            (dialogClosed)="managementFormVisible.set(false)" />
           @if (errorMessage()) {
             <p class="text-danger">{{ errorMessage() }}</p>
           }
@@ -179,14 +170,12 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
         (closed)="selectedRequestData.set(null)"
         title="Upcoming PTO event for {{ selectedRequestData()?.firstName }} {{
           selectedRequestData()?.lastName
-        }}"
-      >
+        }}">
         @if (requestDetailsVisible()) {
           <app-request-details
             class=""
             [selectedRequestData]="selectedRequestData()"
-            (dialogClosed)="requestDetailsVisible.set(false)"
-          />
+            (dialogClosed)="requestDetailsVisible.set(false)" />
           @if (errorMessage()) {
             <p class="text-danger">{{ errorMessage() }}</p>
           }
@@ -196,8 +185,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
       <app-pto-tour-driver
         #tourDriver
         [formVisible]="requestFormVisible"
-        [newPTORequestButtonId]="newPTORequestButtonId()"
-      />
+        [newPTORequestButtonId]="newPTORequestButtonId()" />
     </app-page>
   `,
 })

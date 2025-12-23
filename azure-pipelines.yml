@@ -1,14 +1,14 @@
 ﻿trigger:
-- main
+  - main
 
 variables:
-  system.debug: 'false'
-  azureServiceConnection: 'atwell-dev-service'
-  keyVaultName: 'atwell-dev-kv'
+  system.debug: "false"
+  azureServiceConnection: "atwell-dev-service"
+  keyVaultName: "atwell-dev-kv"
 
 stages:
   - stage: API
-    displayName: 'Build API'
+    displayName: "Build API"
     jobs:
       - job: BuildAPI
         pool:
@@ -16,132 +16,148 @@ stages:
         steps:
           - task: NuGetToolInstaller@1
             inputs:
-              versionSpec: '6.x'
+              versionSpec: "6.x"
 
           - task: UseDotNet@2
             retryCountOnTaskFailure: 2
             inputs:
-              packageType: 'sdk'
-              version: '10.x'
+              packageType: "sdk"
+              version: "10.x"
+
+          - script: |
+              dotnet format style server/UnifiedPlatform.sln --severity warn --verify-no-changes
+            displayName: "Verify code style formatting"
+
+          - script: |
+              dotnet format analyzers server/UnifiedPlatform.sln --severity warn --verify-no-changes
+            displayName: "Verify analyzer fixes"
 
           - task: DotNetCoreCLI@2
-            displayName: 'dotnet test'
+            displayName: "dotnet test"
             inputs:
               command: test
-              projects: 'server/UnifiedPlatform.Test/UnifiedPlatform.Test.csproj'
-              arguments: '--configuration Release'
+              projects: "server/UnifiedPlatform.Test/UnifiedPlatform.Test.csproj"
+              arguments: "--configuration Release"
 
           - task: DotNetCoreCLI@2
-            displayName: 'dotnet publish'
+            displayName: "dotnet publish"
             inputs:
               command: publish
-              projects: '**/UnifiedPlatform.WebApi.csproj'
-              arguments: '--configuration Release --output $(Build.ArtifactStagingDirectory) /p:WebPublishMethod=FileSystem'
+              projects: "**/UnifiedPlatform.WebApi.csproj"
+              arguments: "--configuration Release --output $(Build.ArtifactStagingDirectory) /p:WebPublishMethod=FileSystem"
               zipAfterPublish: false
 
           - task: AzureCLI@2
-            displayName: 'Replace appsettings.json placeholders from Key Vault using az'
+            displayName: "Replace appsettings.json placeholders from Key Vault using az"
             inputs:
-              azureSubscription: '$(azureServiceConnection)'
-              scriptType: 'ps'
-              scriptLocation: 'scriptPath'
-              scriptPath: '$(Build.SourcesDirectory)/scripts/Replace-AppSettingsSecrets.ps1'
+              azureSubscription: "$(azureServiceConnection)"
+              scriptType: "ps"
+              scriptLocation: "scriptPath"
+              scriptPath: "$(Build.SourcesDirectory)/scripts/Replace-AppSettingsSecrets.ps1"
               arguments: '-ArtifactStagingDirectory "$(Build.ArtifactStagingDirectory)" -KeyVaultName "$(keyVaultName)"'
 
           - task: ArchiveFiles@2
-            displayName: 'Archive API files'
+            displayName: "Archive API files"
             inputs:
-              rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/UnifiedPlatform.WebApi'
+              rootFolderOrFile: "$(Build.ArtifactStagingDirectory)/UnifiedPlatform.WebApi"
               includeRootFolder: false
-              archiveType: 'zip'
-              archiveFile: '$(Build.ArtifactStagingDirectory)/UnifiedPlatform.WebApi.zip'
+              archiveType: "zip"
+              archiveFile: "$(Build.ArtifactStagingDirectory)/UnifiedPlatform.WebApi.zip"
               replaceExistingArchive: true
 
           - task: PowerShell@2
-            displayName: 'Remove loose API files'
+            displayName: "Remove loose API files"
             inputs:
-              targetType: 'inline'
+              targetType: "inline"
               script: |
                 Get-ChildItem -Path '$(Build.ArtifactStagingDirectory)' -Exclude 'UnifiedPlatform.WebApi.zip' | Remove-Item -Recurse -Force
                 Write-Host "Cleaned up loose files, only UnifiedPlatform.WebApi.zip remains."
 
           - task: PublishBuildArtifacts@1
-            displayName: 'Publish Artifact: API Server'
+            displayName: "Publish Artifact: API Server"
             inputs:
-              ArtifactName: 'api'
-              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: "api"
+              PathtoPublish: "$(Build.ArtifactStagingDirectory)"
 
   - stage: Database
-    displayName: 'Build Database'
+    displayName: "Build Database"
     jobs:
       - job: BuildDatabase
         pool:
           name: Default
         steps:
           - task: VSBuild@1
-            displayName: 'Build DACPAC'
+            displayName: "Build DACPAC"
             inputs:
-              solution: '**/UnifiedPlatform.Data.sqlproj'
-              configuration: 'Release'
-              msbuildArgs: '/p:OutDir=$(Build.ArtifactStagingDirectory)'
+              solution: "**/UnifiedPlatform.Data.sqlproj"
+              configuration: "Release"
+              msbuildArgs: "/p:OutDir=$(Build.ArtifactStagingDirectory)"
 
           - task: PublishBuildArtifacts@1
-            displayName: 'Publish Artifact: Database'
+            displayName: "Publish Artifact: Database"
             inputs:
-              ArtifactName: 'database'
+              ArtifactName: "database"
 
   - stage: Client
-    displayName: 'Build Client'
+    displayName: "Build Client"
     jobs:
-    - job: BuildClient
-      pool:
-       name: Default
-      steps:
-        - task: NodeTool@0
-          displayName: 'Use Node'
-          inputs:
-            versionSpec: 24.x
+      - job: BuildClient
+        pool:
+          name: Default
+        steps:
+          - task: NodeTool@0
+            displayName: "Use Node"
+            inputs:
+              versionSpec: 24.x
 
-        - task: Npm@1
-          displayName: 'npm install'
-          inputs:
-            command: custom
-            workingDir: client
-            verbose: true
-            customCommand: 'ci'
+          - task: Npm@1
+            displayName: "npm install"
+            inputs:
+              command: custom
+              workingDir: client
+              verbose: true
+              customCommand: "ci"
 
-        - task: Npm@1
-          displayName: 'npm run build'
-          inputs:
-            command: custom
-            workingDir: client
-            verbose: true
-            customCommand: 'run build'
+          - task: Npm@1
+            displayName: "npm run format:check"
+            inputs:
+              command: custom
+              workingDir: client
+              verbose: true
+              customCommand: "run format:check"
 
-        - task: Npm@1
-          displayName: 'npm run test'
-          inputs:
-            command: custom
-            workingDir: client
-            verbose: true
-            customCommand: 'run test-no-watch'
+          - task: Npm@1
+            displayName: "npm run build"
+            inputs:
+              command: custom
+              workingDir: client
+              verbose: true
+              customCommand: "run build"
 
-        - task: Npm@1
-          displayName: 'npm run lint'
-          inputs:
-            command: custom
-            workingDir: client
-            verbose: true
-            customCommand: 'run lint'
+          - task: Npm@1
+            displayName: "npm run test"
+            inputs:
+              command: custom
+              workingDir: client
+              verbose: true
+              customCommand: "run test-no-watch"
 
-        - task: CopyFiles@2
-          displayName: 'Copy Client to Artifact Staging'
-          inputs:
-            SourceFolder: '$(Build.SourcesDirectory)/client/dist/unified-platform/browser'
-            Contents: '**'
-            TargetFolder: '$(Build.ArtifactStagingDirectory)'
+          - task: Npm@1
+            displayName: "npm run lint"
+            inputs:
+              command: custom
+              workingDir: client
+              verbose: true
+              customCommand: "run lint"
 
-        - task: PublishBuildArtifacts@1
-          displayName: 'Publish Client Artifact'
-          inputs:
-            ArtifactName: 'client'
+          - task: CopyFiles@2
+            displayName: "Copy Client to Artifact Staging"
+            inputs:
+              SourceFolder: "$(Build.SourcesDirectory)/client/dist/unified-platform/browser"
+              Contents: "**"
+              TargetFolder: "$(Build.ArtifactStagingDirectory)"
+
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Client Artifact"
+            inputs:
+              ArtifactName: "client"

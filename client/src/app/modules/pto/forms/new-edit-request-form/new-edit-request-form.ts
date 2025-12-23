@@ -39,48 +39,42 @@ type IPTORequestForm = {
           "
           [initialEndDate]="selectedRequestData() ? selectedRequestData()!.endDateUnix : endDate()"
           [initialStartTime]="startTime()"
-          [initialEndTime]="endTime()"
-        />
+          [initialEndTime]="endTime()" />
       </div>
       <div class="my-2">
         <label for="employeeNotes" class="block font-medium">Request Notes</label>
         <textarea
           [formControl]="ptoRequestForm.controls.employeeNotes"
-          class="border w-full px-2"
+          class="w-full border px-2"
           style="height: 8rem;"
-          placeholder="Add some notes! (Optional)"
-        ></textarea>
+          placeholder="Add some notes! (Optional)"></textarea>
       </div>
       <app-file-input
         (fileSelected)="onFileSelected($event)"
-        [fileCount]="filesToDisplay().length"
-      />
+        [fileCount]="filesToDisplay().length" />
       <div class="mb-4">
         @for (file of filesToDisplay(); track file.uniqueId) {
-          <div class="flex items-center justify-between my-4">
+          <div class="my-4 flex items-center justify-between">
             <span>{{ file.fileName }}</span>
             <app-button
               color="Default"
               type="button"
               text="Remove"
-              (click)="clearAttachment(file)"
-            />
+              (click)="clearAttachment(file)" />
           </div>
         }
       </div>
-      <div class="flex row gap-3 justify-between">
+      <div class="row flex justify-between gap-3">
         <app-button
           color="Secondary"
           type="button"
           text="Cancel"
-          (click)="this.dialogClosed.emit()"
-        />
+          (click)="this.dialogClosed.emit()" />
         <app-button
           color="Success"
           type="submit"
           [disabled]="ptoRequestForm.invalid"
-          [text]="selectedRequestData() ? 'Save Request' : 'Submit Request'"
-        />
+          [text]="selectedRequestData() ? 'Save Request' : 'Submit Request'" />
       </div>
     </form>
   `,

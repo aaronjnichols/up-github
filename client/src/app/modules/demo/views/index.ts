@@ -63,14 +63,13 @@ type DropdownItem = {
         <app-nav-bar
           pageTitle="Component Showcase"
           [showFeedback]="false"
-          [showHelp]="false"
-        ></app-nav-bar>
+          [showHelp]="false"></app-nav-bar>
       </ng-template>
 
       <div class="space-y-12">
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Button Component</h2>
-          <p class="text-sm mb-4">Buttons with different colors and styles</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Button Component</h2>
+          <p class="mb-4 text-sm">Buttons with different colors and styles</p>
           <div class="flex flex-wrap gap-4">
             <app-button text="Default" color="Default" />
             <app-button text="Neutral" color="Neutral" />
@@ -84,16 +83,14 @@ type DropdownItem = {
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonColorCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonColorCode" language="xml"></code></pre>
           </details>
           <div class="divider"></div>
-          <p class="text-sm mb-4">Buttons with icons</p>
+          <p class="mb-4 text-sm">Buttons with icons</p>
           <div class="flex flex-wrap gap-4">
             <app-button text="Add Item" color="Primary" icon="add" />
             <app-button text="Delete" color="Error" icon="delete" />
@@ -102,23 +99,20 @@ type DropdownItem = {
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonIconCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonIconCode" language="xml"></code></pre>
           </details>
           <div class="divider"></div>
-          <p class="text-sm mb-4">Loading Buttons</p>
+          <p class="mb-4 text-sm">Loading Buttons</p>
           <div class="flex flex-col gap-y-4">
             <app-button
               color="Primary"
               [text]="intervalBoolean() ? 'Saving' : 'Save'"
               [loading]="intervalBoolean()"
-              [disabled]="intervalBoolean()"
-            />
+              [disabled]="intervalBoolean()" />
             <div class="flex flex-wrap gap-4">
               <app-button text="Add Item" color="Primary" icon="add" [loading]="true" />
               <app-button text="Delete" color="Error" icon="delete" [loading]="true" />
@@ -139,132 +133,116 @@ type DropdownItem = {
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonLoadingCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonLoadingCode" language="xml"></code></pre>
           </details>
           <div class="divider"></div>
-          <p class="text-sm mb-4">Disabled button</p>
+          <p class="mb-4 text-sm">Disabled button</p>
           <div class="flex flex-wrap gap-4">
             <app-button text="Disabled Button" color="Primary" [disabled]="true" />
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonDisabledCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonDisabledCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Checkbox Component</h2>
-          <p class="text-sm mb-4">Checkbox form controls</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Checkbox Component</h2>
+          <p class="mb-4 text-sm">Checkbox form controls</p>
           <div class="flex gap-8">
             <form [formGroup]="checkboxForm" class="space-y-3">
               <app-checkbox
                 name="option1"
                 id="checkbox1"
                 [formControl]="checkboxForm.controls.option1"
-                label="Option 1"
-              />
+                label="Option 1" />
               <app-checkbox
                 name="option2"
                 id="checkbox2"
                 [formControl]="checkboxForm.controls.option2"
-                label="Option 2"
-              />
+                label="Option 2" />
               <app-checkbox
                 name="option3"
                 id="checkbox3"
                 [formControl]="checkboxForm.controls.option3"
-                label="Option 3"
-              />
+                label="Option 3" />
             </form>
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
-            <pre class="m-0 rounded-lg overflow-x-auto mt-2 flex gap-4">
+            <pre class="m-0 mt-2 flex gap-4 overflow-x-auto rounded-lg">
                 <code class="block p-4 text-sm leading-relaxed w-1/2" [highlight]="checkboxCodeHtml" language="xml"></code>
                 <code class="block p-4 text-sm leading-relaxed w-1/2" [highlight]="checkboxCodeTs" language="typescript"></code>
               </pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Input Text Component</h2>
-          <p class="text-sm mb-4">Text input field</p>
-          <form [formGroup]="inputForm" class="flex flex-col w-64 gap-y-4">
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Input Text Component</h2>
+          <p class="mb-4 text-sm">Text input field</p>
+          <form [formGroup]="inputForm" class="flex w-64 flex-col gap-y-4">
             <app-input-text
               name="username"
               id="username"
               label="Username"
-              [formControl]="inputForm.controls.username"
-            />
+              [formControl]="inputForm.controls.username" />
             <app-input-text
               name="email"
               id="email"
               label="Email"
               [formControl]="inputForm.controls.email"
-              emailError="Enter a valid email please"
-            />
+              emailError="Enter a valid email please" />
             <app-input-text [formControl]="inputForm.controls.fullName" label="Full Name" />
           </form>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="inputTextCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="inputTextCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Textarea Component</h2>
-          <p class="text-sm mb-4">Multi-line text input field</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Textarea Component</h2>
+          <p class="mb-4 text-sm">Multi-line text input field</p>
           <form [formGroup]="textareaForm" class="max-w-md space-y-3">
             <app-textarea
               name="comments"
               id="comments"
               label="Comments (Required)"
               placeholder="Enter required comments..."
-              [formControl]="textareaForm.controls.comments"
-            />
+              [formControl]="textareaForm.controls.comments" />
           </form>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="textareaCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="textareaCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Date Range Picker Component</h2>
-          <p class="text-sm mb-4">Select a date range with calendar</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Date Range Picker Component</h2>
+          <p class="mb-4 text-sm">Select a date range with calendar</p>
           <div class="max-w-md">
             <app-date-range-picker
               placeholder="Select Date Range"
-              (dateRangeSelected)="onDateRangeSelected($event)"
-            />
+              (dateRangeSelected)="onDateRangeSelected($event)" />
             @if (selectedDateRange()) {
               <p class="mt-3 text-sm">
                 Selected: {{ selectedDateRange()!.startDate | date: 'short' }} -
@@ -274,43 +252,38 @@ type DropdownItem = {
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="dateRangePickerCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dateRangePickerCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Date Time Select Component</h2>
-          <p class="text-sm mb-4">Select start and end date/time</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Date Time Select Component</h2>
+          <p class="mb-4 text-sm">Select start and end date/time</p>
           <div class="max-w-md">
             <app-date-time-select (datesChanged)="onDatesChanged($event)"></app-date-time-select>
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="dateTimeSelectCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dateTimeSelectCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Dropdown Component</h2>
-          <p class="text-sm mb-4">Searchable dropdown with virtual scrolling</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Dropdown Component</h2>
+          <p class="mb-4 text-sm">Searchable dropdown with virtual scrolling</p>
           <div class="max-w-md">
             <app-dropdown
               [items]="dropdownItems"
               placeholder="Select an item"
-              (selectionChange)="onDropdownChange($event)"
-            >
+              (selectionChange)="onDropdownChange($event)">
               <ng-template #selected let-item>
                 <div class="font-medium">{{ item.name }}</div>
               </ng-template>
@@ -327,25 +300,23 @@ type DropdownItem = {
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="dropdownCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dropdownCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Modal Component</h2>
-          <p class="text-sm mb-4">Dialog modal with overlay</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Modal Component</h2>
+          <p class="mb-4 text-sm">Dialog modal with overlay</p>
           <app-button text="Open Modal" color="Primary" (click)="modalVisible.set(true)" />
           <app-modal [(visible)]="modalVisible" title="Demo Modal">
             <div class="space-y-4">
               <p>This is a modal dialog with customizable content.</p>
               <p>Click outside or press ESC to close.</p>
-              <div class="flex justify-end gap-2 mt-4">
+              <div class="mt-4 flex justify-end gap-2">
                 <app-button text="Close" color="Neutral" (click)="modalVisible.set(false)" />
                 <app-button text="Confirm" color="Primary" (click)="modalVisible.set(false)" />
               </div>
@@ -353,36 +324,32 @@ type DropdownItem = {
           </app-modal>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="modalCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="modalCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Table Component</h2>
-          <p class="text-sm mb-4">Data grid with sorting, filtering, and pagination</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Table Component</h2>
+          <p class="mb-4 text-sm">Data grid with sorting, filtering, and pagination</p>
           <app-table [rowData]="tableData" [columnDefs]="columnDefs" />
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="tableCode" language="typescript"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="tableCode" language="typescript"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Drawer Item Component</h2>
-          <p class="text-sm mb-4">Navigation drawer items</p>
-          <div class="bg-base-200 rounded-lg p-4 max-w-md">
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Drawer Item Component</h2>
+          <p class="mb-4 text-sm">Navigation drawer items</p>
+          <div class="max-w-md rounded-lg bg-base-200 p-4">
             <ul>
               <app-drawer-item
                 href="/home"
@@ -391,8 +358,7 @@ type DropdownItem = {
                 routeCode="home"
                 title="Go to Home"
                 [showText]="true"
-                description="Navigate to the homepage"
-              />
+                description="Navigate to the homepage" />
               <app-drawer-item
                 href="/settings"
                 text="Settings"
@@ -400,8 +366,7 @@ type DropdownItem = {
                 routeCode="settings"
                 title="Go to Settings"
                 [showText]="true"
-                description="Adjust your preferences"
-              />
+                description="Adjust your preferences" />
               <app-drawer-item
                 href="/profile"
                 text="Profile"
@@ -409,25 +374,22 @@ type DropdownItem = {
                 routeCode="profile"
                 title="Go to Profile"
                 [showText]="true"
-                description="View and edit your profile"
-              />
+                description="View and edit your profile" />
             </ul>
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="drawerItemCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="drawerItemCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Text Colors</h2>
-          <p class="text-sm mb-4">Text displayed in different colors</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Text Colors</h2>
+          <p class="mb-4 text-sm">Text displayed in different colors</p>
           <div class="space-y-2">
             <p class="text-base-content-100">Base Text 100</p>
             <p class="text-base-content-200">Base Text 200</p>
@@ -452,53 +414,51 @@ type DropdownItem = {
           </div>
           <details class="mt-4">
             <summary
-              class="cursor-pointer select-none font-semibold p-2 bg-base-200 rounded-lg mb-2"
-            >
+              class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
               View Code
             </summary>
             <pre
-              class="m-0 rounded-lg overflow-x-auto mt-2"
-            ><code class="block p-4 text-sm leading-relaxed" [highlight]="textColorsCode" language="xml"></code></pre>
+              class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="textColorsCode" language="xml"></code></pre>
           </details>
         </section>
 
-        <section class="card bg-base-100 shadow-xl p-6">
-          <h2 class="text-2xl font-bold mb-4">Atwell Colors</h2>
-          <p class="text-sm mb-6">Color swatches with CSS class names</p>
+        <section class="card bg-base-100 p-6 shadow-xl">
+          <h2 class="mb-4 text-2xl font-bold">Atwell Colors</h2>
+          <p class="mb-6 text-sm">Color swatches with CSS class names</p>
 
           <div class="space-y-8">
             <div>
-              <h3 class="font-semibold mb-4 text-lg">Primary Colors</h3>
+              <h3 class="mb-4 text-lg font-semibold">Primary Colors</h3>
               <div class="grid grid-cols-3 gap-4">
                 <div class="flex flex-col items-center">
-                  <div class="bg-atwell-red w-32 h-32 rounded-lg shadow mb-2"></div>
-                  <span class="text-xs text-center font-mono">bg-atwell-red</span>
+                  <div class="mb-2 h-32 w-32 rounded-lg bg-atwell-red shadow"></div>
+                  <span class="text-center font-mono text-xs">bg-atwell-red</span>
                 </div>
                 <div class="flex flex-col items-center">
-                  <div class="bg-atwell-blue w-32 h-32 rounded-lg shadow mb-2"></div>
-                  <span class="text-xs text-center font-mono">bg-atwell-blue</span>
+                  <div class="mb-2 h-32 w-32 rounded-lg bg-atwell-blue shadow"></div>
+                  <span class="text-center font-mono text-xs">bg-atwell-blue</span>
                 </div>
                 <div class="flex flex-col items-center">
-                  <div class="bg-atwell-gray w-32 h-32 rounded-lg shadow mb-2"></div>
-                  <span class="text-xs text-center font-mono">bg-atwell-gray</span>
+                  <div class="mb-2 h-32 w-32 rounded-lg bg-atwell-gray shadow"></div>
+                  <span class="text-center font-mono text-xs">bg-atwell-gray</span>
                 </div>
               </div>
             </div>
 
             <div>
-              <h3 class="font-semibold mb-4 text-lg">Secondary Colors</h3>
+              <h3 class="mb-4 text-lg font-semibold">Secondary Colors</h3>
               <div class="grid grid-cols-3 gap-4">
                 <div class="flex flex-col items-center">
-                  <div class="bg-atwell-dark-blue w-32 h-32 rounded-lg shadow mb-2"></div>
-                  <span class="text-xs text-center font-mono">bg-atwell-dark-blue</span>
+                  <div class="mb-2 h-32 w-32 rounded-lg bg-atwell-dark-blue shadow"></div>
+                  <span class="text-center font-mono text-xs">bg-atwell-dark-blue</span>
                 </div>
                 <div class="flex flex-col items-center">
-                  <div class="bg-atwell-light-blue w-32 h-32 rounded-lg shadow mb-2"></div>
-                  <span class="text-xs text-center font-mono">bg-atwell-light-blue</span>
+                  <div class="mb-2 h-32 w-32 rounded-lg bg-atwell-light-blue shadow"></div>
+                  <span class="text-center font-mono text-xs">bg-atwell-light-blue</span>
                 </div>
                 <div class="flex flex-col items-center">
-                  <div class="bg-atwell-yellow w-32 h-32 rounded-lg shadow mb-2"></div>
-                  <span class="text-xs text-center font-mono">bg-atwell-yellow</span>
+                  <div class="mb-2 h-32 w-32 rounded-lg bg-atwell-yellow shadow"></div>
+                  <span class="text-center font-mono text-xs">bg-atwell-yellow</span>
                 </div>
               </div>
             </div>

@@ -10,8 +10,7 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
       [pageTitle]="'Employee PTO'"
       [showFeedback]="false"
       [showHelp]="true"
-      (helpRequested)="startTour.emit()"
-    >
+      (helpRequested)="startTour.emit()">
       <app-nav-bar-item-internal-link [routerLink]="'/pto'">
         Dashboard
       </app-nav-bar-item-internal-link>

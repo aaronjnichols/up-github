@@ -8,8 +8,7 @@ import { ClipboardButton } from 'app/components/clipboard-button/clipboard-butto
   template: `<app-clipboard-button
     [text]="'Copy'"
     [textToCopy]="textToCopy()"
-    [classes]="classes()"
-  />`,
+    [classes]="classes()" />`,
 })
 export class ClipboardButtonCellRenderer implements ICellRendererAngularComp {
   protected readonly textToCopy = signal<string>('');

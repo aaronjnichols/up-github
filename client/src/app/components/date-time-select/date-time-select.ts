@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,7 +8,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 
 @Component({
@@ -22,17 +22,15 @@ import { ReactiveFormsModule } from '@angular/forms';
           <input
             id="startDate"
             type="date"
-            class="input input-bordered w-full"
+            class="input-bordered input w-full"
             [min]="minimumStartDate()"
             [value]="startDate()"
-            (input)="updateStartDate($event.target.value)"
-          />
+            (input)="updateStartDate($event.target.value)" />
           <input
             type="time"
-            class="input input-bordered w-full"
+            class="input-bordered input w-full"
             [value]="startTime()"
-            (input)="updateStartTime($event.target.value)"
-          />
+            (input)="updateStartTime($event.target.value)" />
         </div>
       </div>
       <div>
@@ -41,17 +39,15 @@ import { ReactiveFormsModule } from '@angular/forms';
           <input
             id="endDate"
             type="date"
-            class="input input-bordered w-full"
+            class="input-bordered input w-full"
             [min]="minimumStartDate()"
             [value]="endDate()"
-            (input)="updateEndDate($event.target.value)"
-          />
+            (input)="updateEndDate($event.target.value)" />
           <input
             type="time"
-            class="input input-bordered w-full"
+            class="input-bordered input w-full"
             [value]="endTime()"
-            (input)="updateEndTime($event.target.value)"
-          />
+            (input)="updateEndTime($event.target.value)" />
         </div>
       </div>
     </div>

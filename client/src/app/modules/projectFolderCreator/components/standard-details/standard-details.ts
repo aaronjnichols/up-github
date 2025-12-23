@@ -39,12 +39,11 @@ import { catchError, switchMap } from 'rxjs/operators';
             [initialName]="selectedStandard()!.name"
             (success)="onEditSuccess()"
             (cancelled)="isEditingName.set(false)"
-            class="block py-4"
-          />
+            class="block py-4" />
         } @else if (isEditingStructure()) {
           <div class="space-y-4 py-4">
             <div class="flex items-center justify-between">
-              <h3 class="font-bold text-lg">Replace Folder Structure</h3>
+              <h3 class="text-lg font-bold">Replace Folder Structure</h3>
             </div>
 
             <div class="divider"></div>
@@ -59,52 +58,48 @@ import { catchError, switchMap } from 'rxjs/operators';
                 [fileCount]="fileCount()"
                 (hierarchyChange)="onHierarchyChange($event)"
                 (countsChange)="onCountsChange($event)"
-                (errorMessage)="errorMessage.set($event)"
-              />
+                (errorMessage)="errorMessage.set($event)" />
             </div>
 
             @if (uploadProgress()) {
               <div>
-                <div class="flex justify-between text-sm mb-2">
+                <div class="mb-2 flex justify-between text-sm">
                   <span>Creating folder structure...</span>
                   <span>{{ uploadProgress() }}</span>
                 </div>
                 <progress
-                  class="progress progress-primary w-full"
+                  class="progress w-full progress-primary"
                   [value]="uploadProgressValue().current"
-                  [max]="uploadProgressValue().total"
-                ></progress>
+                  [max]="uploadProgressValue().total"></progress>
               </div>
             }
 
             @if (errorMessage()) {
-              <div class="alert alert-error flex justify-between">
+              <div class="alert flex justify-between alert-error">
                 <span>{{ errorMessage() }}</span>
                 <app-button
                   icon="close"
                   text=""
                   classes="btn-ghost btn-sm btn-circle"
                   color="Default"
-                  (click)="errorMessage.set(null)"
-                />
+                  (click)="errorMessage.set(null)" />
               </div>
             }
 
-            <div class="flex gap-3 justify-end">
+            <div class="flex justify-end gap-3">
               <app-button text="Cancel" color="Neutral" (click)="cancelStructureEdit()" />
               <app-button
                 text="Save Structure"
                 color="Primary"
                 [disabled]="!folderHierarchy() || isSubmitting()"
                 [loading]="isSubmitting()"
-                (click)="saveStructure()"
-              />
+                (click)="saveStructure()" />
             </div>
           </div>
         } @else {
           <div class="space-y-4 py-4">
             <div class="flex items-center justify-between">
-              <h3 class="flex gap-2 font-bold text-lg">
+              <h3 class="flex gap-2 text-lg font-bold">
                 {{ selectedStandard()!.name }}
                 <app-button
                   text=""
@@ -112,15 +107,14 @@ import { catchError, switchMap } from 'rxjs/operators';
                   color="Ghost"
                   size="ExtraSmall"
                   classes="btn-circle"
-                  (click)="isEditingName.set(true)"
-                />
+                  (click)="isEditingName.set(true)" />
               </h3>
             </div>
 
             <div class="divider"></div>
 
             <div>
-              <div class="flex items-center justify-between mb-2">
+              <div class="mb-2 flex items-center justify-between">
                 <h4 class="font-semibold">
                   Structure ({{ selectedStandard()!.folders.length }} folders,
                   {{ selectedStandard()!.files.length }} files)
@@ -132,19 +126,17 @@ import { catchError, switchMap } from 'rxjs/operators';
                     classes="btn-soft"
                     color="Secondary"
                     size="Small"
-                    (click)="exportHierarchy()"
-                  />
+                    (click)="exportHierarchy()" />
                   <app-button
                     text="Replace Structure"
                     icon="refresh"
                     color="Neutral"
                     size="Small"
-                    (click)="isEditingStructure.set(true)"
-                  />
+                    (click)="isEditingStructure.set(true)" />
                 </div>
               </div>
               @if (folderTreeNodes().length > 0) {
-                <div class="bg-base-200 rounded p-3 max-h-96 overflow-auto">
+                <div class="max-h-96 overflow-auto rounded bg-base-200 p-3">
                   <app-tree [treeNodes]="folderTreeNodes()" [showCheckboxes]="false" />
                 </div>
               } @else {
@@ -155,7 +147,7 @@ import { catchError, switchMap } from 'rxjs/operators';
             <div class="divider"></div>
 
             <div>
-              <div class="flex items-center justify-between mb-2">
+              <div class="mb-2 flex items-center justify-between">
                 <h4 class="font-semibold">
                   Associated Servers ({{ selectedStandard()!.servers.length || 0 }})
                 </h4>
@@ -164,11 +156,10 @@ import { catchError, switchMap } from 'rxjs/operators';
                   icon="settings"
                   color="Neutral"
                   size="Small"
-                  (click)="manageServers()"
-                />
+                  (click)="manageServers()" />
               </div>
               @if (selectedStandard()!.servers && selectedStandard()!.servers!.length > 0) {
-                <div class="overflow-x-auto bg-base-100 rounded-lg border border-base-300">
+                <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
                   <table class="table table-zebra">
                     <thead class="bg-base-200">
                       <tr>
@@ -202,8 +193,7 @@ import { catchError, switchMap } from 'rxjs/operators';
               classes="btn-soft"
               color="Error"
               size="Small"
-              (click)="showDeleteConfirm.set(true)"
-            />
+              (click)="showDeleteConfirm.set(true)" />
           </div>
         }
       }
@@ -212,8 +202,7 @@ import { catchError, switchMap } from 'rxjs/operators';
         title="Delete Standard?"
         [(visible)]="showDeleteConfirm"
         width="Small"
-        height="Auto"
-      >
+        height="Auto">
         @if (showDeleteConfirm()) {
           <div class="space-y-4">
             <p>
@@ -221,7 +210,7 @@ import { catchError, switchMap } from 'rxjs/operators';
               <span class="font-bold">{{ selectedStandard()!.name }}</span
               >? This action cannot be undone.
             </p>
-            <div class="flex gap-2 justify-end">
+            <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-outline" (click)="showDeleteConfirm.set(false)">
                 Cancel
               </button>
@@ -235,14 +224,13 @@ import { catchError, switchMap } from 'rxjs/operators';
         title="Manage Servers"
         [(visible)]="showServerManagement"
         width="Medium"
-        height="Auto"
-      >
+        height="Auto">
         @if (showServerManagement()) {
           <div class="space-y-4 py-4">
             @if (servers().length === 0) {
               <p class="text-sm text-base-content/60">No servers available</p>
             } @else {
-              <div class="overflow-x-auto bg-base-100 rounded-lg border border-base-300">
+              <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
                 <table class="table table-zebra">
                   <thead class="bg-base-200">
                     <tr>
@@ -257,14 +245,12 @@ import { catchError, switchMap } from 'rxjs/operators';
                         <td class="font-semibold">
                           <button
                             (click)="toggleServerAssociation(server.id)"
-                            class="flex items-center gap-2"
-                          >
+                            class="flex items-center gap-2">
                             <input
                               type="checkbox"
                               class="checkbox"
                               [checked]="serverCheckStates()[server.id]"
-                              [disabled]="isUpdatingServer()"
-                            />
+                              [disabled]="isUpdatingServer()" />
                             {{ server.name }}
                           </button>
                         </td>
@@ -278,19 +264,18 @@ import { catchError, switchMap } from 'rxjs/operators';
             }
 
             @if (serverManagementError()) {
-              <div class="alert alert-error flex justify-between">
+              <div class="alert flex justify-between alert-error">
                 <span>{{ serverManagementError() }}</span>
                 <app-button
                   icon="close"
                   text=""
                   classes="btn-ghost btn-sm btn-circle"
                   color="Default"
-                  (click)="serverManagementError.set(null)"
-                />
+                  (click)="serverManagementError.set(null)" />
               </div>
             }
 
-            <div class="flex gap-2 justify-end">
+            <div class="flex justify-end gap-2">
               <app-button text="Close" color="Neutral" (click)="showServerManagement.set(false)" />
             </div>
           </div>

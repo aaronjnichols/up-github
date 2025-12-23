@@ -26,8 +26,7 @@ export type TreeNode<T> = {
       [treeNode]="treeNode"
       [showCheckboxes]="showCheckboxes()"
       (selected)="addSelectedNodeData($event)"
-      (deselected)="removeSelectedNodeData($event)"
-    ></app-tree-node>
+      (deselected)="removeSelectedNodeData($event)"></app-tree-node>
   }`,
   imports: [TreeNodeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
