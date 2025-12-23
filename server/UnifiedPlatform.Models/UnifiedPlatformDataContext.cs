@@ -92,7 +92,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.IconCode).HasMaxLength(50);
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.RouteCode).HasMaxLength(100);
-            entity.Property(e => e.SecurityGroup).HasMaxLength(100);
+            entity.Property(e => e.SecurityGroups).HasMaxLength(100);
 
             entity.HasMany(d => d.Roles).WithMany(p => p.NavigationRoutes)
                 .UsingEntity<Dictionary<string, object>>(

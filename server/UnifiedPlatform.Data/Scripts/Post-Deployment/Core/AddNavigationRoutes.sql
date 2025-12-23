@@ -14,6 +14,7 @@ VALUES
     ('Feedback', 'Provide Portal Feedback', 'feedback', 'feedback', NULL, 'Domain Users', 0, 1, 0),
     ('Forecast Tool', 'Project Forecasting', 'forecast', 'partly_cloudy_day', 'https://forecasttooltest.atwell-group.com/', 'P&E-Projects-Modify', 1, 1, 0),
     ('LMS', 'Training Resource', 'lms', 'book_ribbon', 'https://atwellgroup.myabsorb.com/', 'Domain Users', 1, 1, 0),
+    ('Navigation Routes', 'Manage Navigation Routes', 'navigation-routes', 'route', NULL, 'Portal - Developers', 0, 1, 1),
     ('New Projects', 'Recently Created Projects and Proposals', 'new-projects', 'calendar_today', NULL, 'Domain Users', 0, 1, 0),
     ('Pinnacle Series', 'CAD Training', 'pinnacle-series', 'pinnacle_series', 'https://portal.pinnacleseries.com/#/home', 'Domain Users', 1, 1, 0),
     ('Project Locator', 'Locate Project Files and Folders Across the Network', 'project-locator', 'manage_search', NULL, 'Domain Users', 0, 1, 0),
@@ -29,9 +30,9 @@ VALUES
     ('Timesheet Approval', '', 'timesheet', 'punch_clock', 'https://timesheetapproval.atwell-group.com/', 'IT', 0, 0, 0),
     ('Vision', 'Deltek Vision', 'vision', 'vision', 'http://vision/vision', 'Domain Users', 0, 1, 0),
     ('Vision Certification Map', 'View Professional Licenses by State', 'cert', 'map', 'https://licensing.atwell-group.com', 'Domain Users', 0, 1, 0)
-) AS SourceData (Name, Description, RouteCode, IconCode, ExternalURI, SecurityGroup, OpenInNewTab, IsEnabled, IsBeta)
+) AS SourceData (Name, Description, RouteCode, IconCode, ExternalURI, SecurityGroups, OpenInNewTab, IsEnabled, IsBeta)
 ON (Target.RouteCode = SourceData.RouteCode)
 
 WHEN NOT MATCHED BY TARGET THEN
-    INSERT (Name, Description, RouteCode, IconCode, ExternalURI, SecurityGroup, OpenInNewTab, IsEnabled, IsBeta)
-    VALUES (SourceData.Name, SourceData.Description, SourceData.RouteCode, SourceData.IconCode, SourceData.ExternalURI, SourceData.SecurityGroup, SourceData.OpenInNewTab, SourceData.IsEnabled, SourceData.IsBeta);
+    INSERT (Name, Description, RouteCode, IconCode, ExternalURI, SecurityGroups, OpenInNewTab, IsEnabled, IsBeta)
+    VALUES (SourceData.Name, SourceData.Description, SourceData.RouteCode, SourceData.IconCode, SourceData.ExternalURI, SourceData.SecurityGroups, SourceData.OpenInNewTab, SourceData.IsEnabled, SourceData.IsBeta);

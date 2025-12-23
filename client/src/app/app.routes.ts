@@ -69,6 +69,10 @@ export const routes: Routes = [
     path: 'roles',
     loadChildren: () => import('app/modules/roles/roles.routes').then((m) => m.rolesRoutes),
   },
+  {
+    path: 'navigation-routes',
+    loadChildren: () => import('app/modules/navigation-routes/navigation-routes.routes').then((m) => m.navigationRoutesRoutes),
+  },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },
   { path: 'vendors', component: IFrameRenderer },

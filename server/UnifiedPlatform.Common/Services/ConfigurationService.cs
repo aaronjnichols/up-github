@@ -21,6 +21,8 @@ namespace UnifiedPlatform.Common.Services
 
         public RoleConfig RoleConfig { get; init; }
 
+        public NavigationRouteConfig NavigationRouteConfig { get; init; }
+
         public ConfigurationService(IConfiguration config)
         {
             this.AzureConnectionString = config.GetConnectionString("azureConnectionString")!;
@@ -53,6 +55,12 @@ namespace UnifiedPlatform.Common.Services
             {
                 AdminGroup = config["Role:AdminGroup"] ?? "AHI\\Portal - Developers",
                 UserGroup = config["Role:UserGroup"] ?? "AHI\\Portal - Developers",
+            };
+
+            this.NavigationRouteConfig = new NavigationRouteConfig
+            {
+                AdminGroup = config["NavigationRoute:AdminGroup"] ?? "AHI\\Portal - Developers",
+                UserGroup = config["NavigationRoute:UserGroup"] ?? "AHI\\Portal - Developers",
             };
         }
     }

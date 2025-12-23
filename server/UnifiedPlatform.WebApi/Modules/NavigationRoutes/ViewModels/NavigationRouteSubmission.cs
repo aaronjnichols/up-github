@@ -1,0 +1,15 @@
+namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.ViewModels
+{
+    public class NavigationRouteSubmission
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string RouteCode { get; set; } = string.Empty;
+        public string IconCode { get; set; } = string.Empty;
+        public string ExternalURI { get; set; } = string.Empty;
+        public string SecurityGroups { get; set; } = string.Empty;
+        public bool OpenInNewTab { get; set; }
+        public bool IsEnabled { get; set; }
+        public bool IsBeta { get; set; }
+    }
+}

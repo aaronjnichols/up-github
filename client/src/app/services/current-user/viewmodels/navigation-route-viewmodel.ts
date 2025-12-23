@@ -7,7 +7,7 @@ export type NavigationRouteViewModel = {
   routeCode: string;
   iconCode: IconCode;
   externalURI: string;
-  securityGroup: string;
+  securityGroups: string;
   openInNewTab: boolean;
   isEnabled: boolean;
   isBeta: boolean;

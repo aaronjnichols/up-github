@@ -24,7 +24,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
                                ,[RouteCode]
                                ,[IconCode]
                                ,[ExternalURI]
-                               ,[SecurityGroup]
+                               ,[SecurityGroups]
                                ,[OpenInNewTab]
                                ,[IsEnabled]
                                ,[IsBeta]
@@ -48,7 +48,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
 
             foreach (var navItem in allNavItems)
             {
-                var securityGroups = navItem.SecurityGroup.Split('|', StringSplitOptions.RemoveEmptyEntries);
+                var securityGroups = navItem.SecurityGroups.Split('|', StringSplitOptions.RemoveEmptyEntries);
 
                 foreach (var securityGroup in securityGroups)
                 {

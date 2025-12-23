@@ -20,7 +20,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles
                 .RequireAuthorization(RoleAuthorizationPolicies.RoleUserVerification);
 
             group.MapGet("/navigation-routes", GetNavigationRoutes)
-                .WithName("GetNavigationRoutes")
+                .WithName("GetNavigationRoutesForRoles")
                 .WithSummary("Get all navigation routes")
                 .Produces<List<NavigationRouteViewModel>>(StatusCodes.Status200OK)
                 .RequireAuthorization(RoleAuthorizationPolicies.RoleUserVerification);

@@ -33,7 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
                             RouteCode = n.RouteCode,
                             IconCode = n.IconCode ?? string.Empty,
                             ExternalURI = n.ExternalUri ?? string.Empty,
-                            SecurityGroup = n.SecurityGroup,
+                            SecurityGroups = n.SecurityGroups,
                             OpenInNewTab = n.OpenInNewTab,
                             IsEnabled = n.IsEnabled,
                             IsBeta = n.IsBeta
@@ -63,7 +63,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
                             RouteCode = n.RouteCode,
                             IconCode = n.IconCode ?? string.Empty,
                             ExternalURI = n.ExternalUri ?? string.Empty,
-                            SecurityGroup = n.SecurityGroup,
+                            SecurityGroups = n.SecurityGroups,
                             OpenInNewTab = n.OpenInNewTab,
                             IsEnabled = n.IsEnabled,
                             IsBeta = n.IsBeta
@@ -113,7 +113,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
                     RouteCode = n.RouteCode,
                     IconCode = n.IconCode ?? string.Empty,
                     ExternalURI = n.ExternalUri ?? string.Empty,
-                    SecurityGroup = n.SecurityGroup,
+                    SecurityGroups = n.SecurityGroups,
                     OpenInNewTab = n.OpenInNewTab,
                     IsEnabled = n.IsEnabled,
                     IsBeta = n.IsBeta
@@ -177,7 +177,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles.Services
                     RouteCode = n.RouteCode,
                     IconCode = n.IconCode ?? string.Empty,
                     ExternalURI = n.ExternalUri ?? string.Empty,
-                    SecurityGroup = n.SecurityGroup,
+                    SecurityGroups = n.SecurityGroups,
                     OpenInNewTab = n.OpenInNewTab,
                     IsEnabled = n.IsEnabled,
                     IsBeta = n.IsBeta

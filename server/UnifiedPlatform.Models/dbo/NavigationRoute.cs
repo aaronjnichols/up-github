@@ -24,7 +24,7 @@ public partial class NavigationRoute
 
     public string? ExternalUri { get; set; }
 
-    public string SecurityGroup { get; set; } = null!;
+    public string SecurityGroups { get; set; } = null!;
 
     public bool OpenInNewTab { get; set; }
 

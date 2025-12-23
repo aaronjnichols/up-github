@@ -5,7 +5,7 @@
     [RouteCode]     NVARCHAR (100) NOT NULL UNIQUE,
     [IconCode]      NVARCHAR (50)  NULL,
     [ExternalURI]   NVARCHAR (200) NULL,
-    [SecurityGroup] NVARCHAR (100) NOT NULL,
+    [SecurityGroups] NVARCHAR (100) NOT NULL,
     [OpenInNewTab]  BIT            DEFAULT 0 NOT NULL,
     [IsEnabled]     BIT            DEFAULT 0 NOT NULL,
     [IsBeta]        BIT            DEFAULT 0 NOT NULL,

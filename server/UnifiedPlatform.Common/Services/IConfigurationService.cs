@@ -16,5 +16,6 @@ namespace UnifiedPlatform.Common.Services
         ProjectLocatorConfig ProjectLocatorConfig { get; }
         PTOConfig PTOConfig { get; }
         RoleConfig RoleConfig { get; }
+        NavigationRouteConfig NavigationRouteConfig { get; }
     }
 }

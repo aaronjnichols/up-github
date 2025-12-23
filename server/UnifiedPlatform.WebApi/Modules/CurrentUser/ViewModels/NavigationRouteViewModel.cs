@@ -8,7 +8,7 @@
         public required string RouteCode { get; set; }
         public required string IconCode { get; set; }
         public required string ExternalURI { get; set; }
-        public required string SecurityGroup { get; set; }
+        public required string SecurityGroups { get; set; }
         public required bool OpenInNewTab { get; set; }
         public required bool IsEnabled { get; set; }
         public required bool IsBeta { get; set; }
