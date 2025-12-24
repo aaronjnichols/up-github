@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { TextArea } from 'app/components/textarea/textarea';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { Store } from 'app/modules/pto/services/store';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -12,17 +13,15 @@ type IPTOManagementForm = {
 
 @Component({
   selector: 'app-manage-request-form',
-  imports: [Button, ReactiveFormsModule],
+  imports: [Button, ReactiveFormsModule, TextArea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="ptoManagementForm" (ngSubmit)="submitManagementForm()">
       @if (selectedRequestToManageAction() !== 'delete') {
-        <div class="my-2">
-          <textarea
+        <div class="mb-4">
+          <app-textarea
             [formControl]="ptoManagementForm.controls.notes"
-            class="w-full border px-2"
-            style="height: 8rem;"
-            placeholder="Add some notes! (Optional)"></textarea>
+            placeholder="Add some notes! (Optional)" />
         </div>
       } @else {
         <div class="my-8 text-center">
@@ -30,7 +29,7 @@ type IPTOManagementForm = {
         </div>
       }
       <div class="row flex justify-between gap-3">
-        <app-button color="Secondary" text="Cancel" (click)="this.dialogClosed.emit()" />
+        <app-button color="Neutral" text="Cancel" (click)="this.dialogClosed.emit()" />
         <app-button
           [color]="selectedRequestToManageAction() === 'approve' ? 'Success' : 'Error'"
           type="submit"

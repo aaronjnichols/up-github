@@ -251,12 +251,12 @@ export class NavigationRoutesIndex implements OnInit {
   routeToDelete = signal<NavigationRouteManagementViewModel | null>(null);
 
   routeForm = this.fb.group({
-    name: ['', [Validators.required]],
-    description: [''],
-    routeCode: ['', [Validators.required]],
-    iconCode: [''],
-    externalURI: [''],
-    securityGroups: ['', [Validators.required]],
+    name: ['', [Validators.required, Validators.maxLength(200)]],
+    description: ['', [Validators.maxLength(500)]],
+    routeCode: ['', [Validators.required, Validators.maxLength(100)]],
+    iconCode: ['', [Validators.maxLength(50)]],
+    externalURI: ['', [Validators.maxLength(200)]],
+    securityGroups: ['', [Validators.required, Validators.maxLength(500)]],
     openInNewTab: [false],
     isEnabled: [true],
     isBeta: [false],

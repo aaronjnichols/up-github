@@ -80,7 +80,7 @@ import { RoleViewModel } from '../viewmodels';
           <div class="flex flex-col gap-2">
             <span class="font-semibold">Navigation Routes</span>
             <div
-              class="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto rounded-md border border-base-300 p-2">
+              class="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto rounded-md border border-base-300 bg-base-100 p-2">
               @for (route of navigationRoutes(); track route.id) {
                 <div class="flex items-center gap-2">
                   <app-checkbox

@@ -4,11 +4,11 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   selector: 'app-file-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <label
-      class="flex cursor-pointer items-center rounded border hover:bg-base-200"
-      for="fileInput">
-      <span class="rounded-l border-r bg-base-300 px-4 py-2 font-medium">Choose Files</span>
-      <span class="flex-1 px-4 py-2 text-base-content/60">{{ displayText() }}</span>
+    <label class="flex cursor-pointer items-center rounded border border-base-300" for="fileInput">
+      <span class="rounded-l border-r bg-base-100 px-4 py-2 font-medium">Choose Files</span>
+      <span class="flex-1 rounded-r bg-base-100 px-4 py-2 text-base-content/60 hover:bg-base-200">{{
+        displayText()
+      }}</span>
       <input type="file" class="hidden" multiple (change)="onFileSelected($event)" id="fileInput" />
     </label>
   `,

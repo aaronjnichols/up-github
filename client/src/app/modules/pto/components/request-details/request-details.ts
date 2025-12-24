@@ -77,11 +77,7 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
         </div>
       }
       <div class="flex justify-end">
-        <app-button
-          color="Secondary"
-          type="button"
-          text="Close"
-          (click)="this.dialogClosed.emit()" />
+        <app-button color="Neutral" type="button" text="Close" (click)="this.dialogClosed.emit()" />
       </div>
     </div>
   `,

@@ -64,7 +64,7 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
         <div class="my-4 flex flex-auto">
           <div class="mt-1">
             <app-button
-              classes="btn-sm btn-secondary bg-base-300 text-neutral"
+              classes="btn-sm"
               (click)="addAttendee()"
               text="Add to my Outlook calendar"
               icon="person_add" />
@@ -120,11 +120,7 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
         </span>
       }
       <div class="flex justify-end">
-        <app-button
-          color="Secondary"
-          type="button"
-          text="Close"
-          (click)="this.dialogClosed.emit()" />
+        <app-button type="button" color="Neutral" text="Close" (click)="this.dialogClosed.emit()" />
       </div>
     </div>
   `,

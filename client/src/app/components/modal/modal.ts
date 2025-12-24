@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Button } from 'app/components/button/button';
+import { Card } from '../card/card';
 
 export type ModalHeight =
   | 'ExtraSmall'
@@ -37,14 +38,14 @@ export type ModalWidth =
   host: {
     '[attr.title]': 'null',
   },
-  imports: [Button, NgTemplateOutlet],
+  imports: [Button, NgTemplateOutlet, Card],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #dialog class="modal">
-      <div class="modal-box flex flex-col" [class]="boxClasses()">
+      <div class="modal-box flex flex-col bg-base-300" [class]="boxClasses()">
         @if (visible()) {
           <div class="flex justify-between">
-            <h2 class="self-end">{{ title() }}</h2>
+            <h2 class="ml-6 self-end">{{ title() }}</h2>
             <app-button
               type="button"
               aria-label="Close"
@@ -55,9 +56,9 @@ export type ModalWidth =
               classes="btn-ghost btn-circle self-start btn-sm"
               (click)="visible.set(false)" />
           </div>
-          <div class="overflow-auto">
-            <ng-content></ng-content>
-          </div>
+          <app-card class="overflow-auto">
+            <ng-content />
+          </app-card>
           @if (footerTemplate()) {
             <div class="mt-4">
               <ng-container [ngTemplateOutlet]="footerTemplate()" />

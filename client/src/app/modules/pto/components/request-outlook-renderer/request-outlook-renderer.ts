@@ -13,7 +13,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
     @if (!isPinnedRow()) {
       <div class="mt-1">
         <app-button
-          classes="btn-sm btn-secondary bg-base-300 text-neutral"
+          classes="btn-sm bg-primary"
           (click)="addAttendee(requestData()!)"
           text=""
           icon="calendar_add_on" />

@@ -26,7 +26,7 @@ import { OrgLevelCode } from 'app/modules/newProjects/viewmodels/org-code';
         <div class="flex justify-between">
           <app-button type="button" text="Clear" color="Ghost" (click)="clear()" />
           <div class="flex gap-2">
-            <app-button type="button" text="Close" color="Secondary" (click)="closed.emit()" />
+            <app-button type="button" text="Close" color="Neutral" (click)="closed.emit()" />
             <app-button type="button" text="Save" color="Primary" (click)="save()" />
           </div>
         </div>

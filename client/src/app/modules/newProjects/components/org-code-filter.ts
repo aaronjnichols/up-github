@@ -33,7 +33,7 @@ import { OrgCodeNode } from 'app/modules/newProjects/viewmodels/org-code-node';
             <button (click)="clear()" class="btn btn-ghost" type="button">Clear</button>
 
             <div class="flex gap-x-2">
-              <button (click)="visible.set(false)" class="btn btn-secondary" type="button">
+              <button (click)="visible.set(false)" class="btn btn-neutral" type="button">
                 Close
               </button>
               <app-button

@@ -15,7 +15,7 @@ import { ReactiveFormsModule } from '@angular/forms';
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col gap-2 rounded-lg bg-base-100">
+    <div class="flex flex-col gap-2 rounded-lg bg-base-300">
       <div>
         <label class="block font-medium" for="startDate">Start Date</label>
         <div class="flex gap-2">

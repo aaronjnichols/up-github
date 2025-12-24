@@ -12,6 +12,7 @@ import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angul
 import { Button } from 'app/components/button/button';
 import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
 import { FileInput } from 'app/components/file-input/file-input';
+import { TextArea } from 'app/components/textarea/textarea';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { Store } from 'app/modules/pto/services/store';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -27,7 +28,7 @@ type IPTORequestForm = {
 @Component({
   selector: 'app-new-edit-request-form',
   standalone: true,
-  imports: [Button, DateTimeSelect, ReactiveFormsModule, FileInput],
+  imports: [Button, DateTimeSelect, ReactiveFormsModule, FileInput, TextArea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="ptoRequestForm" (ngSubmit)="submitRequestForm()" (resetForm)="resetForm()">
@@ -43,11 +44,9 @@ type IPTORequestForm = {
       </div>
       <div class="my-2">
         <label for="employeeNotes" class="block font-medium">Request Notes</label>
-        <textarea
+        <app-textarea
           [formControl]="ptoRequestForm.controls.employeeNotes"
-          class="w-full border px-2"
-          style="height: 8rem;"
-          placeholder="Add some notes! (Optional)"></textarea>
+          placeholder="Add some notes! (Optional)" />
       </div>
       <app-file-input
         (fileSelected)="onFileSelected($event)"
@@ -57,7 +56,7 @@ type IPTORequestForm = {
           <div class="my-4 flex items-center justify-between">
             <span>{{ file.fileName }}</span>
             <app-button
-              color="Default"
+              color="Secondary"
               type="button"
               text="Remove"
               (click)="clearAttachment(file)" />
@@ -66,7 +65,7 @@ type IPTORequestForm = {
       </div>
       <div class="row flex justify-between gap-3">
         <app-button
-          color="Secondary"
+          color="Neutral"
           type="button"
           text="Cancel"
           (click)="this.dialogClosed.emit()" />

@@ -142,7 +142,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
           <div class="modal-action">
             <app-button
               text="Cancel"
-              color="Ghost"
+              color="Neutral"
               (click)="showCreateModal.set(false)"
               [disabled]="isSubmitting()" />
             <app-button
