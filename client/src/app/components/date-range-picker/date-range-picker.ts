@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ControlValueAccessor } from '@angular/forms';
+import { Icon } from 'app/components/icon/icon';
 import 'cally';
 import { endOfDay, format, formatDate, startOfDay } from 'date-fns';
 import { createActor, setup } from 'xstate';
@@ -86,8 +87,8 @@ const machine = setup({
 
 @Component({
   selector: 'app-date-range-picker',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon],
   template: `
     <button
       popovertarget="cally-popover1"
@@ -111,22 +112,8 @@ const machine = setup({
         (rangestart)="startDateSelected($event)"
         (rangeend)="endDateSelected($event)"
         [showOutsideDays]="true">
-        <svg
-          aria-label="Previous"
-          class="size-4 fill-current"
-          slot="previous"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24">
-          <path d="M15.75 19.5 8.25 12l7.5-7.5"></path>
-        </svg>
-        <svg
-          aria-label="Next"
-          class="size-4 fill-current"
-          slot="next"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24">
-          <path d="m8.25 4.5 7.5 7.5-7.5 7.5"></path>
-        </svg>
+        <app-icon iconCode="chevron_left" aria-label="Previous" slot="previous" class="size-4" />
+        <app-icon iconCode="chevron_right" aria-label="Next" slot="next" class="size-4" />
         <calendar-month></calendar-month>
       </calendar-range>
       @if (prompt()) {

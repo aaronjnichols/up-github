@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Card } from 'app/components/card/card';
 import { PageComponent } from 'app/components/page/page';
 import { DocumentProcessorNavBar } from 'app/modules/documentProcessor/components/document-processor-nav-bar/document-processor-nav-bar';
 import { DocumentSearch } from 'app/modules/documentProcessor/components/document-search/document-search';
@@ -11,7 +12,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 @Component({
   selector: 'app-document-processor-group-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DocumentProcessorNavBar, DocumentSearch, PageComponent],
+  imports: [CommonModule, Card, DocumentProcessorNavBar, DocumentSearch, PageComponent],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -20,14 +21,12 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 
       <div class="mx-auto flex max-w-6xl flex-col gap-6 p-6">
         @if (group(); as groupData) {
-          <div class="card bg-base-100 shadow-xl">
-            <div class="card-body">
-              <h3 class="mb-4 card-title">Search {{ group()?.name || 'Loading...' }}</h3>
-              <app-document-search
-                [documentGroupCode]="groupData.code"
-                [searchHint]="groupData.searchHint" />
-            </div>
-          </div>
+          <app-card>
+            <h3 class="mb-4 card-title">Search {{ group()?.name || 'Loading...' }}</h3>
+            <app-document-search
+              [documentGroupCode]="groupData.code"
+              [searchHint]="groupData.searchHint" />
+          </app-card>
         } @else if (isError()) {
           <div class="alert alert-error">
             <span>{{ errorMessage() }}</span>

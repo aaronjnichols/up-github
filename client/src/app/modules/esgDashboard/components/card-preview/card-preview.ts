@@ -1,15 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Card } from 'app/components/card/card';
 import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
 @Component({
   selector: 'app-card-preview',
-  imports: [CommonModule],
+  imports: [CommonModule, Card],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      [ngClass]="containerClass()"
-      class="card flex h-full flex-col justify-center p-6 shadow-xl">
+    <app-card
+      [classes]="containerClass() + ' flex h-full flex-col justify-center shadow-xl'"
+      [bordered]="false">
       <div>
         <h3 [ngClass]="titleClass()" class="mb-2 font-semibold">{{ title() }}</h3>
         @if (description()) {
@@ -25,7 +26,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
           <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
         </div>
       </div>
-    </div>
+    </app-card>
   `,
 })
 export class CardPreviewComponent {

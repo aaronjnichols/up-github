@@ -1,19 +1,30 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type CardType = 'default' | 'ghost' | 'outlined';
+
 @Component({
   selector: 'app-card',
   template: `
     <div
-      class="relative flex flex-col rounded-lg border border-base-300/60 bg-base-300/60 shadow-lg transition-shadow"
-      [class]="computedClasses()"
+      class="card bg-base-100 shadow-sm transition-shadow hover:shadow-md"
+      [class.card-border]="bordered()"
+      [class.card-dash]="dashed()"
+      [class.card-side]="side()"
+      [class.glass]="glass()"
+      [class.image-full]="imageFull()"
+      [class]="sizeClass()"
+      [class.card-sm]="compact() && !size()"
       [class.bg-transparent]="type() === 'ghost' || type() === 'outlined'"
-      [class.border-transparent]="type() === 'ghost'">
-      @if (title()) {
-        <div class="flex border-b-2 border-base-300 px-6 py-2">
-          <h3 class="text-lg font-semibold">{{ title() }}</h3>
-        </div>
-      }
-      <div class="flex-1 px-6 py-2">
+      [class.border-none]="type() === 'ghost'"
+      [class.shadow-none]="type() === 'ghost'"
+      [class]="classes()">
+      <ng-content select="figure" />
+
+      <div class="card-body">
+        @if (title()) {
+          <h2 class="card-title">{{ title() }}</h2>
+        }
         <ng-content />
       </div>
     </div>
@@ -21,12 +32,38 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Card {
-  readonly title = input<string>();
-  readonly type = input<'default' | 'ghost' | 'outlined'>('default');
-  classes = input<string>('');
+  /** The title of the card. */
+  readonly title = input<string | undefined>();
 
-  computedClasses = computed(() => {
-    const classes = new Set<string>(this.classes().split(' '));
-    return Array.from(classes).join(' ');
+  /** Whether the card has a border. */
+  readonly bordered = input<boolean>(true);
+
+  /** Whether the card has a dashed border. */
+  readonly dashed = input<boolean>(false);
+
+  /** Whether the card content is arranged horizontally. */
+  readonly side = input<boolean>(false);
+
+  /** Whether the card has a glass effect. */
+  readonly glass = input<boolean>(false);
+
+  /** Whether the image covers the full card background. */
+  readonly imageFull = input<boolean>(false);
+
+  /** The size of the card. */
+  readonly size = input<CardSize | undefined>();
+
+  /** Whether the card is compact (legacy support, maps to card-sm). */
+  readonly compact = input<boolean>(false);
+
+  /** The visual variant of the card. */
+  readonly type = input<CardType>('default');
+
+  /** Additional CSS classes to apply to the card container. */
+  readonly classes = input<string>('');
+
+  protected readonly sizeClass = computed(() => {
+    const s = this.size();
+    return s ? `card-${s}` : '';
   });
 }

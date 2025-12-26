@@ -58,7 +58,7 @@ export type ChartFormValue = Omit<ChartBindingModel, 'dashboardId' | 'displayOrd
       title="{{ isEditing() ? 'Edit' : 'Add' }} Chart"
       [width]="isEditing() ? 'Large' : 'Medium'">
       @if (isOpen()) {
-        <div class="my-4" [class]="isEditing() ? 'grid grid-cols-2 gap-6' : ''">
+        <div [class]="isEditing() ? 'grid grid-cols-2 gap-6' : ''">
           <form [formGroup]="chartForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
             <app-input-text
               [formControl]="titleControl()"

@@ -113,7 +113,7 @@ import { filter, map } from 'rxjs';
                       <app-icon iconCode="expand_more" class="opacity-60" />
                     </button>
                     <ul
-                      class="dropdown-content max-h-60 w-48 overflow-y-auto rounded-box bg-base-300 p-2 shadow-2xl">
+                      class="dropdown-content max-h-60 w-48 overflow-y-auto rounded-box border border-base-200 bg-base-100 p-2 shadow-2xl">
                       <li>
                         <button
                           type="button"
@@ -151,7 +151,8 @@ import { filter, map } from 'rxjs';
                     Site Theme
                     <app-icon iconCode="expand_more" class="opacity-60" />
                   </button>
-                  <ul class="dropdown-content w-30 rounded-box bg-base-300 p-3 shadow-2xl">
+                  <ul
+                    class="dropdown-content w-30 rounded-box border border-base-200 bg-base-100 p-3 shadow-2xl">
                     <li>
                       <input
                         type="radio"

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
@@ -13,7 +14,7 @@ import {
 
 @Component({
   selector: 'app-document-search',
-  imports: [Button, FormsModule, InputText, Modal, PdfViewer, Icon],
+  imports: [Button, Card, FormsModule, InputText, Modal, PdfViewer, Icon],
   template: `
     <div class="flex flex-col gap-4">
       <div class="flex gap-2">
@@ -50,43 +51,23 @@ import {
 
       @if (searchResult(); as result) {
         <div class="flex flex-col gap-6">
-          <div class="card border border-primary/10 bg-primary/5 shadow-sm">
-            <div class="card-body p-6">
-              <h3 class="mb-2 card-title text-lg text-primary">Answer</h3>
-              <p class="text-base leading-relaxed whitespace-pre-wrap">{{ result.answer }}</p>
-              <div class="mt-4 flex items-center gap-2 text-xs text-base-content/50 italic">
-                <span class="material-symbols-outlined text-sm">info</span>
-                AI-generated content may be inaccurate. Please verify with the provided citations.
-              </div>
+          <app-card>
+            <h3 class="mb-2 card-title text-lg text-primary">Answer</h3>
+            <p class="text-base leading-relaxed whitespace-pre-wrap">{{ result.answer }}</p>
+            <div class="mt-4 flex items-center gap-2 text-xs text-base-content/50 italic">
+              <span class="material-symbols-outlined text-sm">info</span>
+              AI-generated content may be inaccurate. Please verify with the provided citations.
             </div>
-          </div>
+          </app-card>
 
           <div class="flex flex-col gap-4">
             <h3 class="px-1 text-lg font-bold">Citations</h3>
             <div class="grid grid-cols-1 gap-4">
               @for (chunk of groupedChunks(); track chunk.id) {
-                <div class="card bg-base-200 shadow-sm">
-                  <div class="card-body p-4">
-                    <div class="mb-2 flex items-start justify-between">
-                      <h4 class="font-bold text-primary">
-                        <button
-                          (click)="
-                            viewDocument(
-                              chunk.fileUrl,
-                              chunk.pageNumber || 1,
-                              chunk.fileName,
-                              chunk.contents
-                            )
-                          "
-                          class="cursor-pointer text-left hover:underline"
-                          title="View Citation">
-                          {{ chunk.fileName }}
-                        </button>
-                      </h4>
-                      <app-button
-                        text="View"
-                        icon="visibility"
-                        classes="btn-ghost btn-xs"
+                <app-card>
+                  <div class="mb-2 flex items-start justify-between">
+                    <h4 class="font-bold text-primary">
+                      <button
                         (click)="
                           viewDocument(
                             chunk.fileUrl,
@@ -94,35 +75,49 @@ import {
                             chunk.fileName,
                             chunk.contents
                           )
-                        " />
-                    </div>
-
-                    @if (chunk.headings) {
-                      <div class="mb-2 text-xs text-base-content/70">
-                        {{ chunk.headings }}
-                      </div>
-                    }
-
-                    <p
-                      [class.line-clamp-5]="!expandedChunkIds().has(chunk.id)"
-                      class="text-sm whitespace-pre-wrap">
-                      {{ chunk.content }}
-                    </p>
-
-                    <div class="mt-2 flex items-center justify-between">
-                      <button
-                        (click)="toggleChunkExpansion(chunk.id)"
-                        class="text-xs text-primary hover:underline">
-                        {{ expandedChunkIds().has(chunk.id) ? 'Show less' : 'Show more' }}
+                        "
+                        class="cursor-pointer text-left hover:underline"
+                        title="View Citation">
+                        {{ chunk.fileName }}
                       </button>
-                      @if (chunk.pageNumber) {
-                        <span class="text-xs text-base-content/50"
-                          >Page {{ chunk.pageNumber }}</span
-                        >
-                      }
-                    </div>
+                    </h4>
+                    <app-button
+                      text="View"
+                      icon="visibility"
+                      classes="btn-ghost btn-xs"
+                      (click)="
+                        viewDocument(
+                          chunk.fileUrl,
+                          chunk.pageNumber || 1,
+                          chunk.fileName,
+                          chunk.contents
+                        )
+                      " />
                   </div>
-                </div>
+
+                  @if (chunk.headings) {
+                    <div class="mb-2 text-xs text-base-content/70">
+                      {{ chunk.headings }}
+                    </div>
+                  }
+
+                  <p
+                    [class.line-clamp-5]="!expandedChunkIds().has(chunk.id)"
+                    class="text-sm whitespace-pre-wrap">
+                    {{ chunk.content }}
+                  </p>
+
+                  <div class="mt-2 flex items-center justify-between">
+                    <button
+                      (click)="toggleChunkExpansion(chunk.id)"
+                      class="text-xs text-primary hover:underline">
+                      {{ expandedChunkIds().has(chunk.id) ? 'Show less' : 'Show more' }}
+                    </button>
+                    @if (chunk.pageNumber) {
+                      <span class="text-xs text-base-content/50">Page {{ chunk.pageNumber }}</span>
+                    }
+                  </div>
+                </app-card>
               } @empty {
                 <div
                   class="rounded-lg border border-warning/20 bg-warning/5 p-4 text-center text-warning">

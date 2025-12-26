@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { OfficeService } from 'app/modules/projectFolderCreator/services/office.service';
 import {
   OfficeDetailViewModel,
@@ -17,7 +18,7 @@ import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-office-list',
-  imports: [Button],
+  imports: [Button, Card],
   template: `
     <div class="mb-4 flex items-center justify-between">
       <h2 class="text-xl font-semibold">Offices</h2>
@@ -29,33 +30,30 @@ import { forkJoin } from 'rxjs';
         <span class="loading loading-spinner"></span>
       </div>
     } @else if (displayed().length === 0) {
-      <div class="card border border-base-300 bg-base-200">
-        <div class="card-body text-center">
+      <app-card>
+        <div class="text-center">
           <p class="text-base-content/60">
             No offices found. Create your first office to get started.
           </p>
         </div>
-      </div>
+      </app-card>
     } @else {
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         @for (office of displayed(); track office.id) {
-          <div class="card border border-base-300 bg-base-200">
-            <div class="card-body">
-              <h3 class="card-title text-lg">{{ office.name }}</h3>
-              <div class="mt-4 card-actions justify-end">
-                <app-button
-                  text="Edit"
-                  color="Primary"
-                  classes="btn-sm"
-                  (click)="edit.emit(office)" />
-                <app-button
-                  text="Delete"
-                  color="Error"
-                  classes="btn-sm btn-soft"
-                  (click)="delete.emit(office)" />
-              </div>
+          <app-card [title]="office.name">
+            <div class="mt-4 card-actions justify-end">
+              <app-button
+                text="Edit"
+                color="Primary"
+                classes="btn-sm"
+                (click)="edit.emit(office)" />
+              <app-button
+                text="Delete"
+                color="Error"
+                classes="btn-sm btn-soft"
+                (click)="delete.emit(office)" />
             </div>
-          </div>
+          </app-card>
         }
       </div>
     }

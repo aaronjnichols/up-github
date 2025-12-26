@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { PageComponent } from 'app/components/page/page';
@@ -49,6 +50,7 @@ import { forkJoin } from 'rxjs';
     ServerListComponent,
     StandardDetailsComponent,
     TourDriver,
+    Card,
   ],
   template: `
     <app-page>
@@ -103,40 +105,36 @@ import { forkJoin } from 'rxjs';
               [fab]="true"
               (click)="openCreateModal()" />
             @if (standards().length === 0) {
-              <div class="card border border-base-300 bg-base-200">
-                <div class="card-body text-center">
+              <app-card>
+                <div class="text-center">
                   <p class="text-base-content/60">
                     No standards found. Create your first standard to get started.
                   </p>
                 </div>
-              </div>
+              </app-card>
             } @else {
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 @for (standard of standards(); track standard.id) {
-                  <div
-                    class="card border border-base-300 bg-base-200 shadow-sm transition-shadow hover:shadow-md">
-                    <div class="card-body">
-                      <h2 class="card-title text-lg">{{ standard.name }}</h2>
-                      <div class="mt-2 flex gap-2">
-                        <span class="badge badge-sm badge-info">
-                          {{ standard.folders.length || 0 }} folders
-                        </span>
-                        <span class="badge badge-sm badge-warning">
-                          {{ standard.files.length || 0 }} files
-                        </span>
-                        <span class="badge badge-sm badge-success">
-                          {{ standard.servers.length || 0 }} servers
-                        </span>
-                      </div>
-                      <div class="mt-4 card-actions justify-end">
-                        <app-button
-                          text="View Details"
-                          color="Primary"
-                          classes="btn-sm"
-                          (click)="viewStandard(standard)" />
-                      </div>
+                  <app-card [title]="standard.name">
+                    <div class="mt-2 flex gap-2">
+                      <span class="badge badge-sm badge-info">
+                        {{ standard.folders.length || 0 }} folders
+                      </span>
+                      <span class="badge badge-sm badge-warning">
+                        {{ standard.files.length || 0 }} files
+                      </span>
+                      <span class="badge badge-sm badge-success">
+                        {{ standard.servers.length || 0 }} servers
+                      </span>
                     </div>
-                  </div>
+                    <div class="mt-4 card-actions justify-end">
+                      <app-button
+                        text="View Details"
+                        color="Primary"
+                        classes="btn-sm"
+                        (click)="viewStandard(standard)" />
+                    </div>
+                  </app-card>
                 }
               </div>
             }

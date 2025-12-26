@@ -13,6 +13,7 @@ import {
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { FileInput } from 'app/components/file-input/file-input';
 import { InputText } from 'app/components/input-text/input-text';
 import { Table } from 'app/components/table/table';
@@ -26,68 +27,66 @@ import {
 @Component({
   selector: 'app-document-group-manager',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, CommonModule, FileInput, InputText, ReactiveFormsModule, Table, TextArea],
+  imports: [Button, Card, CommonModule, FileInput, InputText, ReactiveFormsModule, Table, TextArea],
   template: `
     <div class="py-4">
       <div class="flex flex-col gap-6">
-        <div class="card bg-base-200 shadow-sm">
-          <div class="card-body p-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-lg font-semibold">Group Details</h3>
-              <app-button
-                [text]="isEditing() ? 'Cancel' : 'Edit Details'"
-                [color]="isEditing() ? 'Default' : 'Primary'"
-                size="Small"
-                [disabled]="isProcessing()"
-                (click)="toggleEdit()" />
-            </div>
-
-            @if (isEditing()) {
-              <div class="mt-4 flex flex-col gap-4">
-                <app-input-text label="Name" [formControl]="nameControl" />
-                <app-textarea label="Description" [formControl]="descriptionControl" />
-                <app-textarea label="Search Hint" [formControl]="searchHintControl" />
-                <div class="card-actions justify-end">
-                  <app-button
-                    text="Save Changes"
-                    color="Success"
-                    size="Small"
-                    [disabled]="nameControl.invalid || descriptionControl.invalid || isProcessing()"
-                    (click)="updateGroup()" />
-                </div>
-              </div>
-            } @else {
-              <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-                <div>
-                  <span class="text-sm font-medium opacity-70">Name:</span>
-                  <p>{{ group().name }}</p>
-                </div>
-                <div>
-                  <span class="text-sm font-medium opacity-70">Description:</span>
-                  <p>{{ group().description }}</p>
-                </div>
-                <div>
-                  <span class="text-sm font-medium opacity-70">Search Hint:</span>
-                  <p>{{ group().searchHint || '(Not set)' }}</p>
-                </div>
-                <div>
-                  <span class="text-sm font-medium opacity-70">Status:</span>
-                  <div class="mt-1 flex items-center gap-2">
-                    <span [class]="group().isActive ? 'badge badge-success' : 'badge badge-error'">
-                      {{ group().isActive ? 'Active' : 'Inactive' }}
-                    </span>
-                    <app-button
-                      [text]="group().isActive ? 'Deactivate' : 'Activate'"
-                      [color]="group().isActive ? 'Warning' : 'Success'"
-                      size="Small"
-                      [disabled]="isProcessing()"
-                      (click)="toggleActive()" />
-                  </div>
-                </div>
-              </div>
-            }
+        <app-card>
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-semibold">Group Details</h3>
+            <app-button
+              [text]="isEditing() ? 'Cancel' : 'Edit Details'"
+              [color]="isEditing() ? 'Default' : 'Primary'"
+              size="Small"
+              [disabled]="isProcessing()"
+              (click)="toggleEdit()" />
           </div>
-        </div>
+
+          @if (isEditing()) {
+            <div class="mt-4 flex flex-col gap-4">
+              <app-input-text label="Name" [formControl]="nameControl" />
+              <app-textarea label="Description" [formControl]="descriptionControl" />
+              <app-textarea label="Search Hint" [formControl]="searchHintControl" />
+              <div class="card-actions justify-end">
+                <app-button
+                  text="Save Changes"
+                  color="Success"
+                  size="Small"
+                  [disabled]="nameControl.invalid || descriptionControl.invalid || isProcessing()"
+                  (click)="updateGroup()" />
+              </div>
+            </div>
+          } @else {
+            <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              <div>
+                <span class="text-sm font-medium opacity-70">Name:</span>
+                <p>{{ group().name }}</p>
+              </div>
+              <div>
+                <span class="text-sm font-medium opacity-70">Description:</span>
+                <p>{{ group().description }}</p>
+              </div>
+              <div>
+                <span class="text-sm font-medium opacity-70">Search Hint:</span>
+                <p>{{ group().searchHint || '(Not set)' }}</p>
+              </div>
+              <div>
+                <span class="text-sm font-medium opacity-70">Status:</span>
+                <div class="mt-1 flex items-center gap-2">
+                  <span [class]="group().isActive ? 'badge badge-success' : 'badge badge-error'">
+                    {{ group().isActive ? 'Active' : 'Inactive' }}
+                  </span>
+                  <app-button
+                    [text]="group().isActive ? 'Deactivate' : 'Activate'"
+                    [color]="group().isActive ? 'Warning' : 'Success'"
+                    size="Small"
+                    [disabled]="isProcessing()"
+                    (click)="toggleActive()" />
+                </div>
+              </div>
+            </div>
+          }
+        </app-card>
 
         <div class="divider"></div>
 
@@ -141,8 +140,6 @@ import {
             </div>
           </div>
         }
-
-        <div class="divider"></div>
 
         <div class="card-actions justify-end gap-2">
           @if (hasUnprocessedDocuments()) {

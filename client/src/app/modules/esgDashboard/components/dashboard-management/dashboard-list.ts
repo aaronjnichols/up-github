@@ -1,12 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
 
 @Component({
   selector: 'app-dashboard-list',
-  imports: [CommonModule, Button, Icon],
+  imports: [CommonModule, Button, Card, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-button
@@ -15,7 +16,7 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
       icon="add"
       [fab]="true"
       (click)="addClick.emit()" />
-    <div class="card bg-base-200 p-6 shadow-md">
+    <app-card>
       <div class="overflow-x-auto">
         <table class="table w-full">
           <thead>
@@ -69,7 +70,7 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
           </tbody>
         </table>
       </div>
-    </div>
+    </app-card>
   `,
 })
 export class DashboardListComponent {

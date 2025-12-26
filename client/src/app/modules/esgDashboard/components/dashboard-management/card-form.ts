@@ -362,14 +362,16 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                 </div>
               }
 
-              <div class="mt-6 flex justify-end gap-2">
-                <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-                <app-button
-                  text="Save"
-                  color="Primary"
-                  type="submit"
-                  [disabled]="cardForm.invalid" />
-              </div>
+              <ng-template #footer>
+                <div class="mt-6 flex justify-end gap-2">
+                  <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
+                  <app-button
+                    text="Save"
+                    color="Primary"
+                    type="submit"
+                    [disabled]="cardForm.invalid" />
+                </div>
+              </ng-template>
             </form>
           </div>
 

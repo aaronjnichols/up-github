@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { Router } from '@angular/router';
 import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Modal } from 'app/components/modal/modal';
 import { PageComponent } from 'app/components/page/page';
 import { Table } from 'app/components/table/table';
@@ -18,6 +19,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Button,
+    Card,
     CommonModule,
     DocumentGroupCreateForm,
     DocumentGroupManager,
@@ -33,46 +35,40 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
       </ng-template>
 
       <div class="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-        <div class="card bg-base-100 shadow-xl">
-          <div class="card-body">
-            <h2 class="mb-4 card-title">Document Groups</h2>
+        <app-card [title]="'Document Groups'">
+          <app-table
+            [rowData]="documentGroups()"
+            [columnDefs]="columnDefs"
+            (gridReadyEvent)="onGridReady()" />
 
-            <app-table
-              [rowData]="documentGroups()"
-              [columnDefs]="columnDefs"
-              (gridReadyEvent)="onGridReady()" />
-
-            <div class="mt-4 card-actions justify-end">
-              <app-button
-                text="Refresh"
-                color="Default"
-                [disabled]="isProcessing()"
-                (click)="loadGroups()" />
-              <app-button
-                text="Create New Group"
-                color="Primary"
-                [disabled]="isProcessing() || showCreateForm()"
-                (click)="showCreateForm.set(true)" />
-            </div>
+          <div class="mt-4 card-actions justify-end">
+            <app-button
+              text="Refresh"
+              color="Default"
+              [disabled]="isProcessing()"
+              (click)="loadGroups()" />
+            <app-button
+              text="Create New Group"
+              color="Primary"
+              [disabled]="isProcessing() || showCreateForm()"
+              (click)="showCreateForm.set(true)" />
           </div>
-        </div>
+        </app-card>
 
         @if (showCreateForm()) {
-          <div class="card bg-base-100 shadow-xl">
-            <div class="card-body">
-              <div class="mb-4 flex items-center justify-between">
-                <h2 class="card-title">Create New Document Group</h2>
-                <button class="btn btn-circle btn-ghost btn-sm" (click)="showCreateForm.set(false)">
-                  ✕
-                </button>
-              </div>
-
-              <app-document-group-create-form
-                (groupCreated)="onGroupCreated($event)"
-                (errorOccurred)="onError($event)"
-                (processingChanged)="onProcessingChanged($event)" />
+          <app-card>
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="card-title">Create New Document Group</h2>
+              <button class="btn btn-circle btn-ghost btn-sm" (click)="showCreateForm.set(false)">
+                ✕
+              </button>
             </div>
-          </div>
+
+            <app-document-group-create-form
+              (groupCreated)="onGroupCreated($event)"
+              (errorOccurred)="onError($event)"
+              (processingChanged)="onProcessingChanged($event)" />
+          </app-card>
         }
 
         <app-modal

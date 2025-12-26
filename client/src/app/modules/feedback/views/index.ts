@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
@@ -9,7 +10,7 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
 
 @Component({
   selector: 'app-feedback',
-  imports: [NavBar, PageComponent, ReactiveFormsModule, Button, Icon],
+  imports: [NavBar, PageComponent, ReactiveFormsModule, Button, Card, Icon],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -19,7 +20,7 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
       <div class="p-8">
         <div class="mx-auto max-w-2xl">
           @if (!submitSuccess()) {
-            <div class="card mb-8 bg-base-200 p-8 shadow-xl">
+            <app-card>
               <div class="space-y-6">
                 <div>
                   <h2 class="mb-2 text-2xl font-bold">We Value Your Feedback</h2>
@@ -68,10 +69,10 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
                   </div>
                 }
               </div>
-            </div>
+            </app-card>
           } @else {
-            <div class="card mb-8 bg-base-200 p-12 shadow-xl">
-              <div class="flex flex-col items-center space-y-6 text-center">
+            <app-card>
+              <div class="flex flex-col items-center space-y-6 py-4 text-center">
                 <div
                   class="bg-opacity-10 flex h-20 w-20 items-center justify-center rounded-full bg-success">
                   <div>
@@ -89,7 +90,7 @@ import { FeedbackSubmission } from 'app/modules/feedback/viewmodels/feedback-sub
                   </p>
                 </div>
               </div>
-            </div>
+            </app-card>
           }
         </div>
       </div>

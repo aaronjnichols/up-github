@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { DatePicker } from 'app/components/date-picker/date-picker';
 import { PageComponent } from 'app/components/page/page';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
@@ -28,6 +29,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
   selector: 'app-esg-dashboard',
   imports: [
     Button,
+    Card,
     CardPreviewComponent,
     ChartPreviewComponent,
     CommonModule,
@@ -61,7 +63,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
               <span class="loading loading-lg loading-spinner"></span>
             </div>
           } @else if (dashboards().length === 0) {
-            <div class="card bg-base-200 p-8 shadow-xl">
+            <app-card>
               <div class="text-center">
                 <h3 class="mb-4 text-xl font-semibold">No Dashboards Available</h3>
                 <p class="mb-6 text-base-content/70">
@@ -78,7 +80,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                   </a>
                 }
               </div>
-            </div>
+            </app-card>
           } @else {
             <div class="tabs-boxed mb-6 tabs">
               @for (dashboard of dashboards(); track dashboard.id) {
@@ -103,7 +105,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                   <span class="loading loading-lg loading-spinner"></span>
                 </div>
               } @else if (dashboardItems().length === 0) {
-                <div class="card bg-base-200 p-8 shadow-xl">
+                <app-card>
                   <div class="text-center">
                     <h4 class="mb-4 text-lg font-semibold">No Items Configured</h4>
                     <p class="mb-6 text-base-content/70">
@@ -118,7 +120,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                       </a>
                     }
                   </div>
-                </div>
+                </app-card>
               } @else {
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   @for (
@@ -126,7 +128,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                     track item.id + '-' + (isChart(item) ? 'chart' : 'card')
                   ) {
                     @if (isChart(item)) {
-                      <div class="card bg-base-100 p-6 shadow-xl">
+                      <app-card>
                         <app-chart-preview
                           [chartType]="getChartTypeCode(item.chartTypeId)"
                           [title]="item.title"
@@ -144,7 +146,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                             title="Download CSV"
                             (click)="downloadChartCsv(item)" />
                         </div>
-                      </div>
+                      </app-card>
                     } @else {
                       <app-card-preview
                         [title]="item.title"

@@ -16,11 +16,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Icon } from 'app/components/icon/icon';
 import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-dropdown',
-  imports: [CommonModule, ScrollingModule, FormsModule],
+  imports: [CommonModule, FormsModule, Icon, ScrollingModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'flex flex-col items-center',
@@ -101,19 +102,10 @@ import { ElementIdService } from 'app/services/element-id-service';
               (keydown)="onInputKeydown($event)" />
           }
           <span class="absolute top-1/2 right-3 -translate-y-1/2 p-1" tabindex="-1">
-            <svg
-              class="h-4 w-4 transition-transform"
-              [class.rotate-180]="open()"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M19 9l-7 7-7-7" />
-            </svg>
+            <app-icon
+              iconCode="expand_more"
+              class="text-[16px] transition-transform"
+              [class.rotate-180]="open()" />
           </span>
         </button>
       </div>

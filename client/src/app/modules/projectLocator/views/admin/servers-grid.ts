@@ -2,13 +2,14 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Modal } from 'app/components/modal/modal';
 import { ServerViewModel } from 'app/modules/projectLocator/services/project-locator.service';
 import { ServerForm } from 'app/modules/projectLocator/views/admin/server-form';
 
 @Component({
   selector: 'app-servers-grid',
-  imports: [Button, CommonModule, FormsModule, Modal, ServerForm],
+  imports: [Button, Card, CommonModule, FormsModule, Modal, ServerForm],
   template: `
     @if (servers().length === 0) {
       <p class="text-base-content/60">No servers found</p>
@@ -28,8 +29,8 @@ import { ServerForm } from 'app/modules/projectLocator/views/admin/server-form';
           <div class="flex flex-auto flex-col overflow-y-auto">
             <div class="grid auto-rows-max grid-cols-1 gap-4 md:grid-cols-1 lg:grid-cols-2">
               @for (server of filteredServers(); track server.id) {
-                <div class="card flex h-full flex-col border border-base-300 bg-base-200 shadow-sm">
-                  <div class="card-body flex flex-1 flex-col">
+                <app-card classes="flex h-full flex-col">
+                  <div class="flex flex-1 flex-col">
                     <div class="flex justify-between">
                       <h2 class="card-title text-lg">{{ server.name }}</h2>
                       <app-button (click)="openEditModal(server)" text="Edit" size="ExtraSmall" />
@@ -74,7 +75,7 @@ import { ServerForm } from 'app/modules/projectLocator/views/admin/server-form';
                       </div>
                     </div>
                   </div>
-                </div>
+                </app-card>
               }
             </div>
           </div>

@@ -86,15 +86,17 @@ import { catchError, switchMap } from 'rxjs/operators';
               </div>
             }
 
-            <div class="flex justify-end gap-3">
-              <app-button text="Cancel" color="Neutral" (click)="cancelStructureEdit()" />
-              <app-button
-                text="Save Structure"
-                color="Primary"
-                [disabled]="!folderHierarchy() || isSubmitting()"
-                [loading]="isSubmitting()"
-                (click)="saveStructure()" />
-            </div>
+            <ng-template #footer>
+              <div class="flex justify-end gap-3">
+                <app-button text="Cancel" color="Neutral" (click)="cancelStructureEdit()" />
+                <app-button
+                  text="Save Structure"
+                  color="Primary"
+                  [disabled]="!folderHierarchy() || isSubmitting()"
+                  [loading]="isSubmitting()"
+                  (click)="saveStructure()" />
+              </div>
+            </ng-template>
           </div>
         } @else {
           <div class="space-y-4 py-4">
@@ -186,15 +188,17 @@ import { catchError, switchMap } from 'rxjs/operators';
               }
             </div>
           </div>
-          <div class="mt-4 flex justify-between">
-            <app-button
-              text="Delete"
-              icon="delete"
-              classes="btn-soft"
-              color="Error"
-              size="Small"
-              (click)="showDeleteConfirm.set(true)" />
-          </div>
+          <ng-template #footer>
+            <div class="flex justify-between">
+              <app-button
+                text="Delete"
+                icon="delete"
+                classes="btn-soft"
+                color="Error"
+                size="Small"
+                (click)="showDeleteConfirm.set(true)" />
+            </div>
+          </ng-template>
         }
       }
 
@@ -210,12 +214,17 @@ import { catchError, switchMap } from 'rxjs/operators';
               <span class="font-bold">{{ selectedStandard()!.name }}</span
               >? This action cannot be undone.
             </p>
-            <div class="flex justify-end gap-2">
-              <button type="button" class="btn btn-outline" (click)="showDeleteConfirm.set(false)">
-                Cancel
-              </button>
-              <button type="button" class="btn btn-error" (click)="onDelete()">Delete</button>
-            </div>
+            <ng-template #footer>
+              <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  (click)="showDeleteConfirm.set(false)">
+                  Cancel
+                </button>
+                <button type="button" class="btn btn-error" (click)="onDelete()">Delete</button>
+              </div>
+            </ng-template>
           </div>
         }
       </app-modal>
@@ -275,9 +284,14 @@ import { catchError, switchMap } from 'rxjs/operators';
               </div>
             }
 
-            <div class="flex justify-end gap-2">
-              <app-button text="Close" color="Neutral" (click)="showServerManagement.set(false)" />
-            </div>
+            <ng-template #footer>
+              <div class="flex justify-end gap-2">
+                <app-button
+                  text="Close"
+                  color="Neutral"
+                  (click)="showServerManagement.set(false)" />
+              </div>
+            </ng-template>
           </div>
         }
       </app-modal>

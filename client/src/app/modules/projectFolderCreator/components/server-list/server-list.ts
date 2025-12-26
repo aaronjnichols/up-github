@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { ServerViewModel } from 'app/modules/projectFolderCreator/viewmodels/server.view-model';
 
 @Component({
   selector: 'app-server-list',
-  imports: [Button],
+  imports: [Button, Card],
   template: `
     <div class="mb-4 flex items-center justify-between">
       <h2 class="text-xl font-semibold">Servers</h2>
@@ -12,13 +13,13 @@ import { ServerViewModel } from 'app/modules/projectFolderCreator/viewmodels/ser
     </div>
 
     @if (servers().length === 0) {
-      <div class="card border border-base-300 bg-base-200">
-        <div class="card-body text-center">
+      <app-card>
+        <div class="text-center">
           <p class="text-base-content/60">
             No servers found. Create your first server to get started.
           </p>
         </div>
-      </div>
+      </app-card>
     } @else {
       <div class="overflow-x-auto rounded-lg border border-base-300 bg-base-100">
         <table class="table table-zebra">

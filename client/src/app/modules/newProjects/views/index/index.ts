@@ -169,12 +169,14 @@ type ViewState = 'Projects' | 'Proposals';
           Include Description (may disrupt formatting)
         </label>
       </div>
-      <div class="flex justify-end">
-        <button (click)="exporting.set(false)" class="btn mr-2 flex flex-col btn-neutral">
-          Cancel
-        </button>
-        <button (click)="exportAsCsv()" class="btn flex flex-col btn-primary">Export CSV</button>
-      </div>
+      <ng-template #footer>
+        <div class="flex justify-end">
+          <button (click)="exporting.set(false)" class="btn mr-2 flex flex-col btn-neutral">
+            Cancel
+          </button>
+          <button (click)="exportAsCsv()" class="btn flex flex-col btn-primary">Export CSV</button>
+        </div>
+      </ng-template>
     </app-modal>
     @if (orgCodeHierarchy().length) {
       <app-org-code-filter

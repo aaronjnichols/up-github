@@ -33,10 +33,7 @@ export type DashboardFormValue = {
       title="{{ isEditing() ? 'Edit' : 'Add' }} Dashboard"
       width="Medium">
       @if (isOpen()) {
-        <form
-          [formGroup]="dashboardForm"
-          (ngSubmit)="onSubmit()"
-          class="my-4 flex flex-col space-y-4">
+        <form [formGroup]="dashboardForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
           <app-input-text [formControl]="nameControl()" label="Name" placeholder="Dashboard name" />
 
           <app-input-text

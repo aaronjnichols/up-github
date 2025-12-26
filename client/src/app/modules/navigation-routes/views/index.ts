@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Checkbox } from 'app/components/checkbox/checkbox';
 import { Icon, IconCode } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
@@ -20,7 +21,17 @@ import { NavigationRouteManagementViewModel } from '../viewmodels';
 
 @Component({
   selector: 'app-navigation-routes',
-  imports: [NavBar, PageComponent, Button, Modal, ReactiveFormsModule, InputText, Checkbox, Icon],
+  imports: [
+    NavBar,
+    PageComponent,
+    Button,
+    Card,
+    Modal,
+    ReactiveFormsModule,
+    InputText,
+    Checkbox,
+    Icon,
+  ],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -28,96 +39,92 @@ import { NavigationRouteManagementViewModel } from '../viewmodels';
       </ng-template>
 
       <div class="sticky top-0 z-10 bg-base-100 px-4">
-        <div class="card bg-base-100 shadow">
-          <div class="card-body p-4">
-            <input
-              type="text"
-              class="input-bordered input w-full"
-              [value]="filterText()"
-              (input)="filterText.set($any($event.target).value)"
-              placeholder="Filter routes by name, code, or description..." />
-          </div>
-        </div>
+        <app-card>
+          <input
+            type="text"
+            class="input-bordered input w-full"
+            [value]="filterText()"
+            (input)="filterText.set($any($event.target).value)"
+            placeholder="Filter routes by name, code, or description..." />
+        </app-card>
       </div>
 
       <div class="flex flex-col gap-4 p-4">
         @for (route of filteredRoutes(); track route.id) {
-          <div class="card border border-base-300 bg-base-100 shadow-xl">
-            <div class="card-body p-4">
-              <div class="flex items-start justify-between">
-                <div class="flex items-center gap-3">
-                  @if (route.iconCode) {
-                    <app-icon [iconCode]="getIconCode(route.iconCode)" class="text-primary" />
-                  }
-                  <div>
-                    <h2 class="card-title text-primary">
-                      {{ route.name }}
-                      @if (route.isBeta) {
-                        <span class="badge badge-sm badge-primary">Beta</span>
-                      }
-                      @if (!route.isEnabled) {
-                        <span class="badge badge-sm badge-warning">Disabled</span>
-                      }
-                    </h2>
-                    @if (route.description) {
-                      <p class="text-sm opacity-70">{{ route.description }}</p>
-                    }
-                  </div>
-                </div>
-                <div class="flex gap-1">
-                  <button
-                    class="btn btn-circle btn-ghost btn-sm"
-                    (click)="editRoute(route)"
-                    title="Edit Route">
-                    <app-icon iconCode="edit" />
-                  </button>
-                  <button
-                    class="btn btn-circle text-error btn-ghost btn-sm"
-                    (click)="confirmDelete(route)"
-                    title="Delete Route">
-                    <app-icon iconCode="delete" />
-                  </button>
-                </div>
-              </div>
-
-              <div class="mt-2 flex flex-col gap-1">
-                <div>
-                  <span class="text-xs font-semibold opacity-70">Route Code:</span>
-                  <span class="ml-2 text-sm">{{ route.routeCode }}</span>
-                </div>
-                <div>
-                  <span class="text-xs font-semibold opacity-70">Security Groups:</span>
-                  <span class="ml-2 text-sm">{{ route.securityGroups }}</span>
-                </div>
-                @if (route.externalURI) {
-                  <div>
-                    <span class="text-xs font-semibold opacity-70">External URI:</span>
-                    <a
-                      [href]="route.externalURI"
-                      target="_blank"
-                      class="ml-2 link text-sm link-primary">
-                      {{ route.externalURI }}
-                    </a>
-                  </div>
+          <app-card>
+            <div class="flex items-start justify-between">
+              <div class="flex items-center gap-3">
+                @if (route.iconCode) {
+                  <app-icon [iconCode]="getIconCode(route.iconCode)" class="text-primary" />
                 }
+                <div>
+                  <h2 class="card-title text-primary">
+                    {{ route.name }}
+                    @if (route.isBeta) {
+                      <span class="badge badge-sm badge-primary">Beta</span>
+                    }
+                    @if (!route.isEnabled) {
+                      <span class="badge badge-sm badge-warning">Disabled</span>
+                    }
+                  </h2>
+                  @if (route.description) {
+                    <p class="text-sm opacity-70">{{ route.description }}</p>
+                  }
+                </div>
               </div>
-
-              <div class="mt-2 flex items-center gap-4 text-xs">
-                <div class="flex items-center gap-1">
-                  <app-icon
-                    [iconCode]="route.openInNewTab ? 'check_circle' : 'cancel'"
-                    [class]="route.openInNewTab ? 'text-success' : 'text-error'" />
-                  <span>Open in New Tab</span>
-                </div>
-                <div class="flex items-center gap-1">
-                  <app-icon
-                    [iconCode]="route.isEnabled ? 'check_circle' : 'cancel'"
-                    [class]="route.isEnabled ? 'text-success' : 'text-error'" />
-                  <span>Enabled</span>
-                </div>
+              <div class="flex gap-1">
+                <button
+                  class="btn btn-circle btn-ghost btn-sm"
+                  (click)="editRoute(route)"
+                  title="Edit Route">
+                  <app-icon iconCode="edit" />
+                </button>
+                <button
+                  class="btn btn-circle text-error btn-ghost btn-sm"
+                  (click)="confirmDelete(route)"
+                  title="Delete Route">
+                  <app-icon iconCode="delete" />
+                </button>
               </div>
             </div>
-          </div>
+
+            <div class="mt-2 flex flex-col gap-1">
+              <div>
+                <span class="text-xs font-semibold opacity-70">Route Code:</span>
+                <span class="ml-2 text-sm">{{ route.routeCode }}</span>
+              </div>
+              <div>
+                <span class="text-xs font-semibold opacity-70">Security Groups:</span>
+                <span class="ml-2 text-sm">{{ route.securityGroups }}</span>
+              </div>
+              @if (route.externalURI) {
+                <div>
+                  <span class="text-xs font-semibold opacity-70">External URI:</span>
+                  <a
+                    [href]="route.externalURI"
+                    target="_blank"
+                    class="ml-2 link text-sm link-primary">
+                    {{ route.externalURI }}
+                  </a>
+                </div>
+              }
+            </div>
+
+            <div class="mt-2 flex items-center gap-4 text-xs">
+              <div class="flex items-center gap-1">
+                <app-icon
+                  [iconCode]="route.openInNewTab ? 'check_circle' : 'cancel'"
+                  [class]="route.openInNewTab ? 'text-success' : 'text-error'" />
+                <span>Open in New Tab</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <app-icon
+                  [iconCode]="route.isEnabled ? 'check_circle' : 'cancel'"
+                  [class]="route.isEnabled ? 'text-success' : 'text-error'" />
+                <span>Enabled</span>
+              </div>
+            </div>
+          </app-card>
         } @empty {
           <div class="p-8 text-center opacity-50">
             <p>No navigation routes found. Click the button below to add one.</p>
@@ -208,14 +215,16 @@ import { NavigationRouteManagementViewModel } from '../viewmodels';
             >?
           </p>
           <p class="text-sm opacity-70">This action cannot be undone.</p>
-          <div class="flex justify-end gap-2">
-            <app-button text="Cancel" color="Ghost" (click)="showDeleteModal.set(false)" />
-            <app-button
-              text="Delete"
-              color="Error"
-              [loading]="isDeleting()"
-              (click)="deleteRoute()" />
-          </div>
+          <ng-template #footer>
+            <div class="flex justify-end gap-2">
+              <app-button text="Cancel" color="Ghost" (click)="showDeleteModal.set(false)" />
+              <app-button
+                text="Delete"
+                color="Error"
+                [loading]="isDeleting()"
+                (click)="deleteRoute()" />
+            </div>
+          </ng-template>
         </div>
       </app-modal>
     </app-page>

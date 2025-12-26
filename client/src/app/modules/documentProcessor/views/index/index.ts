@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { PageComponent } from 'app/components/page/page';
 import { DocumentProcessorNavBar } from 'app/modules/documentProcessor/components/document-processor-nav-bar/document-processor-nav-bar';
@@ -12,7 +13,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 @Component({
   selector: 'app-document-processor-index',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, CommonModule, DocumentProcessorNavBar, PageComponent, RouterModule, Icon],
+  imports: [Button, Card, CommonModule, DocumentProcessorNavBar, PageComponent, RouterModule, Icon],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -27,16 +28,13 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
         } @else {
           <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             @for (group of documentGroups(); track group.code) {
-              <button
-                type="button"
-                class="card cursor-pointer border-2 border-transparent bg-base-100 shadow-xl transition-all hover:border-primary hover:shadow-2xl"
-                tabindex="0"
+              <app-card
+                class="cursor-pointer"
+                classes="border-2 border-transparent hover:border-primary shadow-xl hover:shadow-2xl"
                 (click)="navigateToGroup(group.code)">
-                <div class="card-body">
-                  <h2 class="card-title"><app-icon iconCode="library_books" /> {{ group.name }}</h2>
-                  <p class="line-clamp-2 text-left text-sm opacity-70">{{ group.description }}</p>
-                </div>
-              </button>
+                <h2 class="card-title"><app-icon iconCode="library_books" /> {{ group.name }}</h2>
+                <p class="line-clamp-2 text-left text-sm opacity-70">{{ group.description }}</p>
+              </app-card>
             } @empty {
               <div class="col-span-full flex flex-col items-center justify-center p-12 text-center">
                 <p class="text-lg opacity-50">No document groups found.</p>

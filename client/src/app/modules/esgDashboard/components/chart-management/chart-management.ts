@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
+import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
@@ -21,18 +23,20 @@ import {
 @Component({
   selector: 'app-esg-chart-management',
   imports: [
-    CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
     Button,
+    Card,
+    CommonModule,
+    ChartMetricsComponent,
+    FormsModule,
+    Icon,
     InputText,
     Modal,
-    ChartMetricsComponent,
+    ReactiveFormsModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <div class="card bg-base-200 p-6 shadow-md">
+      <app-card>
         <div class="mb-4 flex items-center justify-between">
           <h3 class="text-xl font-semibold">Charts for Dashboard: {{ dashboardName() }}</h3>
           <app-button text="Add Chart" color="Primary" (click)="openAddChartDialog()" />
@@ -82,7 +86,7 @@ import {
             </tbody>
           </table>
         </div>
-      </div>
+      </app-card>
 
       <app-modal
         [(visible)]="isChartDialogOpen"
@@ -110,17 +114,7 @@ import {
                   type.code === 'mixed'
                 ) {
                   <div class="mt-2 alert py-2 text-sm alert-info">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      class="h-6 w-6 shrink-0 stroke-current">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
+                    <app-icon iconCode="info" class="shrink-0 text-[24px]" />
                     <span
                       >For Mixed charts, use the "Metrics" button on the chart list to configure
                       individual series types (Bar, Line, etc.).</span
@@ -149,14 +143,20 @@ import {
             </label>
           </div>
 
-          <div class="mt-6 flex justify-end gap-2">
-            <app-button
-              text="Cancel"
-              color="Secondary"
-              type="button"
-              (click)="closeChartDialog()" />
-            <app-button text="Save" color="Primary" type="submit" [disabled]="chartForm.invalid" />
-          </div>
+          <ng-template #footer>
+            <div class="flex justify-end gap-2">
+              <app-button
+                text="Cancel"
+                color="Secondary"
+                type="button"
+                (click)="closeChartDialog()" />
+              <app-button
+                text="Save"
+                color="Primary"
+                type="submit"
+                [disabled]="chartForm.invalid" />
+            </div>
+          </ng-template>
         </form>
       </app-modal>
 

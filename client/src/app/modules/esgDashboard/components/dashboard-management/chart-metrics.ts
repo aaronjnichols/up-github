@@ -48,7 +48,7 @@ const COLORS = [
       (visibleChange)="closeDialog.emit()"
       title="Chart Metrics: {{ chart()?.title }}"
       width="Large">
-      <div class="my-4 space-y-4">
+      <div class="space-y-4">
         <div class="mb-4 flex justify-end">
           <app-button text="New Metric" color="Primary" (click)="openNew()" />
         </div>
@@ -146,7 +146,7 @@ const COLORS = [
       (visibleChange)="closeForm()"
       [title]="editingId() ? 'Edit Metric' : 'Add Metric'"
       width="Medium">
-      <div class="my-4 flex flex-col gap-4">
+      <div class="flex flex-col gap-4">
         <div class="form-control w-full">
           <div class="label"><span class="label-text">Metric</span></div>
           <select [formControl]="metricIdControl" class="select-bordered select w-full">

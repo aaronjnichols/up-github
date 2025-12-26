@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Checkbox } from 'app/components/checkbox/checkbox';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
@@ -14,7 +15,17 @@ import { RoleViewModel } from '../viewmodels';
 
 @Component({
   selector: 'app-roles',
-  imports: [NavBar, PageComponent, Button, Modal, ReactiveFormsModule, InputText, Checkbox, Icon],
+  imports: [
+    NavBar,
+    PageComponent,
+    Button,
+    Card,
+    Modal,
+    ReactiveFormsModule,
+    InputText,
+    Checkbox,
+    Icon,
+  ],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -23,43 +34,41 @@ import { RoleViewModel } from '../viewmodels';
 
       <div class="flex flex-col gap-4 p-4">
         @for (role of roles(); track role.id) {
-          <div class="card border border-base-300 bg-base-100 shadow-xl">
-            <div class="card-body p-4">
-              <div class="flex items-start justify-between">
-                <h2 class="card-title text-primary">{{ role.name }}</h2>
-                <div class="flex gap-1">
-                  <button
-                    class="btn btn-circle btn-ghost btn-sm"
-                    (click)="editRole(role)"
-                    title="Edit Role">
-                    <app-icon iconCode="edit" />
-                  </button>
-                  <button
-                    class="btn btn-circle text-error btn-ghost btn-sm"
-                    (click)="confirmDelete(role)"
-                    title="Delete Role">
-                    <app-icon iconCode="delete" />
-                  </button>
-                </div>
-              </div>
-
-              <div class="mt-2">
-                <h3 class="mb-1 text-sm font-semibold opacity-70">Navigation Routes</h3>
-                <div class="flex flex-wrap gap-3">
-                  @for (route of role.navigationRoutes; track route.id) {
-                    <div class="badge gap-2 badge-ghost px-3 py-3">
-                      {{ route.name }}
-                      @if (route.isBeta) {
-                        <span class="badge badge-xs opacity-80 badge-primary">Beta</span>
-                      }
-                    </div>
-                  } @empty {
-                    <span class="text-xs italic opacity-50">No routes assigned</span>
-                  }
-                </div>
+          <app-card>
+            <div class="flex items-start justify-between">
+              <h2 class="card-title text-primary">{{ role.name }}</h2>
+              <div class="flex gap-1">
+                <button
+                  class="btn btn-circle btn-ghost btn-sm"
+                  (click)="editRole(role)"
+                  title="Edit Role">
+                  <app-icon iconCode="edit" />
+                </button>
+                <button
+                  class="btn btn-circle text-error btn-ghost btn-sm"
+                  (click)="confirmDelete(role)"
+                  title="Delete Role">
+                  <app-icon iconCode="delete" />
+                </button>
               </div>
             </div>
-          </div>
+
+            <div class="mt-2">
+              <h3 class="mb-1 text-sm font-semibold opacity-70">Navigation Routes</h3>
+              <div class="flex flex-wrap gap-3">
+                @for (route of role.navigationRoutes; track route.id) {
+                  <div class="badge gap-2 badge-ghost px-3 py-3">
+                    {{ route.name }}
+                    @if (route.isBeta) {
+                      <span class="badge badge-xs opacity-80 badge-primary">Beta</span>
+                    }
+                  </div>
+                } @empty {
+                  <span class="text-xs italic opacity-50">No routes assigned</span>
+                }
+              </div>
+            </div>
+          </app-card>
         }
       </div>
 
@@ -95,14 +104,16 @@ import { RoleViewModel } from '../viewmodels';
             </div>
           </div>
 
-          <div class="mt-4 flex justify-end gap-2">
-            <app-button text="Cancel" color="Ghost" (click)="showAddModal.set(false)" />
-            <app-button
-              type="submit"
-              [text]="selectedRoleId() ? 'Update Role' : 'Create Role'"
-              color="Primary"
-              [disabled]="roleForm.invalid || isSubmitting()" />
-          </div>
+          <ng-template #footer>
+            <div class="flex justify-end gap-2">
+              <app-button text="Cancel" color="Ghost" (click)="showAddModal.set(false)" />
+              <app-button
+                type="submit"
+                [text]="selectedRoleId() ? 'Update Role' : 'Create Role'"
+                color="Primary"
+                [disabled]="roleForm.invalid || isSubmitting()" />
+            </div>
+          </ng-template>
         </form>
       </app-modal>
 
@@ -112,14 +123,16 @@ import { RoleViewModel } from '../viewmodels';
             Are you sure you want to delete the role <strong>{{ roleToDelete()?.name }}</strong
             >?
           </p>
-          <div class="flex justify-end gap-2">
-            <app-button text="Cancel" color="Ghost" (click)="showDeleteModal.set(false)" />
-            <app-button
-              text="Delete"
-              color="Error"
-              [loading]="isDeleting()"
-              (click)="deleteRole()" />
-          </div>
+          <ng-template #footer>
+            <div class="flex justify-end gap-2">
+              <app-button text="Cancel" color="Ghost" (click)="showDeleteModal.set(false)" />
+              <app-button
+                text="Delete"
+                color="Error"
+                [loading]="isDeleting()"
+                (click)="deleteRole()" />
+            </div>
+          </ng-template>
         </div>
       </app-modal>
     </app-page>

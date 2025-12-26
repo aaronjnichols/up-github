@@ -333,11 +333,13 @@ type DropdownItem = {
               <div class="space-y-4">
                 <p>This is a modal dialog with customizable content.</p>
                 <p>Click outside or press ESC to close.</p>
-                <div class="mt-4 flex justify-end gap-2">
+              </div>
+              <ng-template #footer>
+                <div class="flex justify-end gap-2">
                   <app-button text="Close" color="Neutral" (click)="modalVisible.set(false)" />
                   <app-button text="Confirm" color="Primary" (click)="modalVisible.set(false)" />
                 </div>
-              </div>
+              </ng-template>
             </app-modal>
             <details class="mt-4">
               <summary
@@ -764,11 +766,13 @@ onDropdownChange(item: DropdownItem) {
   <div class="space-y-4">
     <p>This is a modal dialog with customizable content.</p>
     <p>Click outside or press ESC to close.</p>
-    <div class="flex justify-end gap-2 mt-4">
+  </div>
+  <ng-template #footer>
+    <div class="flex justify-end gap-2">
       <app-button text="Close" color="Neutral" (click)="modalVisible.set(false)" />
       <app-button text="Confirm" color="Primary" (click)="modalVisible.set(false)" />
     </div>
-  </div>
+  </ng-template>
 </app-modal>
 
 // In component class:

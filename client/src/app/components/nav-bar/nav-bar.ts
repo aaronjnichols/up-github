@@ -58,20 +58,22 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
               <p class="text-sm">{{ feedbackSubmissionError() }}</p>
             </div>
           </div>
-          <div class="mt-4 flex justify-end gap-2">
-            <app-button
-              type="button"
-              text="Retry"
-              color="Primary"
-              [disabled]="isSubmittingFeedback()"
-              (click)="onSubmitFeedback()" />
-            <app-button
-              type="button"
-              text="Close"
-              color="Ghost"
-              [disabled]="isSubmittingFeedback()"
-              (click)="closeFeedbackModal()" />
-          </div>
+          <ng-template #footer>
+            <div class="flex justify-end gap-2">
+              <app-button
+                type="button"
+                text="Retry"
+                color="Primary"
+                [disabled]="isSubmittingFeedback()"
+                (click)="onSubmitFeedback()" />
+              <app-button
+                type="button"
+                text="Close"
+                color="Ghost"
+                [disabled]="isSubmittingFeedback()"
+                (click)="closeFeedbackModal()" />
+            </div>
+          </ng-template>
         } @else {
           <form
             [formGroup]="feedbackForm"
@@ -88,19 +90,21 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
               [formControl]="feedbackForm.controls.feedback"
               placeholder="Share your feedback..."
               label="Feedback" />
-            <div class="flex justify-end gap-2">
-              <app-button
-                type="button"
-                text="Cancel"
-                color="Ghost"
-                [disabled]="isSubmittingFeedback()"
-                (click)="closeFeedbackModal()" />
-              <app-button
-                type="submit"
-                text="Submit"
-                color="Primary"
-                [disabled]="feedbackForm.invalid || isSubmittingFeedback()" />
-            </div>
+            <ng-template #footer>
+              <div class="flex justify-end gap-2">
+                <app-button
+                  type="button"
+                  text="Cancel"
+                  color="Ghost"
+                  [disabled]="isSubmittingFeedback()"
+                  (click)="closeFeedbackModal()" />
+                <app-button
+                  type="submit"
+                  text="Submit"
+                  color="Primary"
+                  [disabled]="feedbackForm.invalid || isSubmittingFeedback()" />
+              </div>
+            </ng-template>
           </form>
         }
       </app-modal>
