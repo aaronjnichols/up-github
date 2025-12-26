@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 
 export enum CacheKeys {
+  NavbarItems = 'navbar_items',
   NewProjectsSelectedProfitCenters = 'new-projects_selected-profit-centers',
   NewProjectsLevelOneOrgCodes = 'new-projects_level-one-org-codes',
   NewProjectsLevelTwoOrgCodes = 'new-projects_level-two-org-codes',
