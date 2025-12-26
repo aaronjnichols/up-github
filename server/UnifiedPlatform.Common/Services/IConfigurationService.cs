@@ -1,4 +1,4 @@
-﻿using UnifiedPlatform.Common.Configuration;
+using UnifiedPlatform.Common.Configuration;
 
 namespace UnifiedPlatform.Common.Services
 {
@@ -12,6 +12,7 @@ namespace UnifiedPlatform.Common.Services
         string MicrosoftGraphClientSecret { get; }
         string MicrosoftGraphTenantId { get; }
 
+        ESGDashboardConfig ESGDashboardConfig { get; }
         ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; }
         ProjectLocatorConfig ProjectLocatorConfig { get; }
         DocumentProcessorConfig DocumentProcessorConfig { get; }

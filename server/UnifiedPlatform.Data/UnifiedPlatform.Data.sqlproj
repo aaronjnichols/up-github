@@ -69,6 +69,8 @@
     <Folder Include="Tables\PTO" />
     <Folder Include="Tables\ProjectFolderCreator" />
     <Folder Include="Tables\DocumentProcessing" />
+    <Folder Include="Scripts\Post-Deployment\DataDashboard" />
+    <Folder Include="Tables\DataDashboard" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="Security\Schemas\ProjectLocator.sql" />
@@ -95,11 +97,30 @@
     <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
+    <Build Include="Security\Schemas\DataDashboard.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\_RunScripts.sql" />
+    <Build Include="Tables\DataDashboard\Categories.sql" />
+    <Build Include="Tables\DataDashboard\ChartAggregations.sql" />
+    <Build Include="Tables\DataDashboard\ChartDateRangeFilters.sql" />
+    <Build Include="Tables\DataDashboard\ChartMetrics.sql" />
+    <Build Include="Tables\DataDashboard\Charts.sql" />
+    <Build Include="Tables\DataDashboard\ChartTypes.sql" />
+    <Build Include="Tables\DataDashboard\Dashboards.sql" />
+    <Build Include="Tables\DataDashboard\DataPoints.sql" />
+    <Build Include="Tables\DataDashboard\Metrics.sql" />
+    <Build Include="Tables\DataDashboard\UnitsOfMeasure.sql" />
+    <Build Include="Tables\DataDashboard\ValueTypes.sql" />
+    <Build Include="Tables\DataDashboard\CardAggregations.sql" />
+    <Build Include="Tables\DataDashboard\CardDateRangeFilters.sql" />
+    <Build Include="Tables\DataDashboard\Cards.sql" />
+    <Build Include="Tables\DataDashboard\CardTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddCardTypes.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
     <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
     <None Include="Scripts\Post-Deployment\Core\AddNavigationRoutes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddChartTypes.sql" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="Security\Schemas\PTO.sql" />
@@ -120,4 +141,10 @@
   <Target Name="BeforeBuild">
     <Delete Files="$(BaseIntermediateOutputPath)\project.assets.json" />
   </Target>
+  <ItemGroup>
+    <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddValueTypes.sql" />
+  </ItemGroup>
 </Project>

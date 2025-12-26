@@ -33,6 +33,11 @@ export const routes: Routes = [
   { path: 'em', component: IFrameRenderer },
   { path: 'empdir', component: IFrameRenderer },
   {
+    path: 'esg-dashboard',
+    loadChildren: () =>
+      import('app/modules/esgDashboard/esg-dashboard.routes').then((m) => m.esgDashboardRoutes),
+  },
+  {
     path: 'feedback',
     loadComponent: () => import('app/modules/feedback/views/index').then((m) => m.FeedbackView),
   },

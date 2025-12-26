@@ -1,0 +1,27 @@
+namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
+{
+    public class CardViewModel
+    {
+        public int Id { get; set; }
+        public int DashboardId { get; set; }
+        public int CardTypeId { get; set; }
+        public int MetricId { get; set; }
+        public string Title { get; set; } = null!;
+        public string? Description { get; set; }
+        public int DisplayOrder { get; set; }
+        public bool IsActive { get; set; }
+        public string? MetricColor { get; set; }
+        public string? MetricSize { get; set; }
+        public string? BackgroundColor { get; set; }
+        public string? BorderStyle { get; set; }
+        public string? BorderColor { get; set; }
+        public bool ShowBorder { get; set; }
+        public string? TitleJustify { get; set; }
+        public string? DescriptionJustify { get; set; }
+        public string? MetricJustify { get; set; }
+        public long CreatedUtc { get; set; }
+        public string CreatedBy { get; set; } = null!;
+        public long ModifiedUtc { get; set; }
+        public string ModifiedBy { get; set; } = null!;
+    }
+}

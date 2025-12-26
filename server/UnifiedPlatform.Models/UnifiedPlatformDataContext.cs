@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models.dboSchema;
+using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
@@ -19,6 +20,36 @@ public partial class UnifiedPlatformDataContext : DbContext
     }
 
     public virtual DbSet<ClientLog> ClientLogs { get; set; }
+
+    public virtual DbSet<DataDashboardCard> DataDashboardCards { get; set; }
+
+    public virtual DbSet<DataDashboardCardAggregation> DataDashboardCardAggregations { get; set; }
+
+    public virtual DbSet<DataDashboardCardDateRangeFilter> DataDashboardCardDateRangeFilters { get; set; }
+
+    public virtual DbSet<DataDashboardCardType> DataDashboardCardTypes { get; set; }
+
+    public virtual DbSet<DataDashboardCategory> DataDashboardCategories { get; set; }
+
+    public virtual DbSet<DataDashboardChart> DataDashboardCharts { get; set; }
+
+    public virtual DbSet<DataDashboardChartAggregation> DataDashboardChartAggregations { get; set; }
+
+    public virtual DbSet<DataDashboardChartDateRangeFilter> DataDashboardChartDateRangeFilters { get; set; }
+
+    public virtual DbSet<DataDashboardChartMetric> DataDashboardChartMetrics { get; set; }
+
+    public virtual DbSet<DataDashboardChartType> DataDashboardChartTypes { get; set; }
+
+    public virtual DbSet<DataDashboardDashboard> DataDashboardDashboards { get; set; }
+
+    public virtual DbSet<DataDashboardDataPoint> DataDashboardDataPoints { get; set; }
+
+    public virtual DbSet<DataDashboardMetric> DataDashboardMetrics { get; set; }
+
+    public virtual DbSet<DataDashboardUnitsOfMeasure> DataDashboardUnitsOfMeasures { get; set; }
+
+    public virtual DbSet<DataDashboardValueType> DataDashboardValueTypes { get; set; }
 
     public virtual DbSet<DocumentProcessingDocument> DocumentProcessingDocuments { get; set; }
 
@@ -69,6 +100,311 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.LogLevel).HasMaxLength(50);
             entity.Property(e => e.TimestampUtc).HasColumnName("TimestampUTC");
             entity.Property(e => e.UserName).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<DataDashboardCard>(entity =>
+        {
+            entity.ToTable("Cards", "DataDashboard");
+
+            entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Cards_DashboardId_DisplayOrder").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.MetricId, "IX_Cards_MetricId").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.BackgroundColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("bg-base-100");
+            entity.Property(e => e.BorderColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("border-base-content");
+            entity.Property(e => e.BorderStyle)
+                .HasMaxLength(50)
+                .HasDefaultValue("solid");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.DescriptionJustify)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-left");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.MetricColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base-content");
+            entity.Property(e => e.MetricJustify)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-left");
+            entity.Property(e => e.MetricSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-lg");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ShowBorder).HasDefaultValue(true);
+            entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.TitleJustify)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-left");
+
+            entity.HasOne(d => d.CardType).WithMany(p => p.DataDashboardCards)
+                .HasForeignKey(d => d.CardTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Cards_CardTypes");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardCards)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Cards_Dashboards");
+
+            entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardCards)
+                .HasForeignKey(d => d.MetricId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Cards_Metrics");
+        });
+
+        modelBuilder.Entity<DataDashboardCardAggregation>(entity =>
+        {
+            entity.ToTable("CardAggregations", "DataDashboard");
+
+            entity.HasIndex(e => e.CardId, "UQ_CardAggregations_CardId").IsUnique();
+
+            entity.Property(e => e.AggregationType).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+
+            entity.HasOne(d => d.Card).WithOne(p => p.DataDashboardCardAggregation)
+                .HasForeignKey<DataDashboardCardAggregation>(d => d.CardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CardAggregations_Cards");
+        });
+
+        modelBuilder.Entity<DataDashboardCardDateRangeFilter>(entity =>
+        {
+            entity.ToTable("CardDateRangeFilters", "DataDashboard");
+
+            entity.HasIndex(e => e.CardId, "IX_CardDateRangeFilters_CardId").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.CardId, "UQ_CardDateRangeFilters_CardId").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+
+            entity.HasOne(d => d.Card).WithOne(p => p.DataDashboardCardDateRangeFilter)
+                .HasForeignKey<DataDashboardCardDateRangeFilter>(d => d.CardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CardDateRangeFilters_Cards");
+        });
+
+        modelBuilder.Entity<DataDashboardCardType>(entity =>
+        {
+            entity.ToTable("CardTypes", "DataDashboard");
+
+            entity.HasIndex(e => e.Code, "UQ_CardTypes_Code").IsUnique();
+
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<DataDashboardCategory>(entity =>
+        {
+            entity.ToTable("Categories", "DataDashboard");
+
+            entity.Property(e => e.ApplicationCode).HasMaxLength(100);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<DataDashboardChart>(entity =>
+        {
+            entity.ToTable("Charts", "DataDashboard");
+
+            entity.HasIndex(e => e.DashboardId, "IX_Charts_DashboardId").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Charts_DisplayOrder").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Title).HasMaxLength(255);
+
+            entity.HasOne(d => d.ChartType).WithMany(p => p.DataDashboardCharts)
+                .HasForeignKey(d => d.ChartTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Charts_ChartTypes");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardCharts)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Charts_Dashboards");
+        });
+
+        modelBuilder.Entity<DataDashboardChartAggregation>(entity =>
+        {
+            entity.ToTable("ChartAggregations", "DataDashboard");
+
+            entity.HasIndex(e => e.ChartId, "UQ_ChartAggregations_ChartId").IsUnique();
+
+            entity.Property(e => e.AggregationType).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.GroupByInterval).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+
+            entity.HasOne(d => d.Chart).WithOne(p => p.DataDashboardChartAggregation)
+                .HasForeignKey<DataDashboardChartAggregation>(d => d.ChartId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ChartAggregations_Charts");
+        });
+
+        modelBuilder.Entity<DataDashboardChartDateRangeFilter>(entity =>
+        {
+            entity.ToTable("ChartDateRangeFilters", "DataDashboard");
+
+            entity.HasIndex(e => e.ChartId, "UQ_ChartDateRangeFilters_ChartId").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.EndDateUtc).HasColumnName("EndDateUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.StartDateUtc).HasColumnName("StartDateUTC");
+
+            entity.HasOne(d => d.Chart).WithOne(p => p.DataDashboardChartDateRangeFilter)
+                .HasForeignKey<DataDashboardChartDateRangeFilter>(d => d.ChartId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ChartDateRangeFilters_Charts");
+        });
+
+        modelBuilder.Entity<DataDashboardChartMetric>(entity =>
+        {
+            entity.ToTable("ChartMetrics", "DataDashboard");
+
+            entity.HasIndex(e => e.MetricId, "IX_ChartMetrics_MetricId").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => new { e.ChartId, e.MetricId }, "UQ_ChartMetrics_ChartMetric").IsUnique();
+
+            entity.Property(e => e.ChartType).HasMaxLength(50);
+            entity.Property(e => e.Color).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.IsVisibleByDefault).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.YAxisId).HasMaxLength(50);
+
+            entity.HasOne(d => d.Chart).WithMany(p => p.DataDashboardChartMetrics)
+                .HasForeignKey(d => d.ChartId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ChartMetrics_Charts");
+
+            entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardChartMetrics)
+                .HasForeignKey(d => d.MetricId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ChartMetrics_Metrics");
+        });
+
+        modelBuilder.Entity<DataDashboardChartType>(entity =>
+        {
+            entity.ToTable("ChartTypes", "DataDashboard");
+
+            entity.HasIndex(e => e.IsActive, "IX_ChartTypes_IsActive").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.Code, "UQ_ChartTypes_Code").IsUnique();
+
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<DataDashboardDashboard>(entity =>
+        {
+            entity.ToTable("Dashboards", "DataDashboard");
+
+            entity.HasIndex(e => e.IsPublic, "IX_Dashboards_IsPublic").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.ApplicationCode).HasMaxLength(100);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<DataDashboardDataPoint>(entity =>
+        {
+            entity.ToTable("DataPoints", "DataDashboard");
+
+            entity.HasIndex(e => e.EntryDateUtc, "IX_DataPoints_EntryDateUTC");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.EntryDateUtc).HasColumnName("EntryDateUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.NumericValue).HasColumnType("decimal(18, 4)");
+
+            entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardDataPoints)
+                .HasForeignKey(d => d.MetricId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DataPoints_Metrics");
+
+            entity.HasOne(d => d.ValueType).WithMany(p => p.DataDashboardDataPoints)
+                .HasForeignKey(d => d.ValueTypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DataPoints_ValueTypes");
+        });
+
+        modelBuilder.Entity<DataDashboardMetric>(entity =>
+        {
+            entity.ToTable("Metrics", "DataDashboard");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+
+            entity.HasOne(d => d.Category).WithMany(p => p.DataDashboardMetrics)
+                .HasForeignKey(d => d.CategoryId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Metrics_Categories");
+
+            entity.HasOne(d => d.UnitOfMeasure).WithMany(p => p.DataDashboardMetrics)
+                .HasForeignKey(d => d.UnitOfMeasureId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Metrics_UnitOfMeasures");
+        });
+
+        modelBuilder.Entity<DataDashboardUnitsOfMeasure>(entity =>
+        {
+            entity.ToTable("UnitsOfMeasure", "DataDashboard");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<DataDashboardValueType>(entity =>
+        {
+            entity.ToTable("ValueTypes", "DataDashboard");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.TypeCode).HasMaxLength(50);
+            entity.Property(e => e.TypeName).HasMaxLength(255);
         });
 
         modelBuilder.Entity<DocumentProcessingDocument>(entity =>
@@ -173,7 +509,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.IconCode).HasMaxLength(50);
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.RouteCode).HasMaxLength(100);
-            entity.Property(e => e.SecurityGroups).HasMaxLength(100);
+            entity.Property(e => e.SecurityGroups).HasMaxLength(500);
 
             entity.HasMany(d => d.Roles).WithMany(p => p.NavigationRoutes)
                 .UsingEntity<Dictionary<string, object>>(

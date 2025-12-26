@@ -19,6 +19,66 @@
    "T4TemplatePath": null,
    "Tables": [
       {
+         "Name": "[DataDashboard].[CardAggregations]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[CardDateRangeFilters]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[Cards]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[CardTypes]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[Categories]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[ChartAggregations]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[ChartDateRangeFilters]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[ChartMetrics]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[Charts]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[ChartTypes]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[Dashboards]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[DataPoints]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[Metrics]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[UnitsOfMeasure]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[ValueTypes]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[ClientLogs]",
          "ObjectType": 0
       },

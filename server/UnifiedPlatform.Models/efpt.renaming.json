@@ -1,5 +1,91 @@
 ﻿[
    {
+      "SchemaName": "DataDashboard",
+      "Tables": [
+         {
+            "Columns": [ ],
+            "Name": "CardAggregations",
+            "NewName": "DataDashboardCardAggregations"
+         },
+         {
+            "Columns": [ ],
+            "Name": "CardDateRangeFilters",
+            "NewName": "DataDashboardCardDateRangeFilters"
+         },
+         {
+            "Columns": [ ],
+            "Name": "Cards",
+            "NewName": "DataDashboardCards"
+         },
+         {
+            "Columns": [ ],
+            "Name": "CardTypes",
+            "NewName": "DataDashboardCardTypes"
+         },
+         {
+            "Columns": [ ],
+            "Name": "Categories",
+            "NewName": "DataDashboardCategories"
+         },
+         {
+            "Columns": [ ],
+            "Name": "ChartAggregations",
+            "NewName": "DataDashboardChartAggregations"
+         },
+         {
+            "Columns": [ ],
+            "Name": "ChartDateRangeFilters",
+            "NewName": "DataDashboardChartDateRangeFilters"
+         },
+         {
+            "Columns": [
+               {
+                  "Name": "YAxisId",
+                  "NewName": "YAxisId"
+               }
+            ],
+            "Name": "ChartMetrics",
+            "NewName": "DataDashboardChartMetrics"
+         },
+         {
+            "Columns": [ ],
+            "Name": "Charts",
+            "NewName": "DataDashboardCharts"
+         },
+         {
+            "Columns": [ ],
+            "Name": "ChartTypes",
+            "NewName": "DataDashboardChartTypes"
+         },
+         {
+            "Columns": [ ],
+            "Name": "Dashboards",
+            "NewName": "DataDashboardDashboards"
+         },
+         {
+            "Columns": [ ],
+            "Name": "DataPoints",
+            "NewName": "DataDashboardDataPoints"
+         },
+         {
+            "Columns": [ ],
+            "Name": "Metrics",
+            "NewName": "DataDashboardMetrics"
+         },
+         {
+            "Columns": [ ],
+            "Name": "UnitsOfMeasure",
+            "NewName": "DataDashboardUnitsOfMeasure"
+         },
+         {
+            "Columns": [ ],
+            "Name": "ValueTypes",
+            "NewName": "DataDashboardValueTypes"
+         }
+      ],
+      "UseSchemaName": false
+   },
+   {
       "SchemaName": "DocumentProcessing",
       "UseSchemaName": true
    },

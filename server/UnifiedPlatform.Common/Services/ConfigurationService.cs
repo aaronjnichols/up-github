@@ -19,6 +19,8 @@ namespace UnifiedPlatform.Common.Services
 
         public DocumentSearchConfig DocumentSearchConfig { get; init; }
 
+        public ESGDashboardConfig ESGDashboardConfig { get; init; }
+
         public OpenAIConfig OpenAIConfig { get; init; }
 
         public PTOConfig PTOConfig { get; init; }
@@ -73,6 +75,12 @@ namespace UnifiedPlatform.Common.Services
                 EmbeddingQueueName = config["AzureStorage:EmbeddingQueueName"] ?? "embedding",
                 UserGroup = config["DocumentProcessor:UserGroup"] ?? "AHI\\Portal - Developers",
                 AdminGroup = config["DocumentProcessor:AdminGroup"] ?? "AHI\\Portal - Developers"
+            };
+
+            this.ESGDashboardConfig = new ESGDashboardConfig
+            {
+                AdminGroup = config["ESGDashboard:AdminGroup"] ?? "AHI\\Portal - Developers",
+                UserGroup = config["ESGDashboard:UserGroup"] ?? "AHI\\Portal - Developers",
             };
 
             this.PTOConfig = new PTOConfig

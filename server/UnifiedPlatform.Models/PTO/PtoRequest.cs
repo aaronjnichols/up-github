@@ -2,6 +2,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;

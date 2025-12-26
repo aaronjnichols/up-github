@@ -56,7 +56,7 @@ describe('DropDown', () => {
     component.selectionChange.subscribe((value: unknown) => (selectedValue = value as string));
     component['selectItem']('Banana', 1);
     expect(selectedValue).toBe('Banana');
-    expect(component['selectedItem']()).toBe('Banana');
+    expect(component['internalSelectedItem']()).toBe('Banana');
   });
 
   it('should handle keyboard navigation', () => {

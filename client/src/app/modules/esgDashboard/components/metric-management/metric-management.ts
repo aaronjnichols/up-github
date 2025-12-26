@@ -1,0 +1,283 @@
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ColDef } from 'ag-grid-community';
+import { Button } from 'app/components/button/button';
+import { InputText } from 'app/components/input-text/input-text';
+import { Modal } from 'app/components/modal/modal';
+import { Table } from 'app/components/table/table';
+import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
+import {
+  CategoryViewModel,
+  MetricBindingModel,
+  MetricViewModel,
+  UnitOfMeasureBindingModel,
+  UnitOfMeasureViewModel,
+} from '../../../dataDashboards/viewmodels';
+import { EsgActionsCellRenderer } from '../actions-cell-renderer';
+
+@Component({
+  selector: 'app-esg-metric-management',
+  host: {
+    class: 'block flex flex-col flex-auto',
+  },
+  imports: [CommonModule, ReactiveFormsModule, Button, InputText, Modal, Table],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-button text="Add Metric" icon="add" color="Primary" [fab]="true" (click)="openModal()" />
+    <div class="flex h-full flex-auto flex-col space-y-4">
+      @if (metrics().length > 0) {
+        <app-table
+          [rowData]="metrics()"
+          [columnDefs]="columnDefs()"
+          [fullScreen]="true"
+          class="flex h-full flex-auto" />
+      } @else {
+        <div class="alert alert-info">
+          <span>No metrics found. Create one to get started.</span>
+        </div>
+      }
+    </div>
+
+    <app-modal [(visible)]="isModalOpen" title="Metric Details" width="Medium">
+      <form [formGroup]="metricForm" class="my-4 flex flex-col space-y-4">
+        <div>
+          <label for="categoryId" class="label">Category</label>
+          <select
+            id="categoryId"
+            formControlName="categoryId"
+            class="select-bordered select w-full"
+            required>
+            <option value="" disabled>Select a category</option>
+            @for (category of categories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select>
+        </div>
+        <app-input-text
+          formControlName="name"
+          label="Metric Name"
+          placeholder="Enter metric name" />
+        <div>
+          <label for="unitOfMeasureId" class="label"> Unit of Measure </label>
+          <div class="flex gap-2">
+            <select
+              id="unitOfMeasureId"
+              formControlName="unitOfMeasureId"
+              class="select-bordered select w-full flex-1"
+              required>
+              <option value="" disabled>Select a unit of measure</option>
+              @for (unitOfMeasure of sortedUnitOfMeasures(); track unitOfMeasure.id) {
+                <option [value]="unitOfMeasure.id">{{ unitOfMeasure.name }}</option>
+              }
+            </select>
+            <app-button
+              text="New"
+              color="Info"
+              (click)="openAddUnitOfMeasureModal()"
+              title="Add a new unit of measure" />
+          </div>
+        </div>
+      </form>
+      <ng-template #footer>
+        <div class="flex justify-end gap-2">
+          <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
+          <app-button
+            text="Save"
+            color="Primary"
+            [disabled]="!metricForm.valid || isSubmitting()"
+            [loading]="isSubmitting()"
+            (click)="saveMetric()" />
+        </div>
+      </ng-template>
+    </app-modal>
+
+    <app-modal [(visible)]="isAddUnitOfMeasureModalOpen" title="Add Unit of Measure" width="Medium">
+      <form [formGroup]="unitOfMeasureForm" class="space-y-4">
+        <app-input-text
+          formControlName="name"
+          label="Unit of Measure Name"
+          placeholder="e.g., kg, L, kWh" />
+      </form>
+      <ng-template #footer>
+        <div class="flex justify-end gap-2">
+          <app-button
+            text="Cancel"
+            color="Ghost"
+            (click)="isAddUnitOfMeasureModalOpen.set(false)" />
+          <app-button
+            text="Save"
+            color="Primary"
+            [disabled]="!unitOfMeasureForm.valid || isAddingUnitOfMeasure()"
+            [loading]="isAddingUnitOfMeasure()"
+            (click)="saveUnitOfMeasure()" />
+        </div>
+      </ng-template>
+    </app-modal>
+  `,
+})
+export class EsgMetricManagementComponent {
+  private readonly dataDashboardService = inject(DataDashboardService);
+  private readonly fb = inject(FormBuilder);
+
+  readonly metrics = input.required<MetricViewModel[]>();
+  readonly categories = input.required<CategoryViewModel[]>();
+  readonly unitOfMeasures = input<UnitOfMeasureViewModel[]>([]);
+  readonly refresh = output<void>();
+
+  protected readonly isModalOpen = signal(false);
+  protected readonly isSubmitting = signal(false);
+  protected readonly editingMetric = signal<MetricViewModel | null>(null);
+  protected readonly isAddUnitOfMeasureModalOpen = signal(false);
+  protected readonly isAddingUnitOfMeasure = signal(false);
+
+  protected readonly metricForm: FormGroup = this.fb.group({
+    categoryId: ['', [Validators.required]],
+    name: ['', [Validators.required, Validators.minLength(1)]],
+    unitOfMeasureId: ['', [Validators.required]],
+  });
+
+  protected readonly unitOfMeasureForm: FormGroup = this.fb.group({
+    name: ['', [Validators.required, Validators.minLength(1)]],
+  });
+
+  protected readonly categoryOptions = computed(() =>
+    this.categories().map((c) => ({ label: c.name, value: c.id })),
+  );
+
+  protected readonly sortedUnitOfMeasures = computed(() =>
+    [...this.unitOfMeasures()].sort((a, b) => a.name.localeCompare(b.name)),
+  );
+
+  protected readonly columnDefs = computed<ColDef<MetricViewModel>[]>(() => {
+    const categoryMap = new Map(this.categories().map((c) => [c.id, c.name]));
+    return [
+      { field: 'name', headerName: 'Name' },
+      {
+        field: 'categoryId',
+        headerName: 'Category',
+        valueFormatter: (params: { value: number }) => categoryMap.get(params.value) || 'Unknown',
+      },
+      {
+        field: 'unitOfMeasureId',
+        headerName: 'Unit of Measure',
+        width: 140,
+        valueFormatter: (params: { value: number }) => {
+          const uom = this.unitOfMeasures().find((u) => u.id === params.value);
+          return uom ? uom.name : 'Unknown';
+        },
+      },
+      { field: 'createdBy', headerName: 'Created By', width: 120 },
+      {
+        field: 'modifiedUtc',
+        headerName: 'Modified Date',
+        valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+        width: 120,
+      },
+      { field: 'modifiedBy', headerName: 'Modified By', width: 120 },
+      {
+        headerName: '',
+        width: 120,
+        cellRenderer: EsgActionsCellRenderer,
+        cellRendererParams: {
+          onEdit: (data: MetricViewModel) => this.openModal(data),
+          onDelete: (data: MetricViewModel) => this.deleteMetric(data.id),
+        },
+        cellStyle: {
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
+      },
+    ];
+  });
+
+  protected openModal(metric?: MetricViewModel): void {
+    if (metric) {
+      this.editingMetric.set(metric);
+      this.metricForm.patchValue({
+        categoryId: metric.categoryId,
+        name: metric.name,
+        unitOfMeasureId: metric.unitOfMeasureId,
+      });
+    } else {
+      this.editingMetric.set(null);
+      this.metricForm.reset();
+    }
+    this.isModalOpen.set(true);
+  }
+
+  protected saveMetric(): void {
+    if (!this.metricForm.valid) {
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    const formValue = this.metricForm.value;
+    const bindingModel: MetricBindingModel = {
+      ...formValue,
+      categoryId: Number(formValue.categoryId),
+      unitOfMeasureId: Number(formValue.unitOfMeasureId),
+    };
+    const request = this.editingMetric()
+      ? this.dataDashboardService.updateMetric(this.editingMetric()!.id, bindingModel)
+      : this.dataDashboardService.addMetric(bindingModel);
+
+    request.subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.isModalOpen.set(false);
+        this.refresh.emit();
+      },
+      error: (error) => {
+        this.isSubmitting.set(false);
+        console.error('Failed to save metric', error);
+      },
+    });
+  }
+
+  protected deleteMetric(id: number): void {
+    if (!confirm('Are you sure you want to delete this metric?')) {
+      return;
+    }
+
+    this.dataDashboardService.removeMetric(id).subscribe({
+      next: () => this.refresh.emit(),
+      error: (error) => console.error('Failed to delete metric', error),
+    });
+  }
+
+  protected openAddUnitOfMeasureModal(): void {
+    this.unitOfMeasureForm.reset();
+    this.isAddUnitOfMeasureModalOpen.set(true);
+  }
+
+  protected saveUnitOfMeasure(): void {
+    if (!this.unitOfMeasureForm.valid) {
+      return;
+    }
+
+    this.isAddingUnitOfMeasure.set(true);
+    const bindingModel: UnitOfMeasureBindingModel = this.unitOfMeasureForm.value;
+    this.dataDashboardService.addUnitOfMeasure(bindingModel).subscribe({
+      next: () => {
+        this.isAddingUnitOfMeasure.set(false);
+        this.isAddUnitOfMeasureModalOpen.set(false);
+        this.unitOfMeasureForm.reset();
+        this.refresh.emit();
+      },
+      error: (error) => {
+        this.isAddingUnitOfMeasure.set(false);
+        console.error('Failed to save unit of measure', error);
+      },
+    });
+  }
+}

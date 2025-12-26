@@ -1,0 +1,565 @@
+import { CommonModule } from '@angular/common';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Button } from 'app/components/button/button';
+import { DatePicker } from 'app/components/date-picker/date-picker';
+import { PageComponent } from 'app/components/page/page';
+import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
+import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { forkJoin, Observable, of } from 'rxjs';
+import { catchError, finalize, switchMap } from 'rxjs/operators';
+import {
+  CardAggregationViewModel,
+  CardTypeViewModel,
+  CardViewModel,
+  ChartMetricViewModel,
+  ChartTypeViewModel,
+  ChartViewModel,
+  DashboardViewModel,
+  DataPointViewModel,
+  MetricViewModel,
+  UnitOfMeasureViewModel,
+} from '../../dataDashboards/viewmodels';
+import { CardPreviewComponent } from '../components/card-preview/card-preview';
+import { ChartPreviewComponent } from '../components/chart-preview/chart-preview';
+import { EsgDashboardNavBar } from '../components/nav-bar';
+
+@Component({
+  selector: 'app-esg-dashboard',
+  imports: [
+    Button,
+    CardPreviewComponent,
+    ChartPreviewComponent,
+    CommonModule,
+    DatePicker,
+    EsgDashboardNavBar,
+    PageComponent,
+    RouterLink,
+  ],
+  template: `
+    <app-page>
+      <ng-template #navBar>
+        <app-esg-dashboard-nav-bar [isAdmin]="isAdmin()" />
+      </ng-template>
+      <div class="p-8">
+        <div class="mx-auto max-w-7xl">
+          <h2 class="mb-6 text-3xl font-bold">ESG Dashboard</h2>
+
+          <div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label for="startDate" class="mb-2 block text-sm font-medium">Start Date</label>
+              <app-date-picker id="startDate" [(value)]="selectedStartDate" />
+            </div>
+            <div>
+              <label for="endDate" class="mb-2 block text-sm font-medium">End Date</label>
+              <app-date-picker id="endDate" [(value)]="selectedEndDate" />
+            </div>
+          </div>
+
+          @if (isLoading()) {
+            <div class="flex items-center justify-center py-12">
+              <span class="loading loading-lg loading-spinner"></span>
+            </div>
+          } @else if (dashboards().length === 0) {
+            <div class="card bg-base-200 p-8 shadow-xl">
+              <div class="text-center">
+                <h3 class="mb-4 text-xl font-semibold">No Dashboards Available</h3>
+                <p class="mb-6 text-base-content/70">
+                  There are no dashboards configured yet.
+                  @if (isAdmin()) {
+                    Visit the Admin page to create your first dashboard.
+                  } @else {
+                    Contact an administrator to create dashboards.
+                  }
+                </p>
+                @if (isAdmin()) {
+                  <a [routerLink]="['/esg-dashboard/admin']">
+                    <app-button text="Go to Admin" color="Primary" />
+                  </a>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="tabs-boxed mb-6 tabs">
+              @for (dashboard of dashboards(); track dashboard.id) {
+                <button
+                  class="tab"
+                  [class.tab-active]="selectedDashboardId() === dashboard.id"
+                  (click)="selectDashboard(dashboard.id)">
+                  {{ dashboard.name }}
+                </button>
+              }
+            </div>
+
+            @if (selectedDashboard() && selectedDashboard()!.description) {
+              <div class="mb-6">
+                <p class="text-base-content/70">{{ selectedDashboard()!.description }}</p>
+              </div>
+            }
+
+            @if (selectedDashboard()) {
+              @if (isLoadingCharts()) {
+                <div class="flex items-center justify-center py-12">
+                  <span class="loading loading-lg loading-spinner"></span>
+                </div>
+              } @else if (dashboardItems().length === 0) {
+                <div class="card bg-base-200 p-8 shadow-xl">
+                  <div class="text-center">
+                    <h4 class="mb-4 text-lg font-semibold">No Items Configured</h4>
+                    <p class="mb-6 text-base-content/70">
+                      This dashboard doesn't have any charts or cards yet.
+                      @if (isAdmin()) {
+                        Visit the Admin page to add items to this dashboard.
+                      }
+                    </p>
+                    @if (isAdmin()) {
+                      <a [routerLink]="['/esg-dashboard/admin']">
+                        <app-button text="Go to Admin" color="Primary" />
+                      </a>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                  @for (
+                    item of dashboardItems();
+                    track item.id + '-' + (isChart(item) ? 'chart' : 'card')
+                  ) {
+                    @if (isChart(item)) {
+                      <div class="card bg-base-100 p-6 shadow-xl">
+                        <app-chart-preview
+                          [chartType]="getChartTypeCode(item.chartTypeId)"
+                          [title]="item.title"
+                          [description]="item.description || ''"
+                          [metrics]="getChartMetrics(item.id)"
+                          [metricNames]="metricNamesMap()"
+                          [unitOfMeasures]="unitOfMeasuresMap()"
+                          [dataPoints]="dataPoints()" />
+                        <div class="mt-4 flex justify-end">
+                          <app-button
+                            color="Ghost"
+                            icon="download"
+                            text=""
+                            size="ExtraSmall"
+                            title="Download CSV"
+                            (click)="downloadChartCsv(item)" />
+                        </div>
+                      </div>
+                    } @else {
+                      <app-card-preview
+                        [title]="item.title"
+                        [description]="item.description"
+                        [aggregationStrategy]="getCardAggregationStrategy(item.id)"
+                        [dataPoints]="getCardDataPoints(item.metricId)"
+                        [metricColor]="item.metricColor || 'text-base-content'"
+                        [metricSize]="item.metricSize || 'text-lg'"
+                        [backgroundColor]="item.backgroundColor || 'bg-base-100'"
+                        [borderStyle]="item.borderStyle || 'solid'"
+                        [borderColor]="item.borderColor || 'border-base-content'"
+                        [showBorder]="item.showBorder ?? true"
+                        [titleJustify]="item.titleJustify || 'text-left'"
+                        [descriptionJustify]="item.descriptionJustify || 'text-left'"
+                        [metricJustify]="item.metricJustify || 'text-left'" />
+                    }
+                  }
+                </div>
+              }
+            }
+          }
+        </div>
+      </div>
+    </app-page>
+  `,
+})
+export class EsgDashboardIndex implements OnInit {
+  private readonly currentUserService = inject(CurrentUserService);
+  private readonly dataDashboardService = inject(DataDashboardService);
+
+  protected readonly isAdmin = signal(false);
+  protected readonly isLoading = signal(true);
+  protected readonly isLoadingCharts = signal(false);
+  protected readonly dashboards = signal<DashboardViewModel[]>([]);
+  protected readonly selectedDashboardId = signal<number | null>(null);
+  protected readonly charts = signal<ChartViewModel[]>([]);
+  protected readonly cards = signal<CardViewModel[]>([]);
+  protected readonly cardAggregations = signal<Map<number, string>>(new Map());
+  protected readonly chartTypes = signal<ChartTypeViewModel[]>([]);
+  protected readonly cardTypes = signal<CardTypeViewModel[]>([]);
+  protected readonly chartMetrics = signal<ChartMetricViewModel[]>([]);
+  protected readonly metrics = signal<MetricViewModel[]>([]);
+  protected readonly unitOfMeasures = signal<UnitOfMeasureViewModel[]>([]);
+  protected readonly dataPoints = signal<DataPointViewModel[]>([]);
+  protected readonly selectedStartDate = signal<string>(
+    this.formatDateToISO(this.getDefaultStartDate()),
+  );
+  protected readonly selectedEndDate = signal<string>(
+    this.formatDateToISO(this.getDefaultEndDate()),
+  );
+
+  protected readonly selectedDashboard = computed(() => {
+    const id = this.selectedDashboardId();
+    return this.dashboards().find((d) => d.id === id) || null;
+  });
+
+  protected readonly dashboardItems = computed(() => {
+    const charts = this.charts();
+    const cards = this.cards();
+    return [...charts, ...cards].sort((a, b) => a.displayOrder - b.displayOrder);
+  });
+
+  protected readonly metricNamesMap = computed(() => {
+    const map = new Map<number, string>();
+    this.metrics().forEach((m) => map.set(m.id, m.name));
+    return map;
+  });
+
+  protected readonly unitOfMeasuresMap = computed(() => {
+    const unitOfMeasuresById = new Map(this.unitOfMeasures().map((u) => [u.id, u.name]));
+    const map = new Map<number, string>();
+    this.metrics().forEach((m) => {
+      const unitName = unitOfMeasuresById.get(m.unitOfMeasureId);
+      if (unitName) {
+        map.set(m.id, unitName);
+      }
+    });
+    return map;
+  });
+
+  constructor() {
+    effect(() => {
+      const startDate = this.selectedStartDate();
+      const endDate = this.selectedEndDate();
+      this.dataDashboardService
+        .getDataPoints('ESG', new Date(startDate), new Date(endDate))
+        .subscribe((dataPoints) => {
+          this.dataPoints.set(dataPoints);
+        });
+    });
+  }
+
+  ngOnInit() {
+    this.currentUserService.getUser().subscribe((user) => {
+      this.isAdmin.set(user.claims.includes('ESG_DASHBOARD_ADMIN'));
+      this.loadDashboards();
+    });
+  }
+
+  protected loadDashboards(): void {
+    this.isLoading.set(true);
+    forkJoin([
+      this.dataDashboardService.getDashboards('ESG'),
+      this.dataDashboardService.getChartTypes(),
+      this.dataDashboardService.getCardTypes(),
+      this.dataDashboardService.getMetrics('ESG'),
+      this.dataDashboardService.getUnitOfMeasures(),
+      this.dataDashboardService.getDataPoints(
+        'ESG',
+        this.getDefaultStartDate(),
+        this.getDefaultEndDate(),
+      ),
+    ])
+      .pipe(
+        catchError((error) => {
+          console.error('Failed to load dashboards', error);
+          return of([[], [], [], [], [], []]);
+        }),
+        finalize(() => this.isLoading.set(false)),
+      )
+      .subscribe(([dashboards, chartTypes, cardTypes, metrics, unitOfMeasures, dataPoints]) => {
+        const publicDashboards = dashboards.filter((d) => d.isPublic);
+        this.dashboards.set(publicDashboards.sort((a, b) => a.displayOrder - b.displayOrder));
+        this.chartTypes.set(chartTypes);
+        this.cardTypes.set(cardTypes);
+        this.metrics.set(metrics);
+        this.unitOfMeasures.set(unitOfMeasures);
+        this.dataPoints.set(dataPoints);
+
+        if (this.dashboards().length > 0) {
+          this.selectedDashboardId.set(this.dashboards()[0].id);
+          this.loadDashboardItems(this.dashboards()[0].id);
+        }
+      });
+  }
+
+  protected loadDashboardItems(dashboardId: number): void {
+    this.isLoadingCharts.set(true);
+    forkJoin({
+      charts: this.dataDashboardService
+        .getChartsByDashboard(dashboardId)
+        .pipe(catchError(() => of([]))),
+      cards: this.dataDashboardService
+        .getCardsByDashboard(dashboardId)
+        .pipe(catchError(() => of([]))),
+    })
+      .pipe(
+        switchMap(({ charts, cards }) => {
+          const activeCharts = (charts || [])
+            .filter((c) => c.isActive)
+            .sort((a, b) => a.displayOrder - b.displayOrder);
+          this.charts.set(activeCharts);
+          this.cards.set(cards || []);
+
+          const requests: Observable<ChartMetricViewModel[] | CardAggregationViewModel | null>[] =
+            [];
+
+          if (activeCharts.length > 0) {
+            const metricRequests = activeCharts.map((chart) =>
+              this.dataDashboardService.getChartMetrics(chart.id).pipe(catchError(() => of([]))),
+            );
+            requests.push(...metricRequests);
+          }
+
+          if ((cards || []).length > 0) {
+            const aggregationRequests = (cards || []).map((card) =>
+              this.dataDashboardService
+                .getCardAggregation(card.id)
+                .pipe(catchError(() => of(null))),
+            );
+            requests.push(...aggregationRequests);
+          }
+
+          if (requests.length === 0) {
+            return of([]);
+          }
+
+          return forkJoin(requests);
+        }),
+        catchError((error) => {
+          console.error('Failed to load dashboard items', error);
+          return of([]);
+        }),
+        finalize(() => this.isLoadingCharts.set(false)),
+      )
+      .subscribe((results) => {
+        const cards = this.cards();
+        const chartCount = this.charts().length;
+        const chartMetrics = results.slice(0, chartCount) as ChartMetricViewModel[][];
+        const cardAggregations = results.slice(chartCount) as (CardAggregationViewModel | null)[];
+
+        this.chartMetrics.set(chartMetrics.flat());
+
+        const aggregationMap = new Map<number, string>();
+        cards.forEach((card, index) => {
+          const aggregation = cardAggregations[index];
+          if (aggregation && aggregation.aggregationType) {
+            aggregationMap.set(card.id, aggregation.aggregationType);
+          }
+        });
+        this.cardAggregations.set(aggregationMap);
+      });
+  }
+
+  protected selectDashboard(dashboardId: number): void {
+    this.selectedDashboardId.set(dashboardId);
+    this.loadDashboardItems(dashboardId);
+  }
+
+  protected getChartTypeCode(chartTypeId: number): string {
+    const chartType = this.chartTypes().find((ct) => ct.id === chartTypeId);
+    if (!chartType) return 'bar';
+
+    const code = chartType.code.toLowerCase().trim();
+    if (code === 'bar') return 'bar';
+    if (code === 'line') return 'line';
+    if (code === 'pie') return 'pie';
+    if (code === 'scatter') return 'scatter';
+    if (code === 'mixed') return 'mixed';
+
+    return 'bar';
+  }
+
+  protected isChart(item: ChartViewModel | CardViewModel): item is ChartViewModel {
+    return 'chartTypeId' in item;
+  }
+
+  protected getCardTypeCode(cardTypeId: number): string {
+    const type = this.cardTypes().find((t) => t.id === cardTypeId);
+    return type ? type.code : '';
+  }
+
+  protected getCardTypeName(cardTypeId: number): string {
+    const type = this.cardTypes().find((t) => t.id === cardTypeId);
+    return type ? type.name : '';
+  }
+
+  protected getCardAggregationStrategy(
+    cardId: number,
+  ): 'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first' {
+    const strategy = this.cardAggregations().get(cardId);
+    const validStrategies = ['sum', 'average', 'min', 'max', 'count', 'latest', 'first'];
+    return strategy && validStrategies.includes(strategy)
+      ? (strategy as 'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first')
+      : 'average';
+  }
+
+  protected getCardDataPoints(metricId: number): DataPointViewModel[] {
+    return this.dataPoints().filter((dp) => dp.metricId === metricId);
+  }
+
+  protected getUnitName(metricId: number): string | null {
+    return this.unitOfMeasuresMap().get(metricId) || null;
+  }
+
+  protected getChartMetrics(chartId: number): ChartMetricViewModel[] {
+    return this.chartMetrics()
+      .filter((cm) => cm.chartId === chartId)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+  }
+
+  protected downloadChartCsv(chart: ChartViewModel): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const chartType = this.getChartTypeCode(chart.chartTypeId);
+    const chartMetrics = this.getChartMetrics(chart.id);
+    const metricNames = this.metricNamesMap();
+    const unitOfMeasures = this.unitOfMeasuresMap();
+    const metricIds = new Set(chartMetrics.map((m) => m.metricId));
+    const chartDataPoints = this.dataPoints().filter((dp) => metricIds.has(dp.metricId));
+    let csv: string;
+    if (chartType === 'pie') {
+      csv = this.buildPieCsv(chartMetrics, chartDataPoints, metricNames, unitOfMeasures);
+    } else if (chartType === 'scatter') {
+      csv = this.buildScatterCsv(chartDataPoints, metricNames, unitOfMeasures);
+    } else {
+      csv = this.buildTimeSeriesCsv(chartMetrics, chartDataPoints, metricNames, unitOfMeasures);
+    }
+
+    const fileName = this.makeSafeFilename(
+      `${chart.title}-${this.selectedStartDate()}-${this.selectedEndDate()}.csv`,
+    );
+    this.triggerCsvDownload(csv, fileName);
+  }
+
+  private getDefaultStartDate(): Date {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth() - 12, 1);
+    return start;
+  }
+
+  private getDefaultEndDate(): Date {
+    const now = new Date();
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return end;
+  }
+
+  private formatDateToISO(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private buildTimeSeriesCsv(
+    chartMetrics: ChartMetricViewModel[],
+    dataPoints: DataPointViewModel[],
+    metricNames: Map<number, string>,
+    unitOfMeasures: Map<number, string>,
+  ): string {
+    const metricLabels = chartMetrics.map((m) => {
+      const metricName = metricNames.get(m.metricId) || `Metric ${m.metricId}`;
+      const unit = unitOfMeasures.get(m.metricId);
+      return unit ? `${metricName} (${unit})` : metricName;
+    });
+    const allDates = [...new Set(dataPoints.map((dp) => dp.entryDateUtc))].sort((a, b) => a - b);
+    const valueByMetricAndDate = new Map<string, number>();
+    for (const dp of dataPoints) {
+      valueByMetricAndDate.set(`${dp.metricId}:${dp.entryDateUtc}`, dp.numericValue);
+    }
+    const lines: string[] = [];
+    lines.push(this.toCsvLine(['Date', ...metricLabels]));
+
+    for (const dateUtcMs of allDates) {
+      const dateLabel = this.formatUtcDateOnly(dateUtcMs);
+      const rowValues = chartMetrics.map((m) => {
+        const value = valueByMetricAndDate.get(`${m.metricId}:${dateUtcMs}`) ?? 0;
+        return String(value);
+      });
+      lines.push(this.toCsvLine([dateLabel, ...rowValues]));
+    }
+    return lines.join('\r\n');
+  }
+
+  private buildScatterCsv(
+    dataPoints: DataPointViewModel[],
+    metricNames: Map<number, string>,
+    unitOfMeasures: Map<number, string>,
+  ): string {
+    const sorted = [...dataPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+    const lines: string[] = [];
+    lines.push(this.toCsvLine(['Metric', 'Unit', 'EntryDate', 'Value']));
+    for (const dp of sorted) {
+      const metricName = metricNames.get(dp.metricId) || `Metric ${dp.metricId}`;
+      const unit = unitOfMeasures.get(dp.metricId) ?? '';
+      const entryDate = new Date(dp.entryDateUtc).toISOString();
+      lines.push(this.toCsvLine([metricName, unit, entryDate, String(dp.numericValue)]));
+    }
+    return lines.join('\r\n');
+  }
+
+  private buildPieCsv(
+    chartMetrics: ChartMetricViewModel[],
+    dataPoints: DataPointViewModel[],
+    metricNames: Map<number, string>,
+    unitOfMeasures: Map<number, string>,
+  ): string {
+    const displayOrderByMetricId = new Map(chartMetrics.map((m) => [m.metricId, m.displayOrder]));
+    const sorted = [...dataPoints].sort((a, b) => {
+      const aOrder = displayOrderByMetricId.get(a.metricId) ?? Number.MAX_SAFE_INTEGER;
+      const bOrder = displayOrderByMetricId.get(b.metricId) ?? Number.MAX_SAFE_INTEGER;
+      if (aOrder !== bOrder) return aOrder - bOrder;
+      if (a.metricId !== b.metricId) return a.metricId - b.metricId;
+      return a.entryDateUtc - b.entryDateUtc;
+    });
+
+    const lines: string[] = [];
+    lines.push(this.toCsvLine(['Metric', 'Unit', 'EntryDate', 'Value']));
+
+    for (const dp of sorted) {
+      const metricName = metricNames.get(dp.metricId) || `Metric ${dp.metricId}`;
+      const unit = unitOfMeasures.get(dp.metricId) ?? '';
+      const entryDate = new Date(dp.entryDateUtc).toISOString();
+      lines.push(this.toCsvLine([metricName, unit, entryDate, String(dp.numericValue)]));
+    }
+    return lines.join('\r\n');
+  }
+
+  private toCsvLine(values: string[]): string {
+    return values.map((value) => this.escapeCsv(value)).join(',');
+  }
+
+  private escapeCsv(value: string): string {
+    const needsQuotes = /[",\n\r]/.test(value);
+    const escaped = value.replace(/"/g, '""');
+    return needsQuotes ? `"${escaped}"` : escaped;
+  }
+
+  private triggerCsvDownload(csv: string, fileName: string): void {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  private makeSafeFilename(fileName: string): string {
+    const trimmed = fileName.trim();
+    const safe = trimmed.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ');
+    return safe.length > 0 ? safe : 'chart-data.csv';
+  }
+
+  private formatUtcDateOnly(utcMs: number): string {
+    const date = new Date(utcMs);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+}

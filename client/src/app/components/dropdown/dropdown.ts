@@ -69,7 +69,7 @@ import { ElementIdService } from 'app/services/element-id-service';
           [class.opacity-50]="disabled()"
           [disabled]="disabled()"
           (click)="onTriggerClick()">
-          @if (selectedItem() && !open()) {
+          @if (effectiveSelectedItem() && !open()) {
             <div
               class="pointer-events-none absolute inset-0 flex items-center overflow-hidden pr-10 pl-3">
               <div class="truncate">
@@ -77,11 +77,11 @@ import { ElementIdService } from 'app/services/element-id-service';
                   <ng-container
                     [ngTemplateOutlet]="selectedTemplate()"
                     [ngTemplateOutletContext]="{
-                      $implicit: selectedItem(),
-                      item: selectedItem(),
+                      $implicit: effectiveSelectedItem(),
+                      item: effectiveSelectedItem(),
                     }"></ng-container>
                 } @else {
-                  <span>{{ selectedItem() }}</span>
+                  <span>{{ effectiveSelectedItem() }}</span>
                 }
               </div>
             </div>
@@ -185,17 +185,30 @@ export class DropDown<T = unknown> {
   readonly trackBy = input<(index: number, item: T) => unknown>((index) => index);
   readonly filterFn = input<(item: T, filterText: string) => boolean>();
   readonly disabled = input<boolean>(false);
+  readonly selectedItem = input<T | null>(null);
 
   readonly selectionChange = output<T>();
 
   protected readonly open = signal(false);
   protected readonly animating = signal(false);
-  protected readonly selectedItem = signal<T | null>(null);
+  protected readonly internalSelectedItem = signal<T | null>(null);
   protected readonly activeIndex = signal<number | null>(null);
   protected readonly viewportHeight = signal(0);
   protected readonly maxHeight = signal(0);
   protected readonly filterText = signal('');
   protected readonly inputId = computed(() => this.id() || this.elementIdService.generateId());
+
+  protected readonly effectiveSelectedItem = computed(() => {
+    const selected = this.selectedItem();
+    if (selected !== null) {
+      const items = this.items();
+      const directMatch = items.find((item) => item === selected);
+      if (directMatch) {
+        return directMatch;
+      }
+    }
+    return this.internalSelectedItem();
+  });
 
   protected readonly filteredItems = computed(() => {
     const filter = this.filterText().toLowerCase().trim();
@@ -246,8 +259,8 @@ export class DropDown<T = unknown> {
     this.animating.set(true);
     this.open.set(true);
     this.filterText.set('');
-    if (this.selectedItem()) {
-      const index = this.items().indexOf(this.selectedItem()!);
+    if (this.effectiveSelectedItem()) {
+      const index = this.items().indexOf(this.effectiveSelectedItem()!);
       if (index !== -1) {
         this.activeIndex.set(index);
       }
@@ -270,14 +283,19 @@ export class DropDown<T = unknown> {
   }
 
   protected selectItem(item: T, index: number): void {
-    this.selectedItem.set(item);
+    this.internalSelectedItem.set(item);
     this.activeIndex.set(index);
     this.selectionChange.emit(item);
     this.close();
   }
 
   protected isSelected(item: T): boolean {
-    return this.selectedItem() === item;
+    const effective = this.effectiveSelectedItem();
+    if (!effective) return false;
+    if (item === effective) return true;
+
+    const trackByFn = this.trackBy();
+    return trackByFn(0, item) === trackByFn(0, effective);
   }
 
   protected onTriggerClick(): void {

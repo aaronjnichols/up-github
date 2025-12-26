@@ -1,0 +1,137 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
+
+@Component({
+  selector: 'app-card-preview',
+  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div
+      [ngClass]="containerClass()"
+      class="card flex h-full flex-col justify-center p-6 shadow-xl">
+      <div>
+        <h3 [ngClass]="titleClass()" class="mb-2 font-semibold">{{ title() }}</h3>
+        @if (description()) {
+          <p [ngClass]="descriptionClass()" class="mb-4 text-sm text-base-content/70">
+            {{ description() }}
+          </p>
+        }
+      </div>
+
+      <div [ngClass]="metricJustify()" class="mt-4">
+        <span [ngClass]="valueClass()" class="font-bold">{{ formattedValue() }}</span>
+        <div class="mt-2">
+          <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+        </div>
+      </div>
+    </div>
+  `,
+})
+export class CardPreviewComponent {
+  readonly title = input.required<string>();
+  readonly description = input<string | null>(null);
+  readonly dataPoints = input.required<DataPointViewModel[]>();
+  readonly aggregationStrategy = input<
+    'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first'
+  >('average');
+  readonly metricColor = input<string>('text-base-content');
+  readonly metricSize = input<string>('text-lg');
+  readonly backgroundColor = input<string>('bg-base-100');
+  readonly borderStyle = input<string>('solid');
+  readonly borderColor = input<string>('border-base-content');
+  readonly showBorder = input<boolean>(true);
+  readonly titleJustify = input<string>('text-left');
+  readonly descriptionJustify = input<string>('text-left');
+  readonly metricJustify = input<string>('text-left');
+
+  protected readonly value = computed(() => {
+    const points = this.dataPoints();
+    if (points.length === 0) return 0;
+
+    const strategy = this.aggregationStrategy();
+    const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
+
+    switch (strategy) {
+      case 'average': {
+        const sum = points.reduce((acc, p) => acc + p.numericValue, 0);
+        return roundToTwoDecimals(sum / points.length);
+      }
+      case 'min':
+        return roundToTwoDecimals(Math.min(...points.map((p) => p.numericValue)));
+      case 'max':
+        return roundToTwoDecimals(Math.max(...points.map((p) => p.numericValue)));
+      case 'count':
+        return points.length;
+      case 'latest': {
+        const sorted = [...points].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+      }
+      case 'first': {
+        const sorted = [...points].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+      }
+      case 'sum':
+      default:
+        return roundToTwoDecimals(points.reduce((acc, p) => acc + p.numericValue, 0));
+    }
+  });
+
+  protected readonly formattedValue = computed(() => {
+    const val = this.value();
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);
+  });
+
+  protected readonly aggregationLabel = computed(() => {
+    const strategy = this.aggregationStrategy();
+    const labelMap: Record<string, string> = {
+      sum: 'Sum',
+      average: 'Average',
+      min: 'Minimum',
+      max: 'Maximum',
+      count: 'Count',
+      latest: 'Latest',
+      first: 'First',
+    };
+    return labelMap[strategy] || 'Average';
+  });
+
+  protected readonly containerClass = computed(() => {
+    const bgClass = this.backgroundColor();
+    let borderClass = '';
+    if (this.showBorder()) {
+      const style = this.borderStyle().toLowerCase();
+      const borderMap: Record<string, string> = {
+        solid: 'border-2 border-solid',
+        dashed: 'border-2 border-dashed',
+        dotted: 'border-2 border-dotted',
+      };
+      borderClass = `${borderMap[style] || 'border-2 border-solid'} ${this.borderColor()}`;
+    }
+    return [bgClass, borderClass].filter(Boolean).join(' ');
+  });
+
+  protected readonly titleClass = computed(() => {
+    return [this.metricSize(), this.titleJustify()].join(' ');
+  });
+
+  protected readonly descriptionClass = computed(() => {
+    return this.descriptionJustify();
+  });
+
+  protected readonly valueClass = computed(() => {
+    const sizeMap: Record<string, string> = {
+      'text-xs': 'text-2xl',
+      'text-sm': 'text-3xl',
+      'text-base': 'text-4xl',
+      'text-lg': 'text-4xl',
+      'text-xl': 'text-5xl',
+      'text-2xl': 'text-6xl',
+      'text-3xl': 'text-7xl',
+      'text-4xl': 'text-8xl',
+      'text-5xl': 'text-9xl',
+    };
+    const baseSize = sizeMap[this.metricSize()] || 'text-4xl';
+    return [baseSize, this.metricColor()].join(' ');
+  });
+}
