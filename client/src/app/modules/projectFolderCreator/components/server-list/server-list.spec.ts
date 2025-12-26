@@ -21,7 +21,7 @@ describe('ServerListComponent', () => {
   });
 
   it('should emit add event when add button is clicked', () => {
-    const addSpy = jasmine.createSpy('add');
+    const addSpy = vi.fn();
     component.add.subscribe(addSpy);
 
     const addButton = fixture.nativeElement.querySelector('app-button');
@@ -43,7 +43,7 @@ describe('ServerListComponent', () => {
     fixture.componentRef.setInput('servers', [mockServer]);
     fixture.detectChanges();
 
-    const editSpy = jasmine.createSpy('edit');
+    const editSpy = vi.fn();
     component.edit.subscribe(editSpy);
 
     const editButton = fixture.nativeElement.querySelector('app-button[text="Edit"]');
@@ -65,7 +65,7 @@ describe('ServerListComponent', () => {
     fixture.componentRef.setInput('servers', [mockServer]);
     fixture.detectChanges();
 
-    const deleteSpy = jasmine.createSpy('delete');
+    const deleteSpy = vi.fn();
     component.delete.subscribe(deleteSpy);
 
     const deleteButton = fixture.nativeElement.querySelector('app-button[text="Delete"]');

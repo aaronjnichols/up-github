@@ -38,23 +38,23 @@ describe('EsgDashboardManagementComponent', () => {
   ];
 
   beforeEach(async () => {
-    const spy = jasmine.createSpyObj('EsgDashboardService', [
-      'getChartTypes',
-      'getChartsByDashboard',
-      'addChart',
-      'updateChart',
-      'removeChart',
-      'getChartMetrics',
-      'addChartMetric',
-      'removeChartMetric',
-      'addDashboard',
-      'updateDashboard',
-      'removeDashboard',
-    ]);
+    const spy = {
+      getChartTypes: vi.fn(),
+      getChartsByDashboard: vi.fn(),
+      addChart: vi.fn(),
+      updateChart: vi.fn(),
+      removeChart: vi.fn(),
+      getChartMetrics: vi.fn(),
+      addChartMetric: vi.fn(),
+      removeChartMetric: vi.fn(),
+      addDashboard: vi.fn(),
+      updateDashboard: vi.fn(),
+      removeDashboard: vi.fn(),
+    };
 
-    spy.getChartMetrics.and.returnValue(of([]));
-    spy.getChartTypes.and.returnValue(of([]));
-    spy.getChartsByDashboard.and.returnValue(of([]));
+    spy.getChartMetrics.mockReturnValue(of([]));
+    spy.getChartTypes.mockReturnValue(of([]));
+    spy.getChartsByDashboard.mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [EsgDashboardManagementComponent, ReactiveFormsModule],

@@ -6,12 +6,13 @@ import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmo
 import { ProjectFolderCreatorIndex } from 'app/modules/projectFolderCreator/views/index';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { of } from 'rxjs';
+import type { MockedObject } from 'vitest';
 
 describe('ProjectFolderCreatorIndex', () => {
   let component: ProjectFolderCreatorIndex;
   let fixture: ComponentFixture<ProjectFolderCreatorIndex>;
-  let standardService: jasmine.SpyObj<StandardService>;
-  let projectFolderService: jasmine.SpyObj<ProjectFolderService>;
+  let standardService: MockedObject<StandardService>;
+  let projectFolderService: MockedObject<ProjectFolderService>;
 
   const mockStandards: StandardDetailViewModel[] = [
     {
@@ -69,17 +70,21 @@ describe('ProjectFolderCreatorIndex', () => {
   ];
 
   beforeEach(async () => {
-    const standardServiceSpy = jasmine.createSpyObj('StandardService', ['getAll']);
-    const projectFolderServiceSpy = jasmine.createSpyObj('ProjectFolderService', [
-      'createProjectFolders',
-      'getProjectFolders',
-      'getProjectFolderLog',
-    ]);
-    projectFolderServiceSpy.getProjectFolders.and.returnValue(of([]));
-    projectFolderServiceSpy.getProjectFolderLog.and.returnValue(of(''));
+    const standardServiceSpy = {
+      getAll: vi.fn(),
+    };
+    const projectFolderServiceSpy = {
+      createProjectFolders: vi.fn(),
+      getProjectFolders: vi.fn(),
+      getProjectFolderLog: vi.fn(),
+    };
+    projectFolderServiceSpy.getProjectFolders.mockReturnValue(of([]));
+    projectFolderServiceSpy.getProjectFolderLog.mockReturnValue(of(''));
 
-    const currentUserServiceSpy = jasmine.createSpyObj('CurrentUserService', ['getUser']);
-    currentUserServiceSpy.getUser.and.returnValue(of({ claims: [] }));
+    const currentUserServiceSpy = {
+      getUser: vi.fn(),
+    };
+    currentUserServiceSpy.getUser.mockReturnValue(of({ claims: [] }));
 
     await TestBed.configureTestingModule({
       imports: [ProjectFolderCreatorIndex],
@@ -91,11 +96,11 @@ describe('ProjectFolderCreatorIndex', () => {
       ],
     }).compileComponents();
 
-    standardService = TestBed.inject(StandardService) as jasmine.SpyObj<StandardService>;
+    standardService = TestBed.inject(StandardService) as MockedObject<StandardService>;
     projectFolderService = TestBed.inject(
       ProjectFolderService,
-    ) as jasmine.SpyObj<ProjectFolderService>;
-    standardService.getAll.and.returnValue(of(mockStandards));
+    ) as MockedObject<ProjectFolderService>;
+    standardService.getAll.mockReturnValue(of(mockStandards));
 
     fixture = TestBed.createComponent(ProjectFolderCreatorIndex);
     component = fixture.componentInstance;
@@ -242,12 +247,13 @@ describe('ProjectFolderCreatorIndex', () => {
       component['form'].controls.projectName.enable();
       component['form'].controls.projectNumber.setValue('12345678');
       component['form'].controls.projectName.setValue('My Project');
-      projectFolderService.createProjectFolders.and.returnValue(of(void 0));
+      projectFolderService.createProjectFolders.mockReturnValue(of(void 0));
 
       component['onSubmit']();
 
       expect(projectFolderService.createProjectFolders).toHaveBeenCalledTimes(1);
-      const arg = projectFolderService.createProjectFolders.calls.mostRecent().args[0];
+      const arg = (projectFolderService.createProjectFolders as ReturnType<typeof vi.fn>).mock
+        .lastCall![0];
       expect(arg.standardId).toBe(standard.id);
       expect(arg.serverId).toBe(standard.servers.find((s) => s.office.id === office.id)!.id);
       expect(arg.projectNumber).toBe('12345678');

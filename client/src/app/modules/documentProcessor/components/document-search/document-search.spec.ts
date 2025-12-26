@@ -4,13 +4,16 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DocumentProcessorService } from 'app/modules/documentProcessor/services/document-processor.service';
 import { of } from 'rxjs';
+import type { MockedObject } from 'vitest';
 import { DocumentSearch } from './document-search';
 
 describe('DocumentSearch', () => {
-  let service: jasmine.SpyObj<DocumentProcessorService>;
+  let service: Partial<MockedObject<DocumentProcessorService>>;
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj('DocumentProcessorService', ['searchDocuments']);
+    service = {
+      searchDocuments: vi.fn(),
+    } as Partial<MockedObject<DocumentProcessorService>>;
 
     await TestBed.configureTestingModule({
       imports: [DocumentSearch],
@@ -33,7 +36,7 @@ describe('DocumentSearch', () => {
     const fixture = TestBed.createComponent(DocumentSearch);
     const component = fixture.componentInstance;
 
-    service.searchDocuments.and.returnValue(
+    service.searchDocuments!.mockReturnValue(
       of({
         answer: 'Test answer',
         chunks: [],

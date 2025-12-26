@@ -58,7 +58,7 @@ describe('FeedbackService', () => {
       req.flush(null);
     });
 
-    it('should handle successful submission', (done) => {
+    it('should handle successful submission', async () => {
       const mockFeedback: FeedbackSubmission = {
         feedback: 'Successful submission test',
       };
@@ -66,26 +66,24 @@ describe('FeedbackService', () => {
       service.submitFeedback(mockFeedback).subscribe({
         next: (result) => {
           expect(result).toBeNull();
-          done();
         },
-        error: () => fail('should have succeeded'),
+        error: () => expect.fail('should have succeeded'),
       });
 
       const req = httpMock.expectOne(expectedUrl);
       req.flush(null);
     });
 
-    it('should handle server error (500)', (done) => {
+    it('should handle server error (500)', async () => {
       const mockFeedback: FeedbackSubmission = {
         feedback: 'Error test',
       };
 
       service.submitFeedback(mockFeedback).subscribe({
-        next: () => fail('should have failed'),
+        next: () => expect.fail('should have failed'),
         error: (error) => {
           expect(error.status).toBe(500);
           expect(error.statusText).toBe('Internal Server Error');
-          done();
         },
       });
 
@@ -93,16 +91,15 @@ describe('FeedbackService', () => {
       req.flush('Server error', { status: 500, statusText: 'Internal Server Error' });
     });
 
-    it('should handle client error (400)', (done) => {
+    it('should handle client error (400)', async () => {
       const mockFeedback: FeedbackSubmission = {
         feedback: 'Bad request',
       };
 
       service.submitFeedback(mockFeedback).subscribe({
-        next: () => fail('should have failed'),
+        next: () => expect.fail('should have failed'),
         error: (error) => {
           expect(error.status).toBe(400);
-          done();
         },
       });
 
@@ -110,16 +107,15 @@ describe('FeedbackService', () => {
       req.flush('Bad request', { status: 400, statusText: 'Bad Request' });
     });
 
-    it('should handle network error', (done) => {
+    it('should handle network error', async () => {
       const mockFeedback: FeedbackSubmission = {
         feedback: 'Network error test',
       };
 
       service.submitFeedback(mockFeedback).subscribe({
-        next: () => fail('should have failed'),
+        next: () => expect.fail('should have failed'),
         error: (error) => {
           expect(error.error.type).toBe('Network error');
-          done();
         },
       });
 

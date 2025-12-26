@@ -27,7 +27,7 @@ describe('Table', () => {
   });
 
   it('should emit gridReady event when grid is ready', () => {
-    const gridReadyEmitSpy = jasmine.createSpy('gridReadyEmit');
+    const gridReadyEmitSpy = vi.fn();
     component.gridReadyEvent.subscribe(gridReadyEmitSpy);
 
     const mockEvent = {

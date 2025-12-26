@@ -1,0 +1,197 @@
+import { getTestBed } from '@angular/core/testing';
+import {
+  BrowserDynamicTestingModule,
+  platformBrowserDynamicTesting,
+} from '@angular/platform-browser-dynamic/testing';
+import { vi } from 'vitest';
+
+try {
+  getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+} catch {
+  // Already initialized by Angular CLI
+}
+
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation((query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
+});
+
+if (typeof HTMLDialogElement === 'undefined') {
+  class MockHTMLDialogElement extends HTMLElement {
+    open = false;
+
+    showModal() {
+      this.open = true;
+      this.setAttribute('open', '');
+    }
+
+    close() {
+      this.open = false;
+      this.removeAttribute('open');
+    }
+  }
+
+  (globalThis as unknown as { HTMLDialogElement: typeof MockHTMLDialogElement }).HTMLDialogElement =
+    MockHTMLDialogElement;
+}
+
+Object.defineProperty(HTMLElement.prototype, 'showModal', {
+  writable: true,
+  configurable: true,
+  value: function (this: HTMLElement) {
+    (this as unknown as { open: boolean }).open = true;
+    this.setAttribute('open', '');
+  },
+});
+
+Object.defineProperty(HTMLElement.prototype, 'close', {
+  writable: true,
+  configurable: true,
+  value: function (this: HTMLElement) {
+    (this as unknown as { open: boolean }).open = false;
+    this.removeAttribute('open');
+  },
+});
+
+class MockDOMMatrix {
+  a = 1;
+  b = 0;
+  c = 0;
+  d = 1;
+  e = 0;
+  f = 0;
+  m11 = 1;
+  m12 = 0;
+  m13 = 0;
+  m14 = 0;
+  m21 = 0;
+  m22 = 1;
+  m23 = 0;
+  m24 = 0;
+  m31 = 0;
+  m32 = 0;
+  m33 = 1;
+  m34 = 0;
+  m41 = 0;
+  m42 = 0;
+  m43 = 0;
+  m44 = 1;
+  is2D = true;
+  isIdentity = true;
+
+  constructor() {
+    // Mock implementation
+  }
+
+  multiply() {
+    return this;
+  }
+  translate() {
+    return this;
+  }
+  scale() {
+    return this;
+  }
+  rotate() {
+    return this;
+  }
+  inverse() {
+    return this;
+  }
+  transformPoint() {
+    return { x: 0, y: 0, z: 0, w: 1 };
+  }
+}
+
+(globalThis as unknown as { DOMMatrix: typeof MockDOMMatrix }).DOMMatrix = MockDOMMatrix;
+
+const originalAddEventListener = EventTarget.prototype.addEventListener;
+EventTarget.prototype.addEventListener = function (
+  type: string,
+  listener: EventListenerOrEventListenerObject | null,
+  options?: boolean | AddEventListenerOptions,
+) {
+  try {
+    if (options && typeof options === 'object' && 'signal' in options) {
+      if (!options.signal) {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { signal, ...rest } = options;
+        return originalAddEventListener.call(this, type, listener, rest);
+      }
+    }
+    return originalAddEventListener.call(this, type, listener, options);
+  } catch {
+    return originalAddEventListener.call(this, type, listener);
+  }
+};
+
+Object.defineProperty(window, 'ResizeObserver', {
+  writable: true,
+  value: class ResizeObserver {
+    observe() {
+      // Mock implementation
+    }
+    unobserve() {
+      // Mock implementation
+    }
+    disconnect() {
+      // Mock implementation
+    }
+  },
+});
+
+Object.defineProperty(window, 'IntersectionObserver', {
+  writable: true,
+  value: class IntersectionObserver {
+    constructor() {
+      // Mock implementation
+    }
+    observe() {
+      // Mock implementation
+    }
+    unobserve() {
+      // Mock implementation
+    }
+    disconnect() {
+      // Mock implementation
+    }
+  },
+});
+
+if (typeof window.CSS === 'undefined') {
+  (window as unknown as { CSS: { supports: () => boolean } }).CSS = {
+    supports: () => false,
+  };
+}
+
+const originalConsoleError = console.error;
+console.error = (...args: unknown[]) => {
+  const message = args[0]?.toString() || '';
+  if (
+    message.includes('matchMedia') ||
+    message.includes('AbortSignal') ||
+    message.includes('ResizeObserver') ||
+    message.includes('Not implemented: HTMLFormElement.prototype.requestSubmit')
+  ) {
+    return;
+  }
+  originalConsoleError.apply(console, args);
+};
+
+const originalConsoleWarn = console.warn;
+console.warn = (...args: unknown[]) => {
+  const message = args[0]?.toString() || '';
+  if (message.includes('matchMedia') || message.includes('AbortSignal')) {
+    return;
+  }
+  originalConsoleWarn.apply(console, args);
+};

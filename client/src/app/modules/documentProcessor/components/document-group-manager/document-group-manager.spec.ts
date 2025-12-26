@@ -60,17 +60,17 @@ describe('DocumentGroupManager', () => {
   });
 
   it('should toggle edit mode', () => {
-    expect(component['isEditing']()).toBeFalse();
+    expect(component['isEditing']()).toBe(false);
     component['toggleEdit']();
-    expect(component['isEditing']()).toBeTrue();
+    expect(component['isEditing']()).toBe(true);
     component['toggleEdit']();
-    expect(component['isEditing']()).toBeFalse();
+    expect(component['isEditing']()).toBe(false);
   });
 
   it('should update group details', () => {
     const updatedGroup = { ...mockGroup, name: 'Updated Name', searchHint: null };
-    spyOn(documentProcessorService, 'updateDocumentGroup').and.returnValue(of(updatedGroup));
-    const groupUpdatedSpy = spyOn(component.groupUpdated, 'emit');
+    vi.spyOn(documentProcessorService, 'updateDocumentGroup').mockReturnValue(of(updatedGroup));
+    const groupUpdatedSpy = vi.spyOn(component.groupUpdated, 'emit');
 
     component['toggleEdit']();
     component['nameControl'].setValue('Updated Name');
@@ -83,25 +83,25 @@ describe('DocumentGroupManager', () => {
       isActive: mockGroup.isActive,
     });
     expect(groupUpdatedSpy).toHaveBeenCalledWith(updatedGroup);
-    expect(component['isEditing']()).toBeFalse();
+    expect(component['isEditing']()).toBe(false);
   });
 
   it('should toggle add documents mode', () => {
-    expect(component['isAddingDocuments']()).toBeFalse();
+    expect(component['isAddingDocuments']()).toBe(false);
     component['toggleAddDocuments']();
-    expect(component['isAddingDocuments']()).toBeTrue();
+    expect(component['isAddingDocuments']()).toBe(true);
     component['toggleAddDocuments']();
-    expect(component['isAddingDocuments']()).toBeFalse();
+    expect(component['isAddingDocuments']()).toBe(false);
   });
 
   it('should close add documents mode after successful upload', () => {
-    spyOn(documentProcessorService, 'uploadFiles').and.returnValue(of(void 0));
+    vi.spyOn(documentProcessorService, 'uploadFiles').mockReturnValue(of(void 0));
     component['toggleAddDocuments']();
     component['selectedFiles'].set([new File([], 'test.txt')]);
 
     component['uploadFiles']();
 
-    expect(component['isAddingDocuments']()).toBeFalse();
+    expect(component['isAddingDocuments']()).toBe(false);
     expect(component['selectedFiles']().length).toBe(0);
   });
 
@@ -111,9 +111,9 @@ describe('DocumentGroupManager', () => {
       { id: 2, chunkingStartUtc: null } as DocumentResponse,
     ];
     component['documents'].set(docs);
-    expect(component['hasUnprocessedDocuments']()).toBeTrue();
+    expect(component['hasUnprocessedDocuments']()).toBe(true);
 
     component['documents'].set([{ id: 1, chunkingStartUtc: 123 } as DocumentResponse]);
-    expect(component['hasUnprocessedDocuments']()).toBeFalse();
+    expect(component['hasUnprocessedDocuments']()).toBe(false);
   });
 });

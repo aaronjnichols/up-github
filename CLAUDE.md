@@ -37,7 +37,7 @@ msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Relea
 ### Running Tests
 
 ```bash
-# Client tests
+# Client tests (Vitest)
 cd client
 npm test                           # Watch mode
 npm run test-no-watch             # Single run (used in CI)

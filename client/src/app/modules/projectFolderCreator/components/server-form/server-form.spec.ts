@@ -10,13 +10,14 @@ import {
 } from 'app/modules/projectFolderCreator/viewmodels/server.view-model';
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { of } from 'rxjs';
+import type { MockedObject } from 'vitest';
 
 describe('ServerFormComponent', () => {
   let component: ServerFormComponent;
   let fixture: ComponentFixture<ServerFormComponent>;
-  let serverService: jasmine.SpyObj<ServerService>;
-  let officeService: jasmine.SpyObj<OfficeService>;
-  let standardService: jasmine.SpyObj<StandardService>;
+  let serverService: MockedObject<ServerService>;
+  let officeService: MockedObject<OfficeService>;
+  let standardService: MockedObject<StandardService>;
 
   const mockOffices: OfficeViewModel[] = [
     { id: 1, name: 'Office 1' },
@@ -39,15 +40,19 @@ describe('ServerFormComponent', () => {
   };
 
   beforeEach(async () => {
-    const serverServiceSpy = jasmine.createSpyObj('ServerService', [
-      'create',
-      'update',
-      'getById',
-      'addStandard',
-      'removeStandard',
-    ]);
-    const officeServiceSpy = jasmine.createSpyObj('OfficeService', ['getAll']);
-    const standardServiceSpy = jasmine.createSpyObj('StandardService', ['getAll']);
+    const serverServiceSpy = {
+      create: vi.fn(),
+      update: vi.fn(),
+      getById: vi.fn(),
+      addStandard: vi.fn(),
+      removeStandard: vi.fn(),
+    };
+    const officeServiceSpy = {
+      getAll: vi.fn(),
+    };
+    const standardServiceSpy = {
+      getAll: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ServerFormComponent],
@@ -58,12 +63,12 @@ describe('ServerFormComponent', () => {
       ],
     }).compileComponents();
 
-    serverService = TestBed.inject(ServerService) as jasmine.SpyObj<ServerService>;
-    officeService = TestBed.inject(OfficeService) as jasmine.SpyObj<OfficeService>;
-    standardService = TestBed.inject(StandardService) as jasmine.SpyObj<StandardService>;
+    serverService = TestBed.inject(ServerService) as MockedObject<ServerService>;
+    officeService = TestBed.inject(OfficeService) as MockedObject<OfficeService>;
+    standardService = TestBed.inject(StandardService) as MockedObject<StandardService>;
 
-    officeService.getAll.and.returnValue(of(mockOffices));
-    standardService.getAll.and.returnValue(of(mockStandards));
+    officeService.getAll.mockReturnValue(of(mockOffices));
+    standardService.getAll.mockReturnValue(of(mockStandards));
 
     fixture = TestBed.createComponent(ServerFormComponent);
     component = fixture.componentInstance;
@@ -202,8 +207,8 @@ describe('ServerFormComponent', () => {
         officeId: 1,
         office: { id: 1, name: 'Office 1' },
       };
-      serverService.create.and.returnValue(of(createdServer));
-      serverService.getById.and.returnValue(of(mockServerDetail));
+      serverService.create.mockReturnValue(of(createdServer));
+      serverService.getById.mockReturnValue(of(mockServerDetail));
 
       component['submit']();
 

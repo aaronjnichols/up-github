@@ -5,6 +5,7 @@ import { StandardService } from 'app/modules/projectFolderCreator/services/stand
 import { ServerViewModel } from 'app/modules/projectFolderCreator/viewmodels/server.view-model';
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { of, throwError } from 'rxjs';
+import type { MockedObject } from 'vitest';
 
 function makeStandard(): StandardDetailViewModel {
   return {
@@ -29,16 +30,18 @@ function makeStandard(): StandardDetailViewModel {
 
 describe('StandardDetailsComponent', () => {
   let fixture: ComponentFixture<StandardDetailsComponent>;
-  let mockServerService: jasmine.SpyObj<ServerService>;
-  let mockStandardService: jasmine.SpyObj<StandardService>;
+  let mockServerService: Partial<MockedObject<ServerService>>;
+  let mockStandardService: Partial<MockedObject<StandardService>>;
 
   beforeEach(async () => {
-    mockServerService = jasmine.createSpyObj('ServerService', [
-      'getAll',
-      'addStandard',
-      'removeStandard',
-    ]);
-    mockStandardService = jasmine.createSpyObj('StandardService', ['delete']);
+    mockServerService = {
+      getAll: vi.fn(),
+      addStandard: vi.fn(),
+      removeStandard: vi.fn(),
+    } as Partial<MockedObject<ServerService>>;
+    mockStandardService = {
+      delete: vi.fn(),
+    } as Partial<MockedObject<StandardService>>;
 
     await TestBed.configureTestingModule({
       imports: [StandardDetailsComponent],
@@ -145,7 +148,7 @@ describe('StandardDetailsComponent', () => {
   });
 
   it('adds server to standard when checkbox is checked', () => {
-    mockServerService.addStandard.and.returnValue(of(undefined));
+    mockServerService.addStandard!.mockReturnValue(of(undefined));
     const standard = makeStandard();
     fixture.componentRef.setInput('servers', []);
     fixture.componentRef.setInput('selectedStandard', standard);
@@ -158,7 +161,7 @@ describe('StandardDetailsComponent', () => {
   });
 
   it('removes server from standard when checkbox is unchecked', () => {
-    mockServerService.removeStandard.and.returnValue(of(undefined));
+    mockServerService.removeStandard!.mockReturnValue(of(undefined));
     const standard = makeStandard();
     fixture.componentRef.setInput('servers', []);
     fixture.componentRef.setInput('selectedStandard', standard);
@@ -173,7 +176,7 @@ describe('StandardDetailsComponent', () => {
 
   it('handles error when adding server fails', () => {
     const errorResponse = { error: { message: 'Failed to add' } };
-    mockServerService.addStandard.and.returnValue(throwError(() => errorResponse));
+    mockServerService.addStandard!.mockReturnValue(throwError(() => errorResponse));
     const standard = makeStandard();
     fixture.componentRef.setInput('servers', []);
     fixture.componentRef.setInput('selectedStandard', standard);
@@ -187,7 +190,7 @@ describe('StandardDetailsComponent', () => {
 
   it('handles error when removing server fails', () => {
     const errorResponse = { error: { message: 'Failed to remove' } };
-    mockServerService.removeStandard.and.returnValue(throwError(() => errorResponse));
+    mockServerService.removeStandard!.mockReturnValue(throwError(() => errorResponse));
     const standard = makeStandard();
     fixture.componentRef.setInput('servers', []);
     fixture.componentRef.setInput('selectedStandard', standard);
@@ -201,21 +204,21 @@ describe('StandardDetailsComponent', () => {
   });
 
   it('emits updated event when server is added successfully', () => {
-    mockServerService.addStandard.and.returnValue(of(undefined));
+    mockServerService.addStandard!.mockReturnValue(of(undefined));
     const standard = makeStandard();
     fixture.componentRef.setInput('servers', []);
     fixture.componentRef.setInput('selectedStandard', standard);
     fixture.componentRef.setInput('visible', true);
     fixture.detectChanges();
 
-    spyOn(fixture.componentInstance['serversUpdated'], 'emit');
+    vi.spyOn(fixture.componentInstance['serversUpdated'], 'emit');
     fixture.componentInstance['toggleServerAssociation'](2);
 
     expect(fixture.componentInstance['serversUpdated'].emit).toHaveBeenCalled();
   });
 
   it('emits updated event when server is removed successfully', () => {
-    mockServerService.removeStandard.and.returnValue(of(undefined));
+    mockServerService.removeStandard!.mockReturnValue(of(undefined));
     const standard = makeStandard();
     fixture.componentRef.setInput('servers', []);
     fixture.componentRef.setInput('selectedStandard', standard);
@@ -223,7 +226,7 @@ describe('StandardDetailsComponent', () => {
     fixture.detectChanges();
 
     fixture.componentInstance['serverCheckStates'].set({ 1: true });
-    spyOn(fixture.componentInstance['serversUpdated'], 'emit');
+    vi.spyOn(fixture.componentInstance['serversUpdated'], 'emit');
     fixture.componentInstance['toggleServerAssociation'](1);
 
     expect(fixture.componentInstance['serversUpdated'].emit).toHaveBeenCalled();

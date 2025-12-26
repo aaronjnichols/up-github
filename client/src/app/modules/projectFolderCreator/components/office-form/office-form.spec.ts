@@ -14,7 +14,7 @@ describe('OfficeFormComponent', () => {
     const fixture = TestBed.createComponent(OfficeFormComponent);
     fixture.detectChanges();
     const comp = fixture.componentInstance;
-    expect(comp['form'].invalid).toBeTrue();
+    expect(comp['form'].invalid).toBe(true);
   });
 
   it('enables submit when name provided', () => {
@@ -22,6 +22,6 @@ describe('OfficeFormComponent', () => {
     fixture.detectChanges();
     const comp = fixture.componentInstance;
     comp['form'].patchValue({ name: 'HQ' });
-    expect(comp['form'].valid).toBeTrue();
+    expect(comp['form'].valid).toBe(true);
   });
 });

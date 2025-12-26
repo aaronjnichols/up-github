@@ -27,17 +27,22 @@ Development build with source maps and no optimization
 ```bash
 ng test
 ```
-Run tests in watch mode with Karma
+Run tests in watch mode with Vitest
 
 ```bash
-ng test --watch false
+ng test --watch=false
 ```
 Run tests once without watch mode (use this after making component changes)
 
 ```bash
-ng test --no-watch --no-progress --browsers=ChromeHeadless
+npm run test:coverage
 ```
-Headless test run for CI/CD
+Run tests with coverage report (generates HTML report in `coverage/` directory)
+
+```bash
+npm run test:ui
+```
+Run tests with Vitest UI (interactive browser-based test runner)
 
 ### Linting & Formatting
 ```bash
@@ -149,10 +154,14 @@ API base URL is configured in environment files.
 
 ### Testing
 
-- Uses Jasmine + Karma
+- Uses Vitest 4.x with jsdom for DOM emulation
 - Unit tests located alongside components as `*.spec.ts`
-- Tests run in ChromeHeadless for CI/CD
-- Coverage reports generated in `coverage/` directory
+- Tests run in Node.js environment (5x faster than browser-based Karma)
+- Run tests: `npm test` (watch mode) or `npm run test-no-watch` (CI mode)
+- Coverage thresholds configured: 50% lines/functions/statements, 40% branches
+- Watch mode enabled by default in interactive terminals
+- Parallel test execution with thread pool (1-4 threads)
+- All tests executed through Angular CLI's `@angular/build:unit-test` builder
 
 ### Code Quality Tools
 

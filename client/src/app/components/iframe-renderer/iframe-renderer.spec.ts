@@ -13,7 +13,7 @@ describe('IFrameRenderer', () => {
 
   beforeEach(async () => {
     mockNavigationService = {
-      lookUpURL: jasmine.createSpy('lookUpURL').and.returnValue(''),
+      lookUpURL: vi.fn().mockReturnValue(''),
     };
     await TestBed.configureTestingModule({
       imports: [IFrameRenderer],

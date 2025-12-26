@@ -21,7 +21,7 @@ describe('Card', () => {
 
   it('should have shadow-lg class by default', () => {
     const cardElement = fixture.nativeElement.querySelector('.rounded-lg');
-    expect(cardElement.classList.contains('shadow-lg')).toBeTrue();
+    expect(cardElement.classList.contains('shadow-lg')).toBe(true);
   });
 
   it('should display title when provided', () => {
@@ -40,22 +40,22 @@ describe('Card', () => {
     fixture.componentRef.setInput('type', 'ghost');
     fixture.detectChanges();
     const cardElement = fixture.nativeElement.querySelector('.rounded-lg');
-    expect(cardElement.classList.contains('bg-transparent')).toBeTrue();
-    expect(cardElement.classList.contains('border-transparent')).toBeTrue();
+    expect(cardElement.classList.contains('bg-transparent')).toBe(true);
+    expect(cardElement.classList.contains('border-transparent')).toBe(true);
   });
 
   it('should apply transparent background for outlined type', () => {
     fixture.componentRef.setInput('type', 'outlined');
     fixture.detectChanges();
     const cardElement = fixture.nativeElement.querySelector('.rounded-lg');
-    expect(cardElement.classList.contains('bg-transparent')).toBeTrue();
+    expect(cardElement.classList.contains('bg-transparent')).toBe(true);
   });
 
   it('should apply custom classes via classes input', () => {
     fixture.componentRef.setInput('classes', 'custom-class another-class');
     fixture.detectChanges();
     const cardElement = fixture.nativeElement.querySelector('.rounded-lg');
-    expect(cardElement.classList.contains('custom-class')).toBeTrue();
-    expect(cardElement.classList.contains('another-class')).toBeTrue();
+    expect(cardElement.classList.contains('custom-class')).toBe(true);
+    expect(cardElement.classList.contains('another-class')).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -18,26 +19,24 @@ import { EsgDashboardIndex } from './index';
 describe('EsgDashboardIndex', () => {
   let component: EsgDashboardIndex;
   let fixture: ComponentFixture<EsgDashboardIndex>;
-  let mockCurrentUserService: jasmine.SpyObj<CurrentUserService>;
-  let mockDataDashboardService: jasmine.SpyObj<DataDashboardService>;
+  let mockCurrentUserService: Partial<MockedObject<CurrentUserService>>;
+  let mockDataDashboardService: Partial<MockedObject<DataDashboardService>>;
 
   beforeEach(async () => {
-    mockCurrentUserService = jasmine.createSpyObj('CurrentUserService', [], {
-      getUser: jasmine
-        .createSpy('getUser')
-        .and.returnValue(of({ name: 'Test', claims: ['ESG_DASHBOARD_ADMIN'] })),
-    });
-    mockDataDashboardService = jasmine.createSpyObj('DataDashboardService', [
-      'getDashboards',
-      'getChartTypes',
-      'getCardTypes',
-      'getMetrics',
-      'getUnitOfMeasures',
-      'getDataPoints',
-      'getChartsByDashboard',
-      'getCardsByDashboard',
-      'getChartMetrics',
-    ]);
+    mockCurrentUserService = {
+      getUser: vi.fn().mockReturnValue(of({ name: 'Test', claims: ['ESG_DASHBOARD_ADMIN'] })),
+    } as Partial<MockedObject<CurrentUserService>>;
+    mockDataDashboardService = {
+      getDashboards: vi.fn(),
+      getChartTypes: vi.fn(),
+      getCardTypes: vi.fn(),
+      getMetrics: vi.fn(),
+      getUnitOfMeasures: vi.fn(),
+      getDataPoints: vi.fn(),
+      getChartsByDashboard: vi.fn(),
+      getCardsByDashboard: vi.fn(),
+      getChartMetrics: vi.fn(),
+    } as Partial<MockedObject<DataDashboardService>>;
 
     await TestBed.configureTestingModule({
       imports: [EsgDashboardIndex],
@@ -50,15 +49,15 @@ describe('EsgDashboardIndex', () => {
     fixture = TestBed.createComponent(EsgDashboardIndex);
     component = fixture.componentInstance;
 
-    mockDataDashboardService.getDashboards.and.returnValue(of([]));
-    mockDataDashboardService.getChartTypes.and.returnValue(of([]));
-    mockDataDashboardService.getCardTypes.and.returnValue(of([]));
-    mockDataDashboardService.getMetrics.and.returnValue(of([]));
-    mockDataDashboardService.getUnitOfMeasures.and.returnValue(of([]));
-    mockDataDashboardService.getDataPoints.and.returnValue(of([]));
-    mockDataDashboardService.getChartsByDashboard.and.returnValue(of([]));
-    mockDataDashboardService.getCardsByDashboard.and.returnValue(of([]));
-    mockDataDashboardService.getChartMetrics.and.returnValue(of([]));
+    mockDataDashboardService.getDashboards!.mockReturnValue(of([]));
+    mockDataDashboardService.getChartTypes!.mockReturnValue(of([]));
+    mockDataDashboardService.getCardTypes!.mockReturnValue(of([]));
+    mockDataDashboardService.getMetrics!.mockReturnValue(of([]));
+    mockDataDashboardService.getUnitOfMeasures!.mockReturnValue(of([]));
+    mockDataDashboardService.getDataPoints!.mockReturnValue(of([]));
+    mockDataDashboardService.getChartsByDashboard!.mockReturnValue(of([]));
+    mockDataDashboardService.getCardsByDashboard!.mockReturnValue(of([]));
+    mockDataDashboardService.getChartMetrics!.mockReturnValue(of([]));
   });
 
   it('should create', () => {
@@ -128,11 +127,11 @@ describe('EsgDashboardIndex', () => {
       },
     ] as UnitOfMeasureViewModel[];
 
-    mockDataDashboardService.getDashboards.and.returnValue(of(mockDashboards));
-    mockDataDashboardService.getChartTypes.and.returnValue(of(mockChartTypes));
-    mockDataDashboardService.getMetrics.and.returnValue(of(mockMetrics));
-    mockDataDashboardService.getUnitOfMeasures.and.returnValue(of(mockUnitOfMeasures));
-    mockDataDashboardService.getDataPoints.and.returnValue(of(mockDataPoints));
+    mockDataDashboardService.getDashboards!.mockReturnValue(of(mockDashboards));
+    mockDataDashboardService.getChartTypes!.mockReturnValue(of(mockChartTypes));
+    mockDataDashboardService.getMetrics!.mockReturnValue(of(mockMetrics));
+    mockDataDashboardService.getUnitOfMeasures!.mockReturnValue(of(mockUnitOfMeasures));
+    mockDataDashboardService.getDataPoints!.mockReturnValue(of(mockDataPoints));
 
     component.ngOnInit();
     expect((component as any).isAdmin()).toBe(true);
@@ -166,25 +165,25 @@ describe('EsgDashboardIndex', () => {
       },
     ] as DashboardViewModel[];
 
-    mockDataDashboardService.getDashboards.and.returnValue(of(mockDashboards));
-    mockDataDashboardService.getChartTypes.and.returnValue(of([]));
-    mockDataDashboardService.getMetrics.and.returnValue(of([]));
-    mockDataDashboardService.getUnitOfMeasures.and.returnValue(of([]));
-    mockDataDashboardService.getDataPoints.and.returnValue(of([]));
+    mockDataDashboardService.getDashboards!.mockReturnValue(of(mockDashboards));
+    mockDataDashboardService.getChartTypes!.mockReturnValue(of([]));
+    mockDataDashboardService.getMetrics!.mockReturnValue(of([]));
+    mockDataDashboardService.getUnitOfMeasures!.mockReturnValue(of([]));
+    mockDataDashboardService.getDataPoints!.mockReturnValue(of([]));
 
     component.ngOnInit();
     expect((component as any).dashboards()).toEqual([mockDashboards[0]]);
   });
 
   it('should handle load dashboards error', () => {
-    spyOn(console, 'error');
-    mockDataDashboardService.getDashboards.and.returnValue(
+    vi.spyOn(console, 'error');
+    mockDataDashboardService.getDashboards!.mockReturnValue(
       throwError(() => new Error('Test error')),
     );
 
     component.ngOnInit();
     expect((component as any).isLoading()).toBe(false);
-    expect(console.error).toHaveBeenCalledWith('Failed to load dashboards', jasmine.any(Error));
+    expect(console.error).toHaveBeenCalledWith('Failed to load dashboards', expect.any(Error));
   });
 
   it('should select dashboard and load charts', () => {
@@ -204,7 +203,7 @@ describe('EsgDashboardIndex', () => {
         modifiedBy: '',
       },
     ] as ChartViewModel[];
-    mockDataDashboardService.getChartsByDashboard.and.returnValue(of(mockCharts));
+    mockDataDashboardService.getChartsByDashboard!.mockReturnValue(of(mockCharts));
 
     (component as any).selectDashboard(1);
     expect((component as any).selectedDashboardId()).toBe(1);
@@ -256,7 +255,7 @@ describe('EsgDashboardIndex', () => {
         modifiedBy: '',
       },
     ] as ChartViewModel[];
-    mockDataDashboardService.getChartsByDashboard.and.returnValue(of(mockCharts));
+    mockDataDashboardService.getChartsByDashboard!.mockReturnValue(of(mockCharts));
 
     (component as any).selectDashboard(1);
     expect((component as any).charts()).toEqual([mockCharts[2], mockCharts[0]]);

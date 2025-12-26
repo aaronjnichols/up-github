@@ -6,18 +6,25 @@ import { FolderService } from 'app/modules/projectFolderCreator/services/folder.
 import { StandardService } from 'app/modules/projectFolderCreator/services/standard.service';
 import { of, throwError } from 'rxjs';
 import testProviders from 'test-providers';
+import type { MockedObject } from 'vitest';
 
 describe('CreateStandardFormComponent', () => {
   let component: CreateStandardFormComponent;
   let fixture: ComponentFixture<CreateStandardFormComponent>;
-  let mockStandardService: jasmine.SpyObj<StandardService>;
-  let mockFolderService: jasmine.SpyObj<FolderService>;
-  let mockFileService: jasmine.SpyObj<FileService>;
+  let mockStandardService: Partial<MockedObject<StandardService>>;
+  let mockFolderService: Partial<MockedObject<FolderService>>;
+  let mockFileService: Partial<MockedObject<FileService>>;
 
   beforeEach(async () => {
-    mockStandardService = jasmine.createSpyObj('StandardService', ['create']);
-    mockFolderService = jasmine.createSpyObj('FolderService', ['create']);
-    mockFileService = jasmine.createSpyObj('FileService', ['create']);
+    mockStandardService = {
+      create: vi.fn(),
+    } as Partial<MockedObject<StandardService>>;
+    mockFolderService = {
+      create: vi.fn(),
+    } as Partial<MockedObject<FolderService>>;
+    mockFileService = {
+      create: vi.fn(),
+    } as Partial<MockedObject<FileService>>;
 
     await TestBed.configureTestingModule({
       imports: [CreateStandardFormComponent],
@@ -108,21 +115,21 @@ describe('CreateStandardFormComponent', () => {
 
   describe('form submission', () => {
     it('should create standard and emit success when form is valid without hierarchy', async () => {
-      const successSpy = jasmine.createSpy('success');
+      const successSpy = vi.fn();
       component.success.subscribe(successSpy);
 
-      mockStandardService.create.and.returnValue(of({ id: 1, name: 'Test Standard' }));
+      mockStandardService.create!.mockReturnValue(of({ id: 1, name: 'Test Standard' }));
 
       component['form'].controls.name.setValue('Test Standard');
       await component['onSubmit']();
 
       expect(mockStandardService.create).toHaveBeenCalledWith({ name: 'Test Standard' });
       expect(successSpy).toHaveBeenCalled();
-      expect(component['isSubmitting']()).toBeFalse();
+      expect(component['isSubmitting']()).toBe(false);
     });
 
     it('should not submit when form is invalid', async () => {
-      const successSpy = jasmine.createSpy('success');
+      const successSpy = vi.fn();
       component.success.subscribe(successSpy);
 
       await component['onSubmit']();
@@ -133,20 +140,20 @@ describe('CreateStandardFormComponent', () => {
 
     it('should set error message when standard creation fails', async () => {
       const errorResponse = new HttpErrorResponse({ error: 'Creation failed' });
-      mockStandardService.create.and.returnValue(throwError(() => errorResponse));
+      mockStandardService.create!.mockReturnValue(throwError(() => errorResponse));
 
       component['form'].controls.name.setValue('Test Standard');
       await component['onSubmit']();
 
       expect(component['errorMessageValue']()).toBe('Creation failed');
-      expect(component['isSubmitting']()).toBeFalse();
+      expect(component['isSubmitting']()).toBe(false);
       expect(component['form'].enabled).toBeTruthy();
     });
   });
 
   describe('cancel', () => {
     it('should emit cancel event when cancel button is clicked', () => {
-      const cancelSpy = jasmine.createSpy('cancel');
+      const cancelSpy = vi.fn();
       component.cancelled.subscribe(cancelSpy);
 
       const cancelButton = fixture.nativeElement.querySelector('app-button');

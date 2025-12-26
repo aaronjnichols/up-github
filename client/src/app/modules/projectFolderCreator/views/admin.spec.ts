@@ -13,13 +13,14 @@ import {
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { ProjectFolderCreatorAdmin } from 'app/modules/projectFolderCreator/views/admin';
 import { of } from 'rxjs';
+import type { MockedObject } from 'vitest';
 
 describe('ProjectFolderCreatorAdmin', () => {
   let component: ProjectFolderCreatorAdmin;
   let fixture: ComponentFixture<ProjectFolderCreatorAdmin>;
-  let standardService: jasmine.SpyObj<StandardService>;
-  let serverService: jasmine.SpyObj<ServerService>;
-  let officeService: jasmine.SpyObj<OfficeService>;
+  let standardService: MockedObject<StandardService>;
+  let serverService: MockedObject<ServerService>;
+  let officeService: MockedObject<OfficeService>;
 
   const mockStandards: StandardDetailViewModel[] = [
     {
@@ -58,14 +59,20 @@ describe('ProjectFolderCreatorAdmin', () => {
   ];
 
   beforeEach(async () => {
-    const standardServiceSpy = jasmine.createSpyObj('StandardService', ['getAll']);
-    const serverServiceSpy = jasmine.createSpyObj('ServerService', [
-      'getAll',
-      'getById',
-      'delete',
-      'removeStandard',
-    ]);
-    const officeServiceSpy = jasmine.createSpyObj('OfficeService', ['getAll', 'getById', 'delete']);
+    const standardServiceSpy = {
+      getAll: vi.fn(),
+    };
+    const serverServiceSpy = {
+      getAll: vi.fn(),
+      getById: vi.fn(),
+      delete: vi.fn(),
+      removeStandard: vi.fn(),
+    };
+    const officeServiceSpy = {
+      getAll: vi.fn(),
+      getById: vi.fn(),
+      delete: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ProjectFolderCreatorAdmin],
@@ -76,13 +83,13 @@ describe('ProjectFolderCreatorAdmin', () => {
       ],
     }).compileComponents();
 
-    standardService = TestBed.inject(StandardService) as jasmine.SpyObj<StandardService>;
-    serverService = TestBed.inject(ServerService) as jasmine.SpyObj<ServerService>;
-    officeService = TestBed.inject(OfficeService) as jasmine.SpyObj<OfficeService>;
+    standardService = TestBed.inject(StandardService) as MockedObject<StandardService>;
+    serverService = TestBed.inject(ServerService) as MockedObject<ServerService>;
+    officeService = TestBed.inject(OfficeService) as MockedObject<OfficeService>;
 
-    standardService.getAll.and.returnValue(of(mockStandards));
-    serverService.getAll.and.returnValue(of(mockServers));
-    officeService.getAll.and.returnValue(of([]));
+    standardService.getAll.mockReturnValue(of(mockStandards));
+    serverService.getAll.mockReturnValue(of(mockServers));
+    officeService.getAll.mockReturnValue(of([]));
 
     fixture = TestBed.createComponent(ProjectFolderCreatorAdmin);
     component = fixture.componentInstance;
@@ -126,7 +133,7 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should not reload all standards when updating standard name', () => {
       component['standards'].set([...mockStandards]);
-      standardService.getAll.calls.reset();
+      standardService.getAll.mockClear();
 
       const updatedStandard: StandardDetailViewModel = {
         ...mockStandards[0],
@@ -162,7 +169,7 @@ describe('ProjectFolderCreatorAdmin', () => {
       const standard = mockStandards[0];
       component['selectedStandard'].set(standard);
       component['standards'].set([...mockStandards]);
-      standardService.getAll.calls.reset();
+      standardService.getAll.mockClear();
 
       const updatedServers: ServerViewModel[] = [mockServers[0]];
 
@@ -229,7 +236,7 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should open delete modal and fetch server details when openDeleteServerModal is called', () => {
       const server = mockServers[0];
-      serverService.getById.and.returnValue(of(mockServerDetail));
+      serverService.getById.mockReturnValue(of(mockServerDetail));
 
       component['openDeleteServerModal'](server);
 
@@ -253,8 +260,8 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should delete server without removing standards when server has no standards', () => {
       component['serverDetailToDelete'].set(mockServerDetail);
-      serverService.delete.and.returnValue(of(void 0));
-      serverService.getAll.and.returnValue(of([mockServers[1]]));
+      serverService.delete.mockReturnValue(of(void 0));
+      serverService.getAll.mockReturnValue(of([mockServers[1]]));
 
       component['confirmDeleteServer']();
 
@@ -264,9 +271,9 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should remove standard associations before deleting server when server has standards', () => {
       component['serverDetailToDelete'].set(mockServerDetailWithStandards);
-      serverService.removeStandard.and.returnValue(of(void 0));
-      serverService.delete.and.returnValue(of(void 0));
-      serverService.getAll.and.returnValue(of([mockServers[1]]));
+      serverService.removeStandard.mockReturnValue(of(void 0));
+      serverService.delete.mockReturnValue(of(void 0));
+      serverService.getAll.mockReturnValue(of([mockServers[1]]));
 
       component['confirmDeleteServer']();
 
@@ -286,8 +293,8 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should set loading states correctly during delete process', () => {
       component['serverDetailToDelete'].set(mockServerDetail);
-      serverService.delete.and.returnValue(of(void 0));
-      serverService.getAll.and.returnValue(of([]));
+      serverService.delete.mockReturnValue(of(void 0));
+      serverService.getAll.mockReturnValue(of([]));
 
       expect(component['isDeletingServer']()).toBe(false);
 
@@ -317,7 +324,7 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should open delete modal and fetch office details when openDeleteOfficeModal is called', () => {
       const office = mockOffices[0];
-      officeService.getById.and.returnValue(of(mockOfficeDetail));
+      officeService.getById.mockReturnValue(of(mockOfficeDetail));
 
       component['openDeleteOfficeModal'](office);
 
@@ -341,8 +348,8 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should delete office when office has no associated servers', () => {
       component['officeDetailToDelete'].set(mockOfficeDetail);
-      officeService.delete.and.returnValue(of(void 0));
-      officeService.getAll.and.returnValue(of([mockOffices[1]]));
+      officeService.delete.mockReturnValue(of(void 0));
+      officeService.getAll.mockReturnValue(of([mockOffices[1]]));
 
       component['confirmDeleteOffice']();
 
@@ -379,8 +386,8 @@ describe('ProjectFolderCreatorAdmin', () => {
 
     it('should set loading states correctly during delete process', () => {
       component['officeDetailToDelete'].set(mockOfficeDetail);
-      officeService.delete.and.returnValue(of(void 0));
-      officeService.getAll.and.returnValue(of([]));
+      officeService.delete.mockReturnValue(of(void 0));
+      officeService.getAll.mockReturnValue(of([]));
 
       expect(component['isDeletingOffice']()).toBe(false);
 

@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "test-no-watch": "ng test --no-watch --no-progress --browsers=ChromeHeadless",
+    "test-no-watch": "ng test --watch=false",
     "lint": "ng lint",
     "format": "prettier --write \"src/**/*.{ts,html,css,scss}\"",
     "format:check": "prettier --check \"src/**/*.{ts,html,css,scss}\""
@@ -46,22 +46,18 @@
     "@angular/cli": "21.0.0",
     "@angular/common": "21.0.0",
     "@angular/compiler-cli": "21.0.0",
-    "@types/jasmine": "5.1.13",
+    "@angular/platform-browser-dynamic": "^21.0.0",
+    "@vitest/coverage-v8": "^4.0.16",
     "angular-eslint": "21.0.1",
     "eslint": "9.39.1",
-    "jasmine-core": "5.12.1",
-    "jsdom": "26.1.0",
-    "karma": "6.4.4",
-    "karma-chrome-launcher": "3.2.0",
-    "karma-coverage": "2.2.1",
-    "karma-jasmine": "5.1.0",
-    "karma-jasmine-html-reporter": "2.1.0",
+    "jsdom": "27.4.0",
     "postcss": "8.5.6",
     "prettier": "3.6.2",
     "prettier-plugin-organize-imports": "4.3.0",
     "prettier-plugin-tailwindcss": "0.7.1",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.48.0"
+    "typescript-eslint": "8.48.0",
+    "vitest": "^4.0.16"
   },
   "overrides": {
     "@fullcalendar/angular": {
