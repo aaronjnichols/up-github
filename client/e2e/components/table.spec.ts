@@ -1,0 +1,25 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Table Component', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/demo');
+  });
+
+  test('should display data in table', async ({ page }) => {
+    const table = page.locator('app-table');
+    await expect(table).toBeVisible();
+    
+    // Check for some data rows inside the table specifically to avoid matching code examples
+    await expect(table.getByText('John Doe', { exact: true })).toBeVisible();
+    await expect(table.getByText('jane@example.com', { exact: true })).toBeVisible();
+  });
+
+  test('should support sorting', async ({ page }) => {
+    const table = page.locator('app-table');
+    const nameHeader = table.getByRole('columnheader', { name: 'Name' });
+    await expect(nameHeader).toBeVisible();
+    
+    // Clicking the header should trigger sorting
+    await nameHeader.click();
+  });
+});

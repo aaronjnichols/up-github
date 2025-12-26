@@ -12,10 +12,15 @@ import { Button } from 'app/components/button/button';
 import { ButtonCellRenderer } from 'app/components/button/button-cell-renderer';
 import { Card } from 'app/components/card/card';
 import { Checkbox } from 'app/components/checkbox/checkbox';
+import { ClipboardButton } from 'app/components/clipboard-button/clipboard-button';
+import { DatePicker } from 'app/components/date-picker/date-picker';
 import { DateRangePicker } from 'app/components/date-range-picker/date-range-picker';
 import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
+import { DetailItem } from 'app/components/detail-item/detail-item';
 import { DrawerItem } from 'app/components/drawer-item/drawer-item';
 import { DropDown } from 'app/components/dropdown/dropdown';
+import { FileInput } from 'app/components/file-input/file-input';
+import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
@@ -42,15 +47,21 @@ type DropdownItem = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Button,
+    Card,
     Checkbox,
+    ClipboardButton,
     DatePipe,
+    DatePicker,
     DateRangePicker,
     DateTimeSelect,
+    DetailItem,
     DrawerItem,
     DropDown,
+    FileInput,
     FormsModule,
     Highlight,
     HighlightModule,
+    Icon,
     InputText,
     Modal,
     NavBar,
@@ -58,7 +69,6 @@ type DropdownItem = {
     ReactiveFormsModule,
     Table,
     TextArea,
-    Card,
   ],
   template: `
     <app-page>
@@ -71,8 +81,7 @@ type DropdownItem = {
 
       <div class="space-y-12">
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Button Component</h2>
+          <app-card title="Button Component">
             <p class="mb-4 text-sm">Buttons with different colors and styles</p>
             <div class="flex flex-wrap gap-4">
               <app-button text="Default" color="Default" />
@@ -160,8 +169,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Checkbox Component</h2>
+          <app-card title="Checkbox Component">
             <p class="mb-4 text-sm">Checkbox form controls</p>
             <div class="flex gap-8">
               <form [formGroup]="checkboxForm" class="space-y-3">
@@ -196,8 +204,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Input Text Component</h2>
+          <app-card title="Input Text Component">
             <p class="mb-4 text-sm">Text input field</p>
             <form [formGroup]="inputForm" class="flex w-64 flex-col gap-y-4">
               <app-input-text
@@ -225,8 +232,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Textarea Component</h2>
+          <app-card title="Textarea Component">
             <p class="mb-4 text-sm">Multi-line text input field</p>
             <form [formGroup]="textareaForm" class="max-w-md space-y-3">
               <app-textarea
@@ -248,8 +254,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Date Range Picker Component</h2>
+          <app-card title="Date Range Picker Component">
             <p class="mb-4 text-sm">Select a date range with calendar</p>
             <div class="max-w-md">
               <app-date-range-picker
@@ -274,8 +279,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Date Time Select Component</h2>
+          <app-card title="Date Time Select Component">
             <p class="mb-4 text-sm">Select start and end date/time</p>
             <div class="max-w-md">
               <app-date-time-select (datesChanged)="onDatesChanged($event)"></app-date-time-select>
@@ -292,8 +296,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Dropdown Component</h2>
+          <app-card title="Dropdown Component">
             <p class="mb-4 text-sm">Searchable dropdown with virtual scrolling</p>
             <div class="max-w-md">
               <app-dropdown
@@ -326,8 +329,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Modal Component</h2>
+          <app-card title="Modal Component">
             <p class="mb-4 text-sm">Dialog modal with overlay</p>
             <app-button text="Open Modal" color="Primary" (click)="modalVisible.set(true)" />
             <app-modal [(visible)]="modalVisible" title="Demo Modal">
@@ -354,8 +356,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Table Component</h2>
+          <app-card title="Table Component">
             <p class="mb-4 text-sm">Data grid with sorting, filtering, and pagination</p>
             <app-table [rowData]="tableData" [columnDefs]="columnDefs" />
             <details class="mt-4">
@@ -370,8 +371,7 @@ type DropdownItem = {
         </section>
 
         <section>
-          <app-card>
-            <h2 class="mb-4 text-2xl font-bold">Drawer Item Component</h2>
+          <app-card title="Drawer Item Component">
             <p class="mb-4 text-sm">Navigation drawer items</p>
             <div class="max-w-md rounded-lg bg-base-200 p-4">
               <ul>
@@ -409,6 +409,82 @@ type DropdownItem = {
               <pre
                 class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="drawerItemCode" language="xml"></code></pre>
             </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="Date Picker Component">
+            <p class="mb-4 text-sm">Simple native date picker</p>
+            <div class="max-w-xs">
+              <app-date-picker id="demo-date-picker" [(value)]="datePickerValue" />
+              <p class="mt-2 text-sm">Selected: {{ datePickerValue() }}</p>
+            </div>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="File Input Component">
+            <p class="mb-4 text-sm">Custom styled file input</p>
+            <div class="max-w-md">
+              <app-file-input
+                [fileCount]="selectedFiles().length"
+                (fileSelected)="onFilesSelected($event)" />
+              <ul class="mt-2 text-sm">
+                @for (file of selectedFiles(); track file.name) {
+                  <li>{{ file.name }}</li>
+                }
+              </ul>
+            </div>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="Clipboard Button Component">
+            <p class="mb-4 text-sm">Button that copies text to clipboard</p>
+            <div class="flex items-center gap-4">
+              <span class="rounded bg-base-200 px-2 py-1 font-mono">Text to copy</span>
+              <app-clipboard-button text="Copy" textToCopy="Text to copy" />
+            </div>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="Icon Component">
+            <p class="mb-4 text-sm">Material symbols and app-specific icons</p>
+            <div class="flex flex-wrap gap-8">
+              <div class="flex flex-col items-center gap-1">
+                <app-icon iconCode="home" class="text-3xl" />
+                <span class="text-xs">home</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <app-icon iconCode="search" class="text-3xl text-primary" />
+                <span class="text-xs">search</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <app-icon iconCode="settings" class="text-3xl text-secondary" />
+                <span class="text-xs">settings</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <app-icon iconCode="adp" class="h-8 w-8" />
+                <span class="text-xs">adp</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <app-icon iconCode="vision" class="h-8 w-8" />
+                <span class="text-xs">vision</span>
+              </div>
+            </div>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="Detail Item Component">
+            <p class="mb-4 text-sm">Key-value pair display</p>
+            <dl class="grid grid-cols-2 gap-4">
+              <app-detail-item itemTitle="Status" itemValue="Active" />
+              <app-detail-item itemTitle="Last Updated" itemValue="2025-12-26" />
+              <app-detail-item itemTitle="Created By" itemValue="John Doe" />
+              <app-detail-item itemTitle="Priority" itemValue="High" />
+            </dl>
           </app-card>
         </section>
 
@@ -554,7 +630,14 @@ export default class Demo implements OnInit, OnDestroy {
     comments: new FormControl('', [Validators.required]),
   });
   protected readonly modalVisible = signal(false);
+  protected readonly datePickerValue = signal('');
+  protected readonly selectedFiles = signal<File[]>([]);
   protected readonly selectedDateRange = signal<{ startDate: Date; endDate: Date } | null>(null);
+
+  protected onFilesSelected(files: File[]) {
+    this.selectedFiles.set(files);
+  }
+
   protected readonly selectedDropdownItem = signal<DropdownItem | null>(null);
 
   protected readonly buttonColorCode = `<app-button text="Default" color="Default" />

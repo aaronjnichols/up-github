@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ElementIdService } from 'app/services/element-id-service';
@@ -54,7 +55,7 @@ export class Checkbox implements ControlValueAccessor {
   name = input<string>();
   id = input<string>();
   label = input<string>('');
-  checked = input<boolean>(false);
+  checked = input<boolean | undefined>(undefined);
 
   generatedId = output<string>();
   checkedChange = output<boolean>();
@@ -64,7 +65,10 @@ export class Checkbox implements ControlValueAccessor {
 
   constructor() {
     effect(() => {
-      this._checked.set(this.checked());
+      const val = this.checked();
+      if (val !== undefined) {
+        untracked(() => this._checked.set(val));
+      }
     });
   }
 

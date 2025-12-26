@@ -1,6 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, forwardRef, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  forwardRef,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-date-picker',
@@ -18,7 +28,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
   },
   template: `
     <input
-      [id]="id()"
+      [id]="effectiveId()"
       type="date"
       [value]="value()"
       (change)="onDateChange($event)"
@@ -28,6 +38,8 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
   `,
 })
 export class DatePicker implements ControlValueAccessor {
+  private readonly elementIdService = inject(ElementIdService);
+
   /**
    * The ID for the input element
    */
@@ -52,6 +64,9 @@ export class DatePicker implements ControlValueAccessor {
    * The locale for date formatting. Uses browser locale if not set.
    */
   readonly locale = input<string | undefined>(undefined);
+
+  protected readonly generatedId = signal(this.elementIdService.generateId());
+  protected readonly effectiveId = computed(() => this.id() || this.generatedId());
 
   private readonly onChangeFn: ((value: string) => void)[] = [];
   private readonly onTouchedFn: (() => void)[] = [];

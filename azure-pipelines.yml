@@ -1,4 +1,4 @@
-﻿trigger:
+trigger:
   - main
 
 variables:
@@ -141,6 +141,16 @@ stages:
               workingDir: client
               verbose: true
               customCommand: "run test-no-watch"
+
+          - script: npx playwright install --with-deps
+            displayName: "Install Playwright browsers"
+            workingDirectory: client
+
+          - script: npx playwright test
+            displayName: "Run Playwright tests"
+            workingDirectory: client
+            env:
+              CI: "true"
 
           - task: Npm@1
             displayName: "npm run lint"
