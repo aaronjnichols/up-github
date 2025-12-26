@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { ServerFolderExpandedViewModel } from 'app/modules/projectLocator/services/project-locator.service';
@@ -7,6 +7,7 @@ import { ServerFolderExpandedViewModel } from 'app/modules/projectLocator/servic
 @Component({
   selector: 'app-overdue-scan-alert',
   imports: [CommonModule, Icon, Button],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (overdueScans().length > 0) {
       <div class="rounded-lg border border-warning p-4">

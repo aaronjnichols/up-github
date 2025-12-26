@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, OnInit, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { InputText } from 'app/components/input-text/input-text';
@@ -11,6 +19,7 @@ import {
 @Component({
   selector: 'app-server-form',
   imports: [Button, ReactiveFormsModule, InputText],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="flex flex-col space-y-2">

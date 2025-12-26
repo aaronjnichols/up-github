@@ -1,5 +1,5 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { ADPIcon } from 'app/components/icon/icons/adp';
 import { AdvisorIcon } from 'app/components/icon/icons/advisor';
 import { BrandfolderIcon } from 'app/components/icon/icons/brandfolder';
@@ -23,6 +23,7 @@ export type AppIcons = (typeof APP_ICONS)[number];
 @Component({
   selector: 'app-icon',
   imports: [NgComponentOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex' },
   template: `@if (isAppIcon()) {
       <ng-container *ngComponentOutlet="getAppIcon()" />

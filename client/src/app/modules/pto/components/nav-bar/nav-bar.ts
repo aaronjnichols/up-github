@@ -1,10 +1,11 @@
-import { Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { NavBarItemInternalLink } from 'app/components/nav-bar/internal-link/internal-link';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 
 @Component({
   selector: 'app-pto-nav-bar',
   imports: [NavBar, NavBarItemInternalLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-nav-bar
       [pageTitle]="'Employee PTO'"

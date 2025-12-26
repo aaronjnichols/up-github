@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Button } from '../../components/button/button';
 import { ProjectReviewService } from '../services/project-review.service';
 import { OutstandingARItem } from '../viewmodels/outstanding-ar';
@@ -7,6 +7,7 @@ import { OutstandingARItem } from '../viewmodels/outstanding-ar';
 @Component({
   selector: 'app-outstanding-ar-alerts',
   imports: [Button, CurrencyPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div>
     <h2>Outstanding AR Alerts</h2>
     <table class="table table-zebra table-sm">

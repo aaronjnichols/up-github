@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Drawer } from 'app/components/drawer/drawer';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
@@ -8,6 +8,7 @@ import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 @Component({
   selector: 'app-root',
   imports: [Drawer, RouterOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="grid min-h-0 grid-cols-[56px_1fr]">
       <app-drawer

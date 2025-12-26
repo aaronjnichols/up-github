@@ -1,4 +1,11 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
@@ -16,6 +23,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 
 @Component({
   selector: 'app-project-locator-admin-index',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IndexServerIndicesChart,
     IndexServersGrid,

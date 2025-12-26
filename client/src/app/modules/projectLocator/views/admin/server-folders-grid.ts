@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
@@ -18,6 +18,7 @@ import { ServerFolderForm } from 'app/modules/projectLocator/views/admin/server-
 @Component({
   selector: 'app-server-folders-grid',
   imports: [FormsModule, Modal, ServerFolderForm, Table, Button],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (serverFolders().length === 0) {
       <p class="text-base-content-200">No server folders found</p>

@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 import { ClipboardButton } from 'app/components/clipboard-button/clipboard-button';
 
 @Component({
   imports: [ClipboardButton],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<app-clipboard-button
     [text]="'Copy'"
     [textToCopy]="textToCopy()"

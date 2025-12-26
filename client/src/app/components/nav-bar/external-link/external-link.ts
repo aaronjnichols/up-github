@@ -1,10 +1,11 @@
-import { Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { Icon } from 'app/components/icon/icon';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 
 @Component({
   selector: 'app-nav-bar-item-external-link',
   imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a
       class="flex px-2 py-1 font-semibold text-base-content opacity-60 hover:underline"

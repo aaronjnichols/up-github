@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, signal } from '@angular/core';
 import {
   FormControl,
   FormGroup,
@@ -39,6 +39,7 @@ type DropdownItem = {
 
 @Component({
   selector: 'app-demo',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Button,
     Checkbox,

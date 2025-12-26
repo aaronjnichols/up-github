@@ -1,4 +1,11 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ColDef, GridApi } from 'ag-grid-community';
@@ -16,6 +23,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
 
 @Component({
   selector: 'app-project-locator-index',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NavBar, Icon, PageComponent, Table, ReactiveFormsModule, Button, TourDriver],
   template: `
     <app-page>

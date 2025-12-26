@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectionStrategy, Component, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavBarItemExternalLink } from 'app/components/nav-bar/external-link/external-link';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
@@ -6,6 +6,7 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
 @Component({
   selector: 'app-test-host',
   imports: [NavBar, NavBarItemExternalLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-nav-bar pageTitle="Test">
       <app-nav-bar-item-external-link externalLink="https://example.com" title="Test Link" />

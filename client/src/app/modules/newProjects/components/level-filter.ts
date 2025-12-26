@@ -1,4 +1,4 @@
-import { Component, effect, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
@@ -7,6 +7,7 @@ import { OrgLevelCode } from 'app/modules/newProjects/viewmodels/org-code';
 
 @Component({
   selector: 'app-level-filter',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <app-modal [(visible)]="visible" [title]="title()">
     @if (visible()) {
       <ul>
