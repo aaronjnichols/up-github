@@ -3,6 +3,7 @@ using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.ProjectLocator.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
@@ -10,11 +11,11 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
     {
         public static void AddServerFolderEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders"), GetServerFoldersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), GetServerFolderByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders"), AddServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), UpdateServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOrApiKey");
-            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), RemoveServerFolderAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders"), GetServerFoldersAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), GetServerFolderByIdAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders"), AddServerFolderAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), UpdateServerFolderAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOrApiKey);
+            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/serverfolders/{id:int}"), RemoveServerFolderAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
         }
 
         public static async Task<IResult> AddServerFolderAsync(HttpContext httpContext, UnifiedPlatformDataContext dbContext, ServerFolderBindingModel serverFolder)

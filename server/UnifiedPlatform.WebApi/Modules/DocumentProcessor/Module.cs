@@ -3,46 +3,35 @@ using UnifiedPlatform.WebApi.Modules.DocumentProcessor.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/document-processor";
+        public override string RootPath => "/document-processor";
 
-        private string documentProcessorUserGroup = string.Empty;
-        private string documentProcessorAdminGroup = string.Empty;
+        public override string ModuleCode => "DocumentProcessor";
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override string DisplayName => "Document Processor";
+
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.User, ModuleRoleType.Admin];
+
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
-            documentProcessorUserGroup = configurationService.DocumentProcessorConfig.UserGroup;
-            documentProcessorAdminGroup = configurationService.DocumentProcessorConfig.AdminGroup;
+            base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(DocumentProcessorAuthorizationPolicies.DocumentProcessorUserVerification,
-                    policy => policy.RequireRole(documentProcessorUserGroup));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name]));
                 options.AddPolicy(DocumentProcessorAuthorizationPolicies.DocumentProcessorAdminVerification,
-                    policy => policy.RequireRole(documentProcessorAdminGroup));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
             });
 
             Services.ServiceRegistration.RegisterServices(builder.Services);
         }
 
-        public void Configure(WebApplication app)
+        public override void Configure(WebApplication app)
         {
             Endpoints.DocumentGroups.AddDocumentGroupEndpoints(app, this);
             Endpoints.DocumentSearch.AddDocumentSearchEndpoints(app, this);
-        }
-
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            if (httpContextAccessor.HttpContext?.User.IsInRole(documentProcessorUserGroup) == true)
-            {
-                claims.Add("DOCUMENT_PROCESSOR_USER");
-            }
-
-            if (httpContextAccessor.HttpContext?.User.IsInRole(documentProcessorAdminGroup) == true)
-            {
-                claims.Add("DOCUMENT_PROCESSOR_ADMIN");
-            }
         }
     }
 }

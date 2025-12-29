@@ -3,20 +3,25 @@ using UnifiedPlatform.WebApi.Modules.NewProjects.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.NewProjects
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/new-projects";
+        public override string RootPath => "/new-projects";
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        { }
+        public override string ModuleCode => "NewProjects";
 
-        public void Configure(WebApplication app)
+        public override string DisplayName => "New Projects";
+
+        public override ModuleRoleType[] RoleTypes => [];
+
+        public override void Configure(WebApplication app)
         {
             Endpoints.AddNewProjectsEndpoints(app, this);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
+            base.Initialize(builder, configurationService, moduleSecurityService);
+
             builder.Services.AddScoped<IVisionService, VisionService>();
         }
     }

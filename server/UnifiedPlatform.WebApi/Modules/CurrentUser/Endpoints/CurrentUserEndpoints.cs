@@ -56,7 +56,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
                 module.AddClaims(httpContextAccessor, claims);
             }
 
-            return claims;
+            return claims.OrderBy(x => x).ToList();
         }
     }
 }

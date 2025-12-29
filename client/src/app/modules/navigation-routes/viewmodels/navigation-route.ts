@@ -6,6 +6,7 @@ export type NavigationRouteManagementViewModel = {
   iconCode: string;
   externalURI: string;
   securityGroups: string;
+  moduleCode: string | null;
   openInNewTab: boolean;
   isEnabled: boolean;
   isBeta: boolean;
@@ -18,6 +19,7 @@ export type NavigationRouteSubmission = {
   iconCode: string;
   externalURI: string;
   securityGroups: string;
+  moduleCode: string | null;
   openInNewTab: boolean;
   isEnabled: boolean;
   isBeta: boolean;

@@ -61,6 +61,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<FileAttachment> FileAttachments { get; set; }
 
+    public virtual DbSet<ModuleSecurityGroup> ModuleSecurityGroups { get; set; }
+
     public virtual DbSet<NavigationRoute> NavigationRoutes { get; set; }
 
     public virtual DbSet<ProjectFolderCreatorFile> ProjectFolderCreatorFiles { get; set; }
@@ -498,6 +500,25 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.FileName).HasMaxLength(255);
         });
 
+        modelBuilder.Entity<ModuleSecurityGroup>(entity =>
+        {
+            entity.HasIndex(e => e.IsEnabled, "IX_ModuleSecurityGroups_IsEnabled");
+
+            entity.HasIndex(e => e.ModuleCode, "IX_ModuleSecurityGroups_ModuleCode");
+
+            entity.HasIndex(e => new { e.ModuleCode, e.RoleType }, "UQ_ModuleSecurityGroups_ModuleCode_RoleType").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.ModuleCode).HasMaxLength(100);
+            entity.Property(e => e.RoleType).HasMaxLength(50);
+            entity.Property(e => e.SecurityGroup).HasMaxLength(200);
+        });
+
         modelBuilder.Entity<NavigationRoute>(entity =>
         {
             entity.HasIndex(e => e.RouteCode, "IX_NavigationRoutes_RouteCode").IsUnique();
@@ -507,6 +528,7 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasMaxLength(200)
                 .HasColumnName("ExternalURI");
             entity.Property(e => e.IconCode).HasMaxLength(50);
+            entity.Property(e => e.ModuleCode).HasMaxLength(100);
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.RouteCode).HasMaxLength(100);
             entity.Property(e => e.SecurityGroups).HasMaxLength(500);

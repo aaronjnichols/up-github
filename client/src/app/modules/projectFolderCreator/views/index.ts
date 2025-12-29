@@ -353,7 +353,7 @@ export class ProjectFolderCreatorIndex implements OnInit {
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('PROJECT_FOLDER_CREATOR_ADMIN'));
+      this.isAdmin.set(user.claims.includes('PROJECTFOLDERCREATOR_ADMIN'));
     });
     this.loadStandards();
     this.loadProjectFolders();

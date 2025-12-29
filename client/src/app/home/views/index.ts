@@ -51,7 +51,7 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
         <div class="space-y-8 pt-12 text-center">
           <div class="space-y-6">
             <h1
-              class="bg-linear-to-r from-primary to-secondary bg-clip-text font-bold text-transparent lg:text-5xl! xl:text-6xl! 2xl:text-7xl!">
+              class="bg-linear-to-r from-primary to-secondary bg-clip-text text-4xl! font-bold text-transparent lg:text-5xl! xl:text-6xl! 2xl:text-7xl!">
               Welcome to the Portal
             </h1>
             <p class="mx-auto max-w-3xl text-xl font-medium text-base-content/60 md:text-2xl">

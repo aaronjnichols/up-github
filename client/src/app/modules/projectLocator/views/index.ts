@@ -246,7 +246,7 @@ export class ProjectLocatorIndex implements OnInit {
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('PROJECT_LOCATOR_ADMIN'));
+      this.isAdmin.set(user.claims.includes('PROJECTLOCATOR_ADMIN'));
     });
 
     this.activatedRoute.params.subscribe((params) => {

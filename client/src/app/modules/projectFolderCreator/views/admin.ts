@@ -437,7 +437,7 @@ export class ProjectFolderCreatorAdmin implements OnInit {
 
   ngOnInit(): void {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('PROJECT_FOLDER_CREATOR_ADMIN'));
+      this.isAdmin.set(user.claims.includes('PROJECTFOLDERCREATOR_ADMIN'));
     });
     this.refresh();
   }

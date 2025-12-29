@@ -3,6 +3,7 @@ using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.ProjectLocator.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
@@ -10,11 +11,11 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
     {
         public static void AddServerEndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/servers"), GetServersAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), GetServerByIdAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/servers"), AddServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), UpdateServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
-            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), RemoveServerAsync).RequireAuthorization("ProjectLocatorAdminOnly");
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/servers"), GetServersAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), GetServerByIdAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/servers"), AddServerAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapPut(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), UpdateServerAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
+            app.MapDelete(UrlExtensions.CombineUrlPath(module.RootPath, "/servers/{id:int}"), RemoveServerAsync).RequireAuthorization(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly);
         }
 
         public static async Task<IResult> AddServerAsync(HttpContext httpContext, UnifiedPlatformDataContext dbContext, ServerBindingModel server)

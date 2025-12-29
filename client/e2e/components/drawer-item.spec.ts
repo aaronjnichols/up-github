@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Drawer Item Component', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should display drawer items with icons and text', async ({ page }) => {

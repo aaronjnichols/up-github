@@ -57,7 +57,6 @@
   <Import Condition="'$(NetCoreBuild)' != 'true' AND '$(SQLDBExtensionsRefPath)' == '' AND '$(SSDTExists)' == 'True'" Project="$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
   <ItemGroup>
     <Folder Include="Properties" />
-    <Folder Include="dbo" />
     <Folder Include="Scripts" />
     <Folder Include="Scripts\Post-Deployment" />
     <Folder Include="Scripts\Post-Deployment\Core" />
@@ -115,6 +114,9 @@
     <Build Include="Tables\DataDashboard\Cards.sql" />
     <Build Include="Tables\DataDashboard\CardTypes.sql" />
     <None Include="Scripts\Post-Deployment\DataDashboard\AddCardTypes.sql" />
+    <Build Include="Tables\dbo\ModuleSecurityGroups.sql" />
+    <None Include="Scripts\Post-Deployment\Core\AddModuleSecurityGroups.sql" />
+    <None Include="Scripts\Post-Deployment\Core\MigrateNavigationRouteSecurity.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />

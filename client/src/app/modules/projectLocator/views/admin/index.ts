@@ -206,7 +206,7 @@ export class ProjectLocatorAdminIndex implements OnInit {
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
-      const isAdmin = user.claims.includes('PROJECT_LOCATOR_ADMIN');
+      const isAdmin = user.claims.includes('PROJECTLOCATOR_ADMIN');
 
       if (!isAdmin) {
         this.router.navigate(['/project-locator']);

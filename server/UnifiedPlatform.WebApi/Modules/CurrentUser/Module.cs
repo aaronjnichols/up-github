@@ -4,20 +4,25 @@ using UnifiedPlatform.WebApi.Modules.CurrentUser.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.CurrentUser
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/users";
+        public override string RootPath => "/users";
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        { }
+        public override string ModuleCode => "CurrentUser";
 
-        public void Configure(WebApplication app)
+        public override string DisplayName => "Current User";
+
+        public override ModuleRoleType[] RoleTypes => [];
+
+        public override void Configure(WebApplication app)
         {
             CurrentUserEndpoints.AddCurrentUserEndpoints(app);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
+            base.Initialize(builder, configurationService, moduleSecurityService);
+
             builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
             builder.Services.AddScoped<INavigationMenuService, NavigationMenuService>();
         }

@@ -1,0 +1,53 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "dotnet: build WebApi",
+			"type": "shell",
+			"command": "dotnet",
+			"args": [
+				"build",
+				"UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
+				"-c",
+				"Debug",
+				"-v",
+				"minimal"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "dotnet: build WebApi (normal)",
+			"type": "shell",
+			"command": "dotnet",
+			"args": [
+				"build",
+				"UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
+				"-c",
+				"Debug",
+				"-v",
+				"normal"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "dotnet: build Common",
+			"type": "shell",
+			"command": "dotnet",
+			"args": [
+				"build",
+				"UnifiedPlatform.Common/UnifiedPlatform.Common.csproj",
+				"-c",
+				"Debug",
+				"-v",
+				"minimal"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

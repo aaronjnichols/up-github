@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('TextArea Component', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should allow typing in textarea', async ({ page }) => {

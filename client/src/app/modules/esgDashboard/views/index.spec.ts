@@ -24,7 +24,7 @@ describe('EsgDashboardIndex', () => {
 
   beforeEach(async () => {
     mockCurrentUserService = {
-      getUser: vi.fn().mockReturnValue(of({ name: 'Test', claims: ['ESG_DASHBOARD_ADMIN'] })),
+      getUser: vi.fn().mockReturnValue(of({ name: 'Test', claims: ['ESGDASHBOARD_ADMIN'] })),
     } as Partial<MockedObject<CurrentUserService>>;
     mockDataDashboardService = {
       getDashboards: vi.fn(),

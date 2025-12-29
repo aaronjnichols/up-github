@@ -3,16 +3,24 @@ using UnifiedPlatform.WebApi.Modules;
 
 namespace UnifiedPlatform.WebApi.ProjectReview
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/projectreview";
+        public override string RootPath => "/projectreview";
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override string ModuleCode => "ProjectReview";
+
+        public override string DisplayName => "Project Review";
+
+        public override ModuleRoleType[] RoleTypes => [];
+
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
+            base.Initialize(builder, configurationService, moduleSecurityService);
+
             Services.ServiceRegistration.RegisterServices(builder.Services);
         }
 
-        public void Configure(WebApplication app)
+        public override void Configure(WebApplication app)
         {
             app.UseMiddleware<Middleware.ProjectManagerContextMiddleware>();
 
@@ -20,9 +28,9 @@ namespace UnifiedPlatform.WebApi.ProjectReview
             Endpoints.OutstandingAR.AddOutstandingAREndpoints(app, this);
         }
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
+        public override void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
         {
-
+            base.AddClaims(httpContextAccessor, claims);
         }
     }
 }

@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Dropdown Component', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should open dropdown and select an item', async ({ page }) => {

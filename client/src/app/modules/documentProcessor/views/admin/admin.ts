@@ -149,7 +149,7 @@ export class DocumentProcessorAdmin implements OnInit {
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('DOCUMENT_PROCESSOR_ADMIN'));
+      this.isAdmin.set(user.claims.includes('DOCUMENTPROCESSOR_ADMIN'));
     });
     this.loadGroups();
   }

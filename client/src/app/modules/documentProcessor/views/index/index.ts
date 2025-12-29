@@ -30,6 +30,8 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
             @for (group of documentGroups(); track group.code) {
               <app-card
                 class="cursor-pointer"
+                [shadowed]="false"
+                [hoverable]="false"
                 classes="border-2 border-transparent hover:border-primary shadow-xl hover:shadow-2xl"
                 (click)="navigateToGroup(group.code)">
                 <h2 class="card-title"><app-icon iconCode="library_books" /> {{ group.name }}</h2>
@@ -77,7 +79,7 @@ export class DocumentProcessorIndex implements OnInit {
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('DOCUMENT_PROCESSOR_ADMIN'));
+      this.isAdmin.set(user.claims.includes('DOCUMENTPROCESSOR_ADMIN'));
     });
     this.loadGroups();
   }

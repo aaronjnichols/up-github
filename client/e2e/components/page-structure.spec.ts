@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Page and NavBar Components', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should display nav bar with correct title', async ({ page }) => {

@@ -13,7 +13,7 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav
-      class="sticky top-0 z-10 flex h-[65px] items-center gap-4 border-b border-base-200 p-4 shadow-md"
+      class="sticky top-0 z-10 flex h-[65px] items-center gap-4 border-b border-base-200 bg-base-100 p-4 shadow-md"
       role="navigation"
       aria-label="Page Navigation">
       <h1 class="truncate">{{ pageTitle() }}</h1>

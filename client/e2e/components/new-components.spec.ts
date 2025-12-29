@@ -3,11 +3,13 @@ import { test, expect } from '@playwright/test';
 test.describe('Additional Core Components', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should allow selecting date in Date Picker', async ({ page }) => {
     // Target the input inside the app-date-picker
     const datePicker = page.locator('input#demo-date-picker');
+    await datePicker.clear();
     await datePicker.fill('2025-12-25');
     await datePicker.blur();
     await expect(datePicker).toHaveValue('2025-12-25');

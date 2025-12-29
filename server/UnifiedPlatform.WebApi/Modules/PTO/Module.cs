@@ -3,33 +3,29 @@ using UnifiedPlatform.WebApi.Modules.PTO.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/pto";
+        public override string RootPath => "/pto";
 
-        private string ptoAdminGroup = string.Empty;
+        public override string ModuleCode => "PTO";
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            if (httpContextAccessor.HttpContext?.User.IsInRole(ptoAdminGroup) == true)
-            {
-                claims.Add("PTO_ADMIN");
-            }
-        }
+        public override string DisplayName => "PTO";
 
-        public void Configure(WebApplication app)
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.Admin];
+
+        public override void Configure(WebApplication app)
         {
             PTOEmployeeEndpoints.AddPTOEmployeeEndpoints(app, this);
             PTORequestEndpoints.AddPTORequestEndpoints(app, this);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
-            this.ptoAdminGroup = configurationService.PTOConfig.AdminGroup;
+            base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddAuthorization(options =>
             {
-                options.AddPolicy("PTOAdminOnly", policy => policy.RequireRole(ptoAdminGroup));
+                options.AddPolicy("PTOAdminOnly", policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
                 options.FallbackPolicy = options.DefaultPolicy;
             });
 

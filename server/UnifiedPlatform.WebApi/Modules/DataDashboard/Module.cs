@@ -2,21 +2,17 @@ using UnifiedPlatform.Common.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/data-dashboards";
+        public override string RootPath => "/data-dashboards";
 
-        private string esgDashboardAdminGroup = string.Empty;
+        public override string ModuleCode => "ESGDashboard";
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            if (httpContextAccessor.HttpContext?.User.IsInRole(esgDashboardAdminGroup) == true)
-            {
-                claims.Add("ESG_DASHBOARD_ADMIN");
-            }
-        }
+        public override string DisplayName => "ESG Dashboard";
 
-        public void Configure(WebApplication app)
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.User, ModuleRoleType.Admin];
+
+        public override void Configure(WebApplication app)
         {
             CategoriesEndpoints.AddCategoriesEndpoints(app, RootPath);
             MetricsEndpoints.AddMetricsEndpoints(app, RootPath);
@@ -35,9 +31,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             CardAggregationsEndpoints.AddCardAggregationsEndpoints(app, RootPath);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
-            esgDashboardAdminGroup = configurationService.ESGDashboardConfig.AdminGroup;
+            base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddScoped<Services.ICategoriesService, Services.CategoriesService>();
             builder.Services.AddScoped<Services.IMetricsService, Services.MetricsService>();

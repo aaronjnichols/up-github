@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Card Component', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should display cards with titles', async ({ page }) => {

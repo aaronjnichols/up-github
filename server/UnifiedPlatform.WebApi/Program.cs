@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
+using Microsoft.Extensions.Caching.Memory;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.WebApi.Modules;
@@ -43,6 +44,7 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 });
 
 builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+builder.Services.AddScoped<IModuleSecurityService, ModuleSecurityService>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserService, GraphService>();
 builder.Services.AddScoped<IEmailService, GraphService>();
@@ -64,6 +66,12 @@ builder.Services.Configure<FormOptions>(x =>
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
 
 var configurationServiceInstance = new ConfigurationService(builder.Configuration);
+var memoryCacheInstance = new MemoryCache(new MemoryCacheOptions());
+var moduleSecurityServiceInstance = new ModuleSecurityService(
+    configurationServiceInstance,
+    memoryCacheInstance,
+    builder.Configuration);
+
 foreach (var moduleType in moduleTypes)
 {
     if (Activator.CreateInstance(moduleType) is not IModule moduleInstance)
@@ -71,10 +79,12 @@ foreach (var moduleType in moduleTypes)
         throw new InvalidOperationException($"Unable to create module instance for {moduleType.FullName}.");
     }
 
-    moduleInstance.Initialize(builder, configurationServiceInstance);
+    moduleInstance.Initialize(builder, configurationServiceInstance, moduleSecurityServiceInstance);
     modules.Add(moduleInstance);
     builder.Services.AddSingleton(moduleInstance);
 }
+
+builder.Services.AddSingleton<IModuleRegistry>(new ModuleRegistry(modules));
 
 var app = builder.Build();
 

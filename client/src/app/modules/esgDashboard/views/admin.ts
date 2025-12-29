@@ -135,7 +135,7 @@ export class EsgDashboardAdminView implements OnInit {
 
   ngOnInit(): void {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('ESG_DASHBOARD_ADMIN'));
+      this.isAdmin.set(user.claims.includes('ESGDASHBOARD_ADMIN'));
       if (this.isAdmin()) {
         this.loadData();
       }

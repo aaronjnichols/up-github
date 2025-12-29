@@ -3,24 +3,26 @@ using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
 {
-    public class ProjectFolderCreatorModule : IModule
+    public class ProjectFolderCreatorModule : BaseModule
     {
-        public string RootPath => "/projectfoldercreator";
+        public override string RootPath => "/projectfoldercreator";
 
-        private string projectFolderCreatorUserGroup = string.Empty;
-        private string projectFolderCreatorAdminGroup = string.Empty;
+        public override string ModuleCode => "ProjectFolderCreator";
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override string DisplayName => "Project Folder Creator";
+
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.User, ModuleRoleType.Admin];
+
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
-            projectFolderCreatorUserGroup = configurationService.ProjectFolderCreatorConfig.UserGroup;
-            projectFolderCreatorAdminGroup = configurationService.ProjectFolderCreatorConfig.AdminGroup;
+            base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorUserVerification,
-                    policy => policy.RequireRole(projectFolderCreatorUserGroup));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name]));
                 options.AddPolicy(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorAdminVerification,
-                    policy => policy.RequireRole(projectFolderCreatorAdminGroup));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
             });
 
             builder.Services.AddScoped<Services.IProjectFolderCreatorService, Services.ProjectFolderCreatorService>();
@@ -31,7 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
             builder.Services.AddScoped<Services.IFileService, Services.FileService>();
         }
 
-        public void Configure(WebApplication app)
+        public override void Configure(WebApplication app)
         {
             StandardEndpoints.AddStandardEndpoints(app);
             ServerEndpoints.AddServerEndpoints(app);
@@ -39,19 +41,6 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
             FolderEndpoints.AddFolderEndpoints(app);
             FileEndpoints.AddFileEndpoints(app);
             ProjectFolders.AddProjectFolderEndpoints(app);
-        }
-
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            if (httpContextAccessor.HttpContext?.User.IsInRole(projectFolderCreatorUserGroup) == true)
-            {
-                claims.Add("PROJECT_FOLDER_CREATOR_USER");
-            }
-
-            if (httpContextAccessor.HttpContext?.User.IsInRole(projectFolderCreatorAdminGroup) == true)
-            {
-                claims.Add("PROJECT_FOLDER_CREATOR_ADMIN");
-            }
         }
     }
 }

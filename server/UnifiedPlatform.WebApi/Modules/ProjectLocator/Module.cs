@@ -4,13 +4,17 @@ using UnifiedPlatform.WebApi.Modules.ProjectLocator.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/projectlocator";
+        public override string RootPath => "/projectlocator";
 
-        private string projectLocatorAdminGroup = string.Empty;
+        public override string ModuleCode => "ProjectLocator";
 
-        public void Configure(WebApplication app)
+        public override string DisplayName => "Project Locator";
+
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.User, ModuleRoleType.Admin];
+
+        public override void Configure(WebApplication app)
         {
             IndexServerEndpoints.AddIndexServerEndpoints(app, this);
             ServerEndpoints.AddServerEndpoints(app, this);
@@ -18,27 +22,23 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
             Search.AddSearchEndpoints(app, this);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
-            projectLocatorAdminGroup = configurationService.ProjectLocatorConfig.AdminGroup;
+            base.Initialize(builder, configurationService, moduleSecurityService);
+
             builder.Services.AddScoped<IAuthorizationHandler, ApiKeyHandler>();
             builder.Services.AddScoped<IAuthorizationHandler, ApiKeyOrAdminHandler>();
 
             builder.Services.AddAuthorization(options =>
             {
-                options.AddPolicy("ProjectLocatorAdminOnly",
-                    policy => policy.RequireRole(projectLocatorAdminGroup));
-                options.AddPolicy("ProjectLocatorAdminOrApiKey", policy => policy.Requirements.Add(new ProjectLocatorApiKeyOrAdminRequirement(projectLocatorAdminGroup)));
-                options.AddPolicy("ProjectLocatorApiKey", policy => policy.Requirements.Add(new ProjectLocatorApiKeyRequirement()));
-            });
-        }
+                options.AddPolicy(ProjectLocatorAuthorizationPolicies.ProjectLocatorUser, policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name]));
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            if (httpContextAccessor.HttpContext?.User.IsInRole(projectLocatorAdminGroup) == true)
-            {
-                claims.Add("PROJECT_LOCATOR_ADMIN");
-            }
+                var adminGroup = SecurityGroups[ModuleRoleType.Admin.Name];
+                options.AddPolicy(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOnly,
+                    policy => policy.RequireRole(adminGroup));
+                options.AddPolicy(ProjectLocatorAuthorizationPolicies.ProjectLocatorAdminOrApiKey, policy => policy.Requirements.Add(new ProjectLocatorApiKeyOrAdminRequirement(adminGroup)));
+                options.AddPolicy(ProjectLocatorAuthorizationPolicies.ProjectLocatorApiKey, policy => policy.Requirements.Add(new ProjectLocatorApiKeyRequirement()));
+            });
         }
     }
 }

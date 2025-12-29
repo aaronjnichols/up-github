@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChartMetricViewModel, DataPointViewModel } from '../../../dataDashboards/viewmodels';
 import { ChartPreviewComponent } from './chart-preview';
@@ -36,6 +37,7 @@ describe('ChartPreviewComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChartPreviewComponent],
+      providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChartPreviewComponent);
@@ -53,12 +55,10 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'bar');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'bar');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -81,12 +81,10 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'line');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'line');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -109,12 +107,10 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'bar');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'bar');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -132,12 +128,10 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'line');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'line');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -161,12 +155,10 @@ describe('ChartPreviewComponent', () => {
         createDataPoint(2, Date.now()),
       ];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'mixed');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'mixed');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -194,12 +186,10 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'scatter');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'scatter');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -219,12 +209,10 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'pie');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -243,12 +231,10 @@ describe('ChartPreviewComponent', () => {
         { ...createDataPoint(1, now - 172800000), numericValue: 200 },
       ];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'pie');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-      });
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
 
       fixture.detectChanges();
 
@@ -267,13 +253,11 @@ describe('ChartPreviewComponent', () => {
         { ...createDataPoint(1, now - 172800000), numericValue: 200 },
       ];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'pie');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-        fixture.componentRef.setInput('pieAggregationStrategy', 'sum');
-      });
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('pieAggregationStrategy', 'sum');
 
       fixture.detectChanges();
 
@@ -292,13 +276,11 @@ describe('ChartPreviewComponent', () => {
         { ...createDataPoint(1, now - 172800000), numericValue: 200 },
       ];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'pie');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-        fixture.componentRef.setInput('pieAggregationStrategy', 'latest');
-      });
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('pieAggregationStrategy', 'latest');
 
       fixture.detectChanges();
 
@@ -317,13 +299,11 @@ describe('ChartPreviewComponent', () => {
         { ...createDataPoint(1, now - 172800000), numericValue: 200 },
       ];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'pie');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-        fixture.componentRef.setInput('pieAggregationStrategy', 'first');
-      });
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('pieAggregationStrategy', 'first');
 
       fixture.detectChanges();
 
@@ -338,13 +318,11 @@ describe('ChartPreviewComponent', () => {
       const metricNames = new Map([[1, 'Test Metric']]);
       const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
 
-      TestBed.runInInjectionContext(() => {
-        fixture.componentRef.setInput('chartType', 'pie');
-        fixture.componentRef.setInput('metrics', metrics);
-        fixture.componentRef.setInput('metricNames', metricNames);
-        fixture.componentRef.setInput('dataPoints', dataPoints);
-        fixture.componentRef.setInput('pieAggregationStrategy', 'average');
-      });
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('pieAggregationStrategy', 'average');
 
       fixture.detectChanges();
 

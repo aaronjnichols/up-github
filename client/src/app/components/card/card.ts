@@ -7,7 +7,9 @@ export type CardType = 'default' | 'ghost' | 'outlined';
   selector: 'app-card',
   template: `
     <div
-      class="card bg-base-100 shadow-sm transition-shadow hover:shadow-md"
+      class="card bg-base-100 transition-all duration-300"
+      [class.shadow-sm]="shadowed()"
+      [class.hover:shadow-md]="hoverable()"
       [class.card-border]="bordered()"
       [class.card-dash]="dashed()"
       [class.card-side]="side()"
@@ -58,6 +60,12 @@ export class Card {
 
   /** The visual variant of the card. */
   readonly type = input<CardType>('default');
+
+  /** Whether the card should have a shadow. Defaults to true. */
+  readonly shadowed = input<boolean>(true);
+
+  /** Whether the card should have a hover effect. Defaults to true. */
+  readonly hoverable = input<boolean>(true);
 
   /** Additional CSS classes to apply to the card container. */
   readonly classes = input<string>('');

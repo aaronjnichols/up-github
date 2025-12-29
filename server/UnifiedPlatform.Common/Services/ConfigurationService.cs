@@ -19,17 +19,9 @@ namespace UnifiedPlatform.Common.Services
 
         public DocumentSearchConfig DocumentSearchConfig { get; init; }
 
-        public ESGDashboardConfig ESGDashboardConfig { get; init; }
-
         public OpenAIConfig OpenAIConfig { get; init; }
 
-        public PTOConfig PTOConfig { get; init; }
-
         public ProjectLocatorConfig ProjectLocatorConfig { get; init; }
-
-        public RoleConfig RoleConfig { get; init; }
-
-        public NavigationRouteConfig NavigationRouteConfig { get; init; }
 
         public ConfigurationService(IConfiguration config)
         {
@@ -52,14 +44,11 @@ namespace UnifiedPlatform.Common.Services
 
             this.ProjectFolderCreatorConfig = new ProjectFolderCreatorConfig
             {
-                UserGroup = config["ProjectFolderCreator:UserGroup"] ?? "AHI\\Portal - Developers",
-                AdminGroup = config["ProjectFolderCreator:AdminGroup"] ?? "AHI\\Portal - Developers",
                 ContainerName = config["ProjectFolderCreator:ContainerName"] ?? "portal-projectfoldercreator"
             };
 
             this.ProjectLocatorConfig = new ProjectLocatorConfig
             {
-                AdminGroup = config["ProjectLocator:AdminGroup"]!,
                 ApiKey = config["ProjectLocator:ApiKey"]!
             };
 
@@ -73,31 +62,6 @@ namespace UnifiedPlatform.Common.Services
                 ContainerName = config["AzureStorage:ContainerName"] ?? "docproc",
                 QueueName = config["AzureStorage:QueueName"] ?? "docproc",
                 EmbeddingQueueName = config["AzureStorage:EmbeddingQueueName"] ?? "embedding",
-                UserGroup = config["DocumentProcessor:UserGroup"] ?? "AHI\\Portal - Developers",
-                AdminGroup = config["DocumentProcessor:AdminGroup"] ?? "AHI\\Portal - Developers"
-            };
-
-            this.ESGDashboardConfig = new ESGDashboardConfig
-            {
-                AdminGroup = config["ESGDashboard:AdminGroup"] ?? "AHI\\Portal - Developers",
-                UserGroup = config["ESGDashboard:UserGroup"] ?? "AHI\\Portal - Developers",
-            };
-
-            this.PTOConfig = new PTOConfig
-            {
-                AdminGroup = config["PTOAdminGroup"]!
-            };
-
-            this.RoleConfig = new RoleConfig
-            {
-                AdminGroup = config["Role:AdminGroup"] ?? "AHI\\Portal - Developers",
-                UserGroup = config["Role:UserGroup"] ?? "AHI\\Portal - Developers",
-            };
-
-            this.NavigationRouteConfig = new NavigationRouteConfig
-            {
-                AdminGroup = config["NavigationRoute:AdminGroup"] ?? "AHI\\Portal - Developers",
-                UserGroup = config["NavigationRoute:UserGroup"] ?? "AHI\\Portal - Developers",
             };
         }
     }

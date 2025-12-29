@@ -66,7 +66,7 @@ export class DocumentProcessorGroupDetail implements OnInit {
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
-      this.isAdmin.set(user.claims.includes('DOCUMENT_PROCESSOR_ADMIN'));
+      this.isAdmin.set(user.claims.includes('DOCUMENTPROCESSOR_ADMIN'));
     });
     const code = this.route.snapshot.paramMap.get('code');
     if (code) {

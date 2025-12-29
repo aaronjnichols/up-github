@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       app: fileURLToPath(new URL('./src/app', import.meta.url)),
+      environments: fileURLToPath(new URL('./src/environments', import.meta.url)),
     },
   },
   test: {

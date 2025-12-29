@@ -3,20 +3,25 @@ using UnifiedPlatform.WebApi.Modules.Feedback.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.Feedback
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/feedback";
+        public override string RootPath => "/feedback";
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        { }
+        public override string ModuleCode => "Feedback";
 
-        public void Configure(WebApplication app)
+        public override string DisplayName => "Feedback";
+
+        public override ModuleRoleType[] RoleTypes => [];
+
+        public override void Configure(WebApplication app)
         {
             FeedbackEndpoints.AddFeedbackEndpoints(app, this);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
+            base.Initialize(builder, configurationService, moduleSecurityService);
+
             builder.Services.AddScoped<IFeedbackService, FeedbackService>();
         }
     }

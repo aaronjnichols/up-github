@@ -91,6 +91,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[ModuleSecurityGroups]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[NavigationRoutes]",
          "ObjectType": 0
       },

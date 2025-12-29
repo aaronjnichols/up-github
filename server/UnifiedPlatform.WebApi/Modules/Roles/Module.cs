@@ -4,44 +4,34 @@ using UnifiedPlatform.WebApi.Modules.Roles.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.Roles
 {
-    public class Module : IModule
+    public class Module : BaseModule
     {
-        public string RootPath => "/roles";
+        public override string RootPath => "/roles";
 
-        private string roleUserGroup = string.Empty;
-        private string roleAdminGroup = string.Empty;
+        public override string ModuleCode => "Role";
 
-        public void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            if (httpContextAccessor.HttpContext?.User.IsInRole(roleUserGroup) == true)
-            {
-                claims.Add("ROLE_USER");
-            }
-            if (httpContextAccessor.HttpContext?.User.IsInRole(roleAdminGroup) == true)
-            {
-                claims.Add("ROLE_ADMIN");
-            }
-        }
+        public override string DisplayName => "Roles";
 
-        public void Configure(WebApplication app)
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.User, ModuleRoleType.Admin];
+
+        public override void Configure(WebApplication app)
         {
             RolesEndpoints.AddRolesEndpoints(app, this);
         }
 
-        public void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService)
+        public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
-            roleUserGroup = configurationService.RoleConfig.UserGroup;
-            roleAdminGroup = configurationService.RoleConfig.AdminGroup;
+            base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(RoleAuthorizationPolicies.RoleUserVerification, policy =>
                 {
-                    policy.RequireRole(roleUserGroup);
+                    policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name]);
                 });
                 options.AddPolicy(RoleAuthorizationPolicies.RoleAdminVerification, policy =>
                 {
-                    policy.RequireRole(roleAdminGroup);
+                    policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]);
                 });
             });
 

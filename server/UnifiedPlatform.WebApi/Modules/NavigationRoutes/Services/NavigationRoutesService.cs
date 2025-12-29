@@ -26,6 +26,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                     IconCode = n.IconCode ?? string.Empty,
                     ExternalURI = n.ExternalUri ?? string.Empty,
                     SecurityGroups = n.SecurityGroups,
+                    ModuleCode = n.ModuleCode,
                     OpenInNewTab = n.OpenInNewTab,
                     IsEnabled = n.IsEnabled,
                     IsBeta = n.IsBeta
@@ -47,6 +48,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                     IconCode = n.IconCode ?? string.Empty,
                     ExternalURI = n.ExternalUri ?? string.Empty,
                     SecurityGroups = n.SecurityGroups,
+                    ModuleCode = n.ModuleCode,
                     OpenInNewTab = n.OpenInNewTab,
                     IsEnabled = n.IsEnabled,
                     IsBeta = n.IsBeta
@@ -66,6 +68,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 IconCode = submission.IconCode,
                 ExternalUri = submission.ExternalURI,
                 SecurityGroups = submission.SecurityGroups,
+                ModuleCode = submission.ModuleCode,
                 OpenInNewTab = submission.OpenInNewTab,
                 IsEnabled = submission.IsEnabled,
                 IsBeta = submission.IsBeta
@@ -83,6 +86,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 IconCode = route.IconCode ?? string.Empty,
                 ExternalURI = route.ExternalUri ?? string.Empty,
                 SecurityGroups = route.SecurityGroups,
+                ModuleCode = route.ModuleCode,
                 OpenInNewTab = route.OpenInNewTab,
                 IsEnabled = route.IsEnabled,
                 IsBeta = route.IsBeta
@@ -105,6 +109,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
             route.IconCode = submission.IconCode;
             route.ExternalUri = submission.ExternalURI;
             route.SecurityGroups = submission.SecurityGroups;
+            route.ModuleCode = submission.ModuleCode;
             route.OpenInNewTab = submission.OpenInNewTab;
             route.IsEnabled = submission.IsEnabled;
             route.IsBeta = submission.IsBeta;

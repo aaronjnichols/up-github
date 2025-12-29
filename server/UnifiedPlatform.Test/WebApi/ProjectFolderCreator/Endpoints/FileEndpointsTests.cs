@@ -32,8 +32,6 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
             _mockConfigurationService.Setup(x => x.ProjectFolderCreatorConfig)
                 .Returns(new ProjectFolderCreatorConfig
                 {
-                    AdminGroup = "",
-                    UserGroup = "",
                     ContainerName = ContainerName
                 });
             _mockFileService = new Mock<ProjectFolderCreatorFileService>();

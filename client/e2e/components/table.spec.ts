@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Table Component', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
+    await page.waitForLoadState('load');
   });
 
   test('should display data in table', async ({ page }) => {
