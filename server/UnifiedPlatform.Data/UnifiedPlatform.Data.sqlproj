@@ -115,13 +115,10 @@
     <Build Include="Tables\DataDashboard\CardTypes.sql" />
     <None Include="Scripts\Post-Deployment\DataDashboard\AddCardTypes.sql" />
     <Build Include="Tables\dbo\ModuleSecurityGroups.sql" />
-    <None Include="Scripts\Post-Deployment\Core\AddModuleSecurityGroups.sql" />
-    <None Include="Scripts\Post-Deployment\Core\MigrateNavigationRouteSecurity.sql" />
   </ItemGroup>
   <ItemGroup>
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
     <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
-    <None Include="Scripts\Post-Deployment\Core\AddNavigationRoutes.sql" />
     <None Include="Scripts\Post-Deployment\DataDashboard\AddChartTypes.sql" />
   </ItemGroup>
   <ItemGroup>

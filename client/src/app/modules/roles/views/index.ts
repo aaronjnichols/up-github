@@ -32,7 +32,7 @@ import { RoleViewModel } from '../viewmodels';
         <app-nav-bar [pageTitle]="'Roles'" />
       </ng-template>
 
-      <div class="flex flex-col gap-4 p-4">
+      <div class="flex flex-col gap-4">
         @for (role of roles(); track role.id) {
           <app-card>
             <div class="flex items-start justify-between">
@@ -108,7 +108,7 @@ import { RoleViewModel } from '../viewmodels';
             <div class="flex justify-end gap-2">
               <app-button text="Cancel" color="Ghost" (click)="showAddModal.set(false)" />
               <app-button
-                type="submit"
+                (click)="onSubmit()"
                 [text]="selectedRoleId() ? 'Update Role' : 'Create Role'"
                 color="Primary"
                 [disabled]="roleForm.invalid || isSubmitting()" />
