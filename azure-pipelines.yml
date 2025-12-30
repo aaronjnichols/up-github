@@ -86,12 +86,18 @@ stages:
         pool:
           name: Default
         steps:
-          - task: VSBuild@1
+          - task: UseDotNet@2
+            retryCountOnTaskFailure: 2
+            inputs:
+              packageType: "sdk"
+              version: "10.x"
+
+          - task: DotNetCoreCLI@2
             displayName: "Build DACPAC"
             inputs:
-              solution: "**/UnifiedPlatform.Data.sqlproj"
-              configuration: "Release"
-              msbuildArgs: "/p:OutDir=$(Build.ArtifactStagingDirectory)"
+              command: build
+              projects: "**/UnifiedPlatform.Data.sqlproj"
+              arguments: "--configuration Release --output $(Build.ArtifactStagingDirectory)"
 
           - task: PublishBuildArtifacts@1
             displayName: "Publish Artifact: Database"

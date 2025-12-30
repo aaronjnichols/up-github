@@ -1,103 +1,35 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.Build.Sql/2.0.0">
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <Name>UnifiedPlatform.Data</Name>
-    <SchemaVersion>2.0</SchemaVersion>
-    <ProjectVersion>4.1</ProjectVersion>
-    <ProjectGuid>{e40f60c6-5d8f-43c2-89d8-cfc74f1698ec}</ProjectGuid>
     <DSP>Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider</DSP>
-    <OutputType>Database</OutputType>
-    <RootPath>
-    </RootPath>
-    <RootNamespace>UnifiedPlatform.Data</RootNamespace>
-    <AssemblyName>UnifiedPlatform.Data</AssemblyName>
     <ModelCollation>1033, CI</ModelCollation>
-    <DefaultFileStructure>BySchemaAndSchemaType</DefaultFileStructure>
-    <DeployToDatabase>True</DeployToDatabase>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
-    <TargetLanguage>CS</TargetLanguage>
-    <AppDesignerFolder>Properties</AppDesignerFolder>
-    <SqlServerVerification>False</SqlServerVerification>
-    <IncludeCompositeObjects>True</IncludeCompositeObjects>
     <TargetDatabaseSet>True</TargetDatabaseSet>
+    <IncludeCompositeObjects>True</IncludeCompositeObjects>
+    <ProjectGuid>{e40f60c6-5d8f-43c2-89d8-cfc74f1698ec}</ProjectGuid>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <EnableDefaultSqlItems>false</EnableDefaultSqlItems>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <OutputPath>bin\Release\</OutputPath>
-    <BuildScriptName>$(MSBuildProjectName).sql</BuildScriptName>
-    <TreatWarningsAsErrors>False</TreatWarningsAsErrors>
-    <DebugType>pdbonly</DebugType>
-    <Optimize>true</Optimize>
-    <DefineDebug>false</DefineDebug>
-    <DefineTrace>true</DefineTrace>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <OutputPath>bin\Debug\</OutputPath>
-    <BuildScriptName>$(MSBuildProjectName).sql</BuildScriptName>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <DefineDebug>true</DefineDebug>
-    <DefineTrace>true</DefineTrace>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-    <TreatTSqlWarningsAsErrors>True</TreatTSqlWarningsAsErrors>
-  </PropertyGroup>
-  <PropertyGroup>
-    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">11.0</VisualStudioVersion>
-    <!-- Default to the v11.0 targets path if the targets file for the current VS version is not found -->
-    <SSDTExists Condition="Exists('$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets')">True</SSDTExists>
-    <VisualStudioVersion Condition="'$(SSDTExists)' == ''">11.0</VisualStudioVersion>
-  </PropertyGroup>
-  <Import Condition="'$(NetCoreBuild)' != 'true' AND '$(SQLDBExtensionsRefPath)' != ''" Project="$(SQLDBExtensionsRefPath)\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
-  <Import Condition="'$(NetCoreBuild)' != 'true' AND '$(SQLDBExtensionsRefPath)' == '' AND '$(SSDTExists)' == 'True'" Project="$(MSBuildExtensionsPath)\Microsoft\VisualStudio\v$(VisualStudioVersion)\SSDT\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
   <ItemGroup>
-    <Folder Include="Properties" />
-    <Folder Include="Scripts" />
-    <Folder Include="Scripts\Post-Deployment" />
-    <Folder Include="Scripts\Post-Deployment\Core" />
-    <Folder Include="Security" />
-    <Folder Include="Security\Schemas" />
-    <Folder Include="Tables" />
-    <Folder Include="Tables\dbo" />
-    <Folder Include="Tables\ProjectLocator" />
-    <Folder Include="Tables\PTO" />
-    <Folder Include="Tables\ProjectFolderCreator" />
-    <Folder Include="Tables\DocumentProcessing" />
-    <Folder Include="Scripts\Post-Deployment\DataDashboard" />
-    <Folder Include="Tables\DataDashboard" />
+    <None Include="UnifiedPlatform.Data.publish.xml" />
   </ItemGroup>
   <ItemGroup>
-    <Build Include="Security\Schemas\ProjectLocator.sql" />
-    <Build Include="Tables\dbo\FeedbackEntries.sql" />
-    <Build Include="Tables\dbo\ClientLogs.sql" />
-    <Build Include="Tables\DocumentProcessing\Documents.sql" />
-    <Build Include="Tables\ProjectLocator\IndexServers.sql" />
-    <Build Include="Tables\ProjectLocator\ServerFolders.sql" />
-    <Build Include="Tables\ProjectLocator\Servers.sql" />
-    <Build Include="Tables\PTO\FileAttachments.sql" />
-    <Build Include="Tables\PTO\Requests.sql" />
-    <Build Include="Tables\dbo\FileAttachments.sql" />
-    <Build Include="Tables\dbo\NavigationRoutes.sql" />
-    <Build Include="Tables\ProjectFolderCreator\Servers.sql" />
-    <Build Include="Tables\ProjectFolderCreator\Offices.sql" />
-    <Build Include="Tables\ProjectFolderCreator\Standards.sql" />
-    <Build Include="Tables\ProjectFolderCreator\ServerStandards.sql" />
-    <Build Include="Tables\ProjectFolderCreator\Folders.sql" />
-    <Build Include="Tables\ProjectFolderCreator\Files.sql" />
-    <Build Include="Tables\ProjectFolderCreator\ProjectFolderQueueEntries.sql" />
-    <Build Include="Tables\PTO\CalendarEvents.sql" />
-    <Build Include="Tables\PTO\Holidays.sql" />
-    <Build Include="Tables\dbo\Roles.sql" />
-    <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
-    <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
-    <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+  </ItemGroup>
+  <ItemGroup>
+    <Build Remove="Scripts\**" />
+    <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
+    <None Include="Scripts\**" Exclude="Scripts\Post-Deployment\Script.PostDeployment.sql" />
     <Build Include="Security\Schemas\DataDashboard.sql" />
-    <None Include="Scripts\Post-Deployment\DataDashboard\_RunScripts.sql" />
+    <Build Include="Security\Schemas\DocumentProcessing.sql" />
+    <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
+    <Build Include="Security\Schemas\ProjectLocator.sql" />
+    <Build Include="Security\Schemas\PTO.sql" />
+    <Build Include="Tables\DataDashboard\CardAggregations.sql" />
+    <Build Include="Tables\DataDashboard\CardDateRangeFilters.sql" />
+    <Build Include="Tables\DataDashboard\Cards.sql" />
+    <Build Include="Tables\DataDashboard\CardTypes.sql" />
     <Build Include="Tables\DataDashboard\Categories.sql" />
     <Build Include="Tables\DataDashboard\ChartAggregations.sql" />
     <Build Include="Tables\DataDashboard\ChartDateRangeFilters.sql" />
@@ -109,41 +41,44 @@
     <Build Include="Tables\DataDashboard\Metrics.sql" />
     <Build Include="Tables\DataDashboard\UnitsOfMeasure.sql" />
     <Build Include="Tables\DataDashboard\ValueTypes.sql" />
-    <Build Include="Tables\DataDashboard\CardAggregations.sql" />
-    <Build Include="Tables\DataDashboard\CardDateRangeFilters.sql" />
-    <Build Include="Tables\DataDashboard\Cards.sql" />
-    <Build Include="Tables\DataDashboard\CardTypes.sql" />
-    <None Include="Scripts\Post-Deployment\DataDashboard\AddCardTypes.sql" />
+    <Build Include="Tables\dbo\ClientLogs.sql" />
+    <Build Include="Tables\dbo\FeedbackEntries.sql" />
+    <Build Include="Tables\dbo\FileAttachments.sql" />
     <Build Include="Tables\dbo\ModuleSecurityGroups.sql" />
+    <Build Include="Tables\dbo\NavigationRoutes.sql" />
+    <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
+    <Build Include="Tables\dbo\Roles.sql" />
+    <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
+    <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
+    <Build Include="Tables\DocumentProcessing\Documents.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Files.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Folders.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Offices.sql" />
+    <Build Include="Tables\ProjectFolderCreator\ProjectFolderQueueEntries.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Servers.sql" />
+    <Build Include="Tables\ProjectFolderCreator\ServerStandards.sql" />
+    <Build Include="Tables\ProjectFolderCreator\Standards.sql" />
+    <Build Include="Tables\ProjectLocator\IndexServers.sql" />
+    <Build Include="Tables\ProjectLocator\ServerFolders.sql" />
+    <Build Include="Tables\ProjectLocator\Servers.sql" />
+    <Build Include="Tables\PTO\CalendarEvents.sql" />
+    <Build Include="Tables\PTO\FileAttachments.sql" />
+    <Build Include="Tables\PTO\Holidays.sql" />
+    <Build Include="Tables\PTO\Requests.sql" />
   </ItemGroup>
   <ItemGroup>
-    <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
-    <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
-    <None Include="Scripts\Post-Deployment\DataDashboard\AddChartTypes.sql" />
-  </ItemGroup>
-  <ItemGroup>
-    <Build Include="Security\Schemas\PTO.sql" />
-  </ItemGroup>
-  <ItemGroup>
-    <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Condition="'$(NetCoreBuild)' == 'true'">
-      <Version>1.0.0</Version>
-      <PrivateAssets>All</PrivateAssets>
-    </PackageReference>
-  </ItemGroup>
-  <ItemGroup>
-    <Build Include="Security\Schemas\DocumentProcessing.sql" />
-  </ItemGroup>
-  <Import Project="$(NETCoreTargetsPath)\Microsoft.Data.Tools.Schema.SqlTasks.targets" Condition="'$(NetCoreBuild)' == 'true'" />
-  <Target Name="BeforeBuild">
-    <Delete Files="$(BaseIntermediateOutputPath)\project.assets.json" />
-  </Target>
-  <ItemGroup>
-    <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Scripts\Post-Deployment\DataDashboard\AddValueTypes.sql" />
+    <Folder Include="Scripts\" />
+    <Folder Include="Scripts\Post-Deployment\" />
+    <Folder Include="Scripts\Post-Deployment\Core\" />
+    <Folder Include="Scripts\Post-Deployment\DataDashboard\" />
+    <Folder Include="Security" />
+    <Folder Include="Security\Schemas" />
+    <Folder Include="Tables" />
+    <Folder Include="Tables\DataDashboard" />
+    <Folder Include="Tables\dbo" />
+    <Folder Include="Tables\DocumentProcessing" />
+    <Folder Include="Tables\ProjectFolderCreator" />
+    <Folder Include="Tables\ProjectLocator" />
+    <Folder Include="Tables\PTO" />
   </ItemGroup>
 </Project>
