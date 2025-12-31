@@ -34,7 +34,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
             });
         }
 
-        public static IResult GetCurrentUserNav(HttpContext httpContext, INavigationMenuService navigationMenuService)
+        public static async Task<IResult> GetCurrentUserNav(HttpContext httpContext, INavigationMenuService navigationMenuService)
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
@@ -43,7 +43,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
 
             return Results.Ok(new UserNavViewModel
             {
-                NavItems = navigationMenuService.GetUserNavItems(httpContext)
+                NavItems = await navigationMenuService.GetUserNavItemsAsync(httpContext)
             });
         }
 

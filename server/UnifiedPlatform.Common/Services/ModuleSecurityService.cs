@@ -25,11 +25,6 @@ namespace UnifiedPlatform.Common.Services
             _config = config;
         }
 
-        public string GetSecurityGroup(string moduleCode, string roleType)
-        {
-            return GetSecurityGroupAsync(moduleCode, roleType).GetAwaiter().GetResult();
-        }
-
         public async Task<string> GetSecurityGroupAsync(string moduleCode, string roleType)
         {
             var cacheKey = $"{CacheKeyPrefix}{moduleCode}_{roleType}";
@@ -52,6 +47,18 @@ namespace UnifiedPlatform.Common.Services
             }
 
             return securityGroup ?? "AHI\\Portal - Developers";
+        }
+
+        public async Task<List<ModuleSecurityGroupDto>> GetSecurityGroupsForModuleRoleAsync(string moduleCode, string roleType)
+        {
+            await using var dbContext = CreateDbContext();
+
+            return await dbContext.ModuleSecurityGroups
+                .AsNoTracking()
+                .Where(x => x.ModuleCode == moduleCode && x.RoleType == roleType && x.IsEnabled && !x.IsDeleted)
+                .OrderBy(x => x.GroupType)
+                .Select(MapToDtoExpression)
+                .ToListAsync();
         }
 
         private UnifiedPlatformDataContext CreateDbContext()
@@ -125,6 +132,8 @@ namespace UnifiedPlatform.Common.Services
                 RoleType = submission.RoleType,
                 SecurityGroup = submission.SecurityGroup,
                 Description = submission.Description,
+                GroupType = submission.GroupType,
+                EntraGroupId = submission.EntraGroupId,
                 IsEnabled = submission.IsEnabled,
                 IsDeleted = false,
                 CreatedUtc = now,
@@ -145,6 +154,8 @@ namespace UnifiedPlatform.Common.Services
                 RoleType = submission.RoleType,
                 SecurityGroup = submission.SecurityGroup,
                 Description = submission.Description,
+                GroupType = submission.GroupType,
+                EntraGroupId = submission.EntraGroupId,
                 IsEnabled = submission.IsEnabled,
                 CreatedUtc = now,
                 CreatedBy = user,
@@ -172,6 +183,8 @@ namespace UnifiedPlatform.Common.Services
             entity.RoleType = submission.RoleType;
             entity.SecurityGroup = submission.SecurityGroup;
             entity.Description = submission.Description;
+            entity.GroupType = submission.GroupType;
+            entity.EntraGroupId = submission.EntraGroupId;
             entity.IsEnabled = submission.IsEnabled;
             entity.ModifiedUtc = now;
             entity.ModifiedBy = user;
@@ -209,6 +222,8 @@ namespace UnifiedPlatform.Common.Services
             RoleType = x.RoleType,
             SecurityGroup = x.SecurityGroup,
             Description = x.Description,
+            GroupType = x.GroupType,
+            EntraGroupId = x.EntraGroupId,
             IsEnabled = x.IsEnabled,
             CreatedUtc = x.CreatedUtc,
             CreatedBy = x.CreatedBy,

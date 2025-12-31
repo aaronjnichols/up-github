@@ -1,7 +1,9 @@
 ﻿using System.Globalization;
 using Azure.Identity;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Graph;
 using Microsoft.Graph.Models;
+using Microsoft.Graph.Users.Item.CheckMemberGroups;
 using Microsoft.Graph.Users.Item.SendMail;
 using TimeZoneConverter;
 using UnifiedPlatform.Common.Models;
@@ -18,9 +20,15 @@ namespace UnifiedPlatform.Common.Services
         }
 
         private readonly GraphServiceClient _graphClient;
+        private readonly IMemoryCache _cache;
+        private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(15);
+        private const string GroupMembershipCachePrefix = "entra_group_member_";
+        private const string UserIdCachePrefix = "entra_user_id_";
+        private const string UserGroupMembershipsCachePrefix = "entra_user_memberships_";
 
-        public GraphService(IConfigurationService configurationService)
+        public GraphService(IConfigurationService configurationService, IMemoryCache cache)
         {
+            this._cache = cache;
             this._graphClient = CreateGraphServiceClient(new GraphServiceOptions
             {
                 AzureAppID = configurationService.MicrosoftGraphAppId,
@@ -44,6 +52,11 @@ namespace UnifiedPlatform.Common.Services
 
         public async Task<string?> GetUserIdAsync(string username)
         {
+            var cacheKey = $"{UserIdCachePrefix}{username}";
+
+            if (_cache.TryGetValue(cacheKey, out string? cachedId))
+                return cachedId;
+
             UserCollectionResponse? matchingUsers = await _graphClient.Users.GetAsync(requestConfiguration =>
             {
                 requestConfiguration.QueryParameters.Filter = $"onPremisesSamAccountName eq '{username}'";
@@ -52,8 +65,100 @@ namespace UnifiedPlatform.Common.Services
                 requestConfiguration.Headers.Add("ConsistencyLevel", "eventual");
             });
 
-            return matchingUsers?.Value?.FirstOrDefault()?.Id;
+            if (matchingUsers == null || matchingUsers.Value == null || matchingUsers.Value.Count == 0)
+                return null;
+            var userId = matchingUsers?.Value?.FirstOrDefault()?.Id;
+            _cache.Set(cacheKey, userId, _cacheDuration);
+            return userId;
         }
+
+        public async Task<bool> IsUserInGroupAsync(string userPrincipalName, Guid groupId)
+        {
+            var cacheKey = $"{GroupMembershipCachePrefix}{userPrincipalName}_{groupId:N}";
+
+            if (_cache.TryGetValue(cacheKey, out bool cachedResult))
+                return cachedResult;
+
+            var result = await CheckGroupMembershipAsync(userPrincipalName, groupId);
+
+            _cache.Set(cacheKey, result, _cacheDuration);
+
+            return result;
+        }
+
+        public async Task<List<Guid>> GetUserGroupMembershipsAsync(string userPrincipalName)
+        {
+            var cacheKey = $"{UserGroupMembershipsCachePrefix}{userPrincipalName}";
+
+            if (_cache.TryGetValue(cacheKey, out List<Guid>? cachedGroups))
+                return cachedGroups!;
+
+            try
+            {
+                var userId = await GetUserIdAsync(userPrincipalName);
+
+                if (string.IsNullOrEmpty(userId))
+                    return new List<Guid>();
+
+                var groupIds = new List<Guid>();
+                var memberOfResponse = await _graphClient.Users[userId].MemberOf.GetAsync(requestConfiguration =>
+                {
+                    requestConfiguration.QueryParameters.Select = new[] { "id" };
+                });
+
+                if (memberOfResponse == null)
+                    return groupIds;
+
+                var pageIterator = PageIterator<DirectoryObject, DirectoryObjectCollectionResponse>.CreatePageIterator(
+                    _graphClient,
+                    memberOfResponse,
+                    (item) =>
+                    {
+                        if (item is Group group && Guid.TryParse(group.Id, out var groupId))
+                        {
+                            groupIds.Add(groupId);
+                        }
+
+                        return true;
+                    }
+                );
+
+                await pageIterator.IterateAsync();
+
+                _cache.Set(cacheKey, groupIds, _cacheDuration);
+
+                return groupIds;
+            }
+            catch (Exception)
+            {
+                return new List<Guid>();
+            }
+        }
+
+        private async Task<bool> CheckGroupMembershipAsync(string userPrincipalName, Guid groupId)
+        {
+            try
+            {
+                var userId = await GetUserIdAsync(userPrincipalName);
+
+                if (string.IsNullOrEmpty(userId))
+                    return false;
+
+                var requestBody = new CheckMemberGroupsPostRequestBody
+                {
+                    GroupIds = new List<string> { groupId.ToString() }
+                };
+
+                var result = await _graphClient.Users[userId].CheckMemberGroups.PostAsCheckMemberGroupsPostResponseAsync(requestBody);
+
+                return result?.Value?.Contains(groupId.ToString()) ?? false;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
 
         #region Calendar
         private List<CalendarEvent> ToCalendarEvent(EventCollectionResponse events)

@@ -24,6 +24,10 @@ public partial class ModuleSecurityGroup
 
     public string? Description { get; set; }
 
+    public string GroupType { get; set; } = null!;
+
+    public Guid? EntraGroupId { get; set; }
+
     public bool IsEnabled { get; set; }
 
     public long CreatedUtc { get; set; }

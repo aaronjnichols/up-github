@@ -12,12 +12,6 @@
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="UnifiedPlatform.Data.publish.xml" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Configuration" />
-  </ItemGroup>
-  <ItemGroup>
     <Build Remove="Scripts\**" />
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
     <None Include="Scripts\**" Exclude="Scripts\Post-Deployment\Script.PostDeployment.sql" />

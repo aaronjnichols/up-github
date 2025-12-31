@@ -9,6 +9,8 @@ export type ModuleSecurityGroupViewModel = {
   roleType: string;
   securityGroup: string;
   description: string | null;
+  groupType: 'AD' | 'EntraDynamic';
+  entraGroupId: string | null;
   isEnabled: boolean;
   createdUtc: number;
   createdBy: string;
@@ -21,6 +23,8 @@ export type ModuleSecurityGroupSubmission = {
   roleType: string;
   securityGroup: string;
   description: string | null;
+  groupType: 'AD' | 'EntraDynamic';
+  entraGroupId: string | null;
   isEnabled: boolean;
 };
 

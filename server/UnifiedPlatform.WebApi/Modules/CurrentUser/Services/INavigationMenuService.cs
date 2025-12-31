@@ -7,12 +7,6 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
         /// <summary>
         /// Returns a list of navigation items available to the current user based on their roles/claims
         /// </summary>
-        List<NavigationRouteViewModel> GetUserNavItems(HttpContext context);
-
-        /// <summary>
-        /// Retrieves all enabled navigation items
-        /// </summary>
-        /// <returns></returns>
-        List<NavigationRouteViewModel> GetNavItems();
+        Task<List<NavigationRouteViewModel>> GetUserNavItemsAsync(HttpContext context);
     }
 }

@@ -26,6 +26,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                     IconCode = n.IconCode ?? string.Empty,
                     ExternalURI = n.ExternalUri ?? string.Empty,
                     SecurityGroups = n.SecurityGroups,
+                    EntraGroupIds = n.EntraGroupIds,
                     ModuleCode = n.ModuleCode,
                     OpenInNewTab = n.OpenInNewTab,
                     IsEnabled = n.IsEnabled,
@@ -48,6 +49,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                     IconCode = n.IconCode ?? string.Empty,
                     ExternalURI = n.ExternalUri ?? string.Empty,
                     SecurityGroups = n.SecurityGroups,
+                    EntraGroupIds = n.EntraGroupIds,
                     ModuleCode = n.ModuleCode,
                     OpenInNewTab = n.OpenInNewTab,
                     IsEnabled = n.IsEnabled,
@@ -68,6 +70,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 IconCode = submission.IconCode,
                 ExternalUri = submission.ExternalURI,
                 SecurityGroups = submission.SecurityGroups,
+                EntraGroupIds = submission.EntraGroupIds,
                 ModuleCode = submission.ModuleCode,
                 OpenInNewTab = submission.OpenInNewTab,
                 IsEnabled = submission.IsEnabled,
@@ -86,6 +89,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 IconCode = route.IconCode ?? string.Empty,
                 ExternalURI = route.ExternalUri ?? string.Empty,
                 SecurityGroups = route.SecurityGroups,
+                EntraGroupIds = route.EntraGroupIds,
                 ModuleCode = route.ModuleCode,
                 OpenInNewTab = route.OpenInNewTab,
                 IsEnabled = route.IsEnabled,
@@ -109,6 +113,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
             route.IconCode = submission.IconCode;
             route.ExternalUri = submission.ExternalURI;
             route.SecurityGroups = submission.SecurityGroups;
+            route.EntraGroupIds = submission.EntraGroupIds;
             route.ModuleCode = submission.ModuleCode;
             route.OpenInNewTab = submission.OpenInNewTab;
             route.IsEnabled = submission.IsEnabled;

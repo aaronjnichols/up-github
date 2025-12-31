@@ -155,10 +155,22 @@ type SelectOption = {
 
           @if (!routeModuleCodeValue()) {
             <app-input-text
-              label="Fallback Security Group(s) (separated by | character)"
+              label="Security Group(s) (separated by | character)"
               formControlName="securityGroups"
               placeholder="e.g., Domain Users"
               class="md:col-span-2" />
+
+            <app-input-text
+              label="Entra Group ID(s) (separated by | character)"
+              formControlName="entraGroupIds"
+              placeholder="e.g., 00000000-0000-0000-0000-000000000000"
+              class="md:col-span-2" />
+
+            <p class="text-xs opacity-50 md:col-span-2">
+              Use the <code class="rounded bg-base-300 px-1">|</code> character to specify multiple
+              AD groups or Entra Group IDs. Users will have access if they belong to
+              <strong>any</strong> of the specified groups.
+            </p>
           }
         </div>
 
@@ -214,7 +226,8 @@ export class NavigationRouteModalComponent {
     iconCode: ['', [Validators.maxLength(50)]],
     externalURI: ['', [Validators.maxLength(200)]],
     moduleCode: [''],
-    securityGroups: ['', [Validators.required, Validators.maxLength(500)]],
+    securityGroups: ['', [Validators.maxLength(500)]],
+    entraGroupIds: ['', [Validators.maxLength(1000)]],
     openInNewTab: [false],
     isEnabled: [true],
     isBeta: [false],
@@ -232,7 +245,7 @@ export class NavigationRouteModalComponent {
   });
 
   protected readonly moduleOptions = computed<SelectOption[]>(() => [
-    { value: '', label: 'None (use fallback security groups)' },
+    { value: '', label: 'None' },
     ...this.availableModules().map((m) => ({
       value: m.moduleCode,
       label: m.name,
@@ -262,6 +275,7 @@ export class NavigationRouteModalComponent {
           externalURI: r.externalURI,
           moduleCode: r.moduleCode ?? '',
           securityGroups: r.securityGroups,
+          entraGroupIds: r.entraGroupIds ?? '',
           openInNewTab: r.openInNewTab,
           isEnabled: r.isEnabled,
           isBeta: r.isBeta,
@@ -275,6 +289,7 @@ export class NavigationRouteModalComponent {
           externalURI: '',
           moduleCode: '',
           securityGroups: '',
+          entraGroupIds: '',
           openInNewTab: false,
           isEnabled: true,
           isBeta: false,
@@ -298,6 +313,7 @@ export class NavigationRouteModalComponent {
         externalURI: val.externalURI!,
         moduleCode: val.moduleCode || null,
         securityGroups: val.securityGroups!,
+        entraGroupIds: val.entraGroupIds || null,
         openInNewTab: val.openInNewTab!,
         isEnabled: val.isEnabled!,
         isBeta: val.isBeta!,

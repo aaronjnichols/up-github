@@ -26,6 +26,7 @@ import { ModuleSecurityGroupViewModel } from '../../services/module-security.ser
                 <th class="py-4 text-xs font-bold tracking-wider uppercase">Module</th>
                 <th class="py-4 text-xs font-bold tracking-wider uppercase">Role Type</th>
                 <th class="py-4 text-xs font-bold tracking-wider uppercase">Security Group</th>
+                <th class="py-4 text-xs font-bold tracking-wider uppercase">Group Type</th>
                 <th class="py-4 text-center text-xs font-bold tracking-wider uppercase">Status</th>
                 <th class="py-4"></th>
               </tr>
@@ -60,6 +61,21 @@ import { ModuleSecurityGroupViewModel } from '../../services/module-security.ser
                     @if (group.description) {
                       <div class="line-clamp-1 max-w-xs text-xs opacity-50">
                         {{ group.description }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-4">
+                    <span
+                      class="badge gap-1 border-0 badge-sm font-bold"
+                      [class.bg-base-300]="group.groupType === 'AD'"
+                      [class.text-base-content]="group.groupType === 'AD'"
+                      [class.bg-accent]="group.groupType === 'EntraDynamic'"
+                      [class.text-accent-content]="group.groupType === 'EntraDynamic'">
+                      {{ group.groupType === 'AD' ? 'AD' : 'Entra' }}
+                    </span>
+                    @if (group.groupType === 'EntraDynamic' && group.entraGroupId) {
+                      <div class="mt-1 max-w-xs font-mono text-[10px] opacity-50">
+                        {{ group.entraGroupId }}
                       </div>
                     }
                   </td>
@@ -100,7 +116,7 @@ import { ModuleSecurityGroupViewModel } from '../../services/module-security.ser
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="py-16 text-center opacity-40">
+                  <td colspan="6" class="py-16 text-center opacity-40">
                     <div class="flex flex-col items-center gap-2">
                       <app-icon iconCode="policy" class="text-4xl" />
                       <p class="font-medium">No security policies found</p>

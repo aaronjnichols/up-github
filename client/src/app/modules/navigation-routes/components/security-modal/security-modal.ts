@@ -70,10 +70,39 @@ type SelectOption = {
           </app-dropdown>
         </div>
 
-        <app-input-text
-          label="Security Group (AD Group Name)"
-          formControlName="securityGroup"
-          placeholder="e.g., Domain Users" />
+        <div>
+          <label class="label" for="group-type-dropdown">Group Type</label>
+          <app-dropdown
+            id="group-type-dropdown"
+            [items]="groupTypeOptions()"
+            [selectedItem]="selectedGroupType()"
+            (selectionChange)="onGroupTypeChange($event)"
+            placeholder="Select a group type">
+            <ng-template #selected let-item>
+              {{ item.label }}
+            </ng-template>
+            <ng-template #item let-item>
+              <div class="px-4 py-2">{{ item.label }}</div>
+            </ng-template>
+          </app-dropdown>
+        </div>
+
+        @if (groupTypeValue() === 'AD') {
+          <app-input-text
+            label="Security Group (AD Group Name)"
+            formControlName="securityGroup"
+            placeholder="e.g., Domain Users" />
+        } @else {
+          <app-input-text
+            label="Security Group Name"
+            formControlName="securityGroup"
+            placeholder="e.g., Engineering - Dynamic Group" />
+          <app-input-text
+            label="Entra Group ID"
+            formControlName="entraGroupId"
+            placeholder="e.g., 00000000-0000-0000-0000-000000000000"
+            required />
+        }
 
         <app-input-text
           label="Description (Optional)"
@@ -115,6 +144,8 @@ export class ModuleSecurityModalComponent {
     roleType: ['', Validators.required],
     securityGroup: ['', [Validators.required, Validators.maxLength(200)]],
     description: ['', Validators.maxLength(500)],
+    groupType: ['AD', Validators.required],
+    entraGroupId: [''],
     isEnabled: [true],
   });
 
@@ -128,6 +159,15 @@ export class ModuleSecurityModalComponent {
   protected readonly groupRoleTypeValue = toSignal(this.groupForm.controls.roleType.valueChanges, {
     initialValue: this.groupForm.controls.roleType.value,
   });
+
+  protected readonly groupTypeValue = toSignal(this.groupForm.controls.groupType.valueChanges, {
+    initialValue: this.groupForm.controls.groupType.value,
+  });
+
+  protected readonly groupTypeOptions = signal<SelectOption[]>([
+    { value: 'AD', label: 'Active Directory' },
+    { value: 'EntraDynamic', label: 'Entra Dynamic Group' },
+  ]);
 
   protected readonly moduleOptions = computed<SelectOption[]>(() =>
     this.availableModules().map((m) => ({
@@ -151,6 +191,11 @@ export class ModuleSecurityModalComponent {
     return this.roleTypeOptions().find((o) => o.value === type) ?? null;
   });
 
+  protected readonly selectedGroupType = computed(() => {
+    const type = this.groupTypeValue();
+    return this.groupTypeOptions().find((o) => o.value === type) ?? null;
+  });
+
   constructor() {
     effect(() => {
       // Need to handle both editing an existing group AND opening with a preselected module
@@ -163,6 +208,8 @@ export class ModuleSecurityModalComponent {
           roleType: g.roleType,
           securityGroup: g.securityGroup,
           description: g.description,
+          groupType: g.groupType,
+          entraGroupId: g.entraGroupId ?? '',
           isEnabled: g.isEnabled,
         });
         this.updateRoleTypes(g.moduleCode);
@@ -172,6 +219,8 @@ export class ModuleSecurityModalComponent {
           roleType: '',
           securityGroup: '',
           description: '',
+          groupType: 'AD',
+          entraGroupId: '',
           isEnabled: true,
         });
         if (code) {
@@ -193,11 +242,14 @@ export class ModuleSecurityModalComponent {
   onSubmit() {
     if (this.groupForm.valid) {
       const val = this.groupForm.value;
+      const groupType = val.groupType! as 'AD' | 'EntraDynamic';
       const submission: ModuleSecurityGroupSubmission = {
         moduleCode: val.moduleCode!,
         roleType: val.roleType!,
         securityGroup: val.securityGroup!,
         description: val.description ?? null,
+        groupType,
+        entraGroupId: val.entraGroupId && groupType === 'EntraDynamic' ? val.entraGroupId : null,
         isEnabled: val.isEnabled!,
       };
       this.save.emit(submission);
@@ -211,6 +263,13 @@ export class ModuleSecurityModalComponent {
 
   onRoleTypeChange(option: SelectOption) {
     this.groupForm.patchValue({ roleType: option.value });
+  }
+
+  onGroupTypeChange(option: SelectOption) {
+    this.groupForm.patchValue({ groupType: option.value });
+    if (option.value === 'AD') {
+      this.groupForm.patchValue({ entraGroupId: '' });
+    }
   }
 
   private updateRoleTypes(moduleCode: string) {

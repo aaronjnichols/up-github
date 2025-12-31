@@ -2,8 +2,8 @@ namespace UnifiedPlatform.Common.Services
 {
     public interface IModuleSecurityService
     {
-        string GetSecurityGroup(string moduleCode, string roleType);
         Task<string> GetSecurityGroupAsync(string moduleCode, string roleType);
+        Task<List<ModuleSecurityGroupDto>> GetSecurityGroupsForModuleRoleAsync(string moduleCode, string roleType);
         void InvalidateCache();
         Task<List<ModuleSecurityGroupDto>> GetAllSecurityGroupsAsync();
         Task<ModuleSecurityGroupDto?> GetSecurityGroupByIdAsync(int id);
@@ -19,6 +19,8 @@ namespace UnifiedPlatform.Common.Services
         public required string RoleType { get; init; }
         public required string SecurityGroup { get; init; }
         public string? Description { get; init; }
+        public string GroupType { get; init; } = "AD";
+        public Guid? EntraGroupId { get; init; }
         public bool IsEnabled { get; init; }
         public long CreatedUtc { get; init; }
         public required string CreatedBy { get; init; }
@@ -32,6 +34,8 @@ namespace UnifiedPlatform.Common.Services
         public required string RoleType { get; init; }
         public required string SecurityGroup { get; init; }
         public string? Description { get; init; }
+        public string GroupType { get; init; } = "AD";
+        public Guid? EntraGroupId { get; init; }
         public bool IsEnabled { get; init; }
     }
 }

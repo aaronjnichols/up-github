@@ -506,11 +506,14 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => e.ModuleCode, "IX_ModuleSecurityGroups_ModuleCode");
 
-            entity.HasIndex(e => new { e.ModuleCode, e.RoleType }, "UQ_ModuleSecurityGroups_ModuleCode_RoleType").IsUnique();
+            entity.HasIndex(e => new { e.ModuleCode, e.RoleType, e.GroupType, e.EntraGroupId }, "UQ_ModuleSecurityGroups_Module_Role_Type_Id").IsUnique();
 
             entity.Property(e => e.CreatedBy).HasMaxLength(100);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.GroupType)
+                .HasMaxLength(20)
+                .HasDefaultValue("AD");
             entity.Property(e => e.IsEnabled).HasDefaultValue(true);
             entity.Property(e => e.ModifiedBy).HasMaxLength(100);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
@@ -524,6 +527,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.HasIndex(e => e.RouteCode, "IX_NavigationRoutes_RouteCode").IsUnique();
 
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.EntraGroupIds).HasMaxLength(1000);
             entity.Property(e => e.ExternalUri)
                 .HasMaxLength(200)
                 .HasColumnName("ExternalURI");

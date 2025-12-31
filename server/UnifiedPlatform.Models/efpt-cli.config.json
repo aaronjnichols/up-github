@@ -1,0 +1,312 @@
+{
+  "CodeGenerationMode": 6,
+  "ContextClassName": "UnifiedPlatformDataContext",
+  "ContextNamespace": null,
+  "FilterSchemas": false,
+  "IncludeConnectionString": false,
+  "IrregularWords": null,
+  "MinimumProductVersion": "2.6.1248",
+  "ModelNamespace": null,
+  "OutputContextPath": null,
+  "OutputPath": "",
+  "PluralRules": null,
+  "PreserveCasingWithRegex": true,
+  "ProjectRootNamespace": "UnifiedPlatform.Models",
+  "Schemas": null,
+  "SelectedHandlebarsLanguage": 2,
+  "SelectedToBeGenerated": 0,
+  "SingularRules": null,
+  "T4TemplatePath": null,
+  "Tables": [
+    {
+      "Name": "[DataDashboard].[CardAggregations]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[CardDateRangeFilters]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[Cards]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[CardTypes]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[Categories]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[ChartAggregations]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[ChartDateRangeFilters]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[ChartMetrics]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[Charts]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[ChartTypes]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[Dashboards]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[DataPoints]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[Metrics]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[UnitsOfMeasure]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[ValueTypes]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[ClientLogs]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[FeedbackEntries]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[FileAttachments]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[ModuleSecurityGroups]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[NavigationRoutes]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[NavigationRoutesRoles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[Roles]",
+      "ObjectType": 0
+    },
+    {
+      "ExcludedColumns": [
+        "Embedding"
+      ],
+      "Name": "[DocumentProcessing].[DocumentChunks]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DocumentProcessing].[DocumentGroups]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DocumentProcessing].[Documents]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[Files]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[Folders]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[Offices]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[ProjectFolderQueueEntries]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[Servers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[ServerStandards]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectFolderCreator].[Standards]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectLocator].[IndexServers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectLocator].[ServerFolders]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[ProjectLocator].[Servers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[PTO].[CalendarEvents]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[PTO].[FileAttachments]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[PTO].[Holidays]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[PTO].[Requests]",
+      "ObjectType": 0
+    }
+  ],
+  "UiHint": null,
+  "UncountableWords": null,
+  "UseAsyncStoredProcedureCalls": true,
+  "UseBoolPropertiesWithoutDefaultSql": false,
+  "UseDatabaseNames": false,
+  "UseDatabaseNamesForRoutines": true,
+  "UseDateOnlyTimeOnly": true,
+  "UseDbContextSplitting": false,
+  "UseDecimalDataAnnotationForSprocResult": true,
+  "UseFluentApiOnly": true,
+  "UseHandleBars": false,
+  "UseHierarchyId": false,
+  "UseInflector": true,
+  "UseInternalAccessModifiersForSprocsAndFunctions": false,
+  "UseLegacyPluralizer": false,
+  "UseManyToManyEntity": false,
+  "UseNoDefaultConstructor": false,
+  "UseNoNavigations": false,
+  "UseNoObjectFilter": false,
+  "UseNodaTime": false,
+  "UseNullableReferences": true,
+  "UsePrefixNavigationNaming": false,
+  "UseSchemaFolders": true,
+  "UseSchemaNamespaces": true,
+  "UseSpatial": false,
+  "UseT4": false,
+  "UseT4Split": false,
+  "Renamings": [
+    {
+      "SchemaName": "DataDashboard",
+      "Tables": [
+        {
+          "Columns": [],
+          "Name": "CardAggregations",
+          "NewName": "DataDashboardCardAggregations"
+        },
+        {
+          "Columns": [],
+          "Name": "CardDateRangeFilters",
+          "NewName": "DataDashboardCardDateRangeFilters"
+        },
+        {
+          "Columns": [],
+          "Name": "Cards",
+          "NewName": "DataDashboardCards"
+        },
+        {
+          "Columns": [],
+          "Name": "CardTypes",
+          "NewName": "DataDashboardCardTypes"
+        },
+        {
+          "Columns": [],
+          "Name": "Categories",
+          "NewName": "DataDashboardCategories"
+        },
+        {
+          "Columns": [],
+          "Name": "ChartAggregations",
+          "NewName": "DataDashboardChartAggregations"
+        },
+        {
+          "Columns": [],
+          "Name": "ChartDateRangeFilters",
+          "NewName": "DataDashboardChartDateRangeFilters"
+        },
+        {
+          "Columns": [
+            {
+              "Name": "YAxisId",
+              "NewName": "YAxisId"
+            }
+          ],
+          "Name": "ChartMetrics",
+          "NewName": "DataDashboardChartMetrics"
+        },
+        {
+          "Columns": [],
+          "Name": "Charts",
+          "NewName": "DataDashboardCharts"
+        },
+        {
+          "Columns": [],
+          "Name": "ChartTypes",
+          "NewName": "DataDashboardChartTypes"
+        },
+        {
+          "Columns": [],
+          "Name": "Dashboards",
+          "NewName": "DataDashboardDashboards"
+        },
+        {
+          "Columns": [],
+          "Name": "DataPoints",
+          "NewName": "DataDashboardDataPoints"
+        },
+        {
+          "Columns": [],
+          "Name": "Metrics",
+          "NewName": "DataDashboardMetrics"
+        },
+        {
+          "Columns": [],
+          "Name": "UnitsOfMeasure",
+          "NewName": "DataDashboardUnitsOfMeasure"
+        },
+        {
+          "Columns": [],
+          "Name": "ValueTypes",
+          "NewName": "DataDashboardValueTypes"
+        }
+      ],
+      "UseSchemaName": false
+    },
+    {
+      "SchemaName": "DocumentProcessing",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "ProjectFolderCreator",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "ProjectLocator",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "PTO",
+      "UseSchemaName": true
+    }
+  ]
+}

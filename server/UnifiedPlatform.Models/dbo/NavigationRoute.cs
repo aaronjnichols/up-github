@@ -28,6 +28,8 @@ public partial class NavigationRoute
 
     public string SecurityGroups { get; set; } = null!;
 
+    public string? EntraGroupIds { get; set; }
+
     public string? ModuleCode { get; set; }
 
     public bool OpenInNewTab { get; set; }
