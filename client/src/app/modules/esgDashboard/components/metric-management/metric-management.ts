@@ -48,7 +48,11 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
     </div>
 
     <app-modal [(visible)]="isModalOpen" title="Metric Details" width="Medium">
-      <form [formGroup]="metricForm" class="my-4 flex flex-col space-y-4">
+      <form
+        #metricFormRef="ngForm"
+        [formGroup]="metricForm"
+        class="my-4 flex flex-col space-y-4"
+        (ngSubmit)="saveMetric()">
         <div>
           <label for="categoryId" class="label">Category</label>
           <select
@@ -93,15 +97,20 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
           <app-button
             text="Save"
             color="Primary"
+            type="submit"
+            [attr.form]="metricFormRef.name"
             [disabled]="!metricForm.valid || isSubmitting()"
-            [loading]="isSubmitting()"
-            (click)="saveMetric()" />
+            [loading]="isSubmitting()" />
         </div>
       </ng-template>
     </app-modal>
 
     <app-modal [(visible)]="isAddUnitOfMeasureModalOpen" title="Add Unit of Measure" width="Medium">
-      <form [formGroup]="unitOfMeasureForm" class="space-y-4">
+      <form
+        #unitOfMeasureFormRef="ngForm"
+        [formGroup]="unitOfMeasureForm"
+        class="space-y-4"
+        (ngSubmit)="saveUnitOfMeasure()">
         <app-input-text
           formControlName="name"
           label="Unit of Measure Name"
@@ -116,9 +125,10 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
           <app-button
             text="Save"
             color="Primary"
+            type="submit"
+            [attr.form]="unitOfMeasureFormRef.name"
             [disabled]="!unitOfMeasureForm.valid || isAddingUnitOfMeasure()"
-            [loading]="isAddingUnitOfMeasure()"
-            (click)="saveUnitOfMeasure()" />
+            [loading]="isAddingUnitOfMeasure()" />
         </div>
       </ng-template>
     </app-modal>

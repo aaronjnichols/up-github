@@ -46,7 +46,7 @@ export type ModalWidth =
         [class]="boxClasses()">
         @if (visible()) {
           <div class="flex justify-between">
-            <h2>{{ title() }}</h2>
+            <h2 class="px-4">{{ title() }}</h2>
             <app-button
               type="button"
               aria-label="Close"
@@ -58,7 +58,7 @@ export type ModalWidth =
               classes="btn-ghost btn-circle btn-sm"
               (click)="visible.set(false)" />
           </div>
-          <div class="overflow-auto py-4">
+          <div class="overflow-auto px-4 py-4">
             <ng-content />
           </div>
           @if (footerTemplate()) {

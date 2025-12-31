@@ -366,6 +366,48 @@ type DropdownItem = {
               <pre
                 class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="modalCode" language="xml"></code></pre>
             </details>
+            <div class="divider"></div>
+            <p class="mb-4 text-sm">Modal with form and submit button in footer</p>
+            <app-button
+              text="Open Form Modal"
+              color="Primary"
+              (click)="modalFormVisible.set(true)" />
+            <app-modal [(visible)]="modalFormVisible" title="Form Example">
+              <form #myForm="ngForm" [formGroup]="modalFormGroup" class="space-y-4">
+                <app-input-text
+                  name="firstName"
+                  id="firstName"
+                  label="First Name"
+                  [formControl]="modalFormGroup.controls.firstName" />
+                <app-input-text
+                  name="email"
+                  id="modalEmail"
+                  label="Email"
+                  [formControl]="modalFormGroup.controls.email"
+                  emailError="Enter a valid email please" />
+              </form>
+              <ng-template #footer>
+                <div class="flex justify-end gap-2">
+                  <app-button text="Cancel" color="Neutral" (click)="modalFormVisible.set(false)" />
+                  <app-button
+                    text="Submit"
+                    color="Primary"
+                    type="submit"
+                    [attr.form]="myForm.name"
+                    (click)="onFormSubmit()" />
+                </div>
+              </ng-template>
+            </app-modal>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre class="m-0 mt-2 flex gap-4 overflow-x-auto rounded-lg">
+                <code class="block p-4 text-sm leading-relaxed w-1/2" [highlight]="modalFormCode" language="xml"></code>
+                <code class="block p-4 text-sm leading-relaxed w-1/2" [highlight]="modalFormCodeTs" language="typescript"></code>
+              </pre>
+            </details>
           </app-card>
         </section>
 
@@ -644,6 +686,11 @@ export default class Demo implements OnInit, OnDestroy {
     comments: new FormControl('', [Validators.required]),
   });
   protected readonly modalVisible = signal(false);
+  protected readonly modalFormVisible = signal(false);
+  protected readonly modalFormGroup = new FormGroup({
+    firstName: new FormControl('', [Validators.required]),
+    email: new FormControl('', [Validators.required, Validators.email]),
+  });
   protected readonly datePickerValue = signal('');
   protected readonly selectedFiles = signal<File[]>([]);
   protected readonly selectedDateRange = signal<{ startDate: Date; endDate: Date } | null>(null);
@@ -891,6 +938,49 @@ onDropdownChange(item: DropdownItem) {
 // In component class:
 modalVisible = signal(false);`;
 
+  protected readonly modalFormCode = `<app-button text="Open Form Modal" color="Primary" (click)="modalFormVisible.set(true)" />
+<app-modal [(visible)]="modalFormVisible" title="Form Example">
+  <form #myForm="ngForm" [formGroup]="modalFormGroup" class="space-y-4">
+    <app-input-text
+      name="firstName"
+      id="firstName"
+      label="First Name"
+      [formControl]="modalFormGroup.controls.firstName" />
+    <app-input-text
+      name="email"
+      id="modalEmail"
+      label="Email"
+      [formControl]="modalFormGroup.controls.email"
+      emailError="Enter a valid email please" />
+  </form>
+  <ng-template #footer>
+    <div class="flex justify-end gap-2">
+      <app-button text="Cancel" color="Neutral" (click)="modalFormVisible.set(false)" />
+      <app-button
+        text="Submit"
+        color="Primary"
+        type="submit"
+        [attr.form]="myForm.name"
+        (click)="onFormSubmit()" />
+    </div>
+  </ng-template>
+</app-modal>`;
+
+  protected readonly modalFormCodeTs = `// In component class:
+protected readonly modalFormVisible = signal(false);
+protected readonly modalFormGroup = new FormGroup({
+  firstName: new FormControl('', [Validators.required]),
+  email: new FormControl('', [Validators.required, Validators.email]),
+});
+
+onFormSubmit(): void {
+  if (this.modalFormGroup.valid) {
+    console.log('Form submitted:', this.modalFormGroup.value);
+    this.modalFormVisible.set(false);
+    this.modalFormGroup.reset();
+  }
+}`;
+
   protected readonly tableCode = `<app-table [rowData]="tableData" [columnDefs]="columnDefs" />
 
 // In component class:
@@ -1010,5 +1100,13 @@ columnDefs: ColDef<Person>[] = [
 
   onDropdownChange(item: DropdownItem) {
     this.selectedDropdownItem.set(item);
+  }
+
+  onFormSubmit(): void {
+    if (this.modalFormGroup.valid) {
+      console.log('Form submitted:', this.modalFormGroup.value);
+      this.modalFormVisible.set(false);
+      this.modalFormGroup.reset();
+    }
   }
 }

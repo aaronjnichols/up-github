@@ -97,7 +97,11 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
               </button>
             </div>
 
-            <form [formGroup]="cardForm" (ngSubmit)="onSubmit()" class="flex flex-auto flex-col">
+            <form
+              #cardFormRef="ngForm"
+              [formGroup]="cardForm"
+              (ngSubmit)="onSubmit()"
+              class="flex flex-auto flex-col">
               @if (activeTab() === 'settings') {
                 <div class="space-y-4">
                   <app-input-text
@@ -369,6 +373,7 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                     text="Save"
                     color="Primary"
                     type="submit"
+                    [attr.form]="cardFormRef.name"
                     [disabled]="cardForm.invalid" />
                 </div>
               </ng-template>

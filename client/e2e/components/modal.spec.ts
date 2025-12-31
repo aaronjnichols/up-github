@@ -7,26 +7,19 @@ test.describe('Modal Component', () => {
   });
 
   test('should open and close modal', async ({ page }) => {
-    const openBtn = page.getByRole('button', { name: 'Open Modal' });
-    const modal = page.locator('app-modal');
+    const openBtn = page.getByRole('button', { name: 'Open Modal', exact: true });
+    const modal = page.locator('app-modal').first();
     const dialog = modal.locator('dialog');
     
     // Initially hidden
     await expect(dialog).not.toBeVisible();
     
-        // Open modal
+    // Open modal
+    await openBtn.click();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText('This is a modal dialog with customizable content.', { exact: true })).toBeVisible();
     
-        await openBtn.click();
-    
-        await expect(dialog).toBeVisible();
-    
-        await expect(page.getByText('This is a modal dialog with customizable content.', { exact: true })).toBeVisible();
-    
-        
-    
-        // Close modal via Confirm button in footer
-    
-    
+    // Close modal via Confirm button in footer
     const confirmBtn = modal.getByRole('button', { name: 'Confirm' });
     await confirmBtn.click();
     await expect(dialog).not.toBeVisible();

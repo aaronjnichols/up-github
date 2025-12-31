@@ -94,7 +94,11 @@ type UnitOfMeasureFormModel = {
     </div>
 
     <app-modal [(visible)]="isModalOpen" title="Data Point Details" width="Large">
-      <form [formGroup]="dataPointForm" class="my-4 flex flex-col space-y-4">
+      <form
+        #dataPointFormRef="ngForm"
+        [formGroup]="dataPointForm"
+        class="my-4 flex flex-col space-y-4"
+        (ngSubmit)="saveDataPoint()">
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label for="categoryId" class="mb-2 block text-sm font-medium">Category</label>
@@ -172,15 +176,20 @@ type UnitOfMeasureFormModel = {
           <app-button
             text="Save"
             color="Primary"
+            type="submit"
+            [attr.form]="dataPointFormRef.name"
             [disabled]="!dataPointForm.valid || isSubmitting()"
-            [loading]="isSubmitting()"
-            (click)="saveDataPoint()" />
+            [loading]="isSubmitting()" />
         </div>
       </ng-template>
     </app-modal>
 
     <app-modal [(visible)]="isAddCategoryModalOpen" title="Add Category" width="Medium">
-      <form [formGroup]="categoryForm" class="space-y-4">
+      <form
+        #categoryFormRef="ngForm"
+        [formGroup]="categoryForm"
+        class="space-y-4"
+        (ngSubmit)="saveCategory()">
         <app-input-text
           [formControl]="categoryControls().name"
           label="Category Name"
@@ -192,15 +201,20 @@ type UnitOfMeasureFormModel = {
           <app-button
             text="Save"
             color="Primary"
+            type="submit"
+            [attr.form]="categoryFormRef.name"
             [disabled]="!categoryForm.valid || isAddingCategory()"
-            [loading]="isAddingCategory()"
-            (click)="saveCategory()" />
+            [loading]="isAddingCategory()" />
         </div>
       </ng-template>
     </app-modal>
 
     <app-modal [(visible)]="isAddMetricModalOpen" title="Add Metric" width="Medium">
-      <form [formGroup]="metricForm" class="space-y-4">
+      <form
+        #metricFormRef="ngForm"
+        [formGroup]="metricForm"
+        class="space-y-4"
+        (ngSubmit)="saveMetric()">
         <app-input-text
           [formControl]="metricControls().name"
           label="Metric Name"
@@ -234,15 +248,20 @@ type UnitOfMeasureFormModel = {
           <app-button
             text="Save"
             color="Primary"
+            type="submit"
+            [attr.form]="metricFormRef.name"
             [disabled]="!metricForm.valid || isAddingMetric()"
-            [loading]="isAddingMetric()"
-            (click)="saveMetric()" />
+            [loading]="isAddingMetric()" />
         </div>
       </ng-template>
     </app-modal>
 
     <app-modal [(visible)]="isAddUnitOfMeasureModalOpen" title="Add Unit of Measure" width="Medium">
-      <form [formGroup]="unitOfMeasureForm" class="space-y-4">
+      <form
+        #unitOfMeasureFormRef="ngForm"
+        [formGroup]="unitOfMeasureForm"
+        class="space-y-4"
+        (ngSubmit)="saveUnitOfMeasure()">
         <app-input-text
           [formControl]="unitOfMeasureControls().name"
           label="Unit of Measure Name"
@@ -257,9 +276,10 @@ type UnitOfMeasureFormModel = {
           <app-button
             text="Save"
             color="Primary"
+            type="submit"
+            [attr.form]="unitOfMeasureFormRef.name"
             [disabled]="!unitOfMeasureForm.valid || isAddingUnitOfMeasure()"
-            [loading]="isAddingUnitOfMeasure()"
-            (click)="saveUnitOfMeasure()" />
+            [loading]="isAddingUnitOfMeasure()" />
         </div>
       </ng-template>
     </app-modal>

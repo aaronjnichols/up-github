@@ -83,7 +83,11 @@ import { RoleViewModel } from '../viewmodels';
         [(visible)]="showAddModal"
         [title]="selectedRoleId() ? 'Edit Role' : 'Add New Role'"
         (closed)="resetForm()">
-        <form [formGroup]="roleForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
+        <form
+          #roleFormRef="ngForm"
+          [formGroup]="roleForm"
+          (ngSubmit)="onSubmit()"
+          class="flex flex-col gap-4">
           <app-input-text label="Role Name" formControlName="name" placeholder="Enter role name" />
 
           <div class="flex flex-col gap-2">
@@ -108,7 +112,8 @@ import { RoleViewModel } from '../viewmodels';
             <div class="flex justify-end gap-2">
               <app-button text="Cancel" color="Ghost" (click)="showAddModal.set(false)" />
               <app-button
-                (click)="onSubmit()"
+                type="submit"
+                [attr.form]="roleFormRef.name"
                 [text]="selectedRoleId() ? 'Update Role' : 'Create Role'"
                 color="Primary"
                 [disabled]="roleForm.invalid || isSubmitting()" />
