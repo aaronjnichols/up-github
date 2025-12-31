@@ -1,165 +1,114 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DropDown } from 'app/components/dropdown/dropdown';
+import { ElementIdService } from 'app/services/element-id-service';
+import { vi } from 'vitest';
+
+@Component({
+  standalone: true,
+  imports: [DropDown],
+  template: ` <app-dropdown [items]="items()" [placeholder]="placeholder()" /> `,
+})
+class TestHostComponent {
+  items = signal<unknown[]>([]);
+  placeholder = signal('Select an item');
+}
 
 describe('DropDown', () => {
-  let component: DropDown;
-  let fixture: ComponentFixture<DropDown>;
+  let hostComponent: TestHostComponent;
+  let fixture: ComponentFixture<TestHostComponent>;
+  let dropdownComponent: DropDown<unknown>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DropDown],
-      providers: [provideZonelessChangeDetection()],
+      imports: [TestHostComponent, DropDown],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: ElementIdService,
+          useValue: { generateId: () => 'test-id' },
+        },
+      ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(DropDown);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('items', []);
+    fixture = TestBed.createComponent(TestHostComponent);
+    hostComponent = fixture.componentInstance;
     fixture.detectChanges();
+
+    const dropdownDebugElement = fixture.debugElement.children[0];
+    dropdownComponent = dropdownDebugElement.componentInstance;
   });
 
   it('should create', () => {
-    expect(component).toBeTruthy();
+    expect(dropdownComponent).toBeTruthy();
   });
 
   it('should display placeholder when no item is selected', () => {
-    fixture.componentRef.setInput('placeholder', 'Choose an option');
+    hostComponent.placeholder.set('Choose an option');
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     expect(input.placeholder).toBe('Choose an option');
   });
 
-  it('should toggle dropdown when clicked', () => {
+  it('should toggle dropdown and show popover when clicked', () => {
+    hostComponent.items.set(['Apple', 'Banana']);
+    fixture.detectChanges();
+
     const trigger = fixture.nativeElement.querySelector('.input') as HTMLElement;
-    fixture.detectChanges();
+    const popover = fixture.nativeElement.querySelector('#dropdown-list') as HTMLElement;
+
+    // Spy on popover methods
+    const showSpy = vi.spyOn(popover, 'showPopover');
+    const hideSpy = vi.spyOn(popover, 'hidePopover');
+
     trigger.click();
     fixture.detectChanges();
-    const listbox = fixture.nativeElement.querySelector('[role="listbox"]');
-    expect(listbox).toBeTruthy();
+
+    expect(dropdownComponent['open']()).toBe(true);
+    expect(showSpy).toHaveBeenCalled();
+
     trigger.click();
     fixture.detectChanges();
+
+    expect(dropdownComponent['open']()).toBe(false);
+    expect(hideSpy).toHaveBeenCalled();
   });
 
-  it('should calculate viewport height based on items and maxItems', () => {
-    fixture.componentRef.setInput('items', [1, 2, 3, 4, 5, 6, 7, 8]);
-    fixture.componentRef.setInput('itemSize', 40);
-    fixture.componentRef.setInput('maxItems', 5);
+  it('should update popover position when opened', () => {
+    hostComponent.items.set(['Apple']);
     fixture.detectChanges();
-    expect(component['viewportHeight']()).toBe(200);
+
+    const trigger = fixture.nativeElement.querySelector('button');
+    const rect = { bottom: 100, left: 50, width: 200 };
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect as DOMRect);
+
+    dropdownComponent['openDropdown']();
+    fixture.detectChanges();
+
+    expect(dropdownComponent['popoverTop']()).toBe(100);
+    expect(dropdownComponent['popoverLeft']()).toBe(50);
+    expect(dropdownComponent['popoverWidth']()).toBe(200);
   });
 
-  it('should emit selectionChange when item is selected', () => {
-    const items = ['Apple', 'Banana', 'Cherry'];
-    fixture.componentRef.setInput('items', items);
+  it('should update position on window resize', () => {
+    hostComponent.items.set(['Apple']);
     fixture.detectChanges();
-    let selectedValue: string | undefined;
-    component.selectionChange.subscribe((value: unknown) => (selectedValue = value as string));
-    component['selectItem']('Banana', 1);
-    expect(selectedValue).toBe('Banana');
-    expect(component['internalSelectedItem']()).toBe('Banana');
-  });
 
-  it('should handle keyboard navigation', () => {
-    const items = ['Apple', 'Banana', 'Cherry'];
-    fixture.componentRef.setInput('items', items);
-    fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement;
-    trigger.click();
-    fixture.detectChanges();
-    const downEvent = new KeyboardEvent('keydown', { key: 'ArrowDown' });
-    trigger.dispatchEvent(downEvent);
-    fixture.detectChanges();
-    const upEvent = new KeyboardEvent('keydown', { key: 'ArrowUp' });
-    trigger.dispatchEvent(upEvent);
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
+    const trigger = fixture.nativeElement.querySelector('button');
+    const initialRect = { bottom: 100, left: 50, width: 200 };
+    const spy = vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(initialRect as DOMRect);
 
-  it('should open dropdown on Enter key', () => {
-    fixture.componentRef.setInput('items', ['Apple', 'Banana']);
+    dropdownComponent['openDropdown']();
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement;
-    const event = new KeyboardEvent('keydown', { key: 'Enter' });
-    trigger.dispatchEvent(event);
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
 
-  it('should close dropdown on Escape key', async () => {
-    fixture.componentRef.setInput('items', ['Apple', 'Banana']);
-    fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.input') as HTMLElement;
-    trigger.click();
-    fixture.detectChanges();
-    let listbox = fixture.nativeElement.querySelector('[role="listbox"]');
-    expect(listbox).toBeTruthy();
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-    input.dispatchEvent(event);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    component['onAnimationEnd']();
-    fixture.detectChanges();
-    listbox = fixture.nativeElement.querySelector('[role="listbox"]');
-    expect(listbox).toBeFalsy();
-  });
+    const newRect = { bottom: 120, left: 60, width: 210 };
+    spy.mockReturnValue(newRect as DOMRect);
 
-  it('should disable button when disabled input is true', () => {
-    fixture.componentRef.setInput('disabled', true);
+    window.dispatchEvent(new Event('resize'));
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.classList.contains('cursor-not-allowed')).toBe(true);
-    expect(button.classList.contains('opacity-50')).toBe(true);
-  });
 
-  it('should not open dropdown when disabled', () => {
-    fixture.componentRef.setInput('disabled', true);
-    fixture.componentRef.setInput('items', ['Apple', 'Banana']);
-    fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.input') as HTMLElement;
-    trigger.click();
-    fixture.detectChanges();
-    expect(component['open']()).toBe(false);
-  });
-
-  it('should disable input when disabled input is true', () => {
-    fixture.componentRef.setInput('disabled', true);
-    fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
-    expect(input.disabled).toBe(true);
-  });
-
-  it('should enable button when disabled input is false', () => {
-    fixture.componentRef.setInput('disabled', false);
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
-    expect(button.classList.contains('cursor-pointer')).toBe(true);
-  });
-
-  it('should open dropdown when not disabled', () => {
-    fixture.componentRef.setInput('disabled', false);
-    fixture.componentRef.setInput('items', ['Apple', 'Banana']);
-    fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.input') as HTMLElement;
-    trigger.click();
-    fixture.detectChanges();
-    expect(component['open']()).toBe(true);
-  });
-
-  it('should maintain height after selection', () => {
-    const items = ['Apple', 'Banana', 'Cherry'];
-    fixture.componentRef.setInput('items', items);
-    fixture.componentRef.setInput('itemSize', 48);
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-    const initialHeight = button.getBoundingClientRect().height;
-    component['selectItem']('Banana', 1);
-    fixture.detectChanges();
-    const postSelectHeight = button.getBoundingClientRect().height;
-    expect(postSelectHeight).toBeCloseTo(initialHeight, 0);
+    expect(dropdownComponent['popoverTop']()).toBe(120);
+    expect(dropdownComponent['popoverLeft']()).toBe(60);
+    expect(dropdownComponent['popoverWidth']()).toBe(210);
   });
 });

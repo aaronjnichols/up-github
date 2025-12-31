@@ -62,6 +62,22 @@ Object.defineProperty(HTMLElement.prototype, 'close', {
   },
 });
 
+Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+  writable: true,
+  configurable: true,
+  value: function (this: HTMLElement) {
+    this.setAttribute('popover-open', '');
+  },
+});
+
+Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+  writable: true,
+  configurable: true,
+  value: function (this: HTMLElement) {
+    this.removeAttribute('popover-open');
+  },
+});
+
 class MockDOMMatrix {
   a = 1;
   b = 0;

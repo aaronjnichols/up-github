@@ -61,6 +61,7 @@ import { ElementIdService } from 'app/services/element-id-service';
     <div class="relative inline-block w-full">
       <div class="relative">
         <button
+          #trigger
           type="button"
           class="input flex w-full items-center border-2 border-base-300 pr-10 outline-none"
           [style.height.px]="itemSize()"
@@ -110,43 +111,46 @@ import { ElementIdService } from 'app/services/element-id-service';
         </button>
       </div>
 
-      @if (open() || animating()) {
-        <div
-          id="dropdown-list"
-          role="listbox"
-          class="absolute z-10 mt-1 w-full overflow-hidden rounded-box bg-base-100 shadow-lg"
-          [class.dropdown-enter]="open() && animating()"
-          [class.dropdown-exit]="!open() && animating()"
-          [style.maxHeight.px]="maxHeight()"
-          (animationend)="onAnimationEnd()">
-          <cdk-virtual-scroll-viewport
-            #viewport
-            [itemSize]="itemSize()"
-            [style.height.px]="viewportHeight()"
-            class="w-full">
-            <button
-              type="button"
-              *cdkVirtualFor="let item of filteredItems(); let i = index; trackBy: trackBy"
-              class="block w-full cursor-pointer text-left hover:bg-base-200"
-              (click)="selectItem(item, i)"
-              [attr.data-index]="i"
-              [class.bg-base-200]="i === activeIndex()"
-              role="option"
-              [attr.aria-selected]="isSelected(item)"
-              [attr.tabindex]="i === activeIndex() ? 0 : -1">
-              <ng-container
-                [ngTemplateOutlet]="itemTemplate()!"
-                [ngTemplateOutletContext]="{
-                  $implicit: item,
-                  item: item,
-                  index: i,
-                  selected: isSelected(item),
-                  active: i === activeIndex(),
-                }"></ng-container>
-            </button>
-          </cdk-virtual-scroll-viewport>
-        </div>
-      }
+      <div
+        #popover
+        popover
+        id="dropdown-list"
+        role="listbox"
+        class="fixed z-50 mt-1 overflow-hidden rounded-box bg-base-100 shadow-lg"
+        [class.dropdown-enter]="open() && animating()"
+        [class.dropdown-exit]="!open() && animating()"
+        [style.maxHeight.px]="maxHeight()"
+        [style.width.px]="popoverWidth()"
+        [style.top.px]="popoverTop()"
+        [style.left.px]="popoverLeft()"
+        (animationend)="onAnimationEnd()">
+        <cdk-virtual-scroll-viewport
+          #viewport
+          [itemSize]="itemSize()"
+          [style.height.px]="viewportHeight()"
+          class="w-full">
+          <button
+            type="button"
+            *cdkVirtualFor="let item of filteredItems(); let i = index; trackBy: trackBy"
+            class="block w-full cursor-pointer text-left hover:bg-base-200"
+            (click)="selectItem(item, i)"
+            [attr.data-index]="i"
+            [class.bg-base-200]="i === activeIndex()"
+            role="option"
+            [attr.aria-selected]="isSelected(item)"
+            [attr.tabindex]="i === activeIndex() ? 0 : -1">
+            <ng-container
+              [ngTemplateOutlet]="itemTemplate()!"
+              [ngTemplateOutletContext]="{
+                $implicit: item,
+                item: item,
+                index: i,
+                selected: isSelected(item),
+                active: i === activeIndex(),
+              }"></ng-container>
+          </button>
+        </cdk-virtual-scroll-viewport>
+      </div>
     </div>
   `,
 })
@@ -154,8 +158,10 @@ export class DropDown<T = unknown> {
   private readonly elementIdService = inject(ElementIdService);
   private readonly elementRef = inject(ElementRef);
 
+  protected readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
   protected readonly triggerInput = viewChild<ElementRef<HTMLInputElement>>('triggerInput');
   protected readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
+  protected readonly popover = viewChild<ElementRef<HTMLElement>>('popover');
 
   readonly selectedTemplate = contentChild<TemplateRef<{ $implicit: T; item: T }>>('selected');
   readonly itemTemplate = contentChild<
@@ -189,6 +195,10 @@ export class DropDown<T = unknown> {
   protected readonly maxHeight = signal(0);
   protected readonly filterText = signal('');
   protected readonly inputId = computed(() => this.id() || this.elementIdService.generateId());
+
+  protected readonly popoverTop = signal(0);
+  protected readonly popoverLeft = signal(0);
+  protected readonly popoverWidth = signal(0);
 
   protected readonly effectiveSelectedItem = computed(() => {
     const selected = this.selectedItem();
@@ -233,9 +243,18 @@ export class DropDown<T = unknown> {
   onDocumentClick(event: MouseEvent): void {
     if (this.open()) {
       const clickedInside = this.elementRef.nativeElement.contains(event.target);
-      if (!clickedInside) {
+      const clickedPopover = this.popover()?.nativeElement.contains(event.target as Node);
+      if (!clickedInside && !clickedPopover) {
         this.close();
       }
+    }
+  }
+
+  @HostListener('window:scroll')
+  @HostListener('window:resize')
+  onWindowChange(): void {
+    if (this.open()) {
+      this.updatePopoverPosition();
     }
   }
 
@@ -248,9 +267,16 @@ export class DropDown<T = unknown> {
   }
 
   protected openDropdown(): void {
+    this.updatePopoverPosition();
     this.animating.set(true);
     this.open.set(true);
     this.filterText.set('');
+
+    const popoverEl = this.popover()?.nativeElement;
+    if (popoverEl) {
+      popoverEl.showPopover();
+    }
+
     if (this.effectiveSelectedItem()) {
       const index = this.items().indexOf(this.effectiveSelectedItem()!);
       if (index !== -1) {
@@ -268,6 +294,20 @@ export class DropDown<T = unknown> {
   protected close(): void {
     this.animating.set(true);
     this.open.set(false);
+    const popoverEl = this.popover()?.nativeElement;
+    if (popoverEl) {
+      popoverEl.hidePopover();
+    }
+  }
+
+  private updatePopoverPosition(): void {
+    const triggerEl = this.trigger()?.nativeElement;
+    if (!triggerEl) return;
+
+    const rect = triggerEl.getBoundingClientRect();
+    this.popoverTop.set(rect.bottom);
+    this.popoverLeft.set(rect.left);
+    this.popoverWidth.set(rect.width);
   }
 
   protected onAnimationEnd(): void {
@@ -291,8 +331,8 @@ export class DropDown<T = unknown> {
   }
 
   protected onTriggerClick(): void {
-    if (!this.open() && !this.disabled()) {
-      this.openDropdown();
+    if (!this.disabled()) {
+      this.toggle();
     }
   }
 

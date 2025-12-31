@@ -335,6 +335,20 @@ type DropdownItem = {
             <app-modal [(visible)]="modalVisible" title="Demo Modal">
               <div class="space-y-4">
                 <p>This is a modal dialog with customizable content.</p>
+                <app-dropdown
+                  [items]="dropdownItems"
+                  placeholder="Select an item inside modal"
+                  (selectionChange)="onDropdownChange($event)">
+                  <ng-template #selected let-item>
+                    <div class="font-medium">{{ item.name }}</div>
+                  </ng-template>
+                  <ng-template #item let-item let-selected="selected">
+                    <div class="px-4 py-3">
+                      <div class="font-medium">{{ item.name }}</div>
+                      <div class="text-sm opacity-70">{{ item.description }}</div>
+                    </div>
+                  </ng-template>
+                </app-dropdown>
                 <p>Click outside or press ESC to close.</p>
               </div>
               <ng-template #footer>
@@ -849,6 +863,21 @@ onDropdownChange(item: DropdownItem) {
 <app-modal [(visible)]="modalVisible" title="Demo Modal">
   <div class="space-y-4">
     <p>This is a modal dialog with customizable content.</p>
+    <app-dropdown
+      [items]="dropdownItems"
+      placeholder="Select an item inside modal"
+      (selectionChange)="onDropdownChange($event)"
+    >
+      <ng-template #selected let-item>
+        <div class="font-medium">{{ item.name }}</div>
+      </ng-template>
+      <ng-template #item let-item let-selected="selected">
+        <div class="px-4 py-3">
+          <div class="font-medium">{{ item.name }}</div>
+          <div class="text-sm opacity-70">{{ item.description }}</div>
+        </div>
+      </ng-template>
+    </app-dropdown>
     <p>Click outside or press ESC to close.</p>
   </div>
   <ng-template #footer>
