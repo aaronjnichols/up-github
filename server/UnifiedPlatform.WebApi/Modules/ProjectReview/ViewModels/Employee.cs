@@ -1,4 +1,4 @@
-﻿namespace UnifiedPlatform.WebApi.ProjectReview.ViewModels
+﻿namespace UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels
 {
     public class Employee
     {

@@ -1,14 +1,17 @@
 ﻿using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Modules;
-using UnifiedPlatform.WebApi.ProjectReview.Services;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.Services;
 
-namespace UnifiedPlatform.WebApi.ProjectReview.Endpoints
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 {
     public static class OutstandingAR
     {
         public static void AddOutstandingAREndpoints(this WebApplication app, IModule module)
         {
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/outstandingar/alerts"), GetOutstandingARAlerts);
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/outstandingar/alerts"), GetOutstandingARAlerts)
+                                    .Produces<string>(StatusCodes.Status400BadRequest)
+                                    .Produces<string>(StatusCodes.Status401Unauthorized)
+                                    .Produces<string>(StatusCodes.Status403Forbidden)
+                                    .RequireAuthorization();
         }
 
         public static async Task<IResult> GetOutstandingARAlerts(IOutstandingARService outstandingARService)

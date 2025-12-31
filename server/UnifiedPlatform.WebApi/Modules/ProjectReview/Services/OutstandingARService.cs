@@ -2,9 +2,9 @@
 using Dapper;
 using Microsoft.Data.SqlClient;
 using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.WebApi.ProjectReview.Security;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.Security;
 
-namespace UnifiedPlatform.WebApi.ProjectReview.Services
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
 {
     public record OutstandingARItem
     {
@@ -70,6 +70,10 @@ namespace UnifiedPlatform.WebApi.ProjectReview.Services
 
         [JsonPropertyName("ar120Plus")]
         public required decimal AR120_More { get; set; } = 0;
+        [JsonPropertyName("invoiceDate")]
+        public required DateOnly InvoiceDate { get; set; }
+        [JsonPropertyName("daysOld")]
+        public required decimal DaysOld { get; set; } = 0;
     }
 
     public class OutstandingARService : IOutstandingARService
@@ -125,9 +129,11 @@ namespace UnifiedPlatform.WebApi.ProjectReview.Services
                         _Atwell_BI_FACT_AR.[Aging_91-120] as AR91_120,
                         _Atwell_BI_FACT_AR.[Aging_120+] as AR120_More,
                         _Atwell_BI_FACT_AR.DaysOld,
-                        PRSummary_Ranked.Period
+                        PRSummary_Ranked.Period,
+                        _Atwell_BI_FACT_AR.InvoiceDate,
+                        _Atwell_BI_FACT_AR.DaysOld
                     FROM
-                        _Atwell_BI_FACT_AR
+                        _Atwell_BI_FACT_AR 
                         INNER JOIN _Atwell_BI_DIM_PR on _Atwell_BI_FACT_AR.WBS1 = _Atwell_BI_DIM_PR.L1_ProjNumber AND _Atwell_BI_FACT_AR.WBS2 = _Atwell_BI_DIM_PR.L2_TaskNumber
                         INNER JOIN PRSummary_Ranked on _Atwell_BI_FACT_AR.WBS1 = PRSummary_Ranked.ProjectNumber AND _Atwell_BI_FACT_AR.WBS2 = PRSummary_Ranked.TaskNumber
                     WHERE

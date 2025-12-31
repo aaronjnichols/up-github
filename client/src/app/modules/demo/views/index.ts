@@ -7,7 +7,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import { ButtonCellRenderer } from 'app/components/button/button-cell-renderer';
 import { Card } from 'app/components/card/card';

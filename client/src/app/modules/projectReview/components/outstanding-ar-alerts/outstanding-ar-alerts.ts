@@ -1,12 +1,14 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Button } from '../../components/button/button';
-import { ProjectReviewService } from '../services/project-review.service';
-import { OutstandingARItem } from '../viewmodels/outstanding-ar';
+import { ColDef, ValueFormatterParams } from 'ag-grid-enterprise';
+import { Button } from 'app/components/button/button';
+import { ProjectReviewService } from 'app/modules/projectReview/services/project-review-service';
+import { OutstandingARItem } from 'app/modules/projectReview/viewmodels/outstanding-ar';
 
 @Component({
   selector: 'app-outstanding-ar-alerts',
   imports: [Button, CurrencyPipe],
+  providers: [CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div>
     <h2>Outstanding AR Alerts</h2>
@@ -62,6 +64,7 @@ import { OutstandingARItem } from '../viewmodels/outstanding-ar';
 })
 export class OutstandingArAlertsComponent {
   protected readonly projectReviewService = inject(ProjectReviewService);
+  private readonly currencyPipe = inject(CurrencyPipe);
 
   groupedAlerts = computed(() => {
     const alerts = this.projectReviewService.arAlerts.value();
@@ -70,18 +73,15 @@ export class OutstandingArAlertsComponent {
       return [];
     }
 
-    const grouped = alerts.reduce(
-      (groups, alert) => {
-        if (!groups[alert.clientName]) {
-          groups[alert.clientName] = [];
-        }
-        groups[alert.clientName].push(alert);
-        return groups;
-      },
-      {} as Record<string, OutstandingARItem[]>,
-    );
+    const grouped = new Map<string, OutstandingARItem[]>();
+    alerts.forEach((alert) => {
+      if (!grouped.has(alert.clientName)) {
+        grouped.set(alert.clientName, []);
+      }
+      grouped.get(alert.clientName)!.push(alert);
+    });
 
-    return Object.entries(grouped).map(([clientName, items]) => ({
+    return Array.from(grouped).map(([clientName, items]) => ({
       clientName,
       items,
     }));
@@ -95,5 +95,61 @@ export class OutstandingArAlertsComponent {
       newState[index] = !newState[index];
       return newState;
     });
+  }
+
+  protected readonly columnDefs: ColDef<OutstandingARItem>[] = [
+    {
+      headerName: 'Project',
+      field: 'project',
+      enableRowGroup: true,
+    },
+    {
+      headerName: 'Task',
+      field: 'task',
+      enableRowGroup: true,
+    },
+    {
+      headerName: 'Invoice',
+      field: 'invoiceNumber',
+      enableRowGroup: true,
+    },
+    {
+      headerName: 'Project Manager',
+      field: 'projectManager',
+      enableRowGroup: true,
+    },
+    {
+      headerName: 'Task Manager',
+      field: 'taskManager',
+      enableRowGroup: true,
+    },
+    {
+      headerName: '61-90',
+      field: 'ar61To90',
+      valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
+      enableRowGroup: true,
+      enableValue: true,
+    },
+    {
+      headerName: '90-120',
+      field: 'ar91To120',
+      valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
+      enableRowGroup: true,
+      enableValue: true,
+    },
+    {
+      headerName: '120+',
+      field: 'ar120Plus',
+      valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
+      enableRowGroup: true,
+      enableValue: true,
+    },
+  ];
+
+  private formatCurrency(value: number | null | undefined): string {
+    if (value == null) {
+      return '';
+    }
+    return this.currencyPipe.transform(value, 'USD', 'symbol', '1.2-2') ?? '';
   }
 }

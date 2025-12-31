@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { GridReadyEvent } from 'ag-grid-community';
+import { GridReadyEvent } from 'ag-grid-enterprise';
 
 import { Table } from 'app/components/table/table';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';

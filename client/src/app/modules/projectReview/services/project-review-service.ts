@@ -1,23 +1,25 @@
-import { HttpParams, httpResource } from '@angular/common/http';
-import { computed, Injectable, signal } from '@angular/core';
-import { environment } from '../../../environments/environment';
-import { Employee } from '../viewmodels/employee';
-import { OutstandingARItem } from '../viewmodels/outstanding-ar';
+import { HttpClient, HttpParams, httpResource } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { Employee } from 'app/modules/projectReview/viewmodels/employee';
+import { OutstandingARItem } from 'app/modules/projectReview/viewmodels/outstanding-ar';
+import { environment } from '../../../../environments/environment';
+import { Project } from '../viewmodels/project';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ProjectReviewService {
+  private readonly http = inject(HttpClient);
   private readonly currentEmployeeNumber = signal<string | null>(null);
   private readonly currentProjectManager = signal<string | null>(null);
 
-  employeeParams = computed(() => {
+  private employeeParams = computed(() => {
     return this.currentEmployeeNumber()
       ? new HttpParams().set('projectManager', this.currentEmployeeNumber()!)
       : new HttpParams();
   });
 
-  projectManagerParams = computed(() => {
+  private projectManagerParams = computed(() => {
     return this.currentProjectManager()
       ? new HttpParams().set('projectManager', this.currentProjectManager()!)
       : new HttpParams();
@@ -41,8 +43,20 @@ export class ProjectReviewService {
     this.currentEmployeeNumber.set(employeeNumber);
   }
 
+  getEmployeeNumber() {
+    return this.currentEmployeeNumber();
+  }
+
   setProjectManager(projectManager: string | null): void {
     this.currentProjectManager.set(projectManager);
+  }
+
+  getCurrentUserEmployeeNumber() {
+    return this.http.get<string>(`${this.getRootUrl()}/employees/me`);
+  }
+
+  getProjectsForProjectManager(projectManager: string) {
+    return this.http.get<Project[]>(`${this.getRootUrl()}/projects/${projectManager}`);
   }
 
   private getRootUrl(): string {

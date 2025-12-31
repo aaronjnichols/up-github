@@ -2,9 +2,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
 using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.WebApi.ProjectReview.ViewModels;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
 
-namespace UnifiedPlatform.WebApi.ProjectReview.Services
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
 {
     public class EmployeesService : IEmployeesService
     {
@@ -135,5 +135,59 @@ namespace UnifiedPlatform.WebApi.ProjectReview.Services
             return projectManagers!;
         }
 
+        public async Task<List<Employee>> GetEmployeesUnderProjectManager(string employeeNumber)
+        {
+            string cacheKey = $"EMPLOYEE_Employees_{employeeNumber}";
+            List<Employee>? projectManagers;
+
+            if (!_memoryCache.TryGetValue(cacheKey, out projectManagers))
+            {
+                using (var connection = new SqlConnection(_visionConnectionString))
+                {
+                    await connection.OpenAsync();
+
+                    string sql = """
+                                 SELECT DISTINCT
+                                     *
+                                 FROM
+                                 (
+                                     SELECT DISTINCT
+                                         ProjectManager.Employee as EmployeeNumber,
+                                         ProjectManager.FirstName,
+                                         ProjectManager.LastName,
+                                         ProjectManager.HomeCompany as Company,
+                                         ProjectManager.SupervisorEmployee as SupervisorEmployeeNumber,
+                                         ProjectManager.SupervisorFirstName,
+                                         ProjectManager.SupervisorLastName
+                                     FROM
+                                         dbo.GetEmployeeHierarchy(@Employee) as ProjectManager
+                                 
+                                     UNION ALL
+                                     SELECT DISTINCT
+                                         EM.Employee as EmployeeNumber,
+                                         IsNull(EM.PreferredName, EM.FirstName) as FirstName,
+                                         EM.LastName,
+                                         EM.HomeCompany as Company,
+                                         Supervisor.Employee as SupervisorEmployeeNumber,
+                                         IsNull(Supervisor.PreferredName, Supervisor.FirstName) as SupervisorFirstName,
+                                         Supervisor.LastName as SupervisorLastName
+                                     FROM
+                                         Employees_Internal
+                                         JOIN EM on Employees_Internal.custEmployee = EM.Employee
+                                         JOIN EM as Supervisor on EM.Supervisor = Supervisor.Employee
+                                     WHERE
+                                         Employees_Internal.Employee = @Employee
+                                         AND Employees_Internal.custRole = 'Project Manager'
+                                 ) as ProjectManagers
+                                 ORDER BY ProjectManagers.LastName, ProjectManagers.FirstName
+                                 """;
+                    projectManagers = (await connection.QueryAsync<Employee>(sql, new { Employee = employeeNumber })).AsList();
+                }
+
+                _memoryCache.Set(cacheKey, projectManagers, new MemoryCacheEntryOptions().SetAbsoluteExpiration(DateTimeOffset.Now.AddMinutes(15)));
+            }
+
+            return projectManagers!;
+        }
     }
 }

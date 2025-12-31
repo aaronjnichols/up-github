@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ColDef, GridApi, GridReadyEvent, ITextFilterParams } from 'ag-grid-community';
+import { ColDef, GridApi, GridReadyEvent, ITextFilterParams } from 'ag-grid-enterprise';
 import { NewProjectsService } from 'app/modules/newProjects/services/new-projects';
 import {
   ProjectSummary,

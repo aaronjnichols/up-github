@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { DropDown } from '../../components/dropdown/dropdown';
-import { ProjectReviewService } from '../services/project-review.service';
-import { Employee } from '../viewmodels/employee';
+import { DropDown } from 'app/components/dropdown/dropdown';
+import { ProjectReviewService } from 'app/modules/projectReview/services/project-review-service';
+import { Employee } from 'app/modules/projectReview/viewmodels/employee';
 
 /**
  * Component for selecting a project manager

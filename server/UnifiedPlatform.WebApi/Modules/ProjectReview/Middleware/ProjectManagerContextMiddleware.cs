@@ -1,6 +1,6 @@
-using UnifiedPlatform.WebApi.ProjectReview.Security;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.Security;
 
-namespace UnifiedPlatform.WebApi.ProjectReview.Middleware
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Middleware
 {
     public class ProjectManagerContextMiddleware
     {

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { environment } from '../../../environments/environment';
-import { OutstandingARItem } from '../viewmodels/outstanding-ar';
+import { OutstandingARItem } from 'app/modules/projectReview/viewmodels/outstanding-ar';
+import { environment } from '../../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',

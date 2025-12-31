@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from 'ag-grid-enterprise';
 import { Table } from 'app/components/table/table';
 import { RequestActionsRenderer } from 'app/modules/pto/components/request-actions-renderer/request-actions-renderer';
 import { RequestNameRenderer } from 'app/modules/pto/components/request-name-renderer/request-name-renderer';

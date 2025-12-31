@@ -11,6 +11,8 @@ export type OutstandingARItem = {
   taskManagerNumber: string;
   invoiceNumber: string;
   invoiceBalance: number;
+  invoiceDate: Date;
+  daysOld: number;
   ar30Less: number;
   ar31To45: number;
   ar46To60: number;

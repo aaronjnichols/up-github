@@ -1,8 +1,8 @@
 ﻿using UnifiedPlatform.Models.Services;
-using UnifiedPlatform.WebApi.ProjectReview.Services;
-using UnifiedPlatform.WebApi.ProjectReview.ViewModels;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.Services;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
 
-namespace UnifiedPlatform.WebApi.ProjectReview.Security
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Security
 {
     public class UserContext : IUserContext
     {

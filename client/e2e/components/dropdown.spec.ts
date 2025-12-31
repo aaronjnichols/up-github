@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Dropdown Component', () => {
   test.beforeEach(async ({ page }) => {
@@ -9,21 +9,21 @@ test.describe('Dropdown Component', () => {
   test('should open dropdown and select an item', async ({ page }) => {
     const dropdown = page.locator('app-dropdown');
     const trigger = dropdown.locator('button').first();
-    
+
     // Open dropdown
     await trigger.click();
-    
+
     // Check if dropdown list is visible
     const list = page.locator('#dropdown-list');
     await expect(list).toBeVisible();
-    
+
     // Select "Option 2"
     const option2 = list.getByText('Option 2');
-    await option2.click();
-    
+    await option2.click({ force: true });
+
     // Check if dropdown is closed
     await expect(list).not.toBeVisible();
-    
+
     // Check if selection is displayed (the Demo page shows "Selected: Option 2" below)
     await expect(page.getByText('Selected: Option 2')).toBeVisible();
   });

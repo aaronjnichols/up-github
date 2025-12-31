@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ColDef, GridApi } from 'ag-grid-community';
+import { ColDef, GridApi } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import { ClipboardButtonCellRenderer } from 'app/components/clipboard-button/clipboard-button-cell-renderer';
 import { Icon } from 'app/components/icon/icon';

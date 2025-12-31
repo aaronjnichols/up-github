@@ -1,7 +1,6 @@
 ﻿using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.WebApi.Modules;
 
-namespace UnifiedPlatform.WebApi.ProjectReview
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview
 {
     public class Module : BaseModule
     {
@@ -26,6 +25,8 @@ namespace UnifiedPlatform.WebApi.ProjectReview
 
             Endpoints.Employees.AddEmployeeEndpoints(app, this);
             Endpoints.OutstandingAR.AddOutstandingAREndpoints(app, this);
+            Endpoints.Projects.AddProjectEndpoints(app, this);
+            Endpoints.Chargeability.AddChargeabilityEndpoints(app, this);
         }
 
         public override void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)

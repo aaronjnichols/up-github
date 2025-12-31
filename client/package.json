@@ -31,6 +31,7 @@
     "@fullcalendar/timegrid": "6.1.20",
     "@tailwindcss/postcss": "4.1.18",
     "ag-grid-angular": "34.3.1",
+    "ag-grid-enterprise": "34.3.1",
     "cally": "0.9.0",
     "daisyui": "5.5.14",
     "date-fns": "4.1.0",

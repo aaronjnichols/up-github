@@ -1,0 +1,21 @@
+﻿namespace UnifiedPlatform.WebApi.ExtensionMethods
+{
+    public static class FormatExtensions
+    {
+        public static string ToPeriodFormat(this DateTime dateTime)
+        {
+            return dateTime.ToString("yyyyMM");
+        }
+
+        public static DateTime StartOfWeek(this DateTime dt, DayOfWeek startOfWeek)
+        {
+            int diff = (7 + (dt.DayOfWeek - startOfWeek)) % 7;
+            return dt.AddDays(-1 * diff).Date;
+        }
+
+        public static double ZeroIfNaN(this double val)
+        {
+            return double.IsNaN(val) ? 0 : val;
+        }
+    }
+}

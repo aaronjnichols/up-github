@@ -75,7 +75,7 @@ export const routes: Routes = [
   {
     path: 'project-review',
     loadChildren: () =>
-      import('./projectReview/project-review.routes').then((m) => m.projectReviewRoutes),
+      import('app/modules/projectReview/project-review.routes').then((m) => m.projectReviewRoutes),
   },
   {
     path: 'pto',

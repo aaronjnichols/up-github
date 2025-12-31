@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
-import { ICellRendererParams } from 'ag-grid-community';
+import { ICellRendererParams } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';

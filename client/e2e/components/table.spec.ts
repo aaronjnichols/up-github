@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Table Component', () => {
   test.beforeEach(async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe('Table Component', () => {
   test('should display data in table', async ({ page }) => {
     const table = page.locator('app-table');
     await expect(table).toBeVisible();
-    
+
     // Check for some data rows inside the table specifically to avoid matching code examples
     await expect(table.getByText('John Doe', { exact: true })).toBeVisible();
     await expect(table.getByText('jane@example.com', { exact: true })).toBeVisible();
@@ -17,9 +17,9 @@ test.describe('Table Component', () => {
 
   test('should support sorting', async ({ page }) => {
     const table = page.locator('app-table');
-    const nameHeader = table.getByRole('columnheader', { name: 'Name' });
+    const nameHeader = table.locator('.ag-header-cell-text', { hasText: 'Name' });
     await expect(nameHeader).toBeVisible();
-    
+
     // Clicking the header should trigger sorting
     await nameHeader.click();
   });

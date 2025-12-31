@@ -1,6 +1,6 @@
-﻿using UnifiedPlatform.WebApi.ProjectReview.ViewModels;
+﻿using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
 
-namespace UnifiedPlatform.WebApi.ProjectReview.Security
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Security
 {
     public interface IUserContext
     {

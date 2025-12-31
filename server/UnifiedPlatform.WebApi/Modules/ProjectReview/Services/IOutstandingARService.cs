@@ -1,5 +1,5 @@
 ﻿
-namespace UnifiedPlatform.WebApi.ProjectReview.Services
+namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
 {
     public interface IOutstandingARService
     {

@@ -1,0 +1,20 @@
+export type ChargeabilityDailySummaryResult = {
+  employee: string;
+  firstName: string;
+  lastName: string;
+  targetRatio: number;
+  standardHours: number;
+  chargeType: string;
+  totalHours: number;
+  table: string;
+  billRate: number;
+  supervisorFirstName: string;
+  supervisorLastName: string;
+  monday: number;
+  tuesday: number;
+  wednesday: number;
+  thursday: number;
+  friday: number;
+  saturday: number;
+  sunday: number;
+};
