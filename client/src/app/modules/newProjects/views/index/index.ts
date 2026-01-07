@@ -5,9 +5,19 @@ import {
   inject,
   OnInit,
   signal,
+  Signal,
+  WritableSignal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ColDef, GridApi, GridReadyEvent, ITextFilterParams } from 'ag-grid-enterprise';
+import {
+  ColDef,
+  ColumnState,
+  GridApi,
+  GridOptions,
+  GridReadyEvent,
+  ITextFilterParams,
+} from 'ag-grid-community';
+import { ExcelExportParams } from 'ag-grid-enterprise';
 import { NewProjectsService } from 'app/modules/newProjects/services/new-projects';
 import {
   ProjectSummary,
@@ -34,25 +44,43 @@ import { endOfWeek, format, parse, startOfWeek, subMonths } from 'date-fns';
 
 type ViewState = 'Projects' | 'Proposals';
 
+const levelCacheKeys: Record<number, CacheKeys> = {
+  1: CacheKeys.NewProjectsLevelOneOrgCodes,
+  2: CacheKeys.NewProjectsLevelTwoOrgCodes,
+  3: CacheKeys.NewProjectsLevelThreeOrgCodes,
+  4: CacheKeys.NewProjectsLevelFourOrgCodes,
+  5: CacheKeys.NewProjectsLevelFiveOrgCodes,
+};
+
+type OrgLevelState = {
+  level: OrgLevelNumber;
+  filtering: WritableSignal<boolean>;
+  allCodes: WritableSignal<FlattenedOrgCode[]>;
+  levelCodes: WritableSignal<OrgLevelCode[]>;
+  selectedCodes: WritableSignal<OrgLevelCode[]>;
+  label: Signal<string>;
+  cacheKey: CacheKeys;
+};
+
 @Component({
   selector: 'app-new-projects-index',
   imports: [
-    FormsModule,
     DateRangePicker,
+    FormsModule,
+    Icon,
+    LevelFilter,
+    Modal,
     NavBar,
+    OrgCodeFilter,
     PageComponent,
     Table,
-    Icon,
-    Modal,
-    OrgCodeFilter,
-    LevelFilter,
   ],
   template: `
     <app-page>
       <ng-template #navBar>
         <app-nav-bar
           [pageTitle]="'New Projects/Proposals'"
-          [showFeedback]="false"
+          [showFeedback]="true"
           [showHelp]="false" />
       </ng-template>
       <div class="flex h-full flex-auto flex-col space-y-2 px-2 py-2">
@@ -64,13 +92,6 @@ type ViewState = 'Projects' | 'Proposals';
               [maxDate]="maxDate()"
               (dateRangeSelected)="dateRangeSelected($event)" />
             <button
-              (click)="exporting.set(true)"
-              [disabled]="!projectsToDisplay().length"
-              class="btn ml-2 btn-sm btn-neutral">
-              <app-icon iconCode="download" />
-              Export
-            </button>
-            <button
               (click)="filteringByProfitCenter.set(true)"
               [disabled]="!orgCodeHierarchy().length"
               class="btn btn-soft btn-sm"
@@ -80,39 +101,31 @@ type ViewState = 'Projects' | 'Proposals';
                 <span class="badge badge-xs badge-info">{{ selectedOrgCodes().length }}</span>
               }
             </button>
-            @for (orgLevel of orgLevels(); track orgLevel.level) {
+            @for (state of activeOrgLevelStates(); track state.level) {
               <button
-                (click)="filterByOrgLevel(orgLevel.level)"
+                (click)="filterByOrgLevel(state.level)"
                 class="btn btn-soft btn-sm"
                 type="button">
-                Filter By {{ orgLevel.label }}
-                @if (orgLevel.level === 1 && selectedLevelOneOrgCodes().length) {
-                  <span class="badge badge-xs badge-info">{{
-                    selectedLevelOneOrgCodes().length
-                  }}</span>
-                }
-                @if (orgLevel.level === 2 && selectedLevelTwoOrgCodes().length) {
-                  <span class="badge badge-xs badge-info">{{
-                    selectedLevelTwoOrgCodes().length
-                  }}</span>
-                }
-                @if (orgLevel.level === 3 && selectedLevelThreeOrgCodes().length) {
-                  <span class="badge badge-xs badge-info">{{
-                    selectedLevelThreeOrgCodes().length
-                  }}</span>
-                }
-                @if (orgLevel.level === 4 && selectedLevelFourOrgCodes().length) {
-                  <span class="badge badge-xs badge-info">{{
-                    selectedLevelFourOrgCodes().length
-                  }}</span>
-                }
-                @if (orgLevel.level === 5 && selectedLevelFiveOrgCodes().length) {
-                  <span class="badge badge-xs badge-info">{{
-                    selectedLevelFiveOrgCodes().length
-                  }}</span>
+                Filter by {{ state.label() }}
+                @if (state.selectedCodes().length) {
+                  <span class="badge badge-xs badge-info">{{ state.selectedCodes().length }}</span>
                 }
               </button>
             }
+            <button
+              (click)="exporting.set(true)"
+              [disabled]="!projectsToDisplay().length"
+              class="btn ml-2 btn-sm btn-neutral">
+              <app-icon iconCode="download" />
+              Export
+            </button>
+            <button
+              (click)="resetSettings()"
+              [disabled]="!hasSettingsSaved()"
+              class="btn btn-sm btn-neutral">
+              <app-icon iconCode="restart_alt" />
+              Reset Settings
+            </button>
           </div>
           <div class="flex">
             <button
@@ -144,8 +157,7 @@ type ViewState = 'Projects' | 'Proposals';
             [defaultColumnDefs]="defaultColDef"
             [enableCellTextSelection]="true"
             [fullScreen]="true"
-            [pinnedData]="footerRowData()"
-            (displayedRowsChanged)="onDisplayedRowsChanged($event)"
+            [gridOptions]="gridOptions"
             (gridReadyEvent)="onGridReady($event)" />
         } @else {
           <div class="flex flex-auto flex-col items-center justify-center">
@@ -165,16 +177,16 @@ type ViewState = 'Projects' | 'Proposals';
           [(ngModel)]="exportDescription"
           id="exportDescription"
           class="checkbox" />
-        <label for="exportDescription" class="ml-2">
-          Include Description (may disrupt formatting)
-        </label>
+        <label for="exportDescription" class="ml-2"> Include Description </label>
       </div>
       <ng-template #footer>
         <div class="flex justify-end">
           <button (click)="exporting.set(false)" class="btn mr-2 flex flex-col btn-neutral">
             Cancel
           </button>
-          <button (click)="exportAsCsv()" class="btn flex flex-col btn-primary">Export CSV</button>
+          <button (click)="exportAsExcel()" class="btn flex flex-col btn-primary">
+            Export Excel
+          </button>
         </div>
       </ng-template>
     </app-modal>
@@ -186,46 +198,16 @@ type ViewState = 'Projects' | 'Proposals';
         (cleared)="clearOrgCodeFilter()"
         (saved)="saveOrgCodeFilter($event)" />
     }
-    <app-level-filter
-      [(visible)]="filteringByLevelOne"
-      [title]="levelOneLabel()"
-      [orgCodes]="levelOneOrgLevelCodes()"
-      [selectedOrgCodes]="selectedLevelOneOrgCodes()"
-      (cleared)="clearSelectedLevelOrgCodes(1)"
-      (closed)="filteringByLevelOne.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(1, $event)" />
-    <app-level-filter
-      [(visible)]="filteringByLevelTwo"
-      [title]="levelTwoLabel()"
-      [orgCodes]="levelTwoOrgLevelCodes()"
-      [selectedOrgCodes]="selectedLevelTwoOrgCodes()"
-      (cleared)="clearSelectedLevelOrgCodes(2)"
-      (closed)="filteringByLevelTwo.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(2, $event)" />
-    <app-level-filter
-      [(visible)]="filteringByLevelThree"
-      [title]="levelThreeLabel()"
-      [orgCodes]="levelThreeOrgLevelCodes()"
-      [selectedOrgCodes]="selectedLevelThreeOrgCodes()"
-      (cleared)="clearSelectedLevelOrgCodes(3)"
-      (closed)="filteringByLevelThree.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(3, $event)" />
-    <app-level-filter
-      [(visible)]="filteringByLevelFour"
-      [title]="levelFourLabel()"
-      [orgCodes]="levelFourOrgLevelCodes()"
-      [selectedOrgCodes]="selectedLevelFourOrgCodes()"
-      (cleared)="clearSelectedLevelOrgCodes(4)"
-      (closed)="filteringByLevelFour.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(4, $event)" />
-    <app-level-filter
-      [(visible)]="filteringByLevelFive"
-      [title]="levelFiveLabel()"
-      [orgCodes]="levelFiveOrgLevelCodes()"
-      [selectedOrgCodes]="selectedLevelFiveOrgCodes()"
-      (cleared)="clearSelectedLevelOrgCodes(5)"
-      (closed)="filteringByLevelFive.set(false)"
-      (saved)="saveSelectedLevelOrgCodes(5, $event)" />
+    @for (state of activeOrgLevelStates(); track state.level) {
+      <app-level-filter
+        [(visible)]="state.filtering"
+        [title]="state.label()"
+        [orgCodes]="state.levelCodes()"
+        [selectedOrgCodes]="state.selectedCodes()"
+        (cleared)="clearSelectedLevelOrgCodes(state.level)"
+        (closed)="state.filtering.set(false)"
+        (saved)="saveSelectedLevelOrgCodes(state.level, $event)" />
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -241,26 +223,24 @@ export default class NewProjectsIndexComponent implements OnInit {
     subMonths(this.maxDate(), 3);
   });
   protected filteringByProfitCenter = signal<boolean>(false);
-  protected filteringByLevelOne = signal<boolean>(false);
-  protected filteringByLevelTwo = signal<boolean>(false);
-  protected filteringByLevelThree = signal<boolean>(false);
-  protected filteringByLevelFour = signal<boolean>(false);
-  protected filteringByLevelFive = signal<boolean>(false);
-  protected levelOneOrgCodes = signal<FlattenedOrgCode[]>([]);
-  protected levelTwoOrgCodes = signal<FlattenedOrgCode[]>([]);
-  protected levelThreeOrgCodes = signal<FlattenedOrgCode[]>([]);
-  protected levelFourOrgCodes = signal<FlattenedOrgCode[]>([]);
-  protected levelFiveOrgCodes = signal<FlattenedOrgCode[]>([]);
-  protected levelOneOrgLevelCodes = signal<OrgLevelCode[]>([]);
-  protected levelTwoOrgLevelCodes = signal<OrgLevelCode[]>([]);
-  protected levelThreeOrgLevelCodes = signal<OrgLevelCode[]>([]);
-  protected levelFourOrgLevelCodes = signal<OrgLevelCode[]>([]);
-  protected levelFiveOrgLevelCodes = signal<OrgLevelCode[]>([]);
-  protected selectedLevelOneOrgCodes = signal<OrgLevelCode[]>([]);
-  protected selectedLevelTwoOrgCodes = signal<OrgLevelCode[]>([]);
-  protected selectedLevelThreeOrgCodes = signal<OrgLevelCode[]>([]);
-  protected selectedLevelFourOrgCodes = signal<OrgLevelCode[]>([]);
-  protected selectedLevelFiveOrgCodes = signal<OrgLevelCode[]>([]);
+  protected orgLevelStates: OrgLevelState[] = [1, 2, 3, 4, 5].map((level) => {
+    const l = level as OrgLevelNumber;
+    return {
+      level: l,
+      filtering: signal(false),
+      allCodes: signal<FlattenedOrgCode[]>([]),
+      levelCodes: signal<OrgLevelCode[]>([]),
+      selectedCodes: signal<OrgLevelCode[]>([]),
+      label: computed(() => this.orgLevels().find((x) => x.level === l)?.label || `Level ${l}`),
+      cacheKey: levelCacheKeys[l],
+    };
+  });
+
+  protected activeOrgLevelStates = computed(() => {
+    const levels = this.orgLevels().map((l) => l.level);
+    return this.orgLevelStates.filter((s) => levels.includes(s.level));
+  });
+
   protected orgCodeHierarchy = signal<OrgCodeNode[]>([]);
   protected flattenedOrgCodes = signal<FlattenedOrgCode[]>([]);
   protected selectedOrgCodes = signal<FlattenedOrgCode[]>([]);
@@ -274,36 +254,18 @@ export default class NewProjectsIndexComponent implements OnInit {
         selectedProfitCenterIds.includes(project.profitCenter),
       );
     }
-    const selectedLevelOneOrgCodes = this.selectedLevelOneOrgCodes().map((x) => x.code);
-    if (selectedLevelOneOrgCodes.length) {
-      projectSummaries = projectSummaries.filter(
-        (project) => project.level1Code && selectedLevelOneOrgCodes.includes(project.level1Code),
-      );
-    }
-    const selectedLevelTwoOrgCodes = this.selectedLevelTwoOrgCodes().map((x) => x.code);
-    if (selectedLevelTwoOrgCodes.length) {
-      projectSummaries = projectSummaries.filter(
-        (project) => project.level2Code && selectedLevelTwoOrgCodes.includes(project.level2Code),
-      );
-    }
-    const selectedLevelThreeOrgCodes = this.selectedLevelThreeOrgCodes().map((x) => x.code);
-    if (selectedLevelThreeOrgCodes.length) {
-      projectSummaries = projectSummaries.filter(
-        (project) => project.level3Code && selectedLevelThreeOrgCodes.includes(project.level3Code),
-      );
-    }
-    const selectedLevelFourOrgCodes = this.selectedLevelFourOrgCodes().map((x) => x.code);
-    if (selectedLevelFourOrgCodes.length) {
-      projectSummaries = projectSummaries.filter(
-        (project) => project.level4Code && selectedLevelFourOrgCodes.includes(project.level4Code),
-      );
-    }
-    const selectedLevelFiveOrgCodes = this.selectedLevelFiveOrgCodes().map((x) => x.code);
-    if (selectedLevelFiveOrgCodes.length) {
-      projectSummaries = projectSummaries.filter(
-        (project) => project.level5Code && selectedLevelFiveOrgCodes.includes(project.level5Code),
-      );
-    }
+
+    this.orgLevelStates.forEach((state) => {
+      const selectedCodes = state.selectedCodes();
+      if (selectedCodes.length > 0) {
+        const codes = selectedCodes.map((x) => x.code);
+        const levelKey = `level${state.level}Code` as keyof ProjectSummaryWithProfitCenter;
+        projectSummaries = projectSummaries.filter((project) => {
+          const val = project[levelKey];
+          return typeof val === 'string' && codes.includes(val);
+        });
+      }
+    });
 
     if (this.viewState() === 'Projects') {
       return projectSummaries.filter((x) => x.chargeType === 'R');
@@ -311,46 +273,99 @@ export default class NewProjectsIndexComponent implements OnInit {
       return projectSummaries.filter((x) => x.chargeType === 'P');
     }
   });
-  protected filteredRowCount = signal<number>(0);
-  protected totalContractAmount = signal<number>(0);
   protected viewState = signal<ViewState>('Projects');
   protected exporting = signal(false);
-  protected exportDescription = signal(false);
+  protected exportDescription = signal(true);
   protected orgFilterUpdated = signal<boolean>(false);
   protected orgLevels = signal<OrgLevel[]>([]);
-  protected levelOneLabel = computed(() => {
-    return this.orgLevels().find((x) => x.level === 1)?.label || 'Level 1';
-  });
-  protected levelTwoLabel = computed(() => {
-    return this.orgLevels().find((x) => x.level === 2)?.label || 'Level 2';
-  });
-  protected levelThreeLabel = computed(() => {
-    return this.orgLevels().find((x) => x.level === 3)?.label || 'Level 3';
-  });
-  protected levelFourLabel = computed(() => {
-    return this.orgLevels().find((x) => x.level === 4)?.label || 'Level 4';
-  });
-  protected levelFiveLabel = computed(() => {
-    return this.orgLevels().find((x) => x.level === 5)?.label || 'Level 5';
-  });
-  private gridApi: GridApi<ProjectSummary> | null = null;
+  protected gridStateChanged = signal<number>(0);
+  protected hasSettingsSaved = computed(() => {
+    this.gridStateChanged();
+    const hasOrgFilters =
+      this.selectedOrgCodes().length > 0 ||
+      this.activeOrgLevelStates().some((state) => state.selectedCodes().length > 0);
 
-  protected footerRowData = computed(() => [
-    {
-      level1: `Total: ${this.filteredRowCount()} rows`,
-      projectManager: '',
-      contact: '',
-      client: '',
-      project: '',
-      projectName: '',
-      location: '',
-      contract: this.totalContractAmount(),
-      description: '',
-      stageDate: '',
-    } as ProjectSummaryWithProfitCenter,
-  ]);
+    if (hasOrgFilters) {
+      return true;
+    }
+
+    const columnState = this.cacheService.retrieve<ColumnState[]>(
+      CacheKeys.NewProjectsGridColumnState,
+    );
+    const filterModel = this.cacheService.retrieve<unknown>(CacheKeys.NewProjectsGridFilterModel);
+
+    return (columnState && columnState.length > 0) || filterModel !== null;
+  });
+  protected gridOptions: GridOptions<ProjectSummaryWithProfitCenter> = {
+    animateRows: true,
+    rowGroupPanelShow: 'always',
+    pivotPanelShow: 'always',
+    grandTotalRow: 'bottom',
+    sideBar: {
+      toolPanels: [
+        {
+          id: 'columns',
+          labelDefault: 'Columns',
+          labelKey: 'columns',
+          iconKey: 'columns',
+          toolPanel: 'agColumnsToolPanel',
+        },
+        {
+          id: 'filters',
+          labelDefault: 'Filters',
+          labelKey: 'filters',
+          iconKey: 'filter',
+          toolPanel: 'agFiltersToolPanel',
+        },
+      ],
+      defaultToolPanel: '',
+      position: 'right',
+    },
+    statusBar: {
+      statusPanels: [
+        { statusPanel: 'agTotalAndFilteredRowCountComponent' },
+        {
+          statusPanel: 'agAggregationComponent',
+          statusPanelParams: { aggFuncs: ['sum', 'avg'] },
+        },
+      ],
+    },
+    onColumnMoved: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onColumnPinned: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onColumnVisible: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onColumnResized: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onSortChanged: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onFilterChanged: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onColumnRowGroupChanged: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+    onColumnPivotChanged: (event) => {
+      if (this.isUserEvent(event.source)) this.persistGridState();
+    },
+  };
+  private gridApi: GridApi<ProjectSummary> | null = null;
+  private isInitialLoad = true;
 
   colDefs: ColDef<ProjectSummaryWithProfitCenter>[] = [
+    {
+      field: 'profitCenter',
+      headerName: 'Profit Center',
+      tooltipField: 'profitCenter',
+      minWidth: 150,
+      filter: 'agSetColumnFilter',
+    },
     {
       field: 'projectManager',
       tooltipField: 'projectManager',
@@ -390,20 +405,10 @@ export default class NewProjectsIndexComponent implements OnInit {
       filterParams: {
         buttons: ['reset'],
       },
-      valueFormatter: (params) => {
-        if (params.value == null) {
-          return '';
-        }
-
-        const hasDecimals = params.value % 1 !== 0;
-
-        return new Intl.NumberFormat('en-US', {
-          style: 'currency',
-          currency: 'USD',
-          minimumFractionDigits: hasDecimals ? 2 : 0,
-          maximumFractionDigits: 2,
-        }).format(params.value);
-      },
+      enableValue: true,
+      aggFunc: 'sum',
+      allowedAggFuncs: ['sum', 'avg', 'min', 'max'],
+      valueFormatter: (params) => this.formatCurrency(params.value),
     },
     {
       field: 'description',
@@ -417,19 +422,23 @@ export default class NewProjectsIndexComponent implements OnInit {
       filter: 'agDateColumnFilter',
       valueGetter: (params) =>
         params.data?.stageDate ? parse(params.data!.stageDate, 'yyyy-MM-dd', new Date()) : '',
-      valueFormatter: (params) => (params.value ? format(params.value, 'MM/dd/yyyy') : ''),
+      filterParams: {
+        buttons: ['reset', 'apply'],
+        suppressAndOrCondition: true,
+      },
+      valueFormatter: (params) => this.formatDateValue(params.value),
     },
   ];
 
   defaultColDef: ColDef<ProjectSummary> = {
-    cellStyle: (params) =>
-      params.node?.rowPinned === 'bottom'
-        ? { fontWeight: '500', backgroundColor: '#fafafb', borderTop: '2px solid #ccc' }
-        : null,
     filter: true,
     floatingFilter: true,
     filterParams: { buttons: ['reset'] } as ITextFilterParams,
+    minWidth: 120,
     suppressHeaderMenuButton: true,
+    enableRowGroup: true,
+    enablePivot: true,
+    enableValue: true,
   };
 
   ngOnInit(): void {
@@ -437,44 +446,26 @@ export default class NewProjectsIndexComponent implements OnInit {
       next: (flattenedOrgCodes) => {
         const uniqueLevels = new Map<OrgLevelNumber, string>();
 
-        const levelOneOrgCodes: FlattenedOrgCode[] = [];
-        const levelTwoOrgCodes: FlattenedOrgCode[] = [];
-        const levelThreeOrgCodes: FlattenedOrgCode[] = [];
-        const levelFourOrgCodes: FlattenedOrgCode[] = [];
-        const levelFiveOrgCodes: FlattenedOrgCode[] = [];
+        const levelCodesMap: Record<number, FlattenedOrgCode[]> = {
+          1: [],
+          2: [],
+          3: [],
+          4: [],
+          5: [],
+        };
 
         flattenedOrgCodes.forEach((x) => {
           uniqueLevels.set(x.level, x.levelLabel);
-          if (x.level === 1) {
-            levelOneOrgCodes.push(x);
-          }
-          if (x.level === 2) {
-            levelTwoOrgCodes.push(x);
-          }
-          if (x.level === 3) {
-            levelThreeOrgCodes.push(x);
-          }
-          if (x.level === 4) {
-            levelFourOrgCodes.push(x);
-          }
-          if (x.level === 5) {
-            levelFiveOrgCodes.push(x);
+          if (levelCodesMap[x.level]) {
+            levelCodesMap[x.level].push(x);
           }
         });
 
-        this.levelOneOrgCodes.set(levelOneOrgCodes.sort((a, b) => a.name.localeCompare(b.name)));
-        this.levelTwoOrgCodes.set(levelTwoOrgCodes.sort((a, b) => a.name.localeCompare(b.name)));
-        this.levelThreeOrgCodes.set(
-          levelThreeOrgCodes.sort((a, b) => a.name.localeCompare(b.name)),
-        );
-        this.levelFourOrgCodes.set(levelFourOrgCodes.sort((a, b) => a.name.localeCompare(b.name)));
-        this.levelFiveOrgCodes.set(levelFiveOrgCodes.sort((a, b) => a.name.localeCompare(b.name)));
-
-        this.levelOneOrgLevelCodes.set(this.getOrgLevelCodes(1));
-        this.levelTwoOrgLevelCodes.set(this.getOrgLevelCodes(2));
-        this.levelThreeOrgLevelCodes.set(this.getOrgLevelCodes(3));
-        this.levelFourOrgLevelCodes.set(this.getOrgLevelCodes(4));
-        this.levelFiveOrgLevelCodes.set(this.getOrgLevelCodes(5));
+        this.orgLevelStates.forEach((state) => {
+          const codes = levelCodesMap[state.level] || [];
+          state.allCodes.set(codes.sort((a, b) => a.name.localeCompare(b.name)));
+          state.levelCodes.set(this.getOrgLevelCodes(state.level));
+        });
 
         const sortedOrgLevels = Array.from(uniqueLevels.entries()).sort((a, b) => a[0] - b[0]);
         this.orgLevels.set(sortedOrgLevels.map(([level, label]) => ({ level, label })));
@@ -485,9 +476,10 @@ export default class NewProjectsIndexComponent implements OnInit {
           orgLevelColumns.push({
             headerName: sortedOrgLevels[index][1],
             field: `level${level}` as keyof ProjectSummaryWithProfitCenter,
-            minWidth: 100,
+            minWidth: 120,
             width: 150,
             tooltipField: `level${level}` as keyof ProjectSummaryWithProfitCenter,
+            filter: 'agSetColumnFilter',
           });
         }
 
@@ -524,25 +516,8 @@ export default class NewProjectsIndexComponent implements OnInit {
   }
 
   getOrgLevelCodes(level: OrgLevelNumber): OrgLevelCode[] {
-    let orgCodes: FlattenedOrgCode[] = [];
-
-    switch (level) {
-      case 1:
-        orgCodes = this.levelOneOrgCodes();
-        break;
-      case 2:
-        orgCodes = this.levelTwoOrgCodes();
-        break;
-      case 3:
-        orgCodes = this.levelThreeOrgCodes();
-        break;
-      case 4:
-        orgCodes = this.levelFourOrgCodes();
-        break;
-      case 5:
-        orgCodes = this.levelFiveOrgCodes();
-        break;
-    }
+    const state = this.orgLevelStates.find((s) => s.level === level);
+    const orgCodes = state ? state.allCodes() : [];
 
     const orgCodeMap = new Map<string, string>();
 
@@ -554,48 +529,36 @@ export default class NewProjectsIndexComponent implements OnInit {
   }
 
   loadOrgLevelFilters() {
-    const cachedLevelOneOrgCodes = this.cacheService.retrieve<OrgLevelCode[]>(
-      CacheKeys.NewProjectsLevelOneOrgCodes,
-    );
-
-    this.selectedLevelOneOrgCodes.set(cachedLevelOneOrgCodes ?? []);
-
-    const cachedLevelTwoOrgCodes = this.cacheService.retrieve<OrgLevelCode[]>(
-      CacheKeys.NewProjectsLevelTwoOrgCodes,
-    );
-    this.selectedLevelTwoOrgCodes.set(cachedLevelTwoOrgCodes ?? []);
-
-    const cachedLevelThreeOrgCodes = this.cacheService.retrieve<OrgLevelCode[]>(
-      CacheKeys.NewProjectsLevelThreeOrgCodes,
-    );
-    this.selectedLevelThreeOrgCodes.set(cachedLevelThreeOrgCodes ?? []);
-
-    const cachedLevelFourOrgCodes = this.cacheService.retrieve<OrgLevelCode[]>(
-      CacheKeys.NewProjectsLevelFourOrgCodes,
-    );
-    this.selectedLevelFourOrgCodes.set(cachedLevelFourOrgCodes ?? []);
-
-    const cachedLevelFiveOrgCodes = this.cacheService.retrieve<OrgLevelCode[]>(
-      CacheKeys.NewProjectsLevelFiveOrgCodes,
-    );
-    this.selectedLevelFiveOrgCodes.set(cachedLevelFiveOrgCodes ?? []);
+    this.orgLevelStates.forEach((state) => {
+      const cached = this.cacheService.retrieve<OrgLevelCode[]>(state.cacheKey);
+      state.selectedCodes.set(cached ?? []);
+    });
   }
 
   onGridReady(event: GridReadyEvent) {
     this.gridApi = event.api;
+    this.isInitialLoad = true;
 
-    this.gridApi.setFilterModel({
-      contract: {
-        filterType: 'number',
-        type: 'greaterThan',
-        filter: 5000,
-      },
-    });
-  }
+    this.restoreGridState();
 
-  onDisplayedRowsChanged(rows: ProjectSummary[]): void {
-    this.filteredRowCount.set(rows.length);
-    this.totalContractAmount.set(rows.reduce((sum, row) => sum + (row.contract ?? 0), 0));
+    const cachedFilterModel = this.cacheService.retrieve<unknown>(
+      CacheKeys.NewProjectsGridFilterModel,
+    );
+
+    if (!cachedFilterModel) {
+      this.gridApi.setFilterModel({
+        contract: {
+          filterType: 'number',
+          type: 'greaterThan',
+          filter: 5000,
+        },
+      });
+    }
+
+    setTimeout(() => {
+      this.isInitialLoad = false;
+      this.gridStateChanged.update((x) => x + 1);
+    }, 0);
   }
 
   loadProjects() {
@@ -606,6 +569,35 @@ export default class NewProjectsIndexComponent implements OnInit {
           this.projectSummaries.set(results);
         },
       });
+  }
+
+  protected resetSettings() {
+    this.isInitialLoad = true;
+    this.cacheService.store(CacheKeys.NewProjectsSelectedProfitCenters, []);
+    this.orgLevelStates.forEach((state) => {
+      this.cacheService.store(state.cacheKey, []);
+      state.selectedCodes.set([]);
+    });
+    this.cacheService.store(CacheKeys.NewProjectsGridColumnState, []);
+    this.cacheService.store(CacheKeys.NewProjectsGridFilterModel, null);
+
+    this.selectedOrgCodes.set([]);
+
+    if (this.gridApi) {
+      this.gridApi.resetColumnState();
+      this.gridApi.setFilterModel({
+        contract: {
+          filterType: 'number',
+          type: 'greaterThan',
+          filter: 5000,
+        },
+      });
+    }
+
+    setTimeout(() => {
+      this.isInitialLoad = false;
+      this.gridStateChanged.update((x) => x + 1);
+    }, 0);
   }
 
   clearOrgCodeFilter() {
@@ -639,99 +631,127 @@ export default class NewProjectsIndexComponent implements OnInit {
   }
 
   filterByOrgLevel(level: OrgLevelNumber) {
-    switch (level) {
-      case 1:
-        this.filteringByLevelOne.set(!this.filteringByLevelOne());
-        break;
-      case 2:
-        this.filteringByLevelTwo.set(!this.filteringByLevelTwo());
-        break;
-      case 3:
-        this.filteringByLevelThree.set(!this.filteringByLevelThree());
-        break;
-      case 4:
-        this.filteringByLevelFour.set(!this.filteringByLevelFour());
-        break;
-      case 5:
-        this.filteringByLevelFive.set(!this.filteringByLevelFive());
-        break;
+    const state = this.orgLevelStates.find((s) => s.level === level);
+    if (state) {
+      state.filtering.set(!state.filtering());
     }
   }
 
   clearSelectedLevelOrgCodes(level: OrgLevelNumber) {
-    switch (level) {
-      case 1:
-        this.filteringByLevelOne.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelOneOrgCodes, []);
-        this.selectedLevelOneOrgCodes.set([]);
-        break;
-      case 2:
-        this.filteringByLevelTwo.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelTwoOrgCodes, []);
-        this.selectedLevelTwoOrgCodes.set([]);
-        break;
-      case 3:
-        this.filteringByLevelThree.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelThreeOrgCodes, []);
-        this.selectedLevelThreeOrgCodes.set([]);
-        break;
-      case 4:
-        this.filteringByLevelFour.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelFourOrgCodes, []);
-        this.selectedLevelFourOrgCodes.set([]);
-        break;
-      case 5:
-        this.filteringByLevelFive.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelFiveOrgCodes, []);
-        this.selectedLevelFiveOrgCodes.set([]);
-        break;
+    const state = this.orgLevelStates.find((s) => s.level === level);
+    if (state) {
+      state.filtering.set(false);
+      this.cacheService.store(state.cacheKey, []);
+      state.selectedCodes.set([]);
     }
   }
 
   saveSelectedLevelOrgCodes(level: OrgLevelNumber, selectedOrgLevelCodes: OrgLevelCode[]) {
-    switch (level) {
-      case 1:
-        this.filteringByLevelOne.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelOneOrgCodes, selectedOrgLevelCodes);
-        this.selectedLevelOneOrgCodes.set(selectedOrgLevelCodes);
-        break;
-      case 2:
-        this.filteringByLevelTwo.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelTwoOrgCodes, selectedOrgLevelCodes);
-        this.selectedLevelTwoOrgCodes.set(selectedOrgLevelCodes);
-        break;
-      case 3:
-        this.filteringByLevelThree.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelThreeOrgCodes, selectedOrgLevelCodes);
-        this.selectedLevelThreeOrgCodes.set(selectedOrgLevelCodes);
-        break;
-      case 4:
-        this.filteringByLevelFour.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelFourOrgCodes, selectedOrgLevelCodes);
-        this.selectedLevelFourOrgCodes.set(selectedOrgLevelCodes);
-        break;
-      case 5:
-        this.filteringByLevelFive.set(false);
-        this.cacheService.store(CacheKeys.NewProjectsLevelFiveOrgCodes, selectedOrgLevelCodes);
-        this.selectedLevelFiveOrgCodes.set(selectedOrgLevelCodes);
-        break;
+    const state = this.orgLevelStates.find((s) => s.level === level);
+    if (state) {
+      state.filtering.set(false);
+      this.cacheService.store(state.cacheKey, selectedOrgLevelCodes);
+      state.selectedCodes.set(selectedOrgLevelCodes);
     }
   }
 
-  exportAsCsv() {
+  exportAsExcel() {
     const dateRange = `${format(this.startDate(), 'MM-dd-yyyy')}_to_${format(this.endDate(), 'MM-dd-yyyy')}`;
     const fileName =
       this.viewState() === 'Projects'
-        ? `NewProjects_${dateRange}.csv`
-        : `NewProposals_${dateRange}.csv`;
+        ? `NewProjects_${dateRange}.xlsx`
+        : `NewProposals_${dateRange}.xlsx`;
 
-    this.gridApi?.exportDataAsCsv({
+    const exportParams: ExcelExportParams = {
       fileName: fileName,
+      sheetName: this.viewState(),
+      exportAsExcelTable: true,
       skipPinnedBottom: true,
+      processCellCallback: (params) => {
+        if (params.value == null) {
+          return '';
+        }
+
+        const columnId = params.column.getColId();
+
+        if (columnId === 'contract') {
+          return this.formatCurrency(Number(params.value));
+        }
+
+        if (columnId === 'stageDate') {
+          return this.formatDateValue(params.value);
+        }
+
+        return params.value;
+      },
       columnKeys: this.exportDescription()
         ? undefined
         : this.colDefs.filter((col) => col.field !== 'description').map((col) => col.field!),
-    });
+    };
+
+    this.gridApi?.exportDataAsExcel(exportParams);
+
     this.exporting.set(false);
+  }
+
+  private formatCurrency(value: number | null | undefined): string {
+    if (value == null) {
+      return '';
+    }
+
+    const hasDecimals = value % 1 !== 0;
+
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2,
+    }).format(value);
+  }
+
+  private formatDateValue(value: Date | string | null | undefined): string {
+    if (!value) {
+      return '';
+    }
+
+    const dateValue =
+      value instanceof Date ? value : parse(value as string, 'yyyy-MM-dd', new Date());
+    return format(dateValue, 'MM/dd/yyyy');
+  }
+
+  private isUserEvent(source: string | undefined): boolean {
+    if (!source || source === 'api' || source === 'flex' || source === 'autosizeColumns') {
+      return false;
+    }
+    return true;
+  }
+
+  private persistGridState() {
+    if (!this.gridApi || this.isInitialLoad) {
+      return;
+    }
+
+    this.cacheService.store(CacheKeys.NewProjectsGridColumnState, this.gridApi.getColumnState());
+    this.cacheService.store(CacheKeys.NewProjectsGridFilterModel, this.gridApi.getFilterModel());
+    this.gridStateChanged.update((x) => x + 1);
+  }
+
+  private restoreGridState() {
+    if (!this.gridApi) {
+      return;
+    }
+
+    const columnState = this.cacheService.retrieve<ColumnState[]>(
+      CacheKeys.NewProjectsGridColumnState,
+    );
+    const filterModel = this.cacheService.retrieve<unknown>(CacheKeys.NewProjectsGridFilterModel);
+
+    if (columnState && columnState.length) {
+      this.gridApi.applyColumnState({ state: columnState, applyOrder: true });
+    }
+
+    if (filterModel) {
+      this.gridApi.setFilterModel(filterModel);
+    }
   }
 }

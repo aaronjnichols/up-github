@@ -73,8 +73,9 @@ export class Table<T> {
   theme = signal(this.themeQuartz);
 
   defaultColDef = computed(() => {
-    return this.defaultColumnDefs.length > 0
-      ? this.defaultColumnDefs()
+    const defs = this.defaultColumnDefs();
+    return defs
+      ? { ...defs, resizable: true, sortable: true, filter: true, flex: 1 }
       : { resizable: true, sortable: true, filter: true, flex: 1 };
   });
 

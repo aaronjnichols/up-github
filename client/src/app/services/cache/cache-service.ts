@@ -8,6 +8,8 @@ export enum CacheKeys {
   NewProjectsLevelThreeOrgCodes = 'new-projects_level-three-org-codes',
   NewProjectsLevelFourOrgCodes = 'new-projects_level-four-org-codes',
   NewProjectsLevelFiveOrgCodes = 'new-projects_level-five-org-codes',
+  NewProjectsGridColumnState = 'new-projects_grid-column-state',
+  NewProjectsGridFilterModel = 'new-projects_grid-filter-model',
 }
 
 @Injectable({
