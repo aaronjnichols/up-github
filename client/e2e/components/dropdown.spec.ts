@@ -34,15 +34,15 @@ test.describe('Dropdown Component', () => {
     await trigger.click();
 
     const input = dropdown.locator('input');
-    await input.pressSequentially('3', { delay: 100 });
+    await input.pressSequentially('Option 39', { delay: 100 });
 
     // Check if list is visible
     const list = page.locator('#dropdown-list');
     await expect(list).toBeVisible();
 
-    // Check that only one option is visible in the list (Option 3 is the only item with "3")
+    // Check that only one option is visible in the list (Option 39 is unique enough)
     const options = list.getByRole('option');
     await expect(options).toHaveCount(1);
-    await expect(options).toHaveText(/Option 3/);
+    await expect(options).toHaveText(/Option 39/);
   });
 });

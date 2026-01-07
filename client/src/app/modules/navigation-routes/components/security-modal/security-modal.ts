@@ -41,6 +41,7 @@ type SelectOption = {
           <app-dropdown
             id="group-module-dropdown"
             [items]="moduleOptions()"
+            [itemSize]="40"
             [selectedItem]="selectedGroupModule()"
             (selectionChange)="onGroupModuleChange($event)"
             placeholder="Select a module">
@@ -58,6 +59,7 @@ type SelectOption = {
           <app-dropdown
             id="role-type-dropdown"
             [items]="roleTypeOptions()"
+            [itemSize]="40"
             [selectedItem]="selectedRoleType()"
             (selectionChange)="onRoleTypeChange($event)"
             placeholder="Select a role type">
@@ -75,6 +77,7 @@ type SelectOption = {
           <app-dropdown
             id="group-type-dropdown"
             [items]="groupTypeOptions()"
+            [itemSize]="40"
             [selectedItem]="selectedGroupType()"
             (selectionChange)="onGroupTypeChange($event)"
             placeholder="Select a group type">

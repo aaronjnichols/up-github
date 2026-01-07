@@ -287,6 +287,7 @@ export class DropDown<T = unknown> {
     }
 
     setTimeout(() => {
+      this.viewport()?.checkViewportSize();
       this.triggerInput()?.nativeElement.focus();
     });
   }

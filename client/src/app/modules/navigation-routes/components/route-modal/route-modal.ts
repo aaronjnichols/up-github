@@ -79,6 +79,7 @@ type SelectOption = {
               [items]="moduleOptions()"
               [selectedItem]="selectedRouteModule()"
               (selectionChange)="onRouteModuleChange($event)"
+              [itemSize]="40"
               placeholder="Select a module to inherit security">
               <ng-template #selected let-item>
                 {{ item.label }}
