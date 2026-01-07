@@ -131,11 +131,7 @@ export class IndexServerEditForm implements OnInit {
             this.submitted.emit(updatedIndexServer);
           },
           error: (e: unknown) => {
-            let message = 'Failed to update the index server. Please try again.';
-
-            if (e instanceof HttpErrorResponse) message = e.error;
-
-            this.errorMessage.set(message);
+            this.errorMessage.set(this.getErrorMessage(e));
             this.isSubmitting.set(false);
             this.editForm.enable();
           },
@@ -152,15 +148,21 @@ export class IndexServerEditForm implements OnInit {
           this.submitted.emit(newIndexServer);
         },
         error: (e: unknown) => {
-          let message = 'Failed to add the index server. Please try again.';
-
-          if (e instanceof HttpErrorResponse) message = e.error;
-
-          this.errorMessage.set(message);
+          this.errorMessage.set(this.getErrorMessage(e));
           this.isSubmitting.set(false);
           this.editForm.enable();
         },
       });
     }
+  }
+
+  private getErrorMessage(e: unknown): string {
+    if (e instanceof HttpErrorResponse) {
+      if (typeof e.error === 'string') return e.error;
+      if (e.error?.message) return e.error.message;
+      if (e.error?.title) return e.error.title;
+      return e.message || 'An error occurred. Please try again.';
+    }
+    return 'An unexpected error occurred.';
   }
 }

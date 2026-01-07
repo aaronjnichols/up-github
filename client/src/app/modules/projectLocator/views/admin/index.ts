@@ -83,9 +83,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
                 </label>
                 <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'indexServers') {
-                    <app-index-servers-grid
-                      [indexServers]="indexServers()"
-                      class="flex h-full flex-auto flex-col" />
+                    <app-index-servers-grid class="flex h-full flex-auto flex-col" />
                   }
                 </div>
 
@@ -102,9 +100,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
                 </label>
                 <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'servers') {
-                    <app-servers-grid
-                      [servers]="servers()"
-                      class="flex h-full flex-auto flex-col" />
+                    <app-servers-grid class="flex h-full flex-auto flex-col" />
                   }
                 </div>
 
@@ -121,11 +117,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
                 </label>
                 <div class="tab-content border-base-300 bg-base-100 p-6">
                   @if (activeTab() === 'serverFolders') {
-                    <app-server-folders-grid
-                      [serverFolders]="serverFolders()"
-                      [servers]="servers()"
-                      [indexServers]="indexServers()"
-                      class="flex h-full flex-auto flex-col" />
+                    <app-server-folders-grid class="flex h-full flex-auto flex-col" />
                   }
                 </div>
               </div>
@@ -137,7 +129,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
   `,
 })
 export class ProjectLocatorAdminIndex implements OnInit {
-  private readonly adminService = inject(AdminService);
+  protected readonly adminService = inject(AdminService);
   private readonly currentUserService = inject(CurrentUserService);
   private readonly projectLocatorService = inject(ProjectLocatorService);
   private readonly router = inject(Router);
@@ -174,20 +166,7 @@ export class ProjectLocatorAdminIndex implements OnInit {
     return overdueList;
   });
 
-  protected serverFolders = computed(() => {
-    const results: ServerFolderExpandedViewModel[] = [];
-
-    this.indexServers().forEach((indexServer) => {
-      if (indexServer.serverFolders) {
-        indexServer.serverFolders.forEach((serverFolder) => {
-          serverFolder.indexServer = indexServer;
-          results.push(serverFolder);
-        });
-      }
-    });
-
-    return results;
-  });
+  protected serverFolders = this.adminService.serverFolders;
 
   protected getLastScanTime(folder: ServerFolderExpandedViewModel): Date | null {
     return folder.lastScanStartedUtc ? new Date(folder.lastScanStartedUtc) : null;

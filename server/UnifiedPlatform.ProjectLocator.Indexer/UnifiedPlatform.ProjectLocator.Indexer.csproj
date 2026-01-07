@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UnifiedPlatform.ProjectLocator.Common\UnifiedPlatform.ProjectLocator.Common.csproj" />
+    <ProjectReference Include="..\UnifiedPlatform.Common\UnifiedPlatform.Common.csproj" />
   </ItemGroup>
 
 </Project>

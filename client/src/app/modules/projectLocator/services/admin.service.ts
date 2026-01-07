@@ -3,6 +3,7 @@ import {
   IndexServerExpandedViewModel,
   IndexServerIndexViewModel,
   ProjectLocatorService,
+  ServerFolderExpandedViewModel,
   ServerViewModel,
 } from 'app/modules/projectLocator/services/project-locator.service';
 import { forkJoin } from 'rxjs';
@@ -33,6 +34,21 @@ export class AdminService {
   public readonly servers = this._servers.asReadonly();
   public readonly serversLoading = this._serversLoading.asReadonly();
 
+  public readonly serverFolders = computed(() => {
+    const results: ServerFolderExpandedViewModel[] = [];
+
+    this._indexServers().forEach((indexServer) => {
+      if (indexServer.serverFolders) {
+        indexServer.serverFolders.forEach((serverFolder) => {
+          serverFolder.indexServer = indexServer;
+          results.push(serverFolder as ServerFolderExpandedViewModel);
+        });
+      }
+    });
+
+    return results;
+  });
+
   public readonly isLoading = computed(() => {
     return (
       this._indexServersLoading() || this._indexServerIndicesLoading() || this._serversLoading()
@@ -59,8 +75,6 @@ export class AdminService {
   }
 
   loadIndices(indexServers: IndexServerExpandedViewModel[]) {
-    this._indexServerIndicesLoading.set(true);
-
     const requests = indexServers
       .filter((x) => x.isEnabled)
       .map((server) =>
@@ -71,6 +85,14 @@ export class AdminService {
           })),
         ),
       );
+
+    if (requests.length === 0) {
+      this._indexServerIndices.set([]);
+      this._indexServerIndicesLoading.set(false);
+      return;
+    }
+
+    this._indexServerIndicesLoading.set(true);
 
     forkJoin(requests).subscribe({
       next: (results) => {
@@ -95,5 +117,19 @@ export class AdminService {
         this._serversLoading.set(false);
       },
     });
+  }
+
+  saveIndexServer() {
+    this.loadIndexServers();
+    this.loadServers();
+  }
+
+  saveServer() {
+    this.loadServers();
+  }
+
+  saveServerFolder() {
+    this.loadIndexServers();
+    this.loadServers();
   }
 }

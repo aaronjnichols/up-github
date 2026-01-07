@@ -4,10 +4,12 @@ import {
   computed,
   effect,
   ElementRef,
+  inject,
   input,
   viewChild,
 } from '@angular/core';
 import { IndexServerIndicesViewModel } from 'app/modules/projectLocator/services/admin.service';
+import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import * as echarts from 'echarts';
 
 @Component({
@@ -32,6 +34,8 @@ import * as echarts from 'echarts';
   `,
 })
 export class IndexServerIndicesChart {
+  private readonly themeSwitcher = inject(ThemeSwitcher);
+
   readonly indexServerIndices = input<IndexServerIndicesViewModel[]>([]);
 
   protected readonly indicesPerServerChartRef = viewChild<ElementRef>('indicesPerServerChart');
@@ -57,30 +61,37 @@ export class IndexServerIndicesChart {
   constructor() {
     effect(() => {
       const data = this.chartData();
+      const theme = this.themeSwitcher.selectedTheme();
+
       if (data.serverNames.length > 0) {
         setTimeout(() => {
-          this.initIndicesPerServerChart(data);
-          this.initIndexDistributionChart(data);
-          this.initIndexSizesChart();
+          this.initIndicesPerServerChart(data, theme);
+          this.initIndexDistributionChart(data, theme);
+          this.initIndexSizesChart(theme);
         }, 0);
       }
     });
   }
 
-  private initIndicesPerServerChart(data: {
-    serverNames: string[];
-    indicesCounts: number[];
-    totalIndices: number;
-    totalSizesPerServer: number[];
-  }): void {
+  private initIndicesPerServerChart(
+    data: {
+      serverNames: string[];
+      indicesCounts: number[];
+      totalIndices: number;
+      totalSizesPerServer: number[];
+    },
+    theme: string,
+  ): void {
     const chartRef = this.indicesPerServerChartRef();
     if (!chartRef) return;
 
-    if (!this.indicesPerServerChart) {
-      this.indicesPerServerChart = echarts.init(chartRef.nativeElement);
+    if (this.indicesPerServerChart) {
+      this.indicesPerServerChart.dispose();
     }
+    this.indicesPerServerChart = echarts.init(chartRef.nativeElement, theme);
 
     const option: echarts.EChartsOption = {
+      backgroundColor: 'transparent',
       tooltip: {
         formatter: (params: unknown) => {
           const param = params as { name: string; value: number };
@@ -114,19 +125,24 @@ export class IndexServerIndicesChart {
     this.indicesPerServerChart.setOption(option);
   }
 
-  private initIndexDistributionChart(data: {
-    serverNames: string[];
-    indicesCounts: number[];
-    totalIndices: number;
-  }): void {
+  private initIndexDistributionChart(
+    data: {
+      serverNames: string[];
+      indicesCounts: number[];
+      totalIndices: number;
+    },
+    theme: string,
+  ): void {
     const chartRef = this.indexDistributionChartRef();
     if (!chartRef) return;
 
-    if (!this.indexDistributionChart) {
-      this.indexDistributionChart = echarts.init(chartRef.nativeElement);
+    if (this.indexDistributionChart) {
+      this.indexDistributionChart.dispose();
     }
+    this.indexDistributionChart = echarts.init(chartRef.nativeElement, theme);
 
     const option: echarts.EChartsOption = {
+      backgroundColor: 'transparent',
       tooltip: { formatter: '{b}: {c} ({d}%)' },
       series: [
         {
@@ -143,13 +159,14 @@ export class IndexServerIndicesChart {
     this.indexDistributionChart.setOption(option);
   }
 
-  private initIndexSizesChart(): void {
+  private initIndexSizesChart(theme: string): void {
     const chartRef = this.indexSizesChartRef();
     if (!chartRef) return;
 
-    if (!this.indexSizesChart) {
-      this.indexSizesChart = echarts.init(chartRef.nativeElement);
+    if (this.indexSizesChart) {
+      this.indexSizesChart.dispose();
     }
+    this.indexSizesChart = echarts.init(chartRef.nativeElement, theme);
 
     const data = this.indexServerIndices();
     const allIndices = data.flatMap((serverData) =>
@@ -169,6 +186,7 @@ export class IndexServerIndicesChart {
       .slice(0, 10);
 
     const option: echarts.EChartsOption = {
+      backgroundColor: 'transparent',
       tooltip: {
         formatter: (params: unknown) => {
           const param = params as { name: string; value: number };

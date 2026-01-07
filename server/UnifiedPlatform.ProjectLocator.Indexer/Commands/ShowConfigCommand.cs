@@ -35,10 +35,11 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Commands
                     .StartAsync("Loading Configuration...", async ctx =>
                     {
                         AnsiConsole.MarkupLine("Making request to server");
-                        var indexServer = await _configService.GetIndexServer(settings.IndexServerName, cancellationToken);
+                        var indexServerResult = await _configService.GetIndexServer(settings.IndexServerName, cancellationToken);
 
-                        if (indexServer != null)
+                        if (indexServerResult.IsSuccess)
                         {
+                            var indexServer = indexServerResult.Value;
                             var table = new Table();
                             table.ShowRowSeparators = true;
                             table.Title = new TableTitle($"{indexServer.Name} - {indexServer.Description}");
@@ -56,7 +57,7 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Commands
                         }
                         else
                         {
-                            AnsiConsole.MarkupLine("[red]Unable to load index server[/]");
+                            AnsiConsole.MarkupLine($"[red]Unable to load index server: {indexServerResult.Error.Description}[/]");
                         }
                     });
 

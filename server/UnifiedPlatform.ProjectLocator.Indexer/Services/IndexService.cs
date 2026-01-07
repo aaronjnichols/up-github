@@ -5,6 +5,8 @@ using System.Linq;
 using OpenSearch.Client;
 using Spectre.Console;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
+using Error = UnifiedPlatform.Common.Results.Error;
+using Result = UnifiedPlatform.Common.Results.Result;
 
 namespace UnifiedPlatform.ProjectLocator.Indexer.Services
 {
@@ -18,40 +20,57 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Services
 
     internal class IndexService : IIndexService
     {
-        private Queue<IndexedFolder> _foldersQueue = new();
-        private Queue<IndexedFile> _filesQueue = new();
+        private readonly Queue<IndexedFolder> _foldersQueue = new();
+        private readonly Queue<IndexedFile> _filesQueue = new();
 
-        public void Index(IndexServiceOptions options)
+        public Result Index(IndexServiceOptions options)
         {
             if (!Directory.Exists(options.ServerFolder.AbsolutePath))
-                throw new DirectoryNotFoundException($"{options.ServerFolder.AbsolutePath} does not exist. Unable to index.");
+            {
+                return Error.NotFound("Directory", options.ServerFolder.AbsolutePath);
+            }
 
-            ClearIndex(options.SearchClient, options.ServerFolder.IndexName);
+            try
+            {
+                ClearIndex(options.SearchClient, options.ServerFolder.IndexName);
 
-            IndexFolder(new DirectoryInfo(options.ServerFolder.AbsolutePath), options.SearchClient, options.ServerFolder, options.IncludeFiles, options.LogLevel);
-            CheckAndFlushQueues(options.SearchClient, options.ServerFolder.IndexName, forceFlush: true);
+                var indexResult = IndexFolder(
+                    new DirectoryInfo(options.ServerFolder.AbsolutePath),
+                    options.SearchClient,
+                    options.ServerFolder,
+                    options.IncludeFiles,
+                    options.LogLevel);
+
+                if (indexResult.IsFailure)
+                {
+                    return indexResult;
+                }
+
+                return CheckAndFlushQueues(options.SearchClient, options.ServerFolder.IndexName, forceFlush: true);
+            }
+            catch (Exception ex)
+            {
+                return Error.Internal(ex.Message);
+            }
         }
-
 
         private void ClearIndex(IOpenSearchClient client, string indexName)
         {
             var filesIndex = $"{indexName}-files";
             var foldersIndex = $"{indexName}-folders";
-            var filesExistsResult = client.Indices.Exists(filesIndex);
-            var foldersExistsResult = client.Indices.Exists(foldersIndex);
 
-            if (filesExistsResult.Exists)
+            if (client.Indices.Exists(filesIndex).Exists)
             {
                 client.Indices.Delete(filesIndex);
             }
 
-            if (filesExistsResult.Exists)
+            if (client.Indices.Exists(foldersIndex).Exists)
             {
                 client.Indices.Delete(foldersIndex);
             }
         }
 
-        private void CheckAndFlushQueues(IOpenSearchClient client, string indexName, bool forceFlush = false)
+        private Result CheckAndFlushQueues(IOpenSearchClient client, string indexName, bool forceFlush = false)
         {
             if ((forceFlush && _foldersQueue.Count > 0) || _foldersQueue.Count >= 5_000)
             {
@@ -60,8 +79,10 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Services
 
                 if (!indexFoldersResponse.IsValid)
                 {
-                    AnsiConsole.MarkupLine($"Unable to index folders.");
+                    var error = Error.Internal("Unable to index folders.");
+                    AnsiConsole.MarkupLine($"[red]{error.Description}[/]");
                     AnsiConsole.WriteLine(indexFoldersResponse.DebugInformation);
+                    return error;
                 }
 
                 _foldersQueue.Clear();
@@ -74,22 +95,29 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Services
 
                 if (!indexFilesResponse.IsValid)
                 {
-                    AnsiConsole.MarkupLine($"Unable to index files.");
+                    var error = Error.Internal("Unable to index files.");
+                    AnsiConsole.MarkupLine($"[red]{error.Description}[/]");
                     AnsiConsole.WriteLine(indexFilesResponse.DebugInformation);
+                    return error;
                 }
 
                 _filesQueue.Clear();
             }
+
+            return Result.Success();
         }
 
-        private void IndexFolder(DirectoryInfo directoryInfo, IOpenSearchClient client, ServerFolderExpandedViewModel serverFolder, bool includeFiles, Logging.LogLevel logLevel, string? parentFolderId = null)
+        private Result IndexFolder(DirectoryInfo directoryInfo, IOpenSearchClient client, ServerFolderExpandedViewModel serverFolder, bool includeFiles, Logging.LogLevel logLevel, string? parentFolderId = null)
         {
             try
             {
-                CheckAndFlushQueues(client, serverFolder.IndexName);
+                var flushResult = CheckAndFlushQueues(client, serverFolder.IndexName);
+                if (flushResult.IsFailure) return flushResult;
 
                 if (logLevel == Logging.LogLevel.Trace)
+                {
                     AnsiConsole.MarkupLine($"Indexing folder [blue]{Markup.Escape(directoryInfo.FullName)}[/]");
+                }
 
                 var folder = new IndexedFolder
                 {
@@ -123,24 +151,24 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Services
                         IndexedTimeUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     });
 
-                    if (filesToIndex.Any())
+                    foreach (var file in filesToIndex)
                     {
-                        foreach (var file in filesToIndex)
-                        {
-                            _filesQueue.Enqueue(file);
-                        }
+                        _filesQueue.Enqueue(file);
                     }
                 }
 
                 foreach (var subFolder in directoryInfo.GetDirectories())
                 {
-                    IndexFolder(subFolder, client, serverFolder, includeFiles, logLevel, folder.Id);
+                    var subResult = IndexFolder(subFolder, client, serverFolder, includeFiles, logLevel, folder.Id);
+                    if (subResult.IsFailure) return subResult;
                 }
+
+                return Result.Success();
             }
             catch (Exception ex)
             {
                 AnsiConsole.WriteException(ex);
-                AnsiConsole.MarkupLine($"An unexpected error occurred trying to index [blue]{Markup.Escape(directoryInfo.FullName)}[/]");
+                return Error.Internal($"An unexpected error occurred trying to index {directoryInfo.FullName}: {ex.Message}");
             }
         }
     }

@@ -184,11 +184,19 @@ export class ServerFolderForm implements OnInit {
   }
 
   private handleError(e: unknown): void {
-    let message = 'An unknown error occurred.';
+    this.errorMessage.set(this.getErrorMessage(e));
+    this.isSubmitting.set(false);
+    this.form.enable();
+  }
+
+  private getErrorMessage(e: unknown): string {
     if (e instanceof HttpErrorResponse) {
-      message = e.error;
+      if (typeof e.error === 'string') return e.error;
+      if (e.error?.message) return e.error.message;
+      if (e.error?.title) return e.error.title;
+      return e.message || 'An error occurred. Please try again.';
     }
-    this.errorMessage.set(message);
+    return 'An unexpected error occurred.';
   }
 
   protected onCancel(): void {

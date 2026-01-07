@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
@@ -8,11 +8,8 @@ import {
 } from 'app/components/button/button-cell-renderer';
 import { Modal } from 'app/components/modal/modal';
 import { Table } from 'app/components/table/table';
-import {
-  IndexServerViewModel,
-  ServerFolderExpandedViewModel,
-  ServerViewModel,
-} from 'app/modules/projectLocator/services/project-locator.service';
+import { AdminService } from 'app/modules/projectLocator/services/admin.service';
+import { ServerFolderExpandedViewModel } from 'app/modules/projectLocator/services/project-locator.service';
 import { ServerFolderForm } from 'app/modules/projectLocator/views/admin/server-folder-form';
 
 @Component({
@@ -20,17 +17,20 @@ import { ServerFolderForm } from 'app/modules/projectLocator/views/admin/server-
   imports: [FormsModule, Modal, ServerFolderForm, Table, Button],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="mb-4 flex justify-between">
+      <input
+        type="text"
+        placeholder="Filter folders..."
+        class="input-bordered input w-full"
+        [(ngModel)]="filterText" />
+      <app-button text="Add Server Folder" class="ml-2 shrink-0" (click)="openNewModal()" />
+    </div>
     @if (serverFolders().length === 0) {
-      <p class="text-base-content-200">No server folders found</p>
-    } @else {
-      <div class="mb-4 flex justify-between">
-        <input
-          type="text"
-          placeholder="Filter folders..."
-          class="input-bordered input w-full"
-          [(ngModel)]="filterText" />
-        <app-button text="Add Server Folder" class="ml-2 shrink-0" (click)="openNewModal()" />
+      <div
+        class="flex flex-1 items-center justify-center rounded-lg border border-dashed border-base-300 p-12">
+        <p class="text-base-content/60">No server folders found.</p>
       </div>
+    } @else {
       <app-table
         [rowData]="filteredFolders()"
         [columnDefs]="columnDefs()"
@@ -44,21 +44,23 @@ import { ServerFolderForm } from 'app/modules/projectLocator/views/admin/server-
           [serverFolder]="editingFolder()"
           [servers]="servers()"
           [indexServers]="indexServers()"
-          (submitted)="onFormSave($event)"
+          (submitted)="onFormSave()"
           (cancelled)="onFormCancel()" />
       }
     </app-modal>
   `,
 })
 export class ServerFoldersGrid {
-  readonly serverFolders = input<ServerFolderExpandedViewModel[]>([]);
-  readonly servers = input.required<ServerViewModel[]>();
-  readonly indexServers = input.required<IndexServerViewModel[]>();
+  protected readonly adminService = inject(AdminService);
+  readonly serverFolders = this.adminService.serverFolders;
+  readonly servers = this.adminService.servers;
+  readonly indexServers = this.adminService.indexServers;
 
   protected filterText = signal('');
   protected isEditModalVisible = signal(false);
   protected editingFolder = signal<ServerFolderExpandedViewModel | undefined>(undefined);
   private gridApi: GridApi | null = null;
+
   protected columnDefs = signal<ColDef<ServerFolderExpandedViewModel>[]>([
     { field: 'server.name', headerName: 'Server', headerTooltip: 'Server', minWidth: 150, flex: 1 },
     {
@@ -179,20 +181,9 @@ export class ServerFoldersGrid {
     this.isEditModalVisible.set(true);
   }
 
-  protected onFormSave(serverFolder: ServerFolderExpandedViewModel): void {
+  protected onFormSave(): void {
     this.isEditModalVisible.set(false);
-    const matchingServerFolder = this.serverFolders().find((f) => f.id === serverFolder.id);
-
-    if (matchingServerFolder) {
-      Object.assign(matchingServerFolder, serverFolder);
-      this.gridApi?.applyTransaction({
-        update: [matchingServerFolder],
-      });
-    } else {
-      this.gridApi?.applyTransaction({
-        add: [serverFolder],
-      });
-    }
+    this.adminService.saveServerFolder();
   }
 
   protected onFormCancel(): void {

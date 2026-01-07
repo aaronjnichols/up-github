@@ -1,5 +1,6 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
 
 namespace UnifiedPlatform.ProjectLocator.Indexer.Services
@@ -14,13 +15,13 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Services
         /// </summary>
         /// <param name="indexServerName">The name of the index server</param>
         /// <param name="cancellationToken">The cancellation token (optional)</param>
-        Task<IndexServerExpandedViewModel?> GetIndexServer(string? indexServerName = null, CancellationToken cancellationToken = default);
+        Task<Result<IndexServerExpandedViewModel>> GetIndexServer(string? indexServerName = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Updates the specified server folder
         /// </summary>
         /// <param name="serverFolder">The server folder to update</param>
         /// <param name="cancellationToken">The cancellation token (optional)</param>
-        Task<ServerFolderViewModel?> UpdateServerFolder(ServerFolderViewModel serverFolder, CancellationToken cancellationToken = default);
+        Task<Result<ServerFolderViewModel>> UpdateServerFolder(ServerFolderViewModel serverFolder, CancellationToken cancellationToken = default);
     }
 }

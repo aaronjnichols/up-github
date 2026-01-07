@@ -106,10 +106,7 @@ export class ServerForm implements OnInit {
           error: (e: unknown) => {
             this.isSubmitting.set(false);
             this.form.enable();
-
-            if (e instanceof HttpErrorResponse) {
-              this.errorMessage.set(e.error);
-            }
+            this.errorMessage.set(this.getErrorMessage(e));
           },
         });
       } else {
@@ -121,16 +118,23 @@ export class ServerForm implements OnInit {
           error: (e: unknown) => {
             this.isSubmitting.set(false);
             this.form.enable();
-
-            if (e instanceof HttpErrorResponse) {
-              this.errorMessage.set(e.error);
-            }
+            this.errorMessage.set(this.getErrorMessage(e));
           },
         });
       }
     } else {
       this.errorMessage.set('Please verify the form is correct before submitting.');
     }
+  }
+
+  private getErrorMessage(e: unknown): string {
+    if (e instanceof HttpErrorResponse) {
+      if (typeof e.error === 'string') return e.error;
+      if (e.error?.message) return e.error.message;
+      if (e.error?.title) return e.error.title;
+      return e.message || 'An error occurred. Please try again.';
+    }
+    return 'An unexpected error occurred.';
   }
 
   protected onCancel(): void {

@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using RestSharp;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
 
 namespace UnifiedPlatform.ProjectLocator.Indexer.Services
@@ -17,32 +18,49 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Services
         }
 
         /// <inheritdoc />
-        public async Task<IndexServerExpandedViewModel?> GetIndexServer(string? indexServerName = null, CancellationToken cancellationToken = default)
+        public async Task<Result<IndexServerExpandedViewModel>> GetIndexServer(string? indexServerName = null, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(indexServerName))
+            try
             {
-                indexServerName = Environment.MachineName;
-            }
+                if (string.IsNullOrWhiteSpace(indexServerName))
+                {
+                    indexServerName = Environment.MachineName;
+                }
 
-            return await _restClient.GetAsync<IndexServerExpandedViewModel>($"indexservers/config/{indexServerName}");
+                var response = await _restClient.GetAsync<IndexServerExpandedViewModel>($"indexservers/config/{indexServerName}", cancellationToken);
+
+                if (response == null)
+                {
+                    return Error.NotFound("IndexServer", indexServerName);
+                }
+
+                return Result.Success(response);
+            }
+            catch (Exception ex)
+            {
+                return Error.Internal(ex.Message);
+            }
         }
 
         /// <inheritdoc />
-        public async Task<ServerFolderViewModel?> UpdateServerFolder(ServerFolderViewModel serverFolder, CancellationToken cancellationToken = default)
+        public async Task<Result<ServerFolderViewModel>> UpdateServerFolder(ServerFolderViewModel serverFolder, CancellationToken cancellationToken = default)
         {
-            var request = new RestRequest($"serverfolders/{serverFolder.Id}", Method.Put);
-            var json = System.Text.Json.JsonSerializer.Serialize(serverFolder);
-            request.AddJsonBody(serverFolder);
-            var response = await _restClient.ExecuteAsync<ServerFolderViewModel>(request, cancellationToken);
+            try
+            {
+                var request = new RestRequest($"serverfolders/{serverFolder.Id}", Method.Put);
+                request.AddJsonBody(serverFolder);
+                var response = await _restClient.ExecuteAsync<ServerFolderViewModel>(request, cancellationToken);
 
-            if (response.IsSuccessStatusCode)
-            {
-                return response.Data;
+                if (response.IsSuccessStatusCode && response.Data != null)
+                {
+                    return Result.Success(response.Data);
+                }
+
+                return Error.Internal(response.ErrorMessage ?? "Unable to update server folder.");
             }
-            else
+            catch (Exception ex)
             {
-                response.ThrowIfError();
-                return null;
+                return Error.Internal(ex.Message);
             }
         }
     }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
@@ -8,6 +8,7 @@ import {
 } from 'app/components/button/button-cell-renderer';
 import { Modal } from 'app/components/modal/modal';
 import { Table } from 'app/components/table/table';
+import { AdminService } from 'app/modules/projectLocator/services/admin.service';
 import {
   IndexServerExpandedViewModel,
   IndexServerViewModel,
@@ -20,40 +21,44 @@ import { IndexServerEditForm } from 'app/modules/projectLocator/views/admin/inde
   imports: [FormsModule, IndexServerEditForm, Modal, Table, Button],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="mb-4 flex justify-between">
+      <input
+        type="text"
+        placeholder="Filter folders..."
+        class="input-bordered input w-full"
+        [(ngModel)]="filterText"
+        (input)="onFilterTextBoxChanged()" />
+      <app-button
+        text="Add Index Server"
+        class="ml-2 shrink-0"
+        (click)="openNewModal()"></app-button>
+    </div>
     @if (indexServers().length === 0) {
-      <p class="text-base-content-200">No index servers found</p>
-    } @else {
-      <div class="mb-4 flex justify-between">
-        <input
-          type="text"
-          placeholder="Filter folders..."
-          class="input-bordered input w-full"
-          [(ngModel)]="filterText"
-          (input)="onFilterTextBoxChanged()" />
-        <app-button
-          text="Add Index Server"
-          class="ml-2 shrink-0"
-          (click)="openNewModal()"></app-button>
+      <div
+        class="flex flex-1 items-center justify-center rounded-lg border border-dashed border-base-300 p-12">
+        <p class="text-base-content/60">No index servers found.</p>
       </div>
+    } @else {
       <app-table
         [rowData]="indexServers()"
         [columnDefs]="columnDefs()"
         [fullScreen]="true"
         (gridReadyEvent)="onGridReady($event)"
         class="flex h-full flex-auto flex-col" />
-      <app-modal [(visible)]="editFormOpen" title="Index Server">
-        @if (editFormOpen()) {
-          <app-index-server-edit-form
-            [server]="currentEditingServer()"
-            (submitted)="saveChanges($event)"
-            (cancelled)="editFormOpen.set(false)" />
-        }
-      </app-modal>
     }
+    <app-modal [(visible)]="editFormOpen" title="Index Server">
+      @if (editFormOpen()) {
+        <app-index-server-edit-form
+          [server]="currentEditingServer()"
+          (submitted)="saveChanges()"
+          (cancelled)="editFormOpen.set(false)" />
+      }
+    </app-modal>
   `,
 })
 export class IndexServersGrid {
-  readonly indexServers = input<IndexServerExpandedViewModel[]>([]);
+  protected readonly adminService = inject(AdminService);
+  readonly indexServers = this.adminService.indexServers;
 
   private gridApi: GridApi<IndexServerExpandedViewModel> | null = null;
 
@@ -114,26 +119,8 @@ export class IndexServersGrid {
     this.editFormOpen.set(true);
   }
 
-  protected saveChanges(indexServer: IndexServerViewModel): void {
+  protected saveChanges(): void {
     this.editFormOpen.set(false);
-    this.updateGrid(indexServer);
-  }
-
-  private updateGrid(indexServer: IndexServerViewModel): void {
-    const existingIndexServers: IndexServerExpandedViewModel[] = [];
-    this.gridApi?.forEachNode((node) => existingIndexServers.push(node.data!));
-    const matchingIndexServer = existingIndexServers.find((x) => x.id === indexServer.id);
-
-    if (matchingIndexServer) {
-      Object.assign(matchingIndexServer, indexServer);
-      this.gridApi?.applyTransaction({
-        update: [matchingIndexServer],
-      });
-    } else {
-      this.gridApi?.applyTransaction({
-        add: [indexServer as IndexServerExpandedViewModel],
-      });
-      existingIndexServers.push(indexServer as IndexServerExpandedViewModel);
-    }
+    this.adminService.saveIndexServer();
   }
 }

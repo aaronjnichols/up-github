@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console;
 using Spectre.Console.Cli;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.ProjectLocator.Indexer.Commands;
 using UnifiedPlatform.ProjectLocator.Indexer.Services;
 
@@ -11,6 +12,19 @@ namespace UnifiedPlatform.ProjectLocator.Indexer
     internal class Program
     {
         static int Main(string[] args)
+        {
+            var result = Run(args);
+
+            if (result.IsFailure)
+            {
+                AnsiConsole.MarkupLine($"[red]Fatal error:[/] {result.Error.Description}");
+                return 1;
+            }
+
+            return result.Value;
+        }
+
+        private static Result<int> Run(string[] args)
         {
             try
             {
@@ -29,7 +43,9 @@ namespace UnifiedPlatform.ProjectLocator.Indexer
                 string? apiUrl = configuration["ApiUrl"];
 
                 if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(apiUrl))
-                    throw new InvalidOperationException("ApiKey and ApiUrl configuration values are missing or empty.");
+                {
+                    return Error.Internal("ApiKey and ApiUrl configuration values are missing or empty.");
+                }
 
                 var services = new ServiceCollection();
                 services.AddSingleton<IConfigService>(new ConfigService(apiUrl: apiUrl, apiKey: apiKey));
@@ -50,14 +66,11 @@ namespace UnifiedPlatform.ProjectLocator.Indexer
                     x.AddCommand<IndexCommand>("index");
                 });
 
-                return app.Run(args);
+                return Result.Success(app.Run(args));
             }
             catch (Exception ex)
             {
-                AnsiConsole.WriteLine(ex.ToString());
-                AnsiConsole.WriteLine($"Fatal exception encountered: {ex.Message}");
-
-                return 1;
+                return Error.Internal(ex.Message);
             }
         }
     }

@@ -58,13 +58,15 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Commands
                     .Spinner(Spinner.Known.BouncingBar)
                     .StartAsync($"Indexing {settings.IndexName}", async ctx =>
                     {
-                        var indexServer = await _configService.GetIndexServer(indexServerName: null, cancellationToken);
+                        var indexServerResult = await _configService.GetIndexServer(indexServerName: null, cancellationToken);
 
-                        if (indexServer == null)
+                        if (indexServerResult.IsFailure)
                         {
-                            AnsiConsole.MarkupLine($"Unable to load index server.");
+                            AnsiConsole.MarkupLine($"[red]Unable to load index server: {indexServerResult.Error.Description}[/]");
                             return;
                         }
+
+                        var indexServer = indexServerResult.Value;
 
                         var searchClient = new OpenSearchClient(new Uri(settings.IndexUrl));
 
@@ -76,10 +78,13 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Commands
                                 var lastStartNeverFinished = serverFolder.LastScanStartedUtc.HasValue == false || serverFolder.LastScanFinishedUtc.HasValue && serverFolder.LastScanFinishedUtc < serverFolder.LastScanStartedUtc;
                                 var minutesSinceLastScan = 0;
 
-                                if (serverFolder.LastScanFinishedUtc.HasValue)
-                                    minutesSinceLastScan = Convert.ToInt32(TimeSpan.FromMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - serverFolder.LastScanFinishedUtc.Value).TotalMinutes);
+                                if (serverFolder.LastScanStartedUtc.HasValue)
+                                    minutesSinceLastScan = Convert.ToInt32(TimeSpan.FromMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - serverFolder.LastScanStartedUtc.Value).TotalMinutes);
 
-                                if (settings.Force == true || lastStartNeverFinished || minutesSinceLastScan >= serverFolder.MinutesBetweenScans)
+                                var bufferMinutes = 15;
+                                var isDueForScan = minutesSinceLastScan >= serverFolder.MinutesBetweenScans - bufferMinutes;
+
+                                if (settings.Force == true || lastStartNeverFinished || isDueForScan)
                                 {
                                     await IndexServerFolder(serverFolder, searchClient, settings);
                                 }
@@ -118,10 +123,16 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Commands
         private async Task IndexServerFolder(ServerFolderExpandedViewModel serverFolder, IOpenSearchClient searchClient, Settings settings, CancellationToken cancellationToken = default)
         {
             serverFolder.LastScanStartedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            await _configService.UpdateServerFolder(serverFolder, cancellationToken);
+            var startUpdateResult = await _configService.UpdateServerFolder(serverFolder, cancellationToken);
+
+            if (startUpdateResult.IsFailure)
+            {
+                AnsiConsole.MarkupLine($"[red]Warning: Failed to update scan start time for {serverFolder.IndexName}: {startUpdateResult.Error.Description}[/]");
+            }
+
             AnsiConsole.MarkupLine($"[grey]{DateTime.Now}[/] - Indexing [blue]{serverFolder.IndexName}[/]");
 
-            _indexService.Index(new IndexServiceOptions
+            var result = _indexService.Index(new IndexServiceOptions
             {
                 ServerFolder = serverFolder,
                 SearchClient = searchClient,
@@ -129,8 +140,20 @@ namespace UnifiedPlatform.ProjectLocator.Indexer.Commands
                 LogLevel = settings.LogLevel
             });
 
+            if (result.IsFailure)
+            {
+                AnsiConsole.MarkupLine($"[red]Failed to index {serverFolder.IndexName}: {result.Error.Description}[/]");
+                return;
+            }
+
             serverFolder.LastScanFinishedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            await _configService.UpdateServerFolder(serverFolder, cancellationToken);
+            var finishUpdateResult = await _configService.UpdateServerFolder(serverFolder, cancellationToken);
+
+            if (finishUpdateResult.IsFailure)
+            {
+                AnsiConsole.MarkupLine($"[red]Warning: Failed to update scan finish time for {serverFolder.IndexName}: {finishUpdateResult.Error.Description}[/]");
+            }
+
             AnsiConsole.MarkupLine($"[grey]{DateTime.Now}[/] - Indexed [blue]{serverFolder.IndexName}[/]");
         }
     }
