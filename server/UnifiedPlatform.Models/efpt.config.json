@@ -176,6 +176,10 @@
       {
          "Name": "[PTO].[Requests]",
          "ObjectType": 0
+      },
+      {
+         "Name": "[SoftwareDeployment].[Deployments]",
+         "ObjectType": 0
       }
    ],
    "UiHint": null,

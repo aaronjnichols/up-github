@@ -9,6 +9,7 @@ using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
+using UnifiedPlatform.Models.SoftwareDeploymentSchema;
 
 namespace UnifiedPlatform.Models;
 
@@ -90,6 +91,8 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<PtoRequest> PtoRequests { get; set; }
 
     public virtual DbSet<Role> Roles { get; set; }
+
+    public virtual DbSet<SoftwareDeploymentDeployment> SoftwareDeploymentDeployments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -821,6 +824,47 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<SoftwareDeploymentDeployment>(entity =>
+        {
+            entity.ToTable("Deployments", "SoftwareDeployment");
+
+            entity.Property(e => e.CompletedDateUtc)
+                .HasComment("When deployment completed")
+                .HasColumnName("CompletedDateUTC");
+            entity.Property(e => e.ComputerId)
+                .HasMaxLength(256)
+                .HasComment("Reference to computer in system");
+            entity.Property(e => e.ComputerName)
+                .HasMaxLength(256)
+                .HasComment("Computer name for display");
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.DeploymentDateUtc)
+                .HasComment("When deployment was sent to PDQ")
+                .HasColumnName("DeploymentDateUTC");
+            entity.Property(e => e.DeploymentStatus)
+                .HasMaxLength(50)
+                .HasComment("Pending, Scheduled, Deployed, Failed, etc.");
+            entity.Property(e => e.ErrorMessage)
+                .HasMaxLength(4000)
+                .HasComment("Error details if failed");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.PDQDeploymentId)
+                .HasMaxLength(256)
+                .HasComment("PDQ''s deployment ID for tracking");
+            entity.Property(e => e.PackageId)
+                .HasMaxLength(256)
+                .HasComment("PDQ Package ID");
+            entity.Property(e => e.PackageName)
+                .HasMaxLength(512)
+                .HasComment("Human-readable package name");
+            entity.Property(e => e.PackageVersion)
+                .HasMaxLength(128)
+                .HasComment("Package version from PDQ");
+            entity.Property(e => e.ScheduledDate).HasComment("NULL for immediate, datetime for scheduled");
         });
 
         OnModelCreatingPartial(modelBuilder);

@@ -4,6 +4,7 @@ import { ADPIcon } from 'app/components/icon/icons/adp';
 import { AdvisorIcon } from 'app/components/icon/icons/advisor';
 import { BrandfolderIcon } from 'app/components/icon/icons/brandfolder';
 import { MaterialIconCodes } from 'app/components/icon/icons/material-icons';
+import { PDQIcon } from 'app/components/icon/icons/pdq';
 import { PinnacleSeriesIcon } from 'app/components/icon/icons/pinnacle-series';
 import { PowerBIIcon } from 'app/components/icon/icons/power-bi';
 import { VisionIcon } from 'app/components/icon/icons/vision';
@@ -14,6 +15,7 @@ const APP_ICONS = [
   'adp',
   'advisor',
   'brandfolder',
+  'pdq',
   'pinnacle_series',
   'power-bi',
   'vision',
@@ -47,6 +49,8 @@ export class Icon {
         return AdvisorIcon;
       case 'brandfolder':
         return BrandfolderIcon;
+      case 'pdq':
+        return PDQIcon;
       case 'pinnacle_series':
         return PinnacleSeriesIcon;
       case 'power-bi':

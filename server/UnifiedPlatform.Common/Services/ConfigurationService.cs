@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using UnifiedPlatform.Common.Configuration;
 
 namespace UnifiedPlatform.Common.Services
@@ -22,6 +22,8 @@ namespace UnifiedPlatform.Common.Services
         public OpenAIConfig OpenAIConfig { get; init; }
 
         public ProjectLocatorConfig ProjectLocatorConfig { get; init; }
+
+        public PDQConnectConfig PDQConnectConfig { get; init; }
 
         public ConfigurationService(IConfiguration config)
         {
@@ -62,6 +64,13 @@ namespace UnifiedPlatform.Common.Services
                 ContainerName = config["AzureStorage:ContainerName"] ?? "docproc",
                 QueueName = config["AzureStorage:QueueName"] ?? "docproc",
                 EmbeddingQueueName = config["AzureStorage:EmbeddingQueueName"] ?? "embedding",
+            };
+
+            this.PDQConnectConfig = new PDQConnectConfig
+            {
+                ApiUrl = config["PDQConnect:ApiUrl"] ?? "https://app.pdq.com/v1/api/",
+                ApiKey = config["PDQConnect:ApiKey"] ?? string.Empty,
+                RequestTimeoutSeconds = int.Parse(config["PDQConnect:RequestTimeoutSeconds"] ?? "30")
             };
         }
     }

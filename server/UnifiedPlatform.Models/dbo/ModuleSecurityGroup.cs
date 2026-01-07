@@ -8,6 +8,7 @@ using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
+using UnifiedPlatform.Models.SoftwareDeploymentSchema;
 
 
 namespace UnifiedPlatform.Models.dboSchema;

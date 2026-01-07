@@ -100,5 +100,21 @@
    {
       "SchemaName": "PTO",
       "UseSchemaName": true
+   },
+   {
+      "SchemaName": "SoftwareDeployment",
+      "Tables": [
+         {
+            "Columns": [
+               {
+                  "Name": "PDQDeploymentId",
+                  "NewName": "PDQDeploymentId"
+               }
+            ],
+            "Name": "Deployments",
+            "NewName": "SoftwareDeploymentDeployments"
+         }
+      ],
+      "UseSchemaName": false
    }
 ]

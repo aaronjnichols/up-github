@@ -20,6 +20,7 @@
     <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
     <Build Include="Security\Schemas\ProjectLocator.sql" />
     <Build Include="Security\Schemas\PTO.sql" />
+    <Build Include="Security\Schemas\SoftwareDeployment.sql" />
     <Build Include="Tables\DataDashboard\CardAggregations.sql" />
     <Build Include="Tables\DataDashboard\CardDateRangeFilters.sql" />
     <Build Include="Tables\DataDashboard\Cards.sql" />
@@ -59,12 +60,13 @@
     <Build Include="Tables\PTO\FileAttachments.sql" />
     <Build Include="Tables\PTO\Holidays.sql" />
     <Build Include="Tables\PTO\Requests.sql" />
+    <Build Include="Tables\SoftwareDeployment\Deployments.sql" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Scripts\" />
-    <Folder Include="Scripts\Post-Deployment\" />
-    <Folder Include="Scripts\Post-Deployment\Core\" />
-    <Folder Include="Scripts\Post-Deployment\DataDashboard\" />
+    <Folder Include="Scripts" />
+    <Folder Include="Scripts\Post-Deployment" />
+    <Folder Include="Scripts\Post-Deployment\Core" />
+    <Folder Include="Scripts\Post-Deployment\DataDashboard" />
     <Folder Include="Security" />
     <Folder Include="Security\Schemas" />
     <Folder Include="Tables" />
@@ -74,5 +76,6 @@
     <Folder Include="Tables\ProjectFolderCreator" />
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />
+    <Folder Include="Tables\SoftwareDeployment" />
   </ItemGroup>
 </Project>

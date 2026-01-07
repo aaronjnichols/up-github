@@ -81,6 +81,13 @@ export const routes: Routes = [
     path: 'pto',
     loadChildren: () => import('app/modules/pto/pto.routes').then((m) => m.ptoRoutes),
   },
+  {
+    path: 'software-deployment',
+    loadChildren: () =>
+      import('app/modules/software-deployment/software-deployment.routes').then(
+        (m) => m.softwareDeploymentRoutes,
+      ),
+  },
   { path: 'pto-dashboard', component: IFrameRenderer },
   { path: 'purchases', component: IFrameRenderer },
   { path: 'review', component: IFrameRenderer },
