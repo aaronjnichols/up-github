@@ -19,22 +19,31 @@ namespace UnifiedPlatform.Common.Services
             public required string AzureTenantID { get; set; }
         }
 
-        private readonly GraphServiceClient _graphClient;
+        private readonly GraphServiceClient? _graphClient;
+        private readonly IGraphServiceClientWrapper? _graphClientWrapper;
         private readonly IMemoryCache _cache;
         private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(15);
         private const string GroupMembershipCachePrefix = "entra_group_member_";
         private const string UserIdCachePrefix = "entra_user_id_";
         private const string UserGroupMembershipsCachePrefix = "entra_user_memberships_";
 
-        public GraphService(IConfigurationService configurationService, IMemoryCache cache)
+        public GraphService(IConfigurationService configurationService, IMemoryCache cache, IGraphServiceClientWrapper? graphServiceClientWrapper = null)
         {
             this._cache = cache;
-            this._graphClient = CreateGraphServiceClient(new GraphServiceOptions
+
+            if (graphServiceClientWrapper != null)
             {
-                AzureAppID = configurationService.MicrosoftGraphAppId,
-                AzureClientSecret = configurationService.MicrosoftGraphClientSecret,
-                AzureTenantID = configurationService.MicrosoftGraphTenantId
-            });
+                this._graphClientWrapper = graphServiceClientWrapper;
+            }
+            else
+            {
+                this._graphClient = CreateGraphServiceClient(new GraphServiceOptions
+                {
+                    AzureAppID = configurationService.MicrosoftGraphAppId,
+                    AzureClientSecret = configurationService.MicrosoftGraphClientSecret,
+                    AzureTenantID = configurationService.MicrosoftGraphTenantId
+                });
+            }
         }
 
         private GraphServiceClient CreateGraphServiceClient(GraphServiceOptions options)
@@ -52,21 +61,27 @@ namespace UnifiedPlatform.Common.Services
 
         public async Task<string?> GetUserIdAsync(string username)
         {
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
+
             var cacheKey = $"{UserIdCachePrefix}{username}";
 
             if (_cache.TryGetValue(cacheKey, out string? cachedId))
                 return cachedId;
 
-            UserCollectionResponse? matchingUsers = await _graphClient.Users.GetAsync(requestConfiguration =>
-            {
-                requestConfiguration.QueryParameters.Filter = $"onPremisesSamAccountName eq '{username}'";
-                requestConfiguration.QueryParameters.Select = new[] { "id", "displayName", "userPrincipalName" };
-                requestConfiguration.QueryParameters.Count = true;
-                requestConfiguration.Headers.Add("ConsistencyLevel", "eventual");
-            });
+            UserCollectionResponse? matchingUsers = _graphClientWrapper != null
+                ? await _graphClientWrapper.GetUsersAsync($"onPremisesSamAccountName eq '{username}'")
+                : await _graphClient!.Users.GetAsync(requestConfiguration =>
+                {
+                    requestConfiguration.QueryParameters.Filter = $"onPremisesSamAccountName eq '{username}'";
+                    requestConfiguration.QueryParameters.Select = new[] { "id", "displayName", "userPrincipalName" };
+                    requestConfiguration.QueryParameters.Count = true;
+                    requestConfiguration.Headers.Add("ConsistencyLevel", "eventual");
+                });
 
             if (matchingUsers == null || matchingUsers.Value == null || matchingUsers.Value.Count == 0)
                 return null;
+
             var userId = matchingUsers?.Value?.FirstOrDefault()?.Id;
             _cache.Set(cacheKey, userId, _cacheDuration);
             return userId;
@@ -74,6 +89,9 @@ namespace UnifiedPlatform.Common.Services
 
         public async Task<bool> IsUserInGroupAsync(string userPrincipalName, Guid groupId)
         {
+            if (string.IsNullOrWhiteSpace(userPrincipalName))
+                throw new ArgumentException("User principal name cannot be null or empty.", nameof(userPrincipalName));
+
             var cacheKey = $"{GroupMembershipCachePrefix}{userPrincipalName}_{groupId:N}";
 
             if (_cache.TryGetValue(cacheKey, out bool cachedResult))
@@ -88,29 +106,46 @@ namespace UnifiedPlatform.Common.Services
 
         public async Task<List<Guid>> GetUserGroupMembershipsAsync(string userPrincipalName)
         {
+            if (string.IsNullOrWhiteSpace(userPrincipalName))
+                throw new ArgumentException("User principal name cannot be null or empty.", nameof(userPrincipalName));
+
             var cacheKey = $"{UserGroupMembershipsCachePrefix}{userPrincipalName}";
 
             if (_cache.TryGetValue(cacheKey, out List<Guid>? cachedGroups))
                 return cachedGroups!;
 
-            try
-            {
-                var userId = await GetUserIdAsync(userPrincipalName);
+            var userId = await GetUserIdAsync(userPrincipalName);
+            if (string.IsNullOrEmpty(userId))
+                return new List<Guid>();
 
-                if (string.IsNullOrEmpty(userId))
-                    return new List<Guid>();
-
-                var groupIds = new List<Guid>();
-                var memberOfResponse = await _graphClient.Users[userId].MemberOf.GetAsync(requestConfiguration =>
+            var groupIds = new List<Guid>();
+            var memberOfResponse = _graphClientWrapper != null
+                ? await _graphClientWrapper.GetUserMemberOfAsync(userId)
+                : await _graphClient!.Users[userId].MemberOf.GetAsync(requestConfiguration =>
                 {
                     requestConfiguration.QueryParameters.Select = new[] { "id" };
                 });
 
-                if (memberOfResponse == null)
-                    return groupIds;
+            if (memberOfResponse == null)
+                return groupIds;
 
+            if (_graphClientWrapper != null)
+            {
+                if (memberOfResponse.Value != null)
+                {
+                    foreach (var member in memberOfResponse.Value)
+                    {
+                        if (Guid.TryParse(member.Id, out var groupId))
+                        {
+                            groupIds.Add(groupId);
+                        }
+                    }
+                }
+            }
+            else
+            {
                 var pageIterator = PageIterator<DirectoryObject, DirectoryObjectCollectionResponse>.CreatePageIterator(
-                    _graphClient,
+                    _graphClient!,
                     memberOfResponse,
                     (item) =>
                     {
@@ -124,15 +159,10 @@ namespace UnifiedPlatform.Common.Services
                 );
 
                 await pageIterator.IterateAsync();
-
-                _cache.Set(cacheKey, groupIds, _cacheDuration);
-
-                return groupIds;
             }
-            catch (Exception)
-            {
-                return new List<Guid>();
-            }
+
+            _cache.Set(cacheKey, groupIds, _cacheDuration);
+            return groupIds;
         }
 
         private async Task<bool> CheckGroupMembershipAsync(string userPrincipalName, Guid groupId)
@@ -149,7 +179,9 @@ namespace UnifiedPlatform.Common.Services
                     GroupIds = new List<string> { groupId.ToString() }
                 };
 
-                var result = await _graphClient.Users[userId].CheckMemberGroups.PostAsCheckMemberGroupsPostResponseAsync(requestBody);
+                var result = _graphClientWrapper != null
+                    ? await _graphClientWrapper.CheckMemberGroupsAsync(userId, requestBody)
+                    : await _graphClient!.Users[userId].CheckMemberGroups.PostAsCheckMemberGroupsPostResponseAsync(requestBody);
 
                 return result?.Value?.Contains(groupId.ToString()) ?? false;
             }
@@ -191,12 +223,12 @@ namespace UnifiedPlatform.Common.Services
             {
                 Start = new DateTimeTimeZone
                 {
-                    DateTime = calendarEvent.StartDate.ToString("o"),
+                    DateTime = calendarEvent.StartDate.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
                     TimeZone = "UTC"
                 },
                 End = new DateTimeTimeZone
                 {
-                    DateTime = calendarEvent.EndDate.ToString("o"),
+                    DateTime = calendarEvent.EndDate.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
                     TimeZone = "UTC"
                 },
                 Body = new ItemBody
@@ -229,12 +261,18 @@ namespace UnifiedPlatform.Common.Services
 
             string? tzId = graphDateTime.TimeZone;
             if (string.IsNullOrEmpty(tzId))
-                throw new ArgumentException("TimeZone is missing in DateTimeTimeZone.");
+            { tzId = "UTC"; }
 
-            TimeZoneInfo timeZoneInfo = TZConvert.GetTimeZoneInfo(tzId);
-
-            TimeSpan offset = timeZoneInfo.GetUtcOffset(localDateTime);
-            return new DateTimeOffset(localDateTime, offset);
+            try
+            {
+                TimeZoneInfo timeZoneInfo = TZConvert.GetTimeZoneInfo(tzId);
+                TimeSpan offset = timeZoneInfo.GetUtcOffset(localDateTime);
+                return new DateTimeOffset(localDateTime, offset);
+            }
+            catch
+            {
+                return new DateTimeOffset(localDateTime, TimeSpan.Zero);
+            }
         }
 
         public async Task<IEnumerable<CalendarEvent>> GetCalendarEventsAsync(string username, DateTime start, DateTime end)
@@ -246,11 +284,13 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            EventCollectionResponse? events = await _graphClient.Users[userId].CalendarView
-                .GetAsync(requestConfiguration =>
+            EventCollectionResponse? events = _graphClientWrapper != null
+                ? await _graphClientWrapper.GetCalendarViewAsync(userId, start, end)
+                : await _graphClient!.Users[userId].CalendarView.GetAsync(requestConfiguration =>
                 {
                     requestConfiguration.QueryParameters.StartDateTime = start.ToString("o");
                     requestConfiguration.QueryParameters.EndDateTime = end.ToString("o");
+                    requestConfiguration.Headers.Add("Prefer", "outlook.timezone=\"Eastern Standard Time\"");
                     requestConfiguration.QueryParameters.Select = new[] { "subject", "body", "start", "end", "organizer", "location", "attendees" };
                 });
 
@@ -260,15 +300,20 @@ namespace UnifiedPlatform.Common.Services
         /// <inheritdoc />
         public async Task<string> CreateEventAsync(string username, CalendarEvent calendarEvent)
         {
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
+
+            if (calendarEvent == null)
+                throw new ArgumentException("New event cannot be null or empty.", nameof(calendarEvent));
+
             string? userId = await GetUserIdAsync(username);
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            if (calendarEvent == null)
-                throw new ArgumentException("New event cannot be null or empty.", "calendarEvent");
-
             Event newEvent = ToGraphEvent(calendarEvent);
-            Event? newGraphEvent = await _graphClient.Users[userId].Events.PostAsync(newEvent);
+            Event? newGraphEvent = _graphClientWrapper != null
+                ? await _graphClientWrapper.CreateEventAsync(userId, newEvent)
+                : await _graphClient!.Users[userId].Events.PostAsync(newEvent);
 
             if (string.IsNullOrWhiteSpace(newGraphEvent?.Id))
                 throw new InvalidOperationException("Created event does not have an ID.");
@@ -278,31 +323,51 @@ namespace UnifiedPlatform.Common.Services
         /// <inheritdoc />
         public async Task UpdateEventAsync(string username, string eventId, CalendarEvent calendarEvent)
         {
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
+
+            if (string.IsNullOrWhiteSpace(eventId))
+                throw new ArgumentException("Event id not provided.", nameof(eventId));
+
+            if (calendarEvent == null)
+                throw new ArgumentException("Event not provided.", nameof(calendarEvent));
+
             string? userId = await GetUserIdAsync(username);
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            if (string.IsNullOrWhiteSpace(eventId))
-            { throw new ArgumentException("Event id not provided.", "eventId"); }
-
-            if (calendarEvent == null)
-            { throw new ArgumentException("Event not provided.", "updatedEvent"); }
-
             Event updatedEvent = ToGraphEvent(calendarEvent);
-            await _graphClient.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+            if (_graphClientWrapper != null)
+            {
+                await _graphClientWrapper.UpdateEventAsync(userId, eventId, updatedEvent);
+            }
+            else
+            {
+                await _graphClient!.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+            }
         }
 
         /// <inheritdoc />
         public async Task DeleteEventAsync(string username, string eventId)
         {
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
+
+            if (string.IsNullOrWhiteSpace(eventId))
+                throw new ArgumentException("Event id not provided.", nameof(eventId));
+
             string? userId = await GetUserIdAsync(username);
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            if (string.IsNullOrWhiteSpace(eventId))
-            { throw new ArgumentException("Event id not provided.", "eventId"); }
-
-            await _graphClient.Users[userId].Events[eventId].DeleteAsync();
+            if (_graphClientWrapper != null)
+            {
+                await _graphClientWrapper.DeleteEventAsync(userId, eventId);
+            }
+            else
+            {
+                await _graphClient!.Users[userId].Events[eventId].DeleteAsync();
+            }
         }
 
         public async Task AddAttendeeToEventAsync(string username, string eventId, string attendeeEmail)
@@ -320,10 +385,12 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            Event? existingEvent = await _graphClient.Users[userId].Events[eventId].GetAsync(requestConfiguration =>
-            {
-                requestConfiguration.QueryParameters.Select = new[] { "attendees" };
-            });
+            Event? existingEvent = _graphClientWrapper != null
+                ? await _graphClientWrapper.GetEventAsync(userId, eventId)
+                : await _graphClient!.Users[userId].Events[eventId].GetAsync(requestConfiguration =>
+                {
+                    requestConfiguration.QueryParameters.Select = new[] { "attendees" };
+                });
 
             if (existingEvent == null)
                 throw new InvalidOperationException($"Event with ID '{eventId}' not found.");
@@ -352,7 +419,14 @@ namespace UnifiedPlatform.Common.Services
                 Attendees = attendeesList
             };
 
-            await _graphClient.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+            if (_graphClientWrapper != null)
+            {
+                await _graphClientWrapper.PatchEventAsync(userId, eventId, updatedEvent);
+            }
+            else
+            {
+                await _graphClient!.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+            }
         }
 
         public async Task UpdateEventShowAsToBusyAsync(string username, string eventId)
@@ -372,7 +446,14 @@ namespace UnifiedPlatform.Common.Services
                 ShowAs = FreeBusyStatus.Busy
             };
 
-            await _graphClient.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+            if (_graphClientWrapper != null)
+            {
+                await _graphClientWrapper.PatchEventAsync(userId, eventId, updatedEvent);
+            }
+            else
+            {
+                await _graphClient!.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+            }
         }
 
         #endregion Calendar
@@ -380,12 +461,15 @@ namespace UnifiedPlatform.Common.Services
         #region Email
         public async Task SendEmailAsync(string username, Message message, List<string> recipients)
         {
-            string? userId = await GetUserIdAsync(username);
-            if (string.IsNullOrWhiteSpace(userId))
-                throw new InvalidOperationException($"UserId for '{username}' not found.");
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
 
             if (recipients == null || recipients.Count == 0)
                 throw new ArgumentException("Recipients cannot be null or empty.", nameof(recipients));
+
+            string? userId = await GetUserIdAsync(username);
+            if (string.IsNullOrWhiteSpace(userId))
+                throw new InvalidOperationException($"UserId for '{username}' not found.");
 
             message.ToRecipients = recipients.Select(email => new Recipient
             {
@@ -397,16 +481,23 @@ namespace UnifiedPlatform.Common.Services
 
             try
             {
-                await _graphClient.Users[userId].SendMail.PostAsync(new SendMailPostRequestBody
+                if (_graphClientWrapper != null)
                 {
-                    Message = message,
-                    SaveToSentItems = true
-                });
+                    await _graphClientWrapper.SendEmailAsync(userId, message);
+                }
+                else
+                {
+                    await _graphClient!.Users[userId].SendMail.PostAsync(new SendMailPostRequestBody
+                    {
+                        Message = message,
+                        SaveToSentItems = true
+                    });
+                }
             }
             catch (Exception ex)
             {
-                // TODO: logging
-                Console.WriteLine($"Error sending email", ex.Message);
+                Console.WriteLine($"Error sending email: {ex.Message}");
+                throw;
             }
         }
         #endregion Email

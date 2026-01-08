@@ -6,6 +6,7 @@ using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Caching.Memory;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
+using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.TypeHandlers;
 
@@ -49,6 +50,9 @@ builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserService, GraphService>();
 builder.Services.AddScoped<IEmailService, GraphService>();
 builder.Services.AddScoped<ICalendarService, GraphService>();
+
+builder.Services.AddApplicationInsightsTelemetry();
+builder.Services.AddSingleton<IApplicationInsightsService, ApplicationInsightsService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 
@@ -97,6 +101,8 @@ app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseMiddleware<UserActivityTrackingMiddleware>();
 
 SqlMapper.AddTypeHandler(new SqlDateOnlyTypeHandler());
 

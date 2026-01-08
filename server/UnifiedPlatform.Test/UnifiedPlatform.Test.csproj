@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -22,10 +22,6 @@
     <ProjectReference Include="..\UnifiedPlatform.Common\UnifiedPlatform.Common.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.WebApi\UnifiedPlatform.WebApi.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.DocumentProcessor.Service\UnifiedPlatform.DocumentProcessor.Service.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Common\Services\" />
   </ItemGroup>
 
 </Project>

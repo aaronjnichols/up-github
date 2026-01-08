@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { PTOTourDriver } from 'app/modules/pto/components/pto-tour-driver/pto-tour-driver';
+import { PTOTourDriver } from './pto-tour-driver';
 
 describe('PTOTourDriver', () => {
   let component: PTOTourDriver;
