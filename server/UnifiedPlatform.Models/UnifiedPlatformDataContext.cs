@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
+using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
@@ -59,6 +60,10 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<DocumentProcessingDocumentChunk> DocumentProcessingDocumentChunks { get; set; }
 
     public virtual DbSet<DocumentProcessingDocumentGroup> DocumentProcessingDocumentGroups { get; set; }
+
+    public virtual DbSet<DueDiligenceService> DueDiligenceServices { get; set; }
+
+    public virtual DbSet<DueDiligenceServiceOption> DueDiligenceServiceOptions { get; set; }
 
     public virtual DbSet<FeedbackEntry> FeedbackEntries { get; set; }
 
@@ -539,6 +544,39 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.SearchHint).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<DueDiligenceService>(entity =>
+        {
+            entity.ToTable("Services", "DueDiligence");
+
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(4000);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<DueDiligenceServiceOption>(entity =>
+        {
+            entity.ToTable("ServiceOptions", "DueDiligence");
+
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.DefaultValue).HasMaxLength(255);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+
+            entity.HasOne(d => d.Service).WithMany(p => p.DueDiligenceServiceOptions)
+                .HasForeignKey(d => d.ServiceId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ServiceOptions_Services");
         });
 
         modelBuilder.Entity<FeedbackEntry>(entity =>

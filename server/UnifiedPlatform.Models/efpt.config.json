@@ -126,6 +126,14 @@
          "ObjectType": 0
       },
       {
+         "Name": "[DueDiligence].[ServiceOptions]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DueDiligence].[Services]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[ProjectFolderCreator].[Files]",
          "ObjectType": 0
       },

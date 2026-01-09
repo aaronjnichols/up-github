@@ -62,6 +62,9 @@
     <Build Include="Tables\PTO\Requests.sql" />
     <Build Include="Tables\SoftwareDeployment\Deployments.sql" />
     <Build Include="Tables\DataDashboard\Sections.sql" />
+    <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
+    <Build Include="Tables\DueDiligence\Services.sql" />
+    <Build Include="Security\Schemas\DueDiligence.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -74,6 +77,7 @@
     <Folder Include="Tables\DataDashboard" />
     <Folder Include="Tables\dbo" />
     <Folder Include="Tables\DocumentProcessing" />
+    <Folder Include="Tables\DueDiligence" />
     <Folder Include="Tables\ProjectFolderCreator" />
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />
