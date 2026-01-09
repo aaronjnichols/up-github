@@ -2,9 +2,9 @@ CREATE TABLE [DataDashboard].[Cards] (
     [Id]                 INT            IDENTITY (1, 1) NOT NULL,
     [DashboardId]        INT            NOT NULL,
     [CardTypeId]         INT            NOT NULL,
-    [MetricId]           INT            NOT NULL,
-    [Title]              NVARCHAR (255) NOT NULL,
-    [Description]        NVARCHAR (MAX) NULL,
+    [MetricId]           INT            NULL,
+    [Title]              NVARCHAR (255) NULL,
+    [Description]        NVARCHAR (500) NULL,
     [DisplayOrder]       INT            DEFAULT (0) NOT NULL,
     [CreatedUtc]         BIGINT         NOT NULL,
     [CreatedBy]          NVARCHAR (50)  NOT NULL,
@@ -21,9 +21,13 @@ CREATE TABLE [DataDashboard].[Cards] (
     [TitleJustify]       NVARCHAR (50)  DEFAULT ('text-left') NULL,
     [DescriptionJustify] NVARCHAR (50)  DEFAULT ('text-left') NULL,
     [MetricJustify]      NVARCHAR (50)  DEFAULT ('text-left') NULL,
+    [ColumnSpan]         INT            DEFAULT (1) NOT NULL,
+    [Content]            NVARCHAR (MAX) NULL,
+    [SectionId]          INT            NULL,
     CONSTRAINT [PK_Cards] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_Cards_Dashboards] FOREIGN KEY ([DashboardId]) REFERENCES [DataDashboard].[Dashboards] ([Id]),
     CONSTRAINT [FK_Cards_CardTypes] FOREIGN KEY ([CardTypeId]) REFERENCES [DataDashboard].[CardTypes] ([Id]),
+    CONSTRAINT [FK_Cards_Sections] FOREIGN KEY ([SectionId]) REFERENCES [DataDashboard].[Sections] ([Id]),
     CONSTRAINT [FK_Cards_Metrics] FOREIGN KEY ([MetricId]) REFERENCES [DataDashboard].[Metrics] ([Id])
 );
 

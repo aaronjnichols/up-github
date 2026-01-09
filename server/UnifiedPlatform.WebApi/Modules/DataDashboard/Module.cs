@@ -22,6 +22,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             CardTypesEndpoints.AddCardTypesEndpoints(app, RootPath);
             ChartTypesEndpoints.AddChartTypesEndpoints(app, RootPath);
             DashboardsEndpoints.AddDashboardsEndpoints(app, RootPath);
+            SectionsEndpoints.AddSectionsEndpoints(app, RootPath);
             ChartsEndpoints.AddChartsEndpoints(app, RootPath);
             ChartMetricsEndpoints.AddChartMetricsEndpoints(app, RootPath);
             ChartDateRangeFiltersEndpoints.AddChartDateRangeFiltersEndpoints(app, RootPath);
@@ -43,6 +44,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             builder.Services.AddScoped<Services.ICardTypesService, Services.CardTypesService>();
             builder.Services.AddScoped<Services.IChartTypesService, Services.ChartTypesService>();
             builder.Services.AddScoped<Services.IDashboardsService, Services.DashboardsService>();
+            builder.Services.AddScoped<Services.ISectionsService, Services.SectionsService>();
             builder.Services.AddScoped<Services.IChartsService, Services.ChartsService>();
             builder.Services.AddScoped<Services.IChartMetricsService, Services.ChartMetricsService>();
             builder.Services.AddScoped<Services.IChartDateRangeFiltersService, Services.ChartDateRangeFiltersService>();

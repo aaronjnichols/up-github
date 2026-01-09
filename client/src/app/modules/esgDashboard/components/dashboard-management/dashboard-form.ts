@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import {
   FormControl,
   NonNullableFormBuilder,
@@ -6,6 +14,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { DropDown } from 'app/components/dropdown/dropdown';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
@@ -14,17 +23,19 @@ type DashboardFormModel = {
   name: FormControl<string>;
   description: FormControl<string>;
   isPublic: FormControl<boolean>;
+  columnCount: FormControl<number>;
 };
 
 export type DashboardFormValue = {
   name: string;
   description: string;
   isPublic: boolean;
+  columnCount: number;
 };
 
 @Component({
   selector: 'app-dashboard-form',
-  imports: [ReactiveFormsModule, Button, InputText, Modal],
+  imports: [ReactiveFormsModule, Button, DropDown, InputText, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal
@@ -49,6 +60,25 @@ export type DashboardFormValue = {
                 [formControl]="isPublicControl()"
                 class="checkbox checkbox-primary" />
             </label>
+          </div>
+
+          <div>
+            <label class="label" for="column-count-dropdown">Column Count</label>
+            <app-dropdown
+              id="column-count-dropdown"
+              [items]="columnCountOptions()"
+              [filterFn]="filterColumnCount"
+              [trackBy]="trackColumnCount"
+              [selectedItem]="getSelectedColumnCount()"
+              (selectionChange)="onColumnCountSelected($event)"
+              placeholder="Select column count">
+              <ng-template #selected let-item>
+                <div>{{ item.label }}</div>
+              </ng-template>
+              <ng-template #item let-option>
+                <div class="px-4 py-3">{{ option.label }}</div>
+              </ng-template>
+            </app-dropdown>
           </div>
 
           <div class="mt-6 flex justify-end gap-2">
@@ -79,10 +109,20 @@ export class DashboardFormComponent {
   /** Emitted when dialog should close */
   readonly closeDialog = output<void>();
 
+  protected readonly columnCountOptions = computed(() => [
+    { label: '1 Column', value: 1 },
+    { label: '2 Columns', value: 2 },
+    { label: '3 Columns', value: 3 },
+    { label: '4 Columns', value: 4 },
+    { label: '5 Columns', value: 5 },
+    { label: '6 Columns', value: 6 },
+  ]);
+
   protected readonly dashboardForm = this.fb.group<DashboardFormModel>({
     name: this.fb.control('', Validators.required),
     description: this.fb.control(''),
     isPublic: this.fb.control(false),
+    columnCount: this.fb.control(2),
   });
 
   constructor() {
@@ -99,6 +139,7 @@ export class DashboardFormComponent {
   protected readonly nameControl = () => this.getFormControl('name');
   protected readonly descriptionControl = () => this.getFormControl('description');
   protected readonly isPublicControl = () => this.getFormControl('isPublic');
+  protected readonly columnCountControl = () => this.getFormControl('columnCount');
 
   protected onSubmit(): void {
     if (this.dashboardForm.invalid) return;
@@ -109,11 +150,35 @@ export class DashboardFormComponent {
     this.closeDialog.emit();
   }
 
+  protected readonly filterColumnCount = (
+    option: { label: string; value: number },
+    filterText: string,
+  ): boolean => {
+    return option.label.toLowerCase().includes(filterText.toLowerCase());
+  };
+
+  protected readonly trackColumnCount = (
+    index: number,
+    option: { label: string; value: number },
+  ): number => {
+    return option.value;
+  };
+
+  protected getSelectedColumnCount(): { label: string; value: number } | null {
+    const value = this.columnCountControl().value;
+    return this.columnCountOptions().find((o) => o.value === value) ?? null;
+  }
+
+  protected onColumnCountSelected(option: { label: string; value: number }): void {
+    (this.columnCountControl() as FormControl<number>).patchValue(option.value);
+  }
+
   private createEmptyForm() {
     this.dashboardForm.reset({
       name: '',
       description: '',
       isPublic: false,
+      columnCount: 2,
     });
     return this.dashboardForm;
   }
@@ -123,6 +188,7 @@ export class DashboardFormComponent {
       name: dashboard.name,
       description: dashboard.description || '',
       isPublic: dashboard.isPublic,
+      columnCount: dashboard.columnCount || 2,
     });
     return this.dashboardForm;
   }

@@ -24,6 +24,10 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("GetCardsByDashboard")
                 .Produces<IEnumerable<CardViewModel>>(StatusCodes.Status200OK);
 
+            app.MapGet(UrlExtensions.CombineUrlPath(path, "section/{sectionId}"), GetCardsBySectionAsync)
+                .WithName("GetCardsBySection")
+                .Produces<IEnumerable<CardViewModel>>(StatusCodes.Status200OK);
+
             app.MapPost(path, CreateAsync)
                 .WithName("CreateCard")
                 .Produces<CardViewModel>(StatusCodes.Status201Created)
@@ -59,6 +63,12 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             return Results.Ok(cards.Select(ToViewModel));
         }
 
+        private static async Task<IResult> GetCardsBySectionAsync(int sectionId, ICardsService service)
+        {
+            var cards = await service.GetCardsBySection(sectionId);
+            return Results.Ok(cards.Select(ToViewModel));
+        }
+
         private static async Task<IResult> CreateAsync(CardViewModel request, ICardsService service)
         {
             var created = await service.CreateCard(request);
@@ -85,6 +95,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 DashboardId = item.DashboardId,
                 CardTypeId = item.CardTypeId,
                 MetricId = item.MetricId,
+                SectionId = item.SectionId,
                 Title = item.Title,
                 Description = item.Description,
                 DisplayOrder = item.DisplayOrder,
@@ -98,6 +109,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 TitleJustify = item.TitleJustify,
                 DescriptionJustify = item.DescriptionJustify,
                 MetricJustify = item.MetricJustify,
+                ColumnSpan = item.ColumnSpan,
+                Content = item.Content,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,

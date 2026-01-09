@@ -5,8 +5,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public int Id { get; set; }
         public int DashboardId { get; set; }
         public int CardTypeId { get; set; }
-        public int MetricId { get; set; }
-        public string Title { get; set; } = null!;
+        public int? MetricId { get; set; }
+        public int? SectionId { get; set; }
+        public string? Title { get; set; }
         public string? Description { get; set; }
         public int DisplayOrder { get; set; }
         public bool IsActive { get; set; }
@@ -19,6 +20,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public string? TitleJustify { get; set; }
         public string? DescriptionJustify { get; set; }
         public string? MetricJustify { get; set; }
+        public int ColumnSpan { get; set; }
+        public string? Content { get; set; }
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = null!;
         public long ModifiedUtc { get; set; }

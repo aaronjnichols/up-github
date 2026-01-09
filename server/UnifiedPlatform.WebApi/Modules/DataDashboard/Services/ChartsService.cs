@@ -28,6 +28,13 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             => await _dbContext.DataDashboardCharts.Where(c => c.DashboardId == dashboardId && !c.IsDeleted)
                 .Include(c => c.ChartType).OrderBy(c => c.DisplayOrder).ToListAsync();
 
+        public async Task<List<DataDashboardChart>> GetChartsBySection(int sectionId)
+            => await _dbContext.DataDashboardCharts
+                .Where(c => c.SectionId == sectionId && !c.IsDeleted)
+                .Include(c => c.ChartType)
+                .OrderBy(c => c.DisplayOrder)
+                .ToListAsync();
+
         public async Task<DataDashboardChart> CreateChart(ChartViewModel chart)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -37,11 +44,14 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             {
                 DashboardId = chart.DashboardId,
                 ChartTypeId = chart.ChartTypeId,
+                SectionId = chart.SectionId,
                 Title = chart.Title,
                 Description = chart.Description,
                 DisplayOrder = chart.DisplayOrder,
                 RefreshIntervalSeconds = chart.RefreshIntervalSeconds,
                 IsActive = chart.IsActive,
+                ColumnSpan = chart.ColumnSpan > 0 ? chart.ColumnSpan : 1,
+                ConfigurationJson = chart.ConfigurationJson,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -62,11 +72,14 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 
             entity.DashboardId = chart.DashboardId;
             entity.ChartTypeId = chart.ChartTypeId;
+            entity.SectionId = chart.SectionId;
             entity.Title = chart.Title;
             entity.Description = chart.Description;
             entity.DisplayOrder = chart.DisplayOrder;
             entity.RefreshIntervalSeconds = chart.RefreshIntervalSeconds;
             entity.IsActive = chart.IsActive;
+            entity.ColumnSpan = chart.ColumnSpan > 0 ? chart.ColumnSpan : entity.ColumnSpan;
+            entity.ConfigurationJson = chart.ConfigurationJson;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 

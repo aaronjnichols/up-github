@@ -4,5 +4,6 @@ export * from './chart';
 export * from './dashboard';
 export * from './data-point';
 export * from './metric';
+export * from './section';
 export * from './unit-of-measure';
 export * from './value-type';

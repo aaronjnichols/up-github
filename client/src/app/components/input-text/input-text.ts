@@ -23,7 +23,7 @@ import { ElementIdService } from 'app/services/element-id-service';
     '[attr.type]': 'null',
   },
   template: `
-    <div class="w-full">
+    <div class="w-full" [class]="containerClasses()">
       @if (label()) {
         <label class="label" [for]="inputId()">
           <span>{{ label() }}</span>
@@ -67,6 +67,7 @@ export class InputText implements ControlValueAccessor {
   patternError = input<string>('Invalid format');
   placeholder = input('');
   type = input<'text' | 'email' | 'number'>('text');
+  containerClasses = input<string>('');
 
   generatedId = output<string>();
 

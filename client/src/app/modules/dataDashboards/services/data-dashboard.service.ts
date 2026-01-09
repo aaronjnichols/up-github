@@ -28,6 +28,8 @@ import {
   DataPointViewModel,
   MetricBindingModel,
   MetricViewModel,
+  SectionBindingModel,
+  SectionViewModel,
   UnitOfMeasureBindingModel,
   UnitOfMeasureViewModel,
   ValueTypeBindingModel,
@@ -187,6 +189,26 @@ export class DataDashboardService {
     return this.http.delete(`${this.apiUrl}/dashboards/${id}`);
   }
 
+  getSectionsByDashboard(dashboardId: number) {
+    return this.http.get<SectionViewModel[]>(`${this.apiUrl}/sections/dashboard/${dashboardId}`);
+  }
+
+  getSectionById(id: number) {
+    return this.http.get<SectionViewModel>(`${this.apiUrl}/sections/${id}`);
+  }
+
+  addSection(section: SectionBindingModel) {
+    return this.http.post<SectionViewModel>(`${this.apiUrl}/sections`, section);
+  }
+
+  updateSection(id: number, section: SectionBindingModel) {
+    return this.http.put<SectionViewModel>(`${this.apiUrl}/sections/${id}`, section);
+  }
+
+  removeSection(id: number) {
+    return this.http.delete(`${this.apiUrl}/sections/${id}`);
+  }
+
   getChartTypes() {
     return this.http.get<ChartTypeViewModel[]>(`${this.apiUrl}/charttypes`);
   }
@@ -215,6 +237,10 @@ export class DataDashboardService {
 
   getChartsByDashboard(dashboardId: number) {
     return this.http.get<ChartViewModel[]>(`${this.apiUrl}/charts/dashboard/${dashboardId}`);
+  }
+
+  getChartsBySection(sectionId: number) {
+    return this.http.get<ChartViewModel[]>(`${this.apiUrl}/charts/section/${sectionId}`);
   }
 
   getChartById(id: number) {
@@ -319,6 +345,10 @@ export class DataDashboardService {
 
   getCardsByDashboard(dashboardId: number) {
     return this.http.get<CardViewModel[]>(`${this.apiUrl}/cards/dashboard/${dashboardId}`);
+  }
+
+  getCardsBySection(sectionId: number) {
+    return this.http.get<CardViewModel[]>(`${this.apiUrl}/cards/section/${sectionId}`);
   }
 
   getCardById(id: number) {

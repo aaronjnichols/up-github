@@ -5,6 +5,7 @@ CREATE TABLE [DataDashboard].[Dashboards] (
     [Description]     NVARCHAR (1000) NULL,
     [IsPublic]        BIT             DEFAULT (0) NOT NULL,
     [DisplayOrder]    INT             DEFAULT (0) NOT NULL,
+    [ColumnCount]     INT             DEFAULT (2) NOT NULL,
     [CreatedUTC]      BIGINT          NOT NULL,
     [CreatedBy]       NVARCHAR (50)   NOT NULL,
     [ModifiedUTC]     BIGINT          NOT NULL,

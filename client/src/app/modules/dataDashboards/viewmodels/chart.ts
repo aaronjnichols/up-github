@@ -2,25 +2,31 @@ export type ChartViewModel = {
   id: number;
   dashboardId: number;
   chartTypeId: number;
+  sectionId: number | null;
   title: string;
   description: string | null;
   displayOrder: number;
   refreshIntervalSeconds: number;
   isActive: boolean;
+  columnSpan: number;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
   modifiedBy: string;
+  configurationJson: string | null;
 };
 
 export type ChartBindingModel = {
   dashboardId: number;
   chartTypeId: number;
+  sectionId: number | null;
   title: string;
   description: string | null;
   displayOrder: number;
   refreshIntervalSeconds: number;
   isActive: boolean;
+  columnSpan: number;
+  configurationJson: string | null;
 };
 
 export type ChartTypeViewModel = {

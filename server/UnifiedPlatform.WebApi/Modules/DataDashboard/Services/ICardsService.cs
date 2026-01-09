@@ -8,6 +8,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
         Task<List<DataDashboardCard>> GetAllCards();
         Task<DataDashboardCard?> GetCardById(int id);
         Task<List<DataDashboardCard>> GetCardsByDashboard(int dashboardId);
+        Task<List<DataDashboardCard>> GetCardsBySection(int sectionId);
         Task<DataDashboardCard> CreateCard(CardViewModel card);
         Task<DataDashboardCard?> UpdateCard(CardViewModel card);
         Task<bool> SoftDeleteCard(int id);

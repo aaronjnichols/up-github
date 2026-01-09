@@ -5,6 +5,7 @@ export type DashboardViewModel = {
   description: string | null;
   isPublic: boolean;
   displayOrder: number;
+  columnCount: number;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -17,4 +18,5 @@ export type DashboardBindingModel = {
   description: string | null;
   isPublic: boolean;
   displayOrder: number;
+  columnCount: number;
 };

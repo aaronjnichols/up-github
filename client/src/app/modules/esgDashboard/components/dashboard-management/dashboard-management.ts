@@ -25,6 +25,8 @@ import {
   DashboardViewModel,
   DataPointViewModel,
   MetricViewModel,
+  SectionBindingModel,
+  SectionViewModel,
   UnitOfMeasureViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { CardFormComponent, type CardFormValue } from './card-form';
@@ -33,6 +35,7 @@ import { ChartMetricsComponent, type ChartMetricFormValue } from './chart-metric
 import { DashboardFormComponent, type DashboardFormValue } from './dashboard-form';
 import { DashboardItemsListComponent, type DashboardItem } from './dashboard-items-list';
 import { DashboardListComponent } from './dashboard-list';
+import { SectionFormComponent, type SectionFormValue } from './section-form';
 
 @Component({
   selector: 'app-esg-dashboard-management',
@@ -44,6 +47,7 @@ import { DashboardListComponent } from './dashboard-list';
     DashboardListComponent,
     DashboardFormComponent,
     DashboardItemsListComponent,
+    SectionFormComponent,
     CommonModule,
     Modal,
   ],
@@ -68,21 +72,24 @@ import { DashboardListComponent } from './dashboard-list';
       <app-modal
         [visible]="isChartsDialogOpen()"
         (visibleChange)="isChartsDialogOpen.set($event)"
-        title="Manage Charts and Cards: {{ currentDashboard()?.name }}"
+        title="Manage Content: {{ currentDashboard()?.name }}"
         width="Large">
         <div class="space-y-4">
           <app-dashboard-items-list
             [items]="dashboardItems()"
+            [sections]="dashboardSections()"
             [metricsCount]="chartMetricsCount()"
             [getChartTypeName]="getChartTypeName"
             [getCardTypeName]="getCardTypeName"
             (addChartClick)="openAddChartDialog()"
             (addCardClick)="openAddCardDialog()"
+            (addSectionClick)="openAddSectionDialog()"
             (edit)="editItem($event)"
+            (editSection)="openEditSectionDialog($event)"
             (metrics)="openMetricsDialog($event)"
             (delete)="deleteItem($event)"
+            (deleteSection)="deleteSection($event.id)"
             (reorder)="reorderItems($event)" />
-
           <div class="mt-4 flex justify-end">
             <app-button text="Close" color="Secondary" (click)="closeChartsDialog()" />
           </div>
@@ -97,6 +104,9 @@ import { DashboardListComponent } from './dashboard-list';
         [metrics]="metrics()"
         [cardAggregationStrategy]="currentCardAggregationStrategy()"
         [dataPoints]="dataPoints()"
+        [dashboardColumnCount]="currentDashboard()?.columnCount || 2"
+        [sectionId]="currentSectionIdForNewItem()"
+        [sections]="dashboardSections()"
         (save)="saveCard($event)"
         (closeDialog)="closeCardDialog()" />
 
@@ -109,6 +119,9 @@ import { DashboardListComponent } from './dashboard-list';
         [metricNames]="getMetricNamesMap()"
         [unitOfMeasures]="getUnitOfMeasuresMap()"
         [dataPoints]="dataPoints()"
+        [dashboardColumnCount]="currentDashboard()?.columnCount || 2"
+        [sectionId]="currentSectionIdForNewItem()"
+        [sections]="dashboardSections()"
         [getChartTypeCode]="getChartTypeCode"
         (save)="saveChart($event)"
         (closeDialog)="closeChartDialog()" />
@@ -124,6 +137,14 @@ import { DashboardListComponent } from './dashboard-list';
         (deleteMetric)="deleteChartMetric($event)"
         (reorderMetrics)="reorderChartMetrics($event)"
         (closeDialog)="closeMetricsDialog()" />
+
+      <app-section-form
+        [isOpen]="isSectionDialogOpen()"
+        [isEditing]="isEditingSection()"
+        [section]="currentSection()"
+        [dashboardColumnCount]="currentDashboard()?.columnCount || 2"
+        (save)="saveSection($event)"
+        (closeDialog)="closeSectionDialog()" />
     </div>
   `,
 })
@@ -152,10 +173,15 @@ export class EsgDashboardManagementComponent {
 
   protected readonly dashboardCharts = signal<ChartViewModel[]>([]);
   protected readonly dashboardCards = signal<CardViewModel[]>([]);
+  protected readonly dashboardSections = signal<SectionViewModel[]>([]);
   protected readonly cardTypes = signal<CardTypeViewModel[]>([]);
   protected readonly chartMetrics = signal<ChartMetricViewModel[]>([]);
   protected readonly chartMetricsCount = signal<Map<number, number>>(new Map());
   protected readonly availableMetrics = signal<MetricViewModel[]>([]);
+  protected readonly isSectionDialogOpen = signal(false);
+  protected readonly isEditingSection = signal(false);
+  protected readonly currentSection = signal<SectionViewModel | null>(null);
+  protected readonly currentSectionIdForNewItem = signal<number | null>(null);
 
   protected readonly dashboardItems = computed(() => {
     const charts = this.dashboardCharts();
@@ -191,6 +217,7 @@ export class EsgDashboardManagementComponent {
       description: formValue.description,
       isPublic: formValue.isPublic,
       displayOrder: displayOrder,
+      columnCount: formValue.columnCount,
     };
 
     if (this.isEditingDashboard() && current) {
@@ -230,11 +257,13 @@ export class EsgDashboardManagementComponent {
       cardTypes: this.dataDashboardService.getCardTypes(),
       cards: this.dataDashboardService.getCardsByDashboard(dashboard.id),
       charts: this.dataDashboardService.getChartsByDashboard(dashboard.id),
+      sections: this.dataDashboardService.getSectionsByDashboard(dashboard.id),
     }).subscribe({
-      next: ({ cardTypes, cards, charts }) => {
+      next: ({ cardTypes, cards, charts, sections }) => {
         this.cardTypes.set(cardTypes || []);
         this.dashboardCards.set(cards || []);
         this.dashboardCharts.set(charts || []);
+        this.dashboardSections.set(sections || []);
         this.loadMetricsCountsForCharts(charts || []);
         this.isChartsDialogOpen.set(true);
       },
@@ -247,14 +276,16 @@ export class EsgDashboardManagementComponent {
     this.currentDashboard.set(null);
     this.dashboardCharts.set([]);
     this.dashboardCards.set([]);
+    this.dashboardSections.set([]);
     this.isCardDialogOpen.set(false);
     this.chartMetricsCount.set(new Map());
   }
 
-  protected openAddCardDialog(): void {
+  protected openAddCardDialog(sectionId?: number): void {
     this.isEditingCard.set(false);
     this.currentCard.set(null);
     this.currentCardAggregationStrategy.set(null);
+    this.currentSectionIdForNewItem.set(sectionId ?? null);
     this.isCardDialogOpen.set(true);
   }
 
@@ -276,6 +307,7 @@ export class EsgDashboardManagementComponent {
     this.isCardDialogOpen.set(false);
     this.currentCard.set(null);
     this.currentCardAggregationStrategy.set(null);
+    this.currentSectionIdForNewItem.set(null);
   }
 
   protected saveCard(formValue: CardFormValue): void {
@@ -291,6 +323,7 @@ export class EsgDashboardManagementComponent {
       dashboardId: dashboard.id,
       cardTypeId: formValue.cardTypeId,
       metricId: formValue.metricId,
+      sectionId: formValue.sectionId,
       title: formValue.title,
       description: formValue.description || null,
       displayOrder: displayOrder,
@@ -304,6 +337,8 @@ export class EsgDashboardManagementComponent {
       titleJustify: formValue.titleJustify,
       descriptionJustify: formValue.descriptionJustify,
       metricJustify: formValue.metricJustify,
+      columnSpan: formValue.columnSpan || 1,
+      content: formValue.content,
     };
 
     if (this.isEditingCard() && current) {
@@ -413,7 +448,8 @@ export class EsgDashboardManagementComponent {
       code === 'pie' ||
       code === 'scatter' ||
       code === 'line' ||
-      code === 'mixed'
+      code === 'mixed' ||
+      code === 'gauge'
     ) {
       return code;
     }
@@ -443,10 +479,11 @@ export class EsgDashboardManagementComponent {
     return map;
   };
 
-  protected openAddChartDialog(): void {
+  protected openAddChartDialog(sectionId?: number): void {
     this.isEditingChart.set(false);
     this.currentChart.set(null);
     this.chartMetrics.set([]);
+    this.currentSectionIdForNewItem.set(sectionId ?? null);
     this.isChartDialogOpen.set(true);
   }
 
@@ -464,6 +501,7 @@ export class EsgDashboardManagementComponent {
   protected closeChartDialog(): void {
     this.isChartDialogOpen.set(false);
     this.chartMetrics.set([]);
+    this.currentSectionIdForNewItem.set(null);
   }
 
   protected saveChart(formValue: ChartFormValue): void {
@@ -475,14 +513,26 @@ export class EsgDashboardManagementComponent {
       ? current.displayOrder
       : Math.max(0, ...this.dashboardCharts().map((c) => c.displayOrder), -1) + 1;
 
+    let configurationJson: string | null = null;
+    if (formValue.chartTypeId === this.getChartTypeIdByCode('gauge')) {
+      configurationJson = JSON.stringify({
+        min: Number(formValue.gaugeMin),
+        max: Number(formValue.gaugeMax),
+        aggregationStrategy: formValue.gaugeAggregationStrategy ?? 'latest',
+      });
+    }
+
     const chartData: ChartBindingModel = {
       dashboardId: dashboard.id,
       chartTypeId: formValue.chartTypeId,
+      sectionId: formValue.sectionId,
       title: formValue.title,
       description: formValue.description || null,
       displayOrder: displayOrder,
       isActive: formValue.isActive,
       refreshIntervalSeconds: 0,
+      columnSpan: formValue.columnSpan || 1,
+      configurationJson: configurationJson,
     };
 
     if (this.isEditingChart() && current) {
@@ -626,16 +676,16 @@ export class EsgDashboardManagementComponent {
 
   protected editItem(item: DashboardItem): void {
     if ('chartTypeId' in item) {
-      this.openEditChartDialog(item);
-    } else {
-      this.openEditCardDialog(item);
+      this.openEditChartDialog(item as ChartViewModel);
+    } else if ('cardTypeId' in item) {
+      this.openEditCardDialog(item as CardViewModel);
     }
   }
 
   protected deleteItem(item: DashboardItem): void {
     if ('chartTypeId' in item) {
       this.deleteChart(item.id);
-    } else {
+    } else if ('cardTypeId' in item) {
       this.deleteCard(item.id);
     }
   }
@@ -658,19 +708,23 @@ export class EsgDashboardManagementComponent {
         const chartData: ChartBindingModel = {
           dashboardId: chart.dashboardId,
           chartTypeId: chart.chartTypeId,
+          sectionId: chart.sectionId,
           title: chart.title,
           description: chart.description,
           displayOrder: chart.displayOrder,
           isActive: chart.isActive,
           refreshIntervalSeconds: chart.refreshIntervalSeconds,
+          columnSpan: chart.columnSpan,
+          configurationJson: chart.configurationJson,
         };
         return this.dataDashboardService.updateChart(chart.id, chartData);
-      } else {
+      } else if ('cardTypeId' in item) {
         const card = item as CardViewModel;
         const cardData: CardBindingModel = {
           dashboardId: card.dashboardId,
           cardTypeId: card.cardTypeId,
           metricId: card.metricId,
+          sectionId: card.sectionId,
           title: card.title,
           description: card.description,
           displayOrder: card.displayOrder,
@@ -684,8 +738,31 @@ export class EsgDashboardManagementComponent {
           titleJustify: card.titleJustify,
           descriptionJustify: card.descriptionJustify,
           metricJustify: card.metricJustify,
+          columnSpan: card.columnSpan,
+          content: card.content,
         };
         return this.dataDashboardService.updateCard(card.id, cardData);
+      } else {
+        const section = item as SectionViewModel;
+        const sectionData: SectionBindingModel = {
+          dashboardId: section.dashboardId,
+          title: section.title,
+          description: section.description,
+          displayOrder: section.displayOrder,
+          columnCount: section.columnCount,
+          columnSpan: section.columnSpan,
+          isCollapsible: section.isCollapsible,
+          isCollapsedByDefault: section.isCollapsedByDefault,
+          backgroundColor: section.backgroundColor,
+          borderStyle: section.borderStyle,
+          borderColor: section.borderColor,
+          showBorder: section.showBorder,
+          titleJustify: section.titleJustify,
+          descriptionJustify: section.descriptionJustify,
+          padding: section.padding,
+          isActive: section.isActive,
+        };
+        return this.dataDashboardService.updateSection(section.id, sectionData);
       }
     });
 
@@ -693,8 +770,12 @@ export class EsgDashboardManagementComponent {
       next: () => {
         const charts = event.items.filter((i): i is ChartViewModel => 'chartTypeId' in i);
         const cards = event.items.filter((i): i is CardViewModel => 'cardTypeId' in i);
+        const sections = event.items.filter(
+          (i): i is SectionViewModel => !('chartTypeId' in i) && !('cardTypeId' in i),
+        );
         this.dashboardCharts.set(charts);
         this.dashboardCards.set(cards);
+        this.dashboardSections.set(sections);
       },
       error: (error) => console.error('Failed to update item order', error),
     });
@@ -708,6 +789,7 @@ export class EsgDashboardManagementComponent {
         description: dashboard.description,
         isPublic: dashboard.isPublic,
         displayOrder: dashboard.displayOrder,
+        columnCount: dashboard.columnCount,
       };
       return this.dataDashboardService.updateDashboard(dashboard.id, dashboardData);
     });
@@ -739,5 +821,91 @@ export class EsgDashboardManagementComponent {
       next: () => this.chartMetrics.set(event.metrics),
       error: (error) => console.error('Failed to update metric order', error),
     });
+  }
+
+  protected openAddSectionDialog(): void {
+    this.isEditingSection.set(false);
+    this.currentSection.set(null);
+    this.isSectionDialogOpen.set(true);
+  }
+
+  protected openEditSectionDialog(section: SectionViewModel): void {
+    this.isEditingSection.set(true);
+    this.currentSection.set(section);
+    this.isSectionDialogOpen.set(true);
+  }
+
+  protected closeSectionDialog(): void {
+    this.isSectionDialogOpen.set(false);
+    this.currentSection.set(null);
+  }
+
+  protected saveSection(formValue: SectionFormValue): void {
+    const dashboard = this.currentDashboard();
+    if (!dashboard) return;
+
+    const current = this.currentSection();
+    const displayOrder = current
+      ? current.displayOrder
+      : Math.max(0, ...this.dashboardSections().map((s) => s.displayOrder), -1) + 1;
+
+    const sectionData: SectionBindingModel = {
+      dashboardId: dashboard.id,
+      title: formValue.title,
+      description: formValue.description,
+      displayOrder: displayOrder,
+      columnCount: formValue.columnCount,
+      columnSpan: formValue.columnSpan,
+      isCollapsible: formValue.isCollapsible,
+      isCollapsedByDefault: formValue.isCollapsedByDefault,
+      backgroundColor: formValue.backgroundColor,
+      borderStyle: formValue.borderStyle,
+      borderColor: formValue.borderColor,
+      showBorder: formValue.showBorder,
+      titleJustify: formValue.titleJustify,
+      descriptionJustify: formValue.descriptionJustify,
+      textColor: formValue.textColor,
+      padding: formValue.padding,
+      isActive: formValue.isActive,
+    };
+
+    if (this.isEditingSection() && current) {
+      this.dataDashboardService.updateSection(current.id, sectionData).subscribe({
+        next: () => this.loadSectionsForCurrentDashboard(),
+        error: (error) => console.error('Failed to update section', error),
+      });
+    } else {
+      this.dataDashboardService.addSection(sectionData).subscribe({
+        next: () => this.loadSectionsForCurrentDashboard(),
+        error: (error) => console.error('Failed to create section', error),
+      });
+    }
+    this.closeSectionDialog();
+  }
+
+  protected deleteSection(id: number): void {
+    if (!confirm('Are you sure you want to delete this section?')) {
+      return;
+    }
+
+    this.dataDashboardService.removeSection(id).subscribe({
+      next: () => this.loadSectionsForCurrentDashboard(),
+      error: (error) => console.error('Failed to delete section', error),
+    });
+  }
+
+  private loadSectionsForCurrentDashboard(): void {
+    const dashboard = this.currentDashboard();
+    if (dashboard) {
+      this.dataDashboardService.getSectionsByDashboard(dashboard.id).subscribe({
+        next: (sections) => this.dashboardSections.set(sections || []),
+        error: (error) => console.error('Failed to load sections', error),
+      });
+    }
+  }
+
+  private getChartTypeIdByCode(code: string): number {
+    const chartType = this.chartTypes().find((ct) => ct.code === code);
+    return chartType?.id || 0;
   }
 }

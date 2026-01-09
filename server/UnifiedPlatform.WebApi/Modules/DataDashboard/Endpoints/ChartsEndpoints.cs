@@ -24,6 +24,10 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("GetChartsByDashboard")
                 .Produces<IEnumerable<ChartViewModel>>(StatusCodes.Status200OK);
 
+            app.MapGet(UrlExtensions.CombineUrlPath(path, "section/{sectionId}"), GetChartsBySectionAsync)
+                .WithName("GetChartsBySection")
+                .Produces<IEnumerable<ChartViewModel>>(StatusCodes.Status200OK);
+
             app.MapPost(path, CreateAsync)
                 .WithName("CreateChart")
                 .Produces<ChartViewModel>(StatusCodes.Status201Created)
@@ -59,6 +63,12 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             return Results.Ok(charts.Select(ToViewModel));
         }
 
+        private static async Task<IResult> GetChartsBySectionAsync(int sectionId, IChartsService service)
+        {
+            var charts = await service.GetChartsBySection(sectionId);
+            return Results.Ok(charts.Select(ToViewModel));
+        }
+
         private static async Task<IResult> CreateAsync(ChartViewModel request, IChartsService service)
         {
             var created = await service.CreateChart(request);
@@ -84,15 +94,18 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 Id = item.Id,
                 DashboardId = item.DashboardId,
                 ChartTypeId = item.ChartTypeId,
+                SectionId = item.SectionId,
                 Title = item.Title,
                 Description = item.Description,
                 DisplayOrder = item.DisplayOrder,
                 RefreshIntervalSeconds = item.RefreshIntervalSeconds,
                 IsActive = item.IsActive,
+                ColumnSpan = item.ColumnSpan,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,
-                ModifiedBy = item.ModifiedBy
+                ModifiedBy = item.ModifiedBy,
+                ConfigurationJson = item.ConfigurationJson
             };
     }
 }

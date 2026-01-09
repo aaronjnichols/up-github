@@ -27,15 +27,16 @@ describe('EsgDashboardIndex', () => {
       getUser: vi.fn().mockReturnValue(of({ name: 'Test', claims: ['ESGDASHBOARD_ADMIN'] })),
     } as Partial<MockedObject<CurrentUserService>>;
     mockDataDashboardService = {
-      getDashboards: vi.fn(),
-      getChartTypes: vi.fn(),
-      getCardTypes: vi.fn(),
-      getMetrics: vi.fn(),
-      getUnitOfMeasures: vi.fn(),
-      getDataPoints: vi.fn(),
-      getChartsByDashboard: vi.fn(),
-      getCardsByDashboard: vi.fn(),
-      getChartMetrics: vi.fn(),
+      getDashboards: vi.fn().mockReturnValue(of([])),
+      getChartTypes: vi.fn().mockReturnValue(of([])),
+      getCardTypes: vi.fn().mockReturnValue(of([])),
+      getMetrics: vi.fn().mockReturnValue(of([])),
+      getUnitOfMeasures: vi.fn().mockReturnValue(of([])),
+      getDataPoints: vi.fn().mockReturnValue(of([])),
+      getChartsByDashboard: vi.fn().mockReturnValue(of([])),
+      getCardsByDashboard: vi.fn().mockReturnValue(of([])),
+      getSectionsByDashboard: vi.fn().mockReturnValue(of([])),
+      getChartMetrics: vi.fn().mockReturnValue(of([])),
     } as Partial<MockedObject<DataDashboardService>>;
 
     await TestBed.configureTestingModule({

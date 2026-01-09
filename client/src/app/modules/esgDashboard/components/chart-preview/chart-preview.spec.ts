@@ -334,4 +334,156 @@ describe('ChartPreviewComponent', () => {
       expect(option.title[1].text).toBe('Average values');
     });
   });
+
+  describe('gauge chart', () => {
+    it('should render gauge chart', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as { series: { type: string }[] };
+      expect(option.series).toBeDefined();
+      expect(option.series.length).toBeGreaterThan(0);
+      expect(option.series[0].type).toBe('gauge');
+    });
+
+    it('should use latest aggregation by default for gauge', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const now = Date.now();
+      const dataPoints: DataPointViewModel[] = [
+        { ...createDataPoint(1, now - 86400000), numericValue: 50 },
+        { ...createDataPoint(1, now), numericValue: 100 },
+      ];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { data: { value: number }[] }[];
+      };
+      expect(option.series[0].data[0].value).toBe(100);
+    });
+
+    it('should use sum aggregation for gauge when specified', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const now = Date.now();
+      const dataPoints: DataPointViewModel[] = [
+        { ...createDataPoint(1, now - 86400000), numericValue: 50 },
+        { ...createDataPoint(1, now), numericValue: 100 },
+      ];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('gaugeAggregationStrategy', 'sum');
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { data: { value: number }[] }[];
+      };
+      expect(option.series[0].data[0].value).toBe(150);
+    });
+
+    it('should use average aggregation for gauge when specified', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const now = Date.now();
+      const dataPoints: DataPointViewModel[] = [
+        { ...createDataPoint(1, now - 86400000), numericValue: 50 },
+        { ...createDataPoint(1, now), numericValue: 100 },
+      ];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('gaugeAggregationStrategy', 'average');
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { data: { value: number }[] }[];
+      };
+      expect(option.series[0].data[0].value).toBe(75);
+    });
+
+    it('should use first aggregation for gauge when specified', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const now = Date.now();
+      const dataPoints: DataPointViewModel[] = [
+        { ...createDataPoint(1, now - 86400000), numericValue: 50 },
+        { ...createDataPoint(1, now), numericValue: 100 },
+      ];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('gaugeAggregationStrategy', 'first');
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { data: { value: number }[] }[];
+      };
+      expect(option.series[0].data[0].value).toBe(50);
+    });
+
+    it('should apply custom min and max values to gauge', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+      fixture.componentRef.setInput('gaugeMin', 0);
+      fixture.componentRef.setInput('gaugeMax', 200);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { min: number; max: number }[];
+      };
+      expect(option.series[0].min).toBe(0);
+      expect(option.series[0].max).toBe(200);
+    });
+
+    it('should display unit of measure in gauge detail formatter', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const unitOfMeasures = new Map([[1, 'kg']]);
+      const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
+
+      fixture.componentRef.setInput('chartType', 'gauge');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('unitOfMeasures', unitOfMeasures);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { detail: { formatter: string } }[];
+      };
+      expect(option.series[0].detail.formatter).toBe('{value} kg');
+    });
+  });
 });

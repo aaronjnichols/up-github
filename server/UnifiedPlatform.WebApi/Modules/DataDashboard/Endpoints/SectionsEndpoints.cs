@@ -1,0 +1,108 @@
+using UnifiedPlatform.Models.DataDashboardSchema;
+using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
+
+namespace UnifiedPlatform.WebApi.Modules.DataDashboard
+{
+    public static class SectionsEndpoints
+    {
+        public static void AddSectionsEndpoints(this WebApplication app, string rootPath = "/")
+        {
+            var path = UrlExtensions.CombineUrlPath(rootPath, "sections");
+
+            app.MapGet(path, GetAllAsync)
+                .WithName("GetAllSections")
+                .Produces<IEnumerable<SectionViewModel>>(StatusCodes.Status200OK);
+
+            app.MapGet(UrlExtensions.CombineUrlPath(path, "{id}"), GetByIdAsync)
+                .WithName("GetSectionById")
+                .Produces<SectionViewModel>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status404NotFound);
+
+            app.MapGet(UrlExtensions.CombineUrlPath(path, "dashboard/{dashboardId}"), GetSectionsByDashboardAsync)
+                .WithName("GetSectionsByDashboard")
+                .Produces<IEnumerable<SectionViewModel>>(StatusCodes.Status200OK);
+
+            app.MapPost(path, CreateAsync)
+                .WithName("CreateSection")
+                .Produces<SectionViewModel>(StatusCodes.Status201Created)
+                .Accepts<SectionViewModel>("application/json");
+
+            app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
+                .WithName("UpdateSection")
+                .Produces<SectionViewModel>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status404NotFound)
+                .Accepts<SectionViewModel>("application/json");
+
+            app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
+                .WithName("DeleteSection")
+                .Produces(StatusCodes.Status204NoContent)
+                .Produces(StatusCodes.Status404NotFound);
+        }
+
+        private static async Task<IResult> GetAllAsync(ISectionsService service)
+        {
+            var sections = await service.GetAllSections();
+            return Results.Ok(sections.Select(ToViewModel));
+        }
+
+        private static async Task<IResult> GetByIdAsync(int id, ISectionsService service)
+        {
+            var item = await service.GetSectionById(id);
+            return item == null ? Results.NotFound() : Results.Ok(ToViewModel(item));
+        }
+
+        private static async Task<IResult> GetSectionsByDashboardAsync(int dashboardId, ISectionsService service)
+        {
+            var sections = await service.GetSectionsByDashboard(dashboardId);
+            return Results.Ok(sections.Select(ToViewModel));
+        }
+
+        private static async Task<IResult> CreateAsync(SectionViewModel request, ISectionsService service)
+        {
+            var created = await service.CreateSection(request);
+            return Results.Created($"/data-dashboards/sections/{created.Id}", ToViewModel(created));
+        }
+
+        private static async Task<IResult> UpdateAsync(int id, SectionViewModel request, ISectionsService service)
+        {
+            request.Id = id;
+            var updated = await service.UpdateSection(request);
+            return updated == null ? Results.NotFound() : Results.Ok(ToViewModel(updated));
+        }
+
+        private static async Task<IResult> DeleteAsync(int id, ISectionsService service)
+        {
+            var deleted = await service.SoftDeleteSection(id);
+            return deleted ? Results.NoContent() : Results.NotFound();
+        }
+
+        private static SectionViewModel ToViewModel(DataDashboardSection item) =>
+            new()
+            {
+                Id = item.Id,
+                DashboardId = item.DashboardId,
+                Title = item.Title,
+                Description = item.Description,
+                DisplayOrder = item.DisplayOrder,
+                ColumnCount = item.ColumnCount,
+                ColumnSpan = item.ColumnSpan,
+                IsCollapsible = item.IsCollapsible,
+                IsCollapsedByDefault = item.IsCollapsedByDefault,
+                BackgroundColor = item.BackgroundColor,
+                BorderStyle = item.BorderStyle,
+                BorderColor = item.BorderColor,
+                ShowBorder = item.ShowBorder,
+                TitleJustify = item.TitleJustify,
+                DescriptionJustify = item.DescriptionJustify,
+                TextColor = item.TextColor,
+                Padding = item.Padding,
+                IsActive = item.IsActive,
+                CreatedUtc = item.CreatedUtc,
+                CreatedBy = item.CreatedBy,
+                ModifiedUtc = item.ModifiedUtc,
+                ModifiedBy = item.ModifiedBy
+            };
+    }
+}

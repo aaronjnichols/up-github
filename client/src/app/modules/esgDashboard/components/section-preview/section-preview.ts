@@ -1,0 +1,252 @@
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { Card } from 'app/components/card/card';
+import { Icon } from 'app/components/icon/icon';
+import {
+  CardViewModel,
+  ChartMetricViewModel,
+  ChartTypeViewModel,
+  ChartViewModel,
+  DataPointViewModel,
+  SectionViewModel,
+} from '../../../dataDashboards/viewmodels';
+import { CardPreviewComponent } from '../card-preview/card-preview';
+import { ChartPreviewComponent } from '../chart-preview/chart-preview';
+
+@Component({
+  selector: 'app-section-preview',
+  imports: [Card, CardPreviewComponent, ChartPreviewComponent, CommonModule, Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex flex-col' },
+  template: `
+    <div [class]="containerClasses()" [style.border-style]="section().borderStyle || 'solid'">
+      @if (section().title || section().isCollapsible) {
+        <div
+          role="button"
+          tabindex="0"
+          class="flex cursor-pointer items-center justify-between"
+          [class.mb-4]="!isCollapsed()"
+          (click)="toggleCollapse()"
+          (keydown.enter)="toggleCollapse()"
+          (keydown.space)="toggleCollapse()">
+          <div class="flex-1" [class]="section().textColor || 'text-base-content'">
+            @if (section().title) {
+              <h3 [class]="'text-lg font-semibold ' + (section().titleJustify || 'text-left')">
+                {{ section().title }}
+              </h3>
+            }
+            @if (section().description && !isCollapsed()) {
+              <p
+                [class]="
+                  'mt-1 text-sm opacity-70 ' + (section().descriptionJustify || 'text-left')
+                ">
+                {{ section().description }}
+              </p>
+            }
+          </div>
+          @if (section().isCollapsible) {
+            <button type="button" class="btn btn-ghost btn-sm">
+              <app-icon [iconCode]="isCollapsed() ? 'expand_more' : 'expand_less'" />
+            </button>
+          }
+        </div>
+      }
+
+      @if (!isCollapsed()) {
+        <div [class]="'grid gap-4 ' + gridColumnsClass()">
+          @for (item of sectionItems(); track item.id + '-' + (isChart(item) ? 'chart' : 'card')) {
+            @if (isChart(item)) {
+              <div [class]="getColumnSpanClass(item)">
+                <app-card classes="h-full">
+                  <app-chart-preview
+                    [chartType]="getChartTypeCode(item.chartTypeId)"
+                    [title]="item.title"
+                    [description]="item.description || ''"
+                    [metrics]="getChartMetrics(item.id)"
+                    [metricNames]="metricNamesMap()"
+                    [unitOfMeasures]="unitOfMeasuresMap()"
+                    [dataPoints]="dataPoints()"
+                    [gaugeMin]="
+                      (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
+                        .min
+                    "
+                    [gaugeMax]="
+                      (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
+                        .max
+                    "
+                    [gaugeAggregationStrategy]="
+                      (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
+                        .aggregationStrategy
+                    " />
+                </app-card>
+              </div>
+            } @else {
+              <div [class]="getColumnSpanClass(item)">
+                <app-card-preview
+                  [title]="item.title"
+                  [description]="item.description"
+                  [isMetric]="getIsMetric(item.cardTypeId)"
+                  [content]="item.content ?? null"
+                  [aggregationStrategy]="getCardAggregationStrategy(item.id)"
+                  [dataPoints]="getCardDataPoints(item.metricId)"
+                  [metricColor]="item.metricColor || 'text-base-content'"
+                  [metricSize]="item.metricSize || 'text-lg'"
+                  [backgroundColor]="item.backgroundColor || 'bg-base-100'"
+                  [borderStyle]="item.borderStyle || 'solid'"
+                  [borderColor]="item.borderColor || 'border-base-content'"
+                  [showBorder]="item.showBorder ?? true"
+                  [titleJustify]="item.titleJustify || 'text-left'"
+                  [descriptionJustify]="item.descriptionJustify || 'text-left'"
+                  [metricJustify]="item.metricJustify || 'text-left'" />
+              </div>
+            }
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class SectionPreviewComponent {
+  readonly section = input.required<SectionViewModel>();
+  readonly cards = input<CardViewModel[]>([]);
+  readonly charts = input<ChartViewModel[]>([]);
+  readonly chartTypes = input<ChartTypeViewModel[]>([]);
+  readonly cardTypes = input<{ id: number; isMetric: boolean }[]>([]);
+  readonly chartMetrics = input<ChartMetricViewModel[]>([]);
+  readonly cardAggregations = input<Map<number, string>>(new Map());
+  readonly dataPoints = input<DataPointViewModel[]>([]);
+  readonly metricNamesMap = input<Map<number, string>>(new Map());
+  readonly unitOfMeasuresMap = input<Map<number, string>>(new Map());
+
+  readonly collapseChange = output<boolean>();
+
+  protected readonly isCollapsed = signal(false);
+
+  protected readonly sectionItems = computed(() => {
+    const sectionCards = this.cards().filter((c) => c.sectionId === this.section().id);
+    const sectionCharts = this.charts().filter((c) => c.sectionId === this.section().id);
+    return [...sectionCharts, ...sectionCards].sort((a, b) => a.displayOrder - b.displayOrder);
+  });
+
+  protected readonly containerClasses = computed(() => {
+    const section = this.section();
+    const bg = section.backgroundColor || 'bg-base-100';
+    const border =
+      section.showBorder !== false ? `border ${section.borderColor || 'border-base-content'}` : '';
+    const padding = section.padding || 'p-4';
+    return `rounded-lg ${bg} ${border} ${padding}`;
+  });
+
+  protected readonly gridColumnsClass = computed(() => {
+    const columnCount = this.section().columnCount || 2;
+    const gridClasses: Record<number, string> = {
+      1: 'grid-cols-1',
+      2: 'grid-cols-1 lg:grid-cols-2',
+      3: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
+      4: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
+      5: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-5',
+      6: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-6',
+    };
+    return gridClasses[columnCount] || 'grid-cols-1 lg:grid-cols-2';
+  });
+
+  constructor() {
+    effect(() => {
+      this.isCollapsed.set(this.section().isCollapsedByDefault);
+    });
+  }
+
+  protected toggleCollapse(): void {
+    if (!this.section().isCollapsible) return;
+    this.isCollapsed.update((v) => !v);
+    this.collapseChange.emit(this.isCollapsed());
+  }
+
+  protected isChart(item: ChartViewModel | CardViewModel): item is ChartViewModel {
+    return 'chartTypeId' in item;
+  }
+
+  protected getColumnSpanClass(item: ChartViewModel | CardViewModel): string {
+    const columnSpan = this.isChart(item) ? item.columnSpan : (item as CardViewModel).columnSpan;
+    if (!columnSpan || columnSpan <= 1) return '';
+    const spanClasses: Record<number, string> = {
+      2: 'lg:col-span-2',
+      3: 'lg:col-span-3',
+      4: 'lg:col-span-4',
+      5: 'lg:col-span-5',
+      6: 'lg:col-span-6',
+    };
+    return spanClasses[columnSpan] || '';
+  }
+
+  protected getChartTypeCode(chartTypeId: number): string {
+    const chartType = this.chartTypes().find((ct) => ct.id === chartTypeId);
+    if (!chartType) return 'bar';
+    const code = chartType.code.toLowerCase().trim();
+    if (['bar', 'line', 'pie', 'scatter', 'mixed', 'gauge'].includes(code)) return code;
+    return 'bar';
+  }
+
+  protected getIsMetric(cardTypeId: number): boolean {
+    const type = this.cardTypes().find((t) => t.id === cardTypeId);
+    return type ? type.isMetric : true;
+  }
+
+  protected getCardAggregationStrategy(
+    cardId: number,
+  ): 'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first' {
+    const strategy = this.cardAggregations().get(cardId);
+    const validStrategies = ['sum', 'average', 'min', 'max', 'count', 'latest', 'first'];
+    return strategy && validStrategies.includes(strategy)
+      ? (strategy as 'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first')
+      : 'average';
+  }
+
+  protected getCardDataPoints(metricId: number | null): DataPointViewModel[] {
+    if (metricId === null) return [];
+    return this.dataPoints().filter((dp) => dp.metricId === metricId);
+  }
+
+  protected getChartMetrics(chartId: number): ChartMetricViewModel[] {
+    return this.chartMetrics()
+      .filter((cm) => cm.chartId === chartId)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+  }
+
+  protected getGaugeConfig(chart: ChartViewModel): {
+    min: number;
+    max: number;
+    aggregationStrategy: 'sum' | 'average' | 'latest' | 'first';
+  } | null {
+    if (!chart.configurationJson) {
+      return null;
+    }
+    try {
+      const config = JSON.parse(chart.configurationJson);
+      const min =
+        typeof config.min === 'number'
+          ? config.min
+          : typeof config.min === 'string'
+            ? Number(config.min)
+            : 0;
+      const max =
+        typeof config.max === 'number'
+          ? config.max
+          : typeof config.max === 'string'
+            ? Number(config.max)
+            : 100;
+      const aggregationStrategy = config.aggregationStrategy || 'latest';
+      return { min, max, aggregationStrategy };
+    } catch {
+      return null;
+    }
+  }
+}

@@ -19,11 +19,13 @@ import {
   DashboardViewModel,
   DataPointViewModel,
   MetricViewModel,
+  SectionViewModel,
   UnitOfMeasureViewModel,
 } from '../../dataDashboards/viewmodels';
 import { CardPreviewComponent } from '../components/card-preview/card-preview';
 import { ChartPreviewComponent } from '../components/chart-preview/chart-preview';
 import { EsgDashboardNavBar } from '../components/nav-bar';
+import { SectionPreviewComponent } from '../components/section-preview/section-preview';
 
 @Component({
   selector: 'app-esg-dashboard',
@@ -37,6 +39,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
     EsgDashboardNavBar,
     PageComponent,
     RouterLink,
+    SectionPreviewComponent,
   ],
   template: `
     <app-page>
@@ -44,15 +47,13 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
         <app-esg-dashboard-nav-bar [isAdmin]="isAdmin()" />
       </ng-template>
       <div class="p-8">
-        <div class="mx-auto max-w-7xl">
-          <h2 class="mb-6 text-3xl font-bold">ESG Dashboard</h2>
-
-          <div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
+        <div class="mx-auto flex max-w-7xl flex-col gap-4">
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div class="md:col-start-3">
               <label for="startDate" class="mb-2 block text-sm font-medium">Start Date</label>
               <app-date-picker id="startDate" [(value)]="selectedStartDate" />
             </div>
-            <div>
+            <div class="md:col-start-4">
               <label for="endDate" class="mb-2 block text-sm font-medium">End Date</label>
               <app-date-picker id="endDate" [(value)]="selectedEndDate" />
             </div>
@@ -82,7 +83,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
               </div>
             </app-card>
           } @else {
-            <div class="tabs-boxed mb-6 tabs">
+            <div class="tabs-box tabs shadow-none">
               @for (dashboard of dashboards(); track dashboard.id) {
                 <button
                   class="tab"
@@ -94,7 +95,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
             </div>
 
             @if (selectedDashboard() && selectedDashboard()!.description) {
-              <div class="mb-6">
+              <div>
                 <p class="text-base-content/70">{{ selectedDashboard()!.description }}</p>
               </div>
             }
@@ -104,7 +105,7 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                 <div class="flex items-center justify-center py-12">
                   <span class="loading loading-lg loading-spinner"></span>
                 </div>
-              } @else if (dashboardItems().length === 0) {
+              } @else if (allDashboardContent().length === 0) {
                 <app-card>
                   <div class="text-center">
                     <h4 class="mb-4 text-lg font-semibold">No Items Configured</h4>
@@ -122,46 +123,99 @@ import { EsgDashboardNavBar } from '../components/nav-bar';
                   </div>
                 </app-card>
               } @else {
-                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div class="space-y-6">
                   @for (
-                    item of dashboardItems();
-                    track item.id + '-' + (isChart(item) ? 'chart' : 'card')
+                    item of allDashboardContent();
+                    track item.id +
+                      '-' +
+                      (isSection(item) ? 'section' : isChart(item) ? 'chart' : 'card')
                   ) {
-                    @if (isChart(item)) {
-                      <app-card>
-                        <app-chart-preview
-                          [chartType]="getChartTypeCode(item.chartTypeId)"
-                          [title]="item.title"
-                          [description]="item.description || ''"
-                          [metrics]="getChartMetrics(item.id)"
-                          [metricNames]="metricNamesMap()"
-                          [unitOfMeasures]="unitOfMeasuresMap()"
-                          [dataPoints]="dataPoints()" />
-                        <div class="mt-4 flex justify-end">
-                          <app-button
-                            color="Ghost"
-                            icon="download"
-                            text=""
-                            size="ExtraSmall"
-                            title="Download CSV"
-                            (click)="downloadChartCsv(item)" />
+                    @if (isSection(item)) {
+                      <app-section-preview
+                        [section]="item"
+                        [cards]="cards()"
+                        [charts]="charts()"
+                        [chartTypes]="chartTypes()"
+                        [cardTypes]="cardTypes()"
+                        [chartMetrics]="chartMetrics()"
+                        [cardAggregations]="cardAggregations()"
+                        [dataPoints]="dataPoints()"
+                        [metricNamesMap]="metricNamesMap()"
+                        [unitOfMeasuresMap]="unitOfMeasuresMap()" />
+                    } @else if (isChart(item)) {
+                      <div [class]="'grid gap-6 ' + gridColumnsClass()">
+                        <div [class]="getColumnSpanClass(item)">
+                          <app-card classes="h-full">
+                            <app-chart-preview
+                              [chartType]="getChartTypeCode(item.chartTypeId)"
+                              [title]="item.title"
+                              [description]="item.description || ''"
+                              [metrics]="getChartMetrics(item.id)"
+                              [metricNames]="metricNamesMap()"
+                              [unitOfMeasures]="unitOfMeasuresMap()"
+                              [dataPoints]="dataPoints()"
+                              [gaugeMin]="
+                                (
+                                  getGaugeConfig(item) || {
+                                    min: 0,
+                                    max: 100,
+                                    aggregationStrategy: 'latest',
+                                  }
+                                ).min
+                              "
+                              [gaugeMax]="
+                                (
+                                  getGaugeConfig(item) || {
+                                    min: 0,
+                                    max: 100,
+                                    aggregationStrategy: 'latest',
+                                  }
+                                ).max
+                              "
+                              [gaugeAggregationStrategy]="
+                                (
+                                  getGaugeConfig(item) || {
+                                    min: 0,
+                                    max: 100,
+                                    aggregationStrategy: 'latest',
+                                  }
+                                ).aggregationStrategy
+                              " />
+                            <div class="mt-4 flex justify-end">
+                              <app-button
+                                color="Ghost"
+                                icon="download"
+                                text=""
+                                size="ExtraSmall"
+                                title="Download CSV"
+                                (click)="downloadChartCsv(item)" />
+                            </div>
+                          </app-card>
                         </div>
-                      </app-card>
+                      </div>
                     } @else {
-                      <app-card-preview
-                        [title]="item.title"
-                        [description]="item.description"
-                        [aggregationStrategy]="getCardAggregationStrategy(item.id)"
-                        [dataPoints]="getCardDataPoints(item.metricId)"
-                        [metricColor]="item.metricColor || 'text-base-content'"
-                        [metricSize]="item.metricSize || 'text-lg'"
-                        [backgroundColor]="item.backgroundColor || 'bg-base-100'"
-                        [borderStyle]="item.borderStyle || 'solid'"
-                        [borderColor]="item.borderColor || 'border-base-content'"
-                        [showBorder]="item.showBorder ?? true"
-                        [titleJustify]="item.titleJustify || 'text-left'"
-                        [descriptionJustify]="item.descriptionJustify || 'text-left'"
-                        [metricJustify]="item.metricJustify || 'text-left'" />
+                      <div [class]="'grid gap-6 ' + gridColumnsClass()">
+                        <div [class]="getColumnSpanClass(item)">
+                          <app-card-preview
+                            [title]="item.title"
+                            [description]="item.description"
+                            [isMetric]="getIsMetric(item.cardTypeId)"
+                            [content]="item.content ?? null"
+                            [aggregationStrategy]="getCardAggregationStrategy(item.id)"
+                            [dataPoints]="getCardDataPoints(item.metricId)"
+                            [metricColor]="item.metricColor || 'text-base-content'"
+                            [metricSize]="item.metricSize || 'text-lg'"
+                            [backgroundColor]="item.backgroundColor || 'bg-base-100'"
+                            [borderStyle]="item.borderStyle || 'solid'"
+                            [borderColor]="item.borderColor || 'border-base-content'"
+                            [showBorder]="item.showBorder ?? true"
+                            [titleJustify]="item.titleJustify || 'text-left'"
+                            [descriptionJustify]="item.descriptionJustify || 'text-left'"
+                            [metricJustify]="item.metricJustify || 'text-left'"
+                            [showDownload]="getIsMetric(item.cardTypeId)"
+                            (download)="downloadCardCsv(item)" />
+                        </div>
+                      </div>
                     }
                   }
                 </div>
@@ -184,6 +238,7 @@ export class EsgDashboardIndex implements OnInit {
   protected readonly selectedDashboardId = signal<number | null>(null);
   protected readonly charts = signal<ChartViewModel[]>([]);
   protected readonly cards = signal<CardViewModel[]>([]);
+  protected readonly sections = signal<SectionViewModel[]>([]);
   protected readonly cardAggregations = signal<Map<number, string>>(new Map());
   protected readonly chartTypes = signal<ChartTypeViewModel[]>([]);
   protected readonly cardTypes = signal<CardTypeViewModel[]>([]);
@@ -209,6 +264,16 @@ export class EsgDashboardIndex implements OnInit {
     return [...charts, ...cards].sort((a, b) => a.displayOrder - b.displayOrder);
   });
 
+  protected readonly allDashboardContent = computed(() => {
+    const charts = this.charts();
+    const cards = this.cards();
+    const sections = this.sections();
+    const rootLevelCharts = charts.filter((c) => c.sectionId === null);
+    const rootLevelCards = cards.filter((c) => c.sectionId === null);
+    const allContent = [...rootLevelCharts, ...rootLevelCards, ...sections];
+    return allContent.sort((a, b) => a.displayOrder - b.displayOrder);
+  });
+
   protected readonly metricNamesMap = computed(() => {
     const map = new Map<number, string>();
     this.metrics().forEach((m) => map.set(m.id, m.name));
@@ -225,6 +290,19 @@ export class EsgDashboardIndex implements OnInit {
       }
     });
     return map;
+  });
+
+  protected readonly gridColumnsClass = computed(() => {
+    const columnCount = this.selectedDashboard()?.columnCount || 2;
+    const gridClasses: Record<number, string> = {
+      1: 'grid-cols-1',
+      2: 'grid-cols-1 lg:grid-cols-2',
+      3: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
+      4: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
+      5: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-5',
+      6: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-6',
+    };
+    return gridClasses[columnCount] || 'grid-cols-1 lg:grid-cols-2';
   });
 
   constructor() {
@@ -292,14 +370,18 @@ export class EsgDashboardIndex implements OnInit {
       cards: this.dataDashboardService
         .getCardsByDashboard(dashboardId)
         .pipe(catchError(() => of([]))),
+      sections: this.dataDashboardService
+        .getSectionsByDashboard(dashboardId)
+        .pipe(catchError(() => of([]))),
     })
       .pipe(
-        switchMap(({ charts, cards }) => {
+        switchMap(({ charts, cards, sections }) => {
           const activeCharts = (charts || [])
             .filter((c) => c.isActive)
             .sort((a, b) => a.displayOrder - b.displayOrder);
           this.charts.set(activeCharts);
           this.cards.set(cards || []);
+          this.sections.set(sections || []);
 
           const requests: Observable<ChartMetricViewModel[] | CardAggregationViewModel | null>[] =
             [];
@@ -366,12 +448,33 @@ export class EsgDashboardIndex implements OnInit {
     if (code === 'pie') return 'pie';
     if (code === 'scatter') return 'scatter';
     if (code === 'mixed') return 'mixed';
+    if (code === 'gauge') return 'gauge';
 
     return 'bar';
   }
 
   protected isChart(item: ChartViewModel | CardViewModel): item is ChartViewModel {
     return 'chartTypeId' in item;
+  }
+
+  protected isSection(
+    item: SectionViewModel | ChartViewModel | CardViewModel,
+  ): item is SectionViewModel {
+    return 'columnCount' in item && 'isCollapsible' in item;
+  }
+
+  protected getColumnSpanClass(item: ChartViewModel | CardViewModel): string {
+    const columnSpan = this.isChart(item) ? item.columnSpan : (item as CardViewModel).columnSpan;
+    if (!columnSpan || columnSpan <= 1) return '';
+
+    const spanClasses: Record<number, string> = {
+      2: 'lg:col-span-2',
+      3: 'lg:col-span-3',
+      4: 'lg:col-span-4',
+      5: 'lg:col-span-5',
+      6: 'lg:col-span-6',
+    };
+    return spanClasses[columnSpan] || '';
   }
 
   protected getCardTypeCode(cardTypeId: number): string {
@@ -384,6 +487,11 @@ export class EsgDashboardIndex implements OnInit {
     return type ? type.name : '';
   }
 
+  protected getIsMetric(cardTypeId: number): boolean {
+    const type = this.cardTypes().find((t) => t.id === cardTypeId);
+    return type ? type.isMetric : true;
+  }
+
   protected getCardAggregationStrategy(
     cardId: number,
   ): 'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first' {
@@ -394,11 +502,13 @@ export class EsgDashboardIndex implements OnInit {
       : 'average';
   }
 
-  protected getCardDataPoints(metricId: number): DataPointViewModel[] {
+  protected getCardDataPoints(metricId: number | null): DataPointViewModel[] {
+    if (metricId === null) return [];
     return this.dataPoints().filter((dp) => dp.metricId === metricId);
   }
 
-  protected getUnitName(metricId: number): string | null {
+  protected getUnitName(metricId: number | null): string | null {
+    if (metricId === null) return null;
     return this.unitOfMeasuresMap().get(metricId) || null;
   }
 
@@ -429,6 +539,32 @@ export class EsgDashboardIndex implements OnInit {
 
     const fileName = this.makeSafeFilename(
       `${chart.title}-${this.selectedStartDate()}-${this.selectedEndDate()}.csv`,
+    );
+    this.triggerCsvDownload(csv, fileName);
+  }
+
+  protected downloadCardCsv(card: CardViewModel): void {
+    if (typeof window === 'undefined' || card.metricId === null) {
+      return;
+    }
+    const metricNames = this.metricNamesMap();
+    const unitOfMeasures = this.unitOfMeasuresMap();
+    const cardDataPoints = this.getCardDataPoints(card.metricId);
+
+    const csv = this.buildTimeSeriesCsv(
+      [
+        {
+          metricId: card.metricId,
+          displayOrder: 0,
+        } as ChartMetricViewModel,
+      ],
+      cardDataPoints,
+      metricNames,
+      unitOfMeasures,
+    );
+
+    const fileName = this.makeSafeFilename(
+      `${card.title}-${this.selectedStartDate()}-${this.selectedEndDate()}.csv`,
     );
     this.triggerCsvDownload(csv, fileName);
   }
@@ -563,5 +699,34 @@ export class EsgDashboardIndex implements OnInit {
     const month = String(date.getUTCMonth() + 1).padStart(2, '0');
     const day = String(date.getUTCDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  protected getGaugeConfig(chart: ChartViewModel): {
+    min: number;
+    max: number;
+    aggregationStrategy: 'sum' | 'average' | 'latest' | 'first';
+  } | null {
+    if (!chart.configurationJson) {
+      return null;
+    }
+    try {
+      const config = JSON.parse(chart.configurationJson);
+      const min =
+        typeof config.min === 'number'
+          ? config.min
+          : typeof config.min === 'string'
+            ? Number(config.min)
+            : 0;
+      const max =
+        typeof config.max === 'number'
+          ? config.max
+          : typeof config.max === 'string'
+            ? Number(config.max)
+            : 100;
+      const aggregationStrategy = config.aggregationStrategy || 'latest';
+      return { min, max, aggregationStrategy };
+    } catch {
+      return null;
+    }
   }
 }

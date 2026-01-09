@@ -196,6 +196,8 @@ export class EsgChartManagementComponent {
     description: [''],
     displayOrder: [0, Validators.min(0)],
     isActive: [true],
+    gaugeMin: [0],
+    gaugeMax: [100],
   });
 
   constructor() {
@@ -255,14 +257,25 @@ export class EsgChartManagementComponent {
     if (this.chartForm.invalid || !this.dashboardId()) return;
 
     const formValue = this.chartForm.value;
+    let configurationJson: string | null = null;
+    if (Number(formValue.chartTypeId) === this.getChartTypeIdByCode('gauge')) {
+      configurationJson = JSON.stringify({
+        min: Number(formValue.gaugeMin) || 0,
+        max: Number(formValue.gaugeMax) || 100,
+      });
+    }
+
     const chartData: ChartBindingModel = {
       dashboardId: this.dashboardId()!,
       chartTypeId: Number(formValue.chartTypeId),
+      sectionId: null,
       title: formValue.title || '',
       description: formValue.description || null,
       displayOrder: Number(formValue.displayOrder) || 0,
       isActive: Boolean(formValue.isActive),
       refreshIntervalSeconds: 0,
+      columnSpan: 1,
+      configurationJson: configurationJson,
     };
 
     if (this.isEditingChart() && this.currentChart()) {
@@ -380,5 +393,10 @@ export class EsgChartManagementComponent {
       },
       error: (error) => console.error('Failed to delete chart metric', error),
     });
+  }
+
+  private getChartTypeIdByCode(code: string): number {
+    const chartType = this.chartTypes().find((ct) => ct.code === code);
+    return chartType?.id || 0;
   }
 }

@@ -17,6 +17,7 @@ describe('EsgDashboardManagementComponent', () => {
       description: 'A test dashboard',
       isPublic: true,
       displayOrder: 0,
+      columnCount: 2,
       createdUtc: 0,
       createdBy: 'user1',
       modifiedUtc: 0,
@@ -50,6 +51,10 @@ describe('EsgDashboardManagementComponent', () => {
       addDashboard: vi.fn(),
       updateDashboard: vi.fn(),
       removeDashboard: vi.fn(),
+      getSectionsByDashboard: vi.fn().mockReturnValue(of([])),
+      addSection: vi.fn().mockReturnValue(of({})),
+      updateSection: vi.fn().mockReturnValue(of({})),
+      getCardsByDashboard: vi.fn().mockReturnValue(of([])),
     };
 
     spy.getChartMetrics.mockReturnValue(of([]));
@@ -70,5 +75,38 @@ describe('EsgDashboardManagementComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should include textColor when saving a section', () => {
+    const service = TestBed.inject(DataDashboardService);
+    (
+      component as unknown as { currentDashboard: { set: (v: DashboardViewModel) => void } }
+    ).currentDashboard.set(mockDashboards[0]);
+
+    const formValue = {
+      title: 'New Section',
+      description: 'Section Description',
+      columnCount: 2,
+      columnSpan: 2,
+      isCollapsible: true,
+      isCollapsedByDefault: false,
+      backgroundColor: 'bg-primary',
+      borderStyle: 'solid',
+      borderColor: 'border-base-100',
+      showBorder: true,
+      titleJustify: 'center',
+      descriptionJustify: 'left',
+      textColor: 'text-error',
+      padding: 'p-4',
+      isActive: true,
+    };
+
+    (component as unknown as { saveSection: (v: typeof formValue) => void }).saveSection(formValue);
+
+    expect(service.addSection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        textColor: 'text-error',
+      }),
+    );
   });
 });

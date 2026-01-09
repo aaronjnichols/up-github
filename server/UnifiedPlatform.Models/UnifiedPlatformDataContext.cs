@@ -48,6 +48,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DataDashboardMetric> DataDashboardMetrics { get; set; }
 
+    public virtual DbSet<DataDashboardSection> DataDashboardSections { get; set; }
+
     public virtual DbSet<DataDashboardUnitsOfMeasure> DataDashboardUnitsOfMeasures { get; set; }
 
     public virtual DbSet<DataDashboardValueType> DataDashboardValueTypes { get; set; }
@@ -124,7 +126,9 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.BorderStyle)
                 .HasMaxLength(50)
                 .HasDefaultValue("solid");
+            entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.DescriptionJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
@@ -157,8 +161,11 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardCards)
                 .HasForeignKey(d => d.MetricId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Cards_Metrics");
+
+            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardCards)
+                .HasForeignKey(d => d.SectionId)
+                .HasConstraintName("FK_Cards_Sections");
         });
 
         modelBuilder.Entity<DataDashboardCardAggregation>(entity =>
@@ -226,6 +233,7 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Charts_DisplayOrder").HasFilter("[IsDeleted] = 0");
 
+            entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
             entity.Property(e => e.Description).HasMaxLength(500);
@@ -243,6 +251,10 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.DashboardId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Charts_Dashboards");
+
+            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardCharts)
+                .HasForeignKey(d => d.SectionId)
+                .HasConstraintName("FK_Charts_Sections");
         });
 
         modelBuilder.Entity<DataDashboardChartAggregation>(entity =>
@@ -336,6 +348,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.HasIndex(e => e.IsPublic, "IX_Dashboards_IsPublic").HasFilter("[IsDeleted] = 0");
 
             entity.Property(e => e.ApplicationCode).HasMaxLength(100);
+            entity.Property(e => e.ColumnCount).HasDefaultValue(2);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
             entity.Property(e => e.Description).HasMaxLength(1000);
@@ -387,6 +400,48 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.UnitOfMeasureId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Metrics_UnitOfMeasures");
+        });
+
+        modelBuilder.Entity<DataDashboardSection>(entity =>
+        {
+            entity.ToTable("Sections", "DataDashboard");
+
+            entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Sections_DashboardId_DisplayOrder").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.BackgroundColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("bg-base-100");
+            entity.Property(e => e.BorderColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("border-base-content");
+            entity.Property(e => e.BorderStyle)
+                .HasMaxLength(50)
+                .HasDefaultValue("solid");
+            entity.Property(e => e.ColumnCount).HasDefaultValue(2);
+            entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.DescriptionJustify)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-left");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.Padding)
+                .HasMaxLength(50)
+                .HasDefaultValue("p-4");
+            entity.Property(e => e.ShowBorder).HasDefaultValue(true);
+            entity.Property(e => e.TextColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base-content");
+            entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.TitleJustify)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-left");
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardSections)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Sections_Dashboards");
         });
 
         modelBuilder.Entity<DataDashboardUnitsOfMeasure>(entity =>

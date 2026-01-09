@@ -61,6 +61,7 @@
     <Build Include="Tables\PTO\Holidays.sql" />
     <Build Include="Tables\PTO\Requests.sql" />
     <Build Include="Tables\SoftwareDeployment\Deployments.sql" />
+    <Build Include="Tables\DataDashboard\Sections.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />

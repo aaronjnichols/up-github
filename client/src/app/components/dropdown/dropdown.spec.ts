@@ -7,11 +7,14 @@ import { vi } from 'vitest';
 @Component({
   standalone: true,
   imports: [DropDown],
-  template: ` <app-dropdown [items]="items()" [placeholder]="placeholder()" /> `,
+  template: `
+    <app-dropdown [items]="items()" [placeholder]="placeholder()" [clearable]="clearable()" />
+  `,
 })
 class TestHostComponent {
   items = signal<unknown[]>([]);
   placeholder = signal('Select an item');
+  clearable = signal(false);
 }
 
 describe('DropDown', () => {
@@ -110,5 +113,26 @@ describe('DropDown', () => {
     expect(dropdownComponent['popoverTop']()).toBe(120);
     expect(dropdownComponent['popoverLeft']()).toBe(60);
     expect(dropdownComponent['popoverWidth']()).toBe(210);
+  });
+
+  it('should allow clearing selection when clearable', () => {
+    hostComponent.items.set(['Apple', 'Banana']);
+    hostComponent.clearable.set(true);
+    fixture.detectChanges();
+
+    dropdownComponent['selectItem']('Apple', 0);
+    fixture.detectChanges();
+
+    const clearButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Clear selection"]',
+    ) as HTMLButtonElement;
+    expect(clearButton).toBeTruthy();
+    expect(dropdownComponent['open']()).toBe(false);
+
+    clearButton.click();
+    fixture.detectChanges();
+
+    expect(dropdownComponent['effectiveSelectedItem']()).toBeNull();
+    expect(dropdownComponent['open']()).toBe(false);
   });
 });

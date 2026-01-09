@@ -74,6 +74,11 @@
          },
          {
             "Columns": [ ],
+            "Name": "Sections",
+            "NewName": "DataDashboardSections"
+         },
+         {
+            "Columns": [ ],
             "Name": "UnitsOfMeasure",
             "NewName": "DataDashboardUnitsOfMeasure"
          },

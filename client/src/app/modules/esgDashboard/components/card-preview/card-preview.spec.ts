@@ -1,0 +1,94 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
+import { CardPreviewComponent } from './card-preview';
+
+describe('CardPreviewComponent', () => {
+  let component: CardPreviewComponent;
+  let fixture: ComponentFixture<CardPreviewComponent>;
+
+  const createDataPoint = (
+    metricId: number,
+    value: number,
+    entryDateUtc: number,
+  ): DataPointViewModel => ({
+    id: 1,
+    metricId,
+    valueTypeId: 1,
+    numericValue: value,
+    entryDateUtc,
+    createdUtc: Date.now(),
+    createdBy: 'test',
+    modifiedUtc: Date.now(),
+    modifiedBy: 'test',
+  });
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CardPreviewComponent],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CardPreviewComponent);
+    component = fixture.componentInstance;
+
+    // Set required inputs
+    fixture.componentRef.setInput('title', 'Test Card');
+    fixture.componentRef.setInput('dataPoints', []);
+
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should calculate average aggregation correctly', () => {
+    const now = Date.now();
+    const dataPoints = [
+      createDataPoint(1, 10, now),
+      createDataPoint(1, 20, now),
+      createDataPoint(1, 30, now),
+    ];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'average');
+    fixture.detectChanges();
+
+    expect(component['value']()).toBe(20);
+    expect(component['formattedValue']()).toBe('20');
+  });
+
+  it('should calculate sum aggregation correctly', () => {
+    const now = Date.now();
+    const dataPoints = [createDataPoint(1, 10, now), createDataPoint(1, 20, now)];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'sum');
+    fixture.detectChanges();
+
+    expect(component['value']()).toBe(30);
+  });
+
+  it('should emit download event when download button is clicked', () => {
+    fixture.componentRef.setInput('showDownload', true);
+    fixture.detectChanges();
+
+    const downloadSpy = vi.fn();
+    component.download.subscribe(downloadSpy);
+
+    const button = fixture.nativeElement.querySelector('app-button');
+    expect(button).toBeTruthy();
+    button.click();
+
+    expect(downloadSpy).toHaveBeenCalled();
+  });
+
+  it('should not show download button when showDownload is false', () => {
+    fixture.componentRef.setInput('showDownload', false);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('app-button');
+    expect(button).toBeFalsy();
+  });
+});

@@ -40,6 +40,14 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .OrderBy(c => c.DisplayOrder)
                 .ToListAsync();
 
+        public async Task<List<DataDashboardCard>> GetCardsBySection(int sectionId)
+            => await _dbContext.DataDashboardCards
+                .Where(c => c.SectionId == sectionId && !c.IsDeleted)
+                .Include(c => c.CardType)
+                .Include(c => c.Metric)
+                .OrderBy(c => c.DisplayOrder)
+                .ToListAsync();
+
         public async Task<DataDashboardCard> CreateCard(CardViewModel card)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -50,6 +58,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 DashboardId = card.DashboardId,
                 CardTypeId = card.CardTypeId,
                 MetricId = card.MetricId,
+                SectionId = card.SectionId,
                 Title = card.Title,
                 Description = card.Description,
                 DisplayOrder = card.DisplayOrder,
@@ -63,6 +72,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 TitleJustify = card.TitleJustify,
                 DescriptionJustify = card.DescriptionJustify,
                 MetricJustify = card.MetricJustify,
+                ColumnSpan = card.ColumnSpan > 0 ? card.ColumnSpan : 1,
+                Content = card.Content,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -84,6 +95,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.DashboardId = card.DashboardId;
             entity.CardTypeId = card.CardTypeId;
             entity.MetricId = card.MetricId;
+            entity.SectionId = card.SectionId;
             entity.Title = card.Title;
             entity.Description = card.Description;
             entity.DisplayOrder = card.DisplayOrder;
@@ -97,6 +109,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.TitleJustify = card.TitleJustify;
             entity.DescriptionJustify = card.DescriptionJustify;
             entity.MetricJustify = card.MetricJustify;
+            entity.ColumnSpan = card.ColumnSpan > 0 ? card.ColumnSpan : entity.ColumnSpan;
+            entity.Content = card.Content;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 

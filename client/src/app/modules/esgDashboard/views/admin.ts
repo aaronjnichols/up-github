@@ -171,7 +171,7 @@ export class EsgDashboardAdminView implements OnInit {
             this.dataPoints.set(dataPoints || []);
             this.dashboards.set(dashboards || []);
 
-            const supportedTypes = ['bar', 'line', 'pie', 'scatter', 'mixed'];
+            const supportedTypes = ['bar', 'line', 'pie', 'scatter', 'mixed', 'gauge'];
             const filteredTypes = (chartTypes || []).filter((ct) => {
               const code = ct.code.trim().toLowerCase();
               return supportedTypes.some((t) => code.includes(t));

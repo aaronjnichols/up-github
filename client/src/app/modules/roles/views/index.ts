@@ -84,6 +84,7 @@ import { RoleViewModel } from '../viewmodels';
         [title]="selectedRoleId() ? 'Edit Role' : 'Add New Role'"
         (closed)="resetForm()">
         <form
+          id="roleForm"
           #roleFormRef="ngForm"
           [formGroup]="roleForm"
           (ngSubmit)="onSubmit()"
@@ -113,7 +114,7 @@ import { RoleViewModel } from '../viewmodels';
               <app-button text="Cancel" color="Ghost" (click)="showAddModal.set(false)" />
               <app-button
                 type="submit"
-                [attr.form]="roleFormRef.name"
+                form="roleForm"
                 [text]="selectedRoleId() ? 'Update Role' : 'Create Role'"
                 color="Primary"
                 [disabled]="roleForm.invalid || isSubmitting()" />

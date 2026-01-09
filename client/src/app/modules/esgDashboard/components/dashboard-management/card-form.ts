@@ -28,15 +28,21 @@ import {
   CardViewModel,
   DataPointViewModel,
   MetricViewModel,
+  SectionViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { CardPreviewComponent } from '../card-preview/card-preview';
+import { BackgroundColorDropdownComponent } from './color-dropdowns/background-color-dropdown';
+import { BorderColorDropdownComponent } from './color-dropdowns/border-color-dropdown';
+import { MetricColorDropdownComponent } from './color-dropdowns/metric-color-dropdown';
 
 type StyleOption = { label: string; value: string };
 
 type CardFormModel = {
-  title: FormControl<string>;
+  title: FormControl<string | null>;
   cardTypeId: FormControl<number>;
-  metricId: FormControl<number>;
+  metricId: FormControl<number | null>;
+  sectionId: FormControl<number | null>;
+  content: FormControl<string>;
   description: FormControl<string>;
   isActive: FormControl<boolean>;
   aggregationStrategy: FormControl<string>;
@@ -49,22 +55,32 @@ type CardFormModel = {
   titleJustify: FormControl<string>;
   descriptionJustify: FormControl<string>;
   metricJustify: FormControl<string>;
+  columnSpan: FormControl<number>;
 };
 
-export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder'> & {
+export type CardFormValue = Omit<
+  CardBindingModel,
+  'dashboardId' | 'displayOrder' | 'content' | 'sectionId'
+> & {
   aggregationStrategy: string;
+  columnSpan: number;
+  content: string;
+  sectionId: number | null;
 };
 
 @Component({
   selector: 'app-card-form',
   imports: [
+    BackgroundColorDropdownComponent,
     Button,
     CardPreviewComponent,
     Checkbox,
     CommonModule,
     DropDown,
+    BorderColorDropdownComponent,
     Icon,
     InputText,
+    MetricColorDropdownComponent,
     Modal,
     ReactiveFormsModule,
   ],
@@ -98,17 +114,13 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
             </div>
 
             <form
+              id="cardForm"
               #cardFormRef="ngForm"
               [formGroup]="cardForm"
               (ngSubmit)="onSubmit()"
               class="flex flex-auto flex-col">
               @if (activeTab() === 'settings') {
                 <div class="space-y-4">
-                  <app-input-text
-                    [formControl]="titleControl()"
-                    label="Title"
-                    placeholder="Card title" />
-
                   <div>
                     <label class="label" for="card-type-dropdown">Card Type</label>
                     <app-dropdown
@@ -132,51 +144,112 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                     </app-dropdown>
                   </div>
 
+                  <app-input-text
+                    [formControl]="titleControl()"
+                    label="Title"
+                    placeholder="Card title"
+                    class="block" />
+
+                  <app-input-text
+                    [formControl]="descriptionControl()"
+                    label="Description"
+                    placeholder="Card description"
+                    class="block" />
+
                   <div>
-                    <label class="label" for="metric-dropdown">Metric</label>
+                    @if (selectedCardType()?.isMetric) {
+                      <label class="label" for="metric-dropdown">Metric</label>
+                      <app-dropdown
+                        id="metric-dropdown"
+                        [items]="metrics()"
+                        [filterFn]="filterMetrics"
+                        [trackBy]="trackMetric"
+                        [selectedItem]="selectedMetric()"
+                        (selectionChange)="onMetricSelected($event)"
+                        placeholder="Select metric">
+                        <ng-template #selected let-item>
+                          <div>
+                            {{ item.name }}
+                          </div>
+                        </ng-template>
+                        <ng-template #item let-metric>
+                          <div class="px-4 py-3">
+                            {{ metric.name }}
+                          </div>
+                        </ng-template>
+                      </app-dropdown>
+                    } @else {
+                      <app-input-text
+                        [formControl]="contentControl()"
+                        label="Content"
+                        placeholder="Card content text" />
+                    }
+                  </div>
+
+                  <app-checkbox
+                    [formControl]="isActiveControl()"
+                    [checked]="!!isActiveControl().value"
+                    label="Is Visible"
+                    class="block" />
+
+                  <div>
+                    <label class="label" for="section-dropdown">Section (Optional)</label>
                     <app-dropdown
-                      id="metric-dropdown"
-                      [items]="metrics()"
-                      [filterFn]="filterMetrics"
-                      [trackBy]="trackMetric"
-                      [selectedItem]="selectedMetric()"
-                      (selectionChange)="onMetricSelected($event)"
-                      placeholder="Select metric">
+                      id="section-dropdown"
+                      [items]="sections()"
+                      [filterFn]="filterSections"
+                      [trackBy]="trackSection"
+                      [selectedItem]="selectedSection()"
+                      [clearable]="true"
+                      (selectionChange)="onSectionSelected($event)"
+                      (cleared)="onClearSection()"
+                      placeholder="Select section or leave empty for root level">
                       <ng-template #selected let-item>
                         <div>
-                          {{ item.name }}
+                          {{ item?.title }}
                         </div>
                       </ng-template>
-                      <ng-template #item let-metric>
+                      <ng-template #item let-section>
                         <div class="px-4 py-3">
-                          {{ metric.name }}
+                          {{ section.title }}
                         </div>
                       </ng-template>
                     </app-dropdown>
                   </div>
 
-                  <app-input-text
-                    [formControl]="descriptionControl()"
-                    label="Description"
-                    placeholder="Card description" />
-
-                  <app-checkbox
-                    [formControl]="isActiveControl()"
-                    [checked]="!!isActiveControl().value"
-                    label="Is Visible" />
+                  @if (selectedCardType()?.isMetric) {
+                    <div>
+                      <label class="label" for="aggregation-strategy-dropdown">
+                        Aggregation Strategy
+                      </label>
+                      <app-dropdown
+                        id="aggregation-strategy-dropdown"
+                        [items]="aggregationStrategyOptions()"
+                        [filterFn]="filterAggregationStrategies"
+                        [trackBy]="trackAggregationStrategy"
+                        [selectedItem]="getSelectedAggregationStrategy()"
+                        (selectionChange)="onAggregationStrategySelected($event)"
+                        placeholder="Select aggregation strategy">
+                        <ng-template #selected let-item>
+                          <div>{{ item.label }}</div>
+                        </ng-template>
+                        <ng-template #item let-option>
+                          <div class="px-4 py-3">{{ option.label }}</div>
+                        </ng-template>
+                      </app-dropdown>
+                    </div>
+                  }
 
                   <div>
-                    <label class="label" for="aggregation-strategy-dropdown">
-                      Aggregation Strategy
-                    </label>
+                    <label class="label" for="column-span-dropdown">Column Span</label>
                     <app-dropdown
-                      id="aggregation-strategy-dropdown"
-                      [items]="aggregationStrategyOptions()"
-                      [filterFn]="filterAggregationStrategies"
-                      [trackBy]="trackAggregationStrategy"
-                      [selectedItem]="getSelectedAggregationStrategy()"
-                      (selectionChange)="onAggregationStrategySelected($event)"
-                      placeholder="Select aggregation strategy">
+                      id="column-span-dropdown"
+                      [items]="columnSpanOptions()"
+                      [filterFn]="filterColumnSpan"
+                      [trackBy]="trackColumnSpan"
+                      [selectedItem]="getSelectedColumnSpan()"
+                      (selectionChange)="onColumnSpanSelected($event)"
+                      placeholder="Select column span">
                       <ng-template #selected let-item>
                         <div>{{ item.label }}</div>
                       </ng-template>
@@ -191,7 +264,9 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
               @if (activeTab() === 'styling') {
                 <div class="space-y-4">
                   <div>
-                    <label class="label" for="metric-size-dropdown">Metric Size</label>
+                    <label class="label" for="metric-size-dropdown">
+                      {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Text' }} Size
+                    </label>
                     <app-dropdown
                       id="metric-size-dropdown"
                       [items]="metricSizeOptions()"
@@ -199,7 +274,7 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                       [trackBy]="trackMetricSize"
                       [selectedItem]="getSelectedMetricSize()"
                       (selectionChange)="onMetricSizeSelected($event)"
-                      placeholder="Select metric size">
+                      placeholder="Select size">
                       <ng-template #selected let-item>
                         <div>{{ item.label }}</div>
                       </ng-template>
@@ -210,50 +285,23 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                   </div>
 
                   <div>
-                    <label class="label" for="metric-color-dropdown">Metric Color</label>
-                    <app-dropdown
+                    <label class="label" for="metric-color-dropdown">
+                      {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Text' }} Color
+                    </label>
+                    <app-metric-color-dropdown
                       id="metric-color-dropdown"
-                      [items]="metricColorOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedMetricColor()"
-                      (selectionChange)="onMetricColorSelected($event)"
-                      placeholder="Select metric color">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="flex items-center gap-2 px-4 py-3">
-                          <div
-                            [class]="
-                              'h-4 w-4 rounded ' + getMetricColorSwatchClass(option.value)
-                            "></div>
-                          <span>{{ option.label }}</span>
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
+                      [value]="metricColorValue()"
+                      (valueChange)="onMetricColorChanged($event)"
+                      placeholder="Select color" />
                   </div>
 
                   <div>
                     <label class="label" for="bg-color-dropdown">Background Color</label>
-                    <app-dropdown
+                    <app-background-color-dropdown
                       id="bg-color-dropdown"
-                      [items]="backgroundColorOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedBackgroundColor()"
-                      (selectionChange)="onBackgroundColorSelected($event)"
-                      placeholder="Select background color">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="flex items-center gap-2 px-4 py-3">
-                          <div [class]="'h-4 w-4 rounded ' + option.value"></div>
-                          <span>{{ option.label }}</span>
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
+                      [value]="backgroundColorValue()"
+                      (valueChange)="onBackgroundColorChanged($event)"
+                      placeholder="Select background color" />
                   </div>
 
                   <div>
@@ -277,27 +325,11 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
 
                   <div>
                     <label class="label" for="border-color-dropdown">Border Color</label>
-                    <app-dropdown
+                    <app-border-color-dropdown
                       id="border-color-dropdown"
-                      [items]="borderColorOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedBorderColor()"
-                      (selectionChange)="onBorderColorSelected($event)"
-                      placeholder="Select border color">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="flex items-center gap-2 px-4 py-3">
-                          <div
-                            [class]="
-                              'h-4 w-4 rounded ' + getBorderColorSwatchClass(option.value)
-                            "></div>
-                          <span>{{ option.label }}</span>
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
+                      [value]="borderColorValue()"
+                      (valueChange)="onBorderColorChanged($event)"
+                      placeholder="Select border color" />
                   </div>
 
                   <app-checkbox
@@ -346,7 +378,9 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                   </div>
 
                   <div>
-                    <label class="label" for="metric-justify-dropdown">Metric Alignment</label>
+                    <label class="label" for="metric-justify-dropdown">
+                      {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Text' }} Alignment
+                    </label>
                     <app-dropdown
                       id="metric-justify-dropdown"
                       [items]="justifyOptions()"
@@ -354,7 +388,7 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                       [trackBy]="trackColor"
                       [selectedItem]="getSelectedMetricJustify()"
                       (selectionChange)="onMetricJustifySelected($event)"
-                      placeholder="Select metric alignment">
+                      placeholder="Select alignment">
                       <ng-template #selected let-item>
                         <div>{{ item.label }}</div>
                       </ng-template>
@@ -373,7 +407,7 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
                     text="Save"
                     color="Primary"
                     type="submit"
-                    [attr.form]="cardFormRef.name"
+                    form="cardForm"
                     [disabled]="cardForm.invalid" />
                 </div>
               </ng-template>
@@ -400,10 +434,12 @@ export type CardFormValue = Omit<CardBindingModel, 'dashboardId' | 'displayOrder
             <div
               [attr.data-theme]="previewIsDark() ? 'dark' : 'light'"
               class="rounded-lg p-4 transition-colors">
-              @if (selectedMetric()) {
+              @if (selectedCardType()) {
                 <app-card-preview
                   [title]="previewTitle()"
                   [description]="previewDescription()"
+                  [isMetric]="selectedCardType()?.isMetric ?? true"
+                  [content]="contentValue() || ''"
                   [dataPoints]="previewDataPoints()"
                   [aggregationStrategy]="previewAggregationStrategy()"
                   [metricColor]="previewMetricColor()"
@@ -445,6 +481,12 @@ export class CardFormComponent {
   readonly cardAggregationStrategy = input<string | null>(null);
   /** Data points for preview */
   readonly dataPoints = input<DataPointViewModel[]>([]);
+  /** Current dashboard's column count (for validating columnSpan) */
+  readonly dashboardColumnCount = input<number>(2);
+  /** Section ID for new items added to a section */
+  readonly sectionId = input<number | null>(null);
+  /** Available sections for associating cards */
+  readonly sections = input<SectionViewModel[]>([]);
 
   /** Emitted when Save is clicked with the card form value */
   readonly save = output<CardFormValue>();
@@ -464,38 +506,6 @@ export class CardFormComponent {
     { label: '3X Large', value: 'text-3xl' },
     { label: '4X Large', value: 'text-4xl' },
     { label: '5X Large', value: 'text-5xl' },
-  ]);
-
-  protected readonly metricColorOptions = computed(() => [
-    { label: 'Default', value: 'text-base-content' },
-    { label: 'Primary', value: 'text-primary' },
-    { label: 'Secondary', value: 'text-secondary' },
-    { label: 'Success', value: 'text-success' },
-    { label: 'Warning', value: 'text-warning' },
-    { label: 'Error', value: 'text-error' },
-    { label: 'Info', value: 'text-info' },
-  ]);
-
-  protected readonly backgroundColorOptions = computed(() => [
-    { label: 'Default', value: 'bg-base-100' },
-    { label: 'Neutral', value: 'bg-base-200' },
-    { label: 'Primary', value: 'bg-primary' },
-    { label: 'Secondary', value: 'bg-secondary' },
-    { label: 'Success', value: 'bg-success' },
-    { label: 'Warning', value: 'bg-warning' },
-    { label: 'Error', value: 'bg-error' },
-    { label: 'Info', value: 'bg-info' },
-  ]);
-
-  protected readonly borderColorOptions = computed(() => [
-    { label: 'Default', value: 'border-base-content' },
-    { label: 'Neutral', value: 'border-base-200' },
-    { label: 'Primary', value: 'border-primary' },
-    { label: 'Secondary', value: 'border-secondary' },
-    { label: 'Success', value: 'border-success' },
-    { label: 'Warning', value: 'border-warning' },
-    { label: 'Error', value: 'border-error' },
-    { label: 'Info', value: 'border-info' },
   ]);
 
   protected readonly borderStyleOptions = computed(() => [
@@ -520,10 +530,20 @@ export class CardFormComponent {
     { label: 'First', value: 'first' },
   ]);
 
+  protected readonly columnSpanOptions = computed(() => {
+    const maxCols = this.dashboardColumnCount() || 2;
+    return Array.from({ length: maxCols }, (_, i) => ({
+      label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
+      value: i + 1,
+    }));
+  });
+
   protected readonly cardForm = this.fb.group<CardFormModel>({
-    title: this.fb.control('', Validators.required),
+    title: this.fb.control(''),
     cardTypeId: this.fb.control(0, Validators.required),
-    metricId: this.fb.control(0, Validators.required),
+    metricId: this.fb.control(null),
+    sectionId: this.fb.control(null),
+    content: this.fb.control(''),
     description: this.fb.control(''),
     isActive: this.fb.control(true),
     aggregationStrategy: this.fb.control('average'),
@@ -536,6 +556,7 @@ export class CardFormComponent {
     titleJustify: this.fb.control('text-left'),
     descriptionJustify: this.fb.control('text-left'),
     metricJustify: this.fb.control('text-left'),
+    columnSpan: this.fb.control(1),
   });
   protected readonly titleValue = toSignal(this.cardForm.controls.title.valueChanges, {
     initialValue: this.cardForm.controls.title.value,
@@ -545,6 +566,12 @@ export class CardFormComponent {
   });
   protected readonly metricIdValue = toSignal(this.cardForm.controls.metricId.valueChanges, {
     initialValue: this.cardForm.controls.metricId.value,
+  });
+  protected readonly sectionIdValue = toSignal(this.cardForm.controls.sectionId.valueChanges, {
+    initialValue: this.cardForm.controls.sectionId.value,
+  });
+  protected readonly contentValue = toSignal(this.cardForm.controls.content.valueChanges, {
+    initialValue: this.cardForm.controls.content.value,
   });
   protected readonly descriptionValue = toSignal(this.cardForm.controls.description.valueChanges, {
     initialValue: this.cardForm.controls.description.value,
@@ -607,6 +634,12 @@ export class CardFormComponent {
     return this.metrics().find((m) => m.id === id) ?? null;
   });
 
+  protected readonly selectedSection = computed(() => {
+    const id = this.sectionIdValue();
+    if (!id) return null;
+    return this.sections().find((s) => s.id === id) ?? null;
+  });
+
   protected getSelectedAggregationStrategy(): StyleOption | null {
     const value = this.aggregationStrategyValue();
     return this.aggregationStrategyOptions().find((o) => o.value === value) ?? null;
@@ -617,24 +650,9 @@ export class CardFormComponent {
     return this.metricSizeOptions().find((o) => o.value === value) ?? null;
   }
 
-  protected getSelectedMetricColor(): StyleOption | null {
-    const value = this.metricColorValue();
-    return this.metricColorOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedBackgroundColor(): StyleOption | null {
-    const value = this.backgroundColorValue();
-    return this.backgroundColorOptions().find((o) => o.value === value) ?? null;
-  }
-
   protected getSelectedBorderStyle(): StyleOption | null {
     const value = this.borderStyleValue();
     return this.borderStyleOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedBorderColor(): StyleOption | null {
-    const value = this.borderColorValue();
-    return this.borderColorOptions().find((o) => o.value === value) ?? null;
   }
 
   protected getSelectedTitleJustify(): StyleOption | null {
@@ -694,7 +712,7 @@ export class CardFormComponent {
 
   protected readonly previewTitle = computed(() => {
     const title = this.titleValue();
-    return typeof title === 'string' && title ? title : 'Card Title';
+    return typeof title === 'string' && title ? title : '';
   });
 
   protected readonly previewDescription = computed(() => {
@@ -763,6 +781,19 @@ export class CardFormComponent {
 
   constructor() {
     effect(() => {
+      const type = this.selectedCardType();
+      if (type) {
+        if (type.isMetric) {
+          this.cardForm.controls.metricId.setValidators([Validators.required]);
+        } else {
+          this.cardForm.controls.metricId.clearValidators();
+          this.cardForm.controls.metricId.patchValue(null);
+        }
+        this.cardForm.controls.metricId.updateValueAndValidity();
+      }
+    });
+
+    effect(() => {
       if (!this.isOpen()) return;
 
       this.activeTab.set('settings');
@@ -774,6 +805,7 @@ export class CardFormComponent {
           title: card.title,
           cardTypeId: card.cardTypeId,
           metricId: card.metricId,
+          content: card.content || '',
           description: card.description || '',
           isActive: card.isActive,
           aggregationStrategy: aggregationStrategy || 'average',
@@ -786,12 +818,14 @@ export class CardFormComponent {
           titleJustify: card.titleJustify || 'text-left',
           descriptionJustify: card.descriptionJustify || 'text-left',
           metricJustify: card.metricJustify || 'text-left',
+          columnSpan: card.columnSpan || 1,
         });
       } else {
         this.cardForm.reset({
           title: '',
           cardTypeId: 0,
-          metricId: 0,
+          metricId: null,
+          content: '',
           description: '',
           isActive: true,
           metricColor: 'text-base-content',
@@ -803,6 +837,8 @@ export class CardFormComponent {
           titleJustify: 'text-left',
           descriptionJustify: 'text-left',
           metricJustify: 'text-left',
+          columnSpan: 1,
+          sectionId: this.sectionId() ?? null,
         });
       }
     });
@@ -811,6 +847,7 @@ export class CardFormComponent {
   protected readonly titleControl = () => this.getFormControl('title');
   protected readonly cardTypeIdControl = () => this.getFormControl('cardTypeId');
   protected readonly metricIdControl = () => this.getFormControl('metricId');
+  protected readonly contentControl = () => this.getFormControl('content');
   protected readonly descriptionControl = () => this.getFormControl('description');
   protected readonly isActiveControl = () => this.getFormControl('isActive');
   protected readonly aggregationStrategyControl = () => this.getFormControl('aggregationStrategy');
@@ -823,6 +860,7 @@ export class CardFormComponent {
   protected readonly titleJustifyControl = () => this.getFormControl('titleJustify');
   protected readonly descriptionJustifyControl = () => this.getFormControl('descriptionJustify');
   protected readonly metricJustifyControl = () => this.getFormControl('metricJustify');
+  protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
 
   protected readonly filterCardTypes = (type: CardTypeViewModel, filterText: string): boolean => {
     return type.name.toLowerCase().includes(filterText.toLowerCase());
@@ -845,7 +883,25 @@ export class CardFormComponent {
   };
 
   protected onMetricSelected(metric: MetricViewModel): void {
-    (this.metricIdControl() as FormControl<number>).patchValue(metric.id);
+    (this.metricIdControl() as FormControl<number | null>).patchValue(metric.id);
+  }
+
+  protected readonly filterSections = (section: SectionViewModel, filterText: string): boolean => {
+    return section?.title?.toLowerCase().includes(filterText.toLowerCase()) ?? false;
+  };
+
+  protected readonly trackSection = (index: number, item: SectionViewModel): number => {
+    return item.id;
+  };
+
+  protected onSectionSelected(section: SectionViewModel | null): void {
+    (this.getFormControl('sectionId') as FormControl<number | null>).patchValue(
+      section?.id ?? null,
+    );
+  }
+
+  protected onClearSection(): void {
+    (this.getFormControl('sectionId') as FormControl<number | null>).patchValue(null);
   }
 
   protected readonly filterAggregationStrategies = (
@@ -890,6 +946,29 @@ export class CardFormComponent {
     return option.value;
   };
 
+  protected readonly filterColumnSpan = (
+    option: { label: string; value: number },
+    filterText: string,
+  ): boolean => {
+    return option.label.toLowerCase().includes(filterText.toLowerCase());
+  };
+
+  protected readonly trackColumnSpan = (
+    index: number,
+    option: { label: string; value: number },
+  ): number => {
+    return option.value;
+  };
+
+  protected getSelectedColumnSpan(): { label: string; value: number } | null {
+    const value = this.columnSpanControl().value;
+    return this.columnSpanOptions().find((o) => o.value === value) ?? null;
+  }
+
+  protected onColumnSpanSelected(option: { label: string; value: number }): void {
+    (this.columnSpanControl() as FormControl<number>).patchValue(option.value);
+  }
+
   protected onSubmit(): void {
     if (this.cardForm.invalid) return;
     this.save.emit(this.cardForm.getRawValue());
@@ -907,20 +986,20 @@ export class CardFormComponent {
     (this.metricSizeControl() as FormControl<string>).patchValue(option.value);
   }
 
-  protected onMetricColorSelected(option: StyleOption): void {
-    (this.metricColorControl() as FormControl<string>).patchValue(option.value);
-  }
-
-  protected onBackgroundColorSelected(option: StyleOption): void {
-    (this.backgroundColorControl() as FormControl<string>).patchValue(option.value);
+  protected onMetricColorChanged(value: string): void {
+    (this.metricColorControl() as FormControl<string>).patchValue(value);
   }
 
   protected onBorderStyleSelected(option: StyleOption): void {
     (this.borderStyleControl() as FormControl<string>).patchValue(option.value);
   }
 
-  protected onBorderColorSelected(option: StyleOption): void {
-    (this.borderColorControl() as FormControl<string>).patchValue(option.value);
+  protected onBackgroundColorChanged(value: string): void {
+    (this.backgroundColorControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onBorderColorChanged(value: string): void {
+    (this.borderColorControl() as FormControl<string>).patchValue(value);
   }
 
   protected onTitleJustifySelected(option: StyleOption): void {
@@ -933,14 +1012,6 @@ export class CardFormComponent {
 
   protected onMetricJustifySelected(option: StyleOption): void {
     (this.metricJustifyControl() as FormControl<string>).patchValue(option.value);
-  }
-
-  protected getMetricColorSwatchClass(metricColorClass: string): string {
-    return metricColorClass.replace('text-', 'bg-');
-  }
-
-  protected getBorderColorSwatchClass(borderColorClass: string): string {
-    return borderColorClass.replace('border-', 'bg-');
   }
 
   protected togglePreviewTheme(): void {

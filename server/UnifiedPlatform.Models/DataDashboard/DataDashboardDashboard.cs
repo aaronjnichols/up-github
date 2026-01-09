@@ -27,6 +27,8 @@ public partial class DataDashboardDashboard
 
     public int DisplayOrder { get; set; }
 
+    public int ColumnCount { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;
@@ -40,4 +42,6 @@ public partial class DataDashboardDashboard
     public virtual ICollection<DataDashboardCard> DataDashboardCards { get; set; } = new List<DataDashboardCard>();
 
     public virtual ICollection<DataDashboardChart> DataDashboardCharts { get; set; } = new List<DataDashboardChart>();
+
+    public virtual ICollection<DataDashboardSection> DataDashboardSections { get; set; } = new List<DataDashboardSection>();
 }

@@ -365,3 +365,6 @@ FodyWeavers.xsd
 .claude/
 client/.claude/
 server/.claude/
+
+# Playwright
+.playwright-mcp/

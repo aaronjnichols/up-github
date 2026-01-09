@@ -71,6 +71,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 IsPublic = item.IsPublic,
 
                 DisplayOrder = item.DisplayOrder,
+                ColumnCount = item.ColumnCount,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,

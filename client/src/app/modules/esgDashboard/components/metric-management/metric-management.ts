@@ -49,6 +49,7 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
 
     <app-modal [(visible)]="isModalOpen" title="Metric Details" width="Medium">
       <form
+        id="metricForm"
         #metricFormRef="ngForm"
         [formGroup]="metricForm"
         class="my-4 flex flex-col space-y-4"
@@ -98,7 +99,7 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="metricFormRef.name"
+            form="metricForm"
             [disabled]="!metricForm.valid || isSubmitting()"
             [loading]="isSubmitting()" />
         </div>
@@ -107,6 +108,7 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
 
     <app-modal [(visible)]="isAddUnitOfMeasureModalOpen" title="Add Unit of Measure" width="Medium">
       <form
+        id="unitOfMeasureForm"
         #unitOfMeasureFormRef="ngForm"
         [formGroup]="unitOfMeasureForm"
         class="space-y-4"
@@ -126,7 +128,7 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="unitOfMeasureFormRef.name"
+            form="unitOfMeasureForm"
             [disabled]="!unitOfMeasureForm.valid || isAddingUnitOfMeasure()"
             [loading]="isAddingUnitOfMeasure()" />
         </div>

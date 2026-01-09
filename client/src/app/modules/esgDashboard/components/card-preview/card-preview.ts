@@ -1,37 +1,57 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
 @Component({
   selector: 'app-card-preview',
-  imports: [CommonModule, Card],
+  imports: [CommonModule, Card, Button],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-card
-      [classes]="containerClass() + ' flex h-full flex-col justify-center shadow-xl'"
-      [bordered]="false">
-      <div>
-        <h3 [ngClass]="titleClass()" class="mb-2 font-semibold">{{ title() }}</h3>
-        @if (description()) {
-          <p [ngClass]="descriptionClass()" class="mb-4 text-sm text-base-content/70">
-            {{ description() }}
-          </p>
-        }
-      </div>
+    <app-card [classes]="containerClass() + ' flex h-full flex-col'" [bordered]="false">
+      <div class="flex-1" [ngClass]="metricColor()">
+        <div>
+          @if (title()) {
+            <h3 [ngClass]="titleClass()" class="mb-2 font-semibold">{{ title() }}</h3>
+          }
+          @if (description()) {
+            <p [ngClass]="descriptionClass()" class="mb-4 text-sm">
+              {{ description() }}
+            </p>
+          }
+        </div>
 
-      <div [ngClass]="metricJustify()" class="mt-4">
-        <span [ngClass]="valueClass()" class="font-bold">{{ formattedValue() }}</span>
-        <div class="mt-2">
-          <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+        <div [ngClass]="metricJustify()">
+          <span [ngClass]="valueClass()" class="font-bold">{{ formattedValue() }}</span>
+          @if (isMetric()) {
+            <div class="mt-2">
+              <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+            </div>
+          }
         </div>
       </div>
+
+      @if (showDownload()) {
+        <div class="flex justify-end p-2">
+          <app-button
+            color="Ghost"
+            icon="download"
+            text=""
+            size="Small"
+            title="Download CSV"
+            shape="Circle"
+            (click)="download.emit()" />
+        </div>
+      }
     </app-card>
   `,
 })
 export class CardPreviewComponent {
-  readonly title = input.required<string>();
+  readonly title = input<string | null>(null);
   readonly description = input<string | null>(null);
+  readonly isMetric = input<boolean>(true);
+  readonly content = input<string | null>(null);
   readonly dataPoints = input.required<DataPointViewModel[]>();
   readonly aggregationStrategy = input<
     'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first'
@@ -45,6 +65,11 @@ export class CardPreviewComponent {
   readonly titleJustify = input<string>('text-left');
   readonly descriptionJustify = input<string>('text-left');
   readonly metricJustify = input<string>('text-left');
+  /** Whether to show the download button */
+  readonly showDownload = input<boolean>(false);
+
+  /** Emitted when the download button is clicked */
+  readonly download = output<void>();
 
   protected readonly value = computed(() => {
     const points = this.dataPoints();
@@ -79,6 +104,9 @@ export class CardPreviewComponent {
   });
 
   protected readonly formattedValue = computed(() => {
+    if (!this.isMetric()) {
+      return this.content() || '';
+    }
     const val = this.value();
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);
   });
@@ -113,11 +141,17 @@ export class CardPreviewComponent {
   });
 
   protected readonly titleClass = computed(() => {
-    return [this.metricSize(), this.titleJustify()].join(' ');
+    return [this.metricSize(), this.titleJustify(), this.metricColor()].join(' ');
   });
 
   protected readonly descriptionClass = computed(() => {
-    return this.descriptionJustify();
+    // If metric color is default base-content, keep the 70% opacity for description
+    // Otherwise use the selected color
+    const color = this.metricColor();
+    if (color === 'text-base-content') {
+      return [this.descriptionJustify(), 'text-base-content/70'].join(' ');
+    }
+    return [this.descriptionJustify(), color, 'opacity-70'].join(' ');
   });
 
   protected readonly valueClass = computed(() => {

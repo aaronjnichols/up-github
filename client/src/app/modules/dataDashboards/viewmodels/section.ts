@@ -1,0 +1,44 @@
+export type SectionViewModel = {
+  id: number;
+  dashboardId: number;
+  title: string | null;
+  description: string | null;
+  displayOrder: number;
+  columnCount: number;
+  columnSpan: number;
+  isCollapsible: boolean;
+  isCollapsedByDefault: boolean;
+  backgroundColor?: string;
+  borderStyle?: string;
+  borderColor?: string;
+  showBorder?: boolean;
+  titleJustify?: string;
+  descriptionJustify?: string;
+  textColor?: string;
+  padding?: string;
+  isActive: boolean;
+  createdUtc: number;
+  createdBy: string;
+  modifiedUtc: number;
+  modifiedBy: string;
+};
+
+export type SectionBindingModel = {
+  dashboardId: number;
+  title: string | null;
+  description: string | null;
+  displayOrder: number;
+  columnCount: number;
+  columnSpan: number;
+  isCollapsible: boolean;
+  isCollapsedByDefault: boolean;
+  backgroundColor?: string;
+  borderStyle?: string;
+  borderColor?: string;
+  showBorder?: boolean;
+  titleJustify?: string;
+  descriptionJustify?: string;
+  textColor?: string;
+  padding?: string;
+  isActive: boolean;
+};

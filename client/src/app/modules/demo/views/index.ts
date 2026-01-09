@@ -301,8 +301,11 @@ type DropdownItem = {
             <div class="max-w-md">
               <app-dropdown
                 [items]="dropdownItems"
+                [selectedItem]="selectedDropdownItem()"
+                [clearable]="true"
                 placeholder="Select an item"
-                (selectionChange)="onDropdownChange($event)">
+                (selectionChange)="onDropdownChange($event)"
+                (cleared)="onDropdownCleared()">
                 <ng-template #selected let-item>
                   <div class="font-medium">{{ item.name }}</div>
                 </ng-template>
@@ -373,7 +376,12 @@ type DropdownItem = {
               color="Primary"
               (click)="modalFormVisible.set(true)" />
             <app-modal [(visible)]="modalFormVisible" title="Form Example">
-              <form #myForm="ngForm" [formGroup]="modalFormGroup" class="space-y-4">
+              <form
+                id="demoModalForm"
+                #myForm="ngForm"
+                [formGroup]="modalFormGroup"
+                (ngSubmit)="onFormSubmit()"
+                class="space-y-4">
                 <app-input-text
                   name="firstName"
                   id="firstName"
@@ -389,12 +397,7 @@ type DropdownItem = {
               <ng-template #footer>
                 <div class="flex justify-end gap-2">
                   <app-button text="Cancel" color="Neutral" (click)="modalFormVisible.set(false)" />
-                  <app-button
-                    text="Submit"
-                    color="Primary"
-                    type="submit"
-                    [attr.form]="myForm.name"
-                    (click)="onFormSubmit()" />
+                  <app-button text="Submit" color="Primary" type="submit" form="demoModalForm" />
                 </div>
               </ng-template>
             </app-modal>
@@ -868,8 +871,11 @@ onDatesChanged(event: { start: number; end: number; startTime: string; endTime: 
 
   protected readonly dropdownCode = `<app-dropdown
   [items]="dropdownItems"
+  [selectedItem]="selectedDropdownItem()"
+  [clearable]="true"
   placeholder="Select an item"
   (selectionChange)="onDropdownChange($event)"
+  (cleared)="onDropdownCleared()"
 >
   <ng-template #selected let-item>
     <div class="font-medium">{{ item.name }}</div>
@@ -903,6 +909,10 @@ dropdownItems: DropdownItem[] = [
 
 onDropdownChange(item: DropdownItem) {
   this.selectedDropdownItem.set(item);
+}
+
+onDropdownCleared() {
+  this.selectedDropdownItem.set(null);
 }`;
 
   protected readonly modalCode = `<app-button text="Open Modal" color="Primary" (click)="modalVisible.set(true)" />
@@ -939,7 +949,7 @@ modalVisible = signal(false);`;
 
   protected readonly modalFormCode = `<app-button text="Open Form Modal" color="Primary" (click)="modalFormVisible.set(true)" />
 <app-modal [(visible)]="modalFormVisible" title="Form Example">
-  <form #myForm="ngForm" [formGroup]="modalFormGroup" class="space-y-4">
+  <form id="demoModalForm" #myForm="ngForm" [formGroup]="modalFormGroup" (ngSubmit)="onFormSubmit()" class="space-y-4">
     <app-input-text
       name="firstName"
       id="firstName"
@@ -953,14 +963,6 @@ modalVisible = signal(false);`;
       emailError="Enter a valid email please" />
   </form>
   <ng-template #footer>
-    <div class="flex justify-end gap-2">
-      <app-button text="Cancel" color="Neutral" (click)="modalFormVisible.set(false)" />
-      <app-button
-        text="Submit"
-        color="Primary"
-        type="submit"
-        [attr.form]="myForm.name"
-        (click)="onFormSubmit()" />
     </div>
   </ng-template>
 </app-modal>`;
@@ -1134,6 +1136,10 @@ columnDefs: ColDef<Person>[] = [
 
   onDropdownChange(item: DropdownItem) {
     this.selectedDropdownItem.set(item);
+  }
+
+  onDropdownCleared() {
+    this.selectedDropdownItem.set(null);
   }
 
   onFormSubmit(): void {

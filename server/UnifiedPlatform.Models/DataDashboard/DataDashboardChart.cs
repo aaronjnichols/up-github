@@ -31,6 +31,8 @@ public partial class DataDashboardChart
 
     public bool IsActive { get; set; }
 
+    public int ColumnSpan { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;
@@ -41,6 +43,10 @@ public partial class DataDashboardChart
 
     public bool IsDeleted { get; set; }
 
+    public int? SectionId { get; set; }
+
+    public string? ConfigurationJson { get; set; }
+
     public virtual DataDashboardChartType ChartType { get; set; } = null!;
 
     public virtual DataDashboardDashboard Dashboard { get; set; } = null!;
@@ -50,4 +56,6 @@ public partial class DataDashboardChart
     public virtual DataDashboardChartDateRangeFilter? DataDashboardChartDateRangeFilter { get; set; }
 
     public virtual ICollection<DataDashboardChartMetric> DataDashboardChartMetrics { get; set; } = new List<DataDashboardChartMetric>();
+
+    public virtual DataDashboardSection? Section { get; set; }
 }

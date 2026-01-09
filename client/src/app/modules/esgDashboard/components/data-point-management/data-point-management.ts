@@ -95,6 +95,7 @@ type UnitOfMeasureFormModel = {
 
     <app-modal [(visible)]="isModalOpen" title="Data Point Details" width="Large">
       <form
+        id="dataPointForm"
         #dataPointFormRef="ngForm"
         [formGroup]="dataPointForm"
         class="my-4 flex flex-col space-y-4"
@@ -177,7 +178,7 @@ type UnitOfMeasureFormModel = {
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="dataPointFormRef.name"
+            form="dataPointForm"
             [disabled]="!dataPointForm.valid || isSubmitting()"
             [loading]="isSubmitting()" />
         </div>
@@ -186,6 +187,7 @@ type UnitOfMeasureFormModel = {
 
     <app-modal [(visible)]="isAddCategoryModalOpen" title="Add Category" width="Medium">
       <form
+        id="categoryForm"
         #categoryFormRef="ngForm"
         [formGroup]="categoryForm"
         class="space-y-4"
@@ -202,7 +204,7 @@ type UnitOfMeasureFormModel = {
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="categoryFormRef.name"
+            form="categoryForm"
             [disabled]="!categoryForm.valid || isAddingCategory()"
             [loading]="isAddingCategory()" />
         </div>
@@ -211,6 +213,7 @@ type UnitOfMeasureFormModel = {
 
     <app-modal [(visible)]="isAddMetricModalOpen" title="Add Metric" width="Medium">
       <form
+        id="metricForm"
         #metricFormRef="ngForm"
         [formGroup]="metricForm"
         class="space-y-4"
@@ -249,7 +252,7 @@ type UnitOfMeasureFormModel = {
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="metricFormRef.name"
+            form="metricForm"
             [disabled]="!metricForm.valid || isAddingMetric()"
             [loading]="isAddingMetric()" />
         </div>
@@ -258,6 +261,7 @@ type UnitOfMeasureFormModel = {
 
     <app-modal [(visible)]="isAddUnitOfMeasureModalOpen" title="Add Unit of Measure" width="Medium">
       <form
+        id="unitOfMeasureForm"
         #unitOfMeasureFormRef="ngForm"
         [formGroup]="unitOfMeasureForm"
         class="space-y-4"
@@ -277,7 +281,7 @@ type UnitOfMeasureFormModel = {
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="unitOfMeasureFormRef.name"
+            form="unitOfMeasureForm"
             [disabled]="!unitOfMeasureForm.valid || isAddingUnitOfMeasure()"
             [loading]="isAddingUnitOfMeasure()" />
         </div>
@@ -389,6 +393,8 @@ export class EsgDataPointManagementComponent {
         field: 'valueTypeId',
         headerName: 'Value Type',
         valueFormatter: (params: { value: number }) => valueTypeMap.get(params.value) || 'Unknown',
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          (params.data ? valueTypeMap.get(params.data.valueTypeId) : undefined) || 'Unknown',
         width: 110,
       },
       {

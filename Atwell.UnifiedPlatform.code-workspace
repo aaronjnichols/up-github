@@ -1,14 +1,447 @@
 {
-	"folders": [
-		{
-			"path": "client"
-		},
-		{
-			"path": "server"
-		}
-	],
-	"settings": {
-		"editor.formatOnSave": true,
-		"powershell.cwd": "server",
-	}
+  "folders": [
+    {
+      "path": "client"
+    },
+    {
+      "path": "server"
+    }
+  ],
+  "settings": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": "explicit",
+      "source.organizeImports": "never"
+    },
+    "powershell.cwd": "server",
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/bin": true,
+      "**/obj": true,
+      "**/.angular": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/bin": true,
+      "**/obj": true,
+      "**/.angular": true,
+      "**/dist": true,
+      "**/coverage": true,
+      "**/*.min.js": true
+    },
+    "files.associations": {
+      "*.json": "jsonc",
+      "*.css": "tailwindcss"
+    },
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.patterns": {
+      "*.ts": "${capture}.spec.ts, ${capture}.html, ${capture}.css",
+      "*.cs": "${capture}.Designer.cs",
+      "package.json": "package-lock.json, .prettierrc, .prettierignore, .eslintrc.json, tsconfig.json, tsconfig.app.json, tsconfig.spec.json, angular.json, .editorconfig, karma.conf.js, vitest.config.ts",
+      "appsettings.json": "appsettings.*.json"
+    },
+    "[typescript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true
+    },
+    "[javascript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true
+    },
+    "[json]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true
+    },
+    "[jsonc]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true
+    },
+    "[html]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true
+    },
+    "[css]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+      "editor.formatOnSave": true
+    },
+    "[csharp]": {
+      "editor.defaultFormatter": "ms-dotnettools.csharp",
+      "editor.formatOnSave": true
+    },
+    "typescript.tsdk": "client/node_modules/typescript/lib",
+    "eslint.workingDirectories": ["client"],
+    "eslint.validate": ["javascript", "typescript"],
+    "dotnet.defaultSolution": "server/UnifiedPlatform.sln",
+    "omnisharp.enableRoslynAnalyzers": true,
+    "omnisharp.enableEditorConfigSupport": true,
+    "terminal.integrated.profiles.windows": {
+      "Frontend": {
+        "path": "pwsh.exe",
+        "args": [
+          "-NoExit",
+          "-Command",
+          "Set-Location -Path '${workspaceFolder:client}'"
+        ],
+        "icon": "code",
+        "overrideName": true
+      },
+      "Backend": {
+        "path": "pwsh.exe",
+        "args": [
+          "-NoExit",
+          "-Command",
+          "Set-Location -Path '${workspaceFolder:server}'"
+        ],
+        "icon": "server",
+        "overrideName": true
+      }
+    },
+    "terminal.integrated.defaultProfile.windows": "PowerShell",
+    "dotrush.roslyn.projectOrSolutionFiles": [
+      "e:\\source\\Atwell.UnifiedPlatform\\server\\UnifiedPlatform.sln"
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Debug Angular (Chrome)",
+        "type": "chrome",
+        "request": "launch",
+        "preLaunchTask": "Angular: Serve",
+        "url": "http://localhost:4200",
+        "webRoot": "${workspaceFolder:client}",
+        "sourceMaps": true,
+        "sourceMapPathOverrides": {
+          "webpack:/*": "${webRoot}/*",
+          "/./*": "${webRoot}/*",
+          "/src/*": "${webRoot}/*",
+          "/*": "*",
+          "/./~/*": "${webRoot}/node_modules/*"
+        }
+      },
+      {
+        "name": "Debug Angular (Edge)",
+        "type": "msedge",
+        "request": "launch",
+        "preLaunchTask": "Angular: Serve",
+        "url": "http://localhost:4200",
+        "webRoot": "${workspaceFolder:client}",
+        "sourceMaps": true,
+        "sourceMapPathOverrides": {
+          "webpack:/*": "${webRoot}/*",
+          "/./*": "${webRoot}/*",
+          "/src/*": "${webRoot}/*",
+          "/*": "*",
+          "/./~/*": "${webRoot}/node_modules/*"
+        }
+      },
+      {
+        "name": "Debug .NET WebApi",
+        "type": "coreclr",
+        "request": "launch",
+        "preLaunchTask": ".NET: Build WebApi",
+        "program": "${workspaceFolder:server}/UnifiedPlatform.WebApi/bin/Debug/net10.0/UnifiedPlatform.WebApi.dll",
+        "args": [],
+        "cwd": "${workspaceFolder:server}/UnifiedPlatform.WebApi",
+        "stopAtEntry": false,
+        "serverReadyAction": {
+          "action": "openExternally",
+          "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+        },
+        "env": {
+          "ASPNETCORE_ENVIRONMENT": "Development"
+        },
+        "sourceFileMap": {
+          "/Views": "${workspaceFolder:server}/Views"
+        }
+      },
+      {
+        "name": "Attach to .NET Process",
+        "type": "coreclr",
+        "request": "attach",
+        "processId": "${command:pickProcess}"
+      }
+    ],
+    "compounds": [
+      {
+        "name": "Debug Full Stack",
+        "configurations": ["Debug .NET WebApi", "Debug Angular (Chrome)"],
+        "stopAll": true,
+        "preLaunchTask": "Build Full Stack"
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Angular: Serve",
+        "type": "npm",
+        "script": "start",
+        "path": "client/",
+        "isBackground": true,
+        "problemMatcher": {
+          "owner": "typescript",
+          "source": "ts",
+          "applyTo": "closedDocuments",
+          "fileLocation": ["relative", "${workspaceFolder:client}"],
+          "pattern": "$tsc",
+          "background": {
+            "activeOnStart": true,
+            "beginsPattern": {
+              "regexp": ".*"
+            },
+            "endsPattern": {
+              "regexp": "Application bundle generation complete|Compiled successfully"
+            }
+          }
+        },
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "group": "dev"
+        }
+      },
+      {
+        "label": "Angular: Build",
+        "type": "npm",
+        "script": "build",
+        "path": "client/",
+        "group": "build",
+        "problemMatcher": "$tsc",
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "build"
+        }
+      },
+      {
+        "label": "Angular: Test (Watch)",
+        "type": "npm",
+        "script": "test",
+        "path": "client/",
+        "isBackground": true,
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "group": "test"
+        }
+      },
+      {
+        "label": "Angular: Test (Single Run)",
+        "type": "npm",
+        "script": "test-no-watch",
+        "path": "client/",
+        "group": "test",
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "test"
+        }
+      },
+      {
+        "label": "Angular: Lint",
+        "type": "shell",
+        "command": "ng lint",
+        "options": {
+          "cwd": "${workspaceFolder:client}"
+        },
+        "group": "test",
+        "problemMatcher": "$eslint-stylish",
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "test"
+        }
+      },
+      {
+        "label": "Angular: Format Check",
+        "type": "npm",
+        "script": "format:check",
+        "path": "client/",
+        "group": "test",
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "test"
+        }
+      },
+      {
+        "label": "Angular: Format",
+        "type": "npm",
+        "script": "format",
+        "path": "client/",
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared"
+        }
+      },
+      {
+        "label": ".NET: Build Solution",
+        "type": "shell",
+        "command": "dotnet build UnifiedPlatform.sln",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "group": "build",
+        "problemMatcher": "$msCompile",
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "build"
+        }
+      },
+      {
+        "label": ".NET: Build WebApi",
+        "type": "shell",
+        "command": "dotnet build UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "group": "build",
+        "problemMatcher": "$msCompile",
+        "presentation": {
+          "reveal": "silent",
+          "panel": "shared",
+          "group": "build"
+        }
+      },
+      {
+        "label": ".NET: Run WebApi",
+        "type": "shell",
+        "command": "dotnet run --project UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "isBackground": true,
+        "problemMatcher": {
+          "owner": "csharp",
+          "pattern": "$msCompile",
+          "background": {
+            "activeOnStart": true,
+            "beginsPattern": "Building\\.\\.\\.",
+            "endsPattern": "Application started"
+          }
+        },
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "group": "dev"
+        }
+      },
+      {
+        "label": ".NET: Test",
+        "type": "shell",
+        "command": "dotnet test UnifiedPlatform.sln",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "group": "test",
+        "problemMatcher": "$msCompile",
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "test"
+        }
+      },
+      {
+        "label": ".NET: Format Check (Style)",
+        "type": "shell",
+        "command": "dotnet format style UnifiedPlatform.sln --severity warn --verify-no-changes",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "group": "test",
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "test"
+        }
+      },
+      {
+        "label": ".NET: Format Check (Analyzers)",
+        "type": "shell",
+        "command": "dotnet format analyzers UnifiedPlatform.sln --severity warn --verify-no-changes",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "group": "test",
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared",
+          "group": "test"
+        }
+      },
+      {
+        "label": ".NET: Format",
+        "type": "shell",
+        "command": "dotnet format UnifiedPlatform.sln",
+        "options": {
+          "cwd": "${workspaceFolder:server}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared"
+        }
+      },
+      {
+        "label": "Build Full Stack",
+        "dependsOn": [".NET: Build Solution", "Angular: Build"],
+        "dependsOrder": "parallel",
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Test Full Stack",
+        "dependsOn": [".NET: Test", "Angular: Test (Single Run)"],
+        "dependsOrder": "parallel",
+        "group": {
+          "kind": "test",
+          "isDefault": true
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Format Check Full Stack",
+        "dependsOn": [
+          ".NET: Format Check (Style)",
+          ".NET: Format Check (Analyzers)",
+          "Angular: Format Check"
+        ],
+        "dependsOrder": "parallel",
+        "problemMatcher": []
+      },
+      {
+        "label": "Run Full Stack (Dev)",
+        "dependsOn": [".NET: Run WebApi", "Angular: Serve"],
+        "dependsOrder": "parallel",
+        "problemMatcher": []
+      }
+    ]
+  },
+  "extensions": {
+    "recommendations": [
+      "angular.ng-template",
+      "ms-dotnettools.csdevkit",
+      "ms-dotnettools.csharp",
+      "ms-dotnettools.vscode-dotnet-runtime",
+      "esbenp.prettier-vscode",
+      "dbaeumer.vscode-eslint",
+      "bradlc.vscode-tailwindcss",
+      "ms-mssql.mssql",
+      "ms-azuretools.vscode-azurestorage",
+      "usernamehw.errorlens"
+    ]
+  }
 }

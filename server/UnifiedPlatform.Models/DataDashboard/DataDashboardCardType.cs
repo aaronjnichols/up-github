@@ -33,5 +33,7 @@ public partial class DataDashboardCardType
 
     public bool IsDeleted { get; set; }
 
+    public bool IsMetric { get; set; }
+
     public virtual ICollection<DataDashboardCard> DataDashboardCards { get; set; } = new List<DataDashboardCard>();
 }

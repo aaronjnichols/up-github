@@ -127,6 +127,103 @@ cd server
 dotnet run --project UnifiedPlatform.WebApi
 ```
 
+## VS Code Workspace
+
+The repository includes a pre-configured VS Code workspace file (`Atwell.UnifiedPlatform.code-workspace`) that provides enhanced development experience with automatic terminal setup, debugging configurations, build tasks, and extension recommendations.
+
+### Opening the Workspace
+
+Open the workspace file in VS Code:
+
+```bash
+code Atwell.UnifiedPlatform.code-workspace
+```
+
+Or from VS Code: File → Open Workspace from File → Select `Atwell.UnifiedPlatform.code-workspace`
+
+**First-time setup:**
+- VS Code will prompt to install recommended extensions - click "Install All"
+
+### Terminal Profiles
+
+The workspace includes two pre-configured terminal profiles for easy navigation:
+- **Frontend** - Opens in `client/` directory
+- **Backend** - Opens in `server/` directory
+
+To use them, click the dropdown arrow next to the + icon in the terminal panel and select "Frontend" or "Backend".
+
+### Debug Configurations
+
+Access via the Run and Debug panel (Ctrl+Shift+D) or press F5:
+
+**Individual configurations:**
+- **Debug Angular (Chrome)** - Launch Angular app in Chrome with source maps
+- **Debug Angular (Edge)** - Launch Angular app in Edge with source maps
+- **Debug .NET WebApi** - Launch and debug the .NET backend
+- **Attach to .NET Process** - Attach debugger to a running .NET process
+
+**Full stack debugging:**
+- **Debug Full Stack** - Simultaneously debug both Angular and .NET (builds both projects first)
+
+### Build and Development Tasks
+
+Access via Terminal → Run Task or press Ctrl+Shift+B for default build.
+
+**Angular tasks:**
+- `Angular: Serve` - Start dev server with watch mode
+- `Angular: Build` - Production build
+- `Angular: Test (Watch)` - Run tests in watch mode
+- `Angular: Test (Single Run)` - Run tests once (for CI)
+- `Angular: Lint` - Run ESLint
+- `Angular: Format` - Format code with Prettier
+- `Angular: Format Check` - Check formatting without changes
+
+**.NET tasks:**
+- `.NET: Build Solution` - Build entire solution
+- `.NET: Build WebApi` - Build WebApi project only
+- `.NET: Run WebApi` - Run WebApi with watch mode
+- `.NET: Test` - Run all tests
+- `.NET: Format` - Format code with dotnet format
+- `.NET: Format Check (Style)` - Check style formatting
+- `.NET: Format Check (Analyzers)` - Check analyzer rules
+
+**Full stack tasks:**
+- `Build Full Stack` - Build both client and server in parallel (default build task)
+- `Test Full Stack` - Run all tests for client and server in parallel (default test task)
+- `Format Check Full Stack` - Run all format checks in parallel
+- `Run Full Stack (Dev)` - Run both Angular dev server and .NET WebApi simultaneously
+
+### Keyboard Shortcuts
+
+- **F5** - Start debugging (uses selected debug configuration)
+- **Ctrl+Shift+B** - Run default build task (Build Full Stack)
+- **Ctrl+Shift+T** - Run default test task (Test Full Stack)
+- **Ctrl+Shift+P** - Command palette (type "Run Task" to see all tasks)
+
+### Workspace Settings
+
+The workspace includes optimized settings:
+- Format on save enabled for all file types
+- ESLint auto-fix on save
+- File nesting (component files grouped together)
+- Search/explorer exclusions for build artifacts
+- Language-specific formatters configured
+- TypeScript IntelliSense configured
+
+### Extension Recommendations
+
+The workspace recommends essential extensions:
+- Angular Language Service
+- C# Dev Kit
+- ESLint & Prettier
+- Tailwind CSS IntelliSense
+- SQL Server (mssql)
+- Azure Storage
+- Error Lens
+- GitLens
+
+Install all recommended extensions from the Extensions panel when prompted.
+
 ## Build and Test
 
 ### Building

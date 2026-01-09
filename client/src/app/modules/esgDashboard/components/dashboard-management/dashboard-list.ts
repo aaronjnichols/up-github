@@ -55,7 +55,7 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
                     size="Small"
                     (click)="edit.emit(dashboard)" />
                   <app-button
-                    text="Charts and Cards"
+                    text="Content"
                     color="Info"
                     size="Small"
                     (click)="charts.emit(dashboard)" />

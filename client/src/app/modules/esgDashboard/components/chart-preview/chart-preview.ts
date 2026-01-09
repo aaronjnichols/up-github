@@ -51,6 +51,10 @@ export class ChartPreviewComponent {
   readonly dataPoints = input<DataPointViewModel[]>([]);
   readonly pieAggregationStrategy = input<'sum' | 'average' | 'latest' | 'first'>('average');
 
+  readonly gaugeMin = input<number>(0);
+  readonly gaugeMax = input<number>(100);
+  readonly gaugeAggregationStrategy = input<'sum' | 'average' | 'latest' | 'first'>('latest');
+
   readonly chartContainer = viewChild<ElementRef>('chartContainer');
 
   private readonly chartInstance = signal<echarts.ECharts | null>(null);
@@ -135,6 +139,90 @@ export class ChartPreviewComponent {
     const unitOfMeasures = this.unitOfMeasures();
     const dataPoints = this.dataPoints();
     const darkMode = this.getDarkModeColors();
+
+    if (chartType === 'gauge') {
+      const gaugeValue =
+        metrics.length > 0 && dataPoints.length > 0
+          ? this.aggregateGaugeData(dataPoints.filter((dp) => dp.metricId === metrics[0].metricId))
+          : 0;
+
+      const metricName = metricNames.get(metrics[0]?.metricId) || 'Gauge';
+      const unitOfMeasure = unitOfMeasures.get(metrics[0]?.metricId);
+      const detailFormatter =
+        unitOfMeasure && typeof unitOfMeasure === 'string' ? `{value} ${unitOfMeasure}` : '{value}';
+
+      return {
+        title: {
+          text: title,
+          left: 'center',
+          textStyle: {
+            fontSize: 14,
+            fontWeight: 'normal' as const,
+            color: darkMode.textColor,
+          },
+        },
+        tooltip: {
+          trigger: 'item' as const,
+          backgroundColor: darkMode.tooltipBackgroundColor,
+          textStyle: {
+            color: darkMode.textColor,
+          },
+          borderColor: darkMode.borderColor,
+        },
+        series: [
+          {
+            type: 'gauge',
+            min: this.gaugeMin(),
+            max: this.gaugeMax(),
+            startAngle: 225,
+            endAngle: -45,
+            progress: {
+              show: true,
+              width: 10,
+              itemStyle: {
+                color: darkMode.textColor,
+              },
+            },
+            axisLine: {
+              lineStyle: {
+                width: 10,
+                color: [[1, darkMode.borderColor]],
+              },
+            },
+            axisTick: {
+              show: true,
+              distance: 5,
+              splitNumber: 5,
+            },
+            axisLabel: {
+              color: darkMode.textColor,
+              distance: 15,
+              fontSize: 11,
+            },
+            detail: {
+              show: true,
+              valueAnimation: true,
+              formatter: detailFormatter,
+              color: darkMode.textColor,
+              fontSize: 24,
+              fontWeight: 'bold',
+              offsetCenter: [0, '70%'],
+            },
+            pointer: {
+              itemStyle: {
+                color: darkMode.textColor,
+              },
+            },
+            data: [
+              {
+                value: gaugeValue,
+                name: metricName,
+              },
+            ],
+          },
+        ],
+      } as echarts.EChartsOption;
+    }
 
     const metricLabels = metrics.map((m) => {
       const metricName = metricNames.get(m.metricId) || `Metric ${m.metricId}`;
@@ -514,6 +602,29 @@ export class ChartPreviewComponent {
   private aggregatePieData(metricDataPoints: DataPointViewModel[]): number {
     if (metricDataPoints.length === 0) return 0;
     const strategy = this.pieAggregationStrategy();
+    const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
+    switch (strategy) {
+      case 'average': {
+        const sum = metricDataPoints.reduce((acc, dp) => acc + dp.numericValue, 0);
+        return roundToTwoDecimals(sum / metricDataPoints.length);
+      }
+      case 'latest': {
+        const sorted = [...metricDataPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+      }
+      case 'first': {
+        const sortedAsc = [...metricDataPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+        return roundToTwoDecimals(sortedAsc[0]?.numericValue || 0);
+      }
+      case 'sum':
+      default:
+        return roundToTwoDecimals(metricDataPoints.reduce((acc, dp) => acc + dp.numericValue, 0));
+    }
+  }
+
+  private aggregateGaugeData(metricDataPoints: DataPointViewModel[]): number {
+    if (metricDataPoints.length === 0) return 0;
+    const strategy = this.gaugeAggregationStrategy();
     const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
     switch (strategy) {
       case 'average': {

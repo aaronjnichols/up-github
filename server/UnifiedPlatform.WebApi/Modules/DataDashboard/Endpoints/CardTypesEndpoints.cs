@@ -78,7 +78,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,
-                ModifiedBy = item.ModifiedBy
+                ModifiedBy = item.ModifiedBy,
+                IsMetric = item.IsMetric
             };
     }
 }

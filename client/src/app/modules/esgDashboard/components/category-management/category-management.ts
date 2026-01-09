@@ -43,6 +43,7 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
 
     <app-modal [(visible)]="isModalOpen" title="Category Details" width="Medium">
       <form
+        id="categoryForm"
         #categoryFormRef="ngForm"
         [formGroup]="categoryForm"
         class="my-4 flex flex-col space-y-4"
@@ -59,7 +60,7 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
             text="Save"
             color="Primary"
             type="submit"
-            [attr.form]="categoryFormRef.name"
+            form="categoryForm"
             [disabled]="!categoryForm.valid || isSubmitting()"
             [loading]="isSubmitting()" />
         </div>

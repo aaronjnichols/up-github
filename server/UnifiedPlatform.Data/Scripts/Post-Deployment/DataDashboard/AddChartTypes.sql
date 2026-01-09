@@ -4,7 +4,8 @@ USING (VALUES
     ('line', 'Line Chart', 'Line chart for trends', 1),
     ('pie', 'Pie Chart', 'Pie chart for parts of a whole', 1),
     ('scatter', 'Scatter Plot', 'Scatter plot for correlation', 1),
-    ('mixed', 'Mixed / Multi-axis', 'Combination of different chart types and axes', 1)
+    ('mixed', 'Mixed / Multi-axis', 'Combination of different chart types and axes', 1),
+    ('gauge', 'Gauge Chart', 'Gauge chart for displaying single metric as a dial', 1)
 ) AS source ([Code], [Name], [Description], [IsActive])
 ON (target.[Code] = source.[Code])
 WHEN NOT MATCHED THEN

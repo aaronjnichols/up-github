@@ -10,5 +10,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public string CreatedBy { get; set; } = null!;
         public long ModifiedUtc { get; set; }
         public string ModifiedBy { get; set; } = null!;
+        public bool IsMetric { get; set; }
+        public string? Content { get; set; }
     }
 }

@@ -32,6 +32,7 @@ export type ButtonShape = 'Square' | 'Circle' | 'Wide' | 'Block';
       [class]="buttonClasses()"
       [attr.id]="buttonId()"
       [type]="type()"
+      [attr.form]="form()"
       [disabled]="disabled()"
       [attr.title]="title()">
       @if (icon()) {
@@ -56,6 +57,7 @@ export class Button {
   text = input.required<string>();
   title = input<string>();
   type = input<'submit' | 'reset' | 'button'>('button');
+  form = input<string>();
   id = input<string>();
   disabled = input(false);
   loading = input(false);

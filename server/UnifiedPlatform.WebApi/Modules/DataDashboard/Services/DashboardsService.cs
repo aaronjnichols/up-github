@@ -45,6 +45,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 Description = dashboard.Description,
                 IsPublic = dashboard.IsPublic,
                 DisplayOrder = dashboard.DisplayOrder,
+                ColumnCount = dashboard.ColumnCount > 0 ? dashboard.ColumnCount : 2,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -68,6 +69,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.Description = dashboard.Description;
             entity.IsPublic = dashboard.IsPublic;
             entity.DisplayOrder = dashboard.DisplayOrder;
+            entity.ColumnCount = dashboard.ColumnCount > 0 ? dashboard.ColumnCount : entity.ColumnCount;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 

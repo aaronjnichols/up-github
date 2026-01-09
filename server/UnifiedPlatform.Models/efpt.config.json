@@ -71,6 +71,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[DataDashboard].[Sections]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[DataDashboard].[UnitsOfMeasure]",
          "ObjectType": 0
       },

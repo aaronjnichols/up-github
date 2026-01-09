@@ -21,9 +21,9 @@ public partial class DataDashboardCard
 
     public int CardTypeId { get; set; }
 
-    public int MetricId { get; set; }
+    public int? MetricId { get; set; }
 
-    public string Title { get; set; } = null!;
+    public string? Title { get; set; }
 
     public string? Description { get; set; }
 
@@ -59,6 +59,12 @@ public partial class DataDashboardCard
 
     public string? MetricJustify { get; set; }
 
+    public int ColumnSpan { get; set; }
+
+    public string? Content { get; set; }
+
+    public int? SectionId { get; set; }
+
     public virtual DataDashboardCardType CardType { get; set; } = null!;
 
     public virtual DataDashboardDashboard Dashboard { get; set; } = null!;
@@ -67,5 +73,7 @@ public partial class DataDashboardCard
 
     public virtual DataDashboardCardDateRangeFilter? DataDashboardCardDateRangeFilter { get; set; }
 
-    public virtual DataDashboardMetric Metric { get; set; } = null!;
+    public virtual DataDashboardMetric? Metric { get; set; }
+
+    public virtual DataDashboardSection? Section { get; set; }
 }

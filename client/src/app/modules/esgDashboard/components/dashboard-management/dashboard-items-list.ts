@@ -2,9 +2,13 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
-import { CardViewModel, ChartViewModel } from '../../../dataDashboards/viewmodels';
+import {
+  CardViewModel,
+  ChartViewModel,
+  SectionViewModel,
+} from '../../../dataDashboards/viewmodels';
 
-export type DashboardItem = ChartViewModel | CardViewModel;
+export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
 
 @Component({
   selector: 'app-dashboard-items-list',
@@ -13,6 +17,11 @@ export type DashboardItem = ChartViewModel | CardViewModel;
   template: `
     <div class="my-4 space-y-4">
       <div class="mb-4 flex items-center justify-end gap-2">
+        <app-button
+          text="Add Section"
+          color="Primary"
+          size="Small"
+          (click)="addSectionClick.emit()" />
         <app-button text="Add Chart" color="Primary" size="Small" (click)="addChartClick.emit()" />
         <app-button text="Add Card" color="Primary" size="Small" (click)="addCardClick.emit()" />
       </div>
@@ -37,10 +46,15 @@ export type DashboardItem = ChartViewModel | CardViewModel;
             <tbody>
               @for (
                 item of sortedItems();
-                track item.id + '-' + (isChart(item) ? 'chart' : 'card');
+                track item.id +
+                  '-' +
+                  (isSection(item) ? 'section' : isChart(item) ? 'chart' : 'card');
                 let idx = $index
               ) {
-                <tr [class.opacity-50]="draggedOverIndex() === idx" class="transition-opacity">
+                <tr
+                  [class.opacity-50]="draggedOverIndex() === idx"
+                  [class.bg-base-200]="isSection(item)"
+                  class="transition-opacity">
                   <td
                     class="cursor-grab text-center active:cursor-grabbing"
                     draggable="true"
@@ -50,9 +64,17 @@ export type DashboardItem = ChartViewModel | CardViewModel;
                     (drop)="onDrop($event, idx)">
                     <app-icon iconCode="drag_indicator" />
                   </td>
-                  <td>{{ item.title }}</td>
                   <td>
-                    @if (isChart(item)) {
+                    @if (isSection(item)) {
+                      <strong>📦 {{ item.title }}</strong>
+                    } @else {
+                      {{ item.title }}
+                    }
+                  </td>
+                  <td>
+                    @if (isSection(item)) {
+                      Section
+                    } @else if (isChart(item)) {
                       {{ getChartTypeName()(item.chartTypeId) }}
                     } @else {
                       {{ getCardTypeName()(item.cardTypeId) }}
@@ -64,7 +86,9 @@ export type DashboardItem = ChartViewModel | CardViewModel;
                     }
                   </td>
                   <td>
-                    @if (isChart(item)) {
+                    @if (isSection(item)) {
+                      -
+                    } @else if (isChart(item)) {
                       {{ getMetricsCount(item.id) }}
                     } @else {
                       1
@@ -75,7 +99,7 @@ export type DashboardItem = ChartViewModel | CardViewModel;
                       text="Edit"
                       color="Secondary"
                       size="Small"
-                      (click)="edit.emit(item)" />
+                      (click)="isSection(item) ? editSection.emit(item) : edit.emit(item)" />
                     @if (isChart(item)) {
                       <app-button
                         text="Metrics"
@@ -87,7 +111,7 @@ export type DashboardItem = ChartViewModel | CardViewModel;
                       text="Delete"
                       color="Error"
                       size="Small"
-                      (click)="delete.emit(item)" />
+                      (click)="isSection(item) ? deleteSection.emit(item) : delete.emit(item)" />
                   </td>
                 </tr>
               }
@@ -100,25 +124,36 @@ export type DashboardItem = ChartViewModel | CardViewModel;
 })
 export class DashboardItemsListComponent {
   readonly items = input.required<DashboardItem[]>();
+  readonly sections = input<SectionViewModel[]>([]);
   readonly metricsCount = input<Map<number, number>>(new Map());
   readonly getChartTypeName = input.required<(id: number) => string>();
   readonly getCardTypeName = input.required<(id: number) => string>();
 
+  readonly addSectionClick = output<void>();
   readonly addChartClick = output<void>();
   readonly addCardClick = output<void>();
   readonly edit = output<DashboardItem>();
+  readonly editSection = output<SectionViewModel>();
   readonly metrics = output<ChartViewModel>();
   readonly delete = output<DashboardItem>();
+  readonly deleteSection = output<SectionViewModel>();
   readonly reorder = output<{ items: DashboardItem[] }>();
 
   private readonly draggedIndex = signal<number | null>(null);
   protected readonly draggedOverIndex = signal<number | null>(null);
-  protected readonly sortedItems = computed(() =>
-    [...this.items()].sort((a, b) => a.displayOrder - b.displayOrder),
-  );
+  protected readonly sortedItems = computed(() => {
+    const items = this.items();
+    const sections = this.sections();
+    const allItems = [...items, ...sections] as DashboardItem[];
+    return allItems.sort((a, b) => a.displayOrder - b.displayOrder);
+  });
 
   protected isChart(item: DashboardItem): item is ChartViewModel {
     return 'chartTypeId' in item;
+  }
+
+  protected isSection(item: DashboardItem): item is SectionViewModel {
+    return 'columnCount' in item && 'isCollapsible' in item;
   }
 
   protected getMetricsCount(chartId: number): number {

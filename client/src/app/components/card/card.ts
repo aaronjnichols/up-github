@@ -7,7 +7,7 @@ export type CardType = 'default' | 'ghost' | 'outlined';
   selector: 'app-card',
   template: `
     <div
-      class="card bg-base-100 transition-all duration-300"
+      class="card transition-all duration-300"
       [class.shadow-sm]="shadowed()"
       [class.hover:shadow-md]="hoverable()"
       [class.card-border]="bordered()"
@@ -15,12 +15,10 @@ export type CardType = 'default' | 'ghost' | 'outlined';
       [class.card-side]="side()"
       [class.glass]="glass()"
       [class.image-full]="imageFull()"
-      [class]="sizeClass()"
       [class.card-sm]="compact() && !size()"
-      [class.bg-transparent]="type() === 'ghost' || type() === 'outlined'"
       [class.border-none]="type() === 'ghost'"
       [class.shadow-none]="type() === 'ghost'"
-      [class]="classes()">
+      [class]="combinedClasses()">
       <ng-content select="figure" />
 
       <div class="card-body">
@@ -73,5 +71,16 @@ export class Card {
   protected readonly sizeClass = computed(() => {
     const s = this.size();
     return s ? `card-${s}` : '';
+  });
+
+  protected readonly combinedClasses = computed(() => {
+    const cls = [this.sizeClass(), this.classes()];
+    if (this.type() === 'default' && !this.classes().includes('bg-')) {
+      cls.push('bg-base-100');
+    }
+    if (this.type() === 'ghost' || this.type() === 'outlined') {
+      cls.push('bg-transparent');
+    }
+    return cls.filter(Boolean).join(' ');
   });
 }

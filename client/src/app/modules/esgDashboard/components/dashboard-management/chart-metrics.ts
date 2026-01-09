@@ -189,29 +189,26 @@ const COLORS = [
 
         <div class="form-control w-full">
           <div class="label"><span class="label-text">Color</span></div>
-          <div class="dropdown dropdown-top">
-            <div
-              tabindex="0"
-              role="button"
-              class="btn m-1 w-full justify-start"
-              [style.background-color]="colorControl.value">
-              @if (!colorControl.value) {
-                Select Color
+          <div class="flex flex-wrap gap-2 rounded-box border border-base-300 p-3">
+            @for (color of colors; track color.name) {
+              <button
+                type="button"
+                class="h-8 w-8 rounded-full border border-base-content/20 transition-transform hover:scale-110"
+                [class]="color.class"
+                [class.ring-2]="colorControl.value === color.value"
+                [class.ring-offset-2]="colorControl.value === color.value"
+                [title]="color.name"
+                (click)="onColorSelected(color.value)"></button>
+            }
+          </div>
+          <div class="label">
+            <span class="label-text-alt text-base-content/60">
+              @if (colorControl.value) {
+                Selected: {{ colorControl.value }}
               } @else {
-                &nbsp;
+                Auto (Default)
               }
-            </div>
-            <div
-              class="dropdown-content z-50 mb-1 flex w-72 flex-wrap gap-2 rounded-box bg-base-100 p-3 shadow">
-              @for (color of colors; track color.name) {
-                <button
-                  type="button"
-                  class="h-8 w-8 rounded-full border border-base-content/20 transition-transform hover:scale-110"
-                  [class]="color.class"
-                  [title]="color.name"
-                  (click)="onColorSelected(color.value)"></button>
-              }
-            </div>
+            </span>
           </div>
         </div>
 
@@ -292,7 +289,11 @@ export class ChartMetricsComponent {
   });
 
   protected onColorSelected(color: string): void {
-    this.colorControl.setValue(color);
+    if (this.colorControl.value === color) {
+      this.colorControl.setValue('');
+    } else {
+      this.colorControl.setValue(color);
+    }
   }
 
   protected openNew(): void {

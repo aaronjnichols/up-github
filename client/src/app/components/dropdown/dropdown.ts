@@ -64,6 +64,7 @@ import { ElementIdService } from 'app/services/element-id-service';
           #trigger
           type="button"
           class="input flex w-full items-center border-2 border-base-300 pr-10 outline-none"
+          [class.pr-16]="showClear()"
           [style.height.px]="itemSize()"
           [style.minHeight.px]="itemSize()"
           [class.cursor-pointer]="!disabled()"
@@ -73,7 +74,8 @@ import { ElementIdService } from 'app/services/element-id-service';
           (click)="onTriggerClick()">
           @if (effectiveSelectedItem() && !open()) {
             <div
-              class="pointer-events-none absolute inset-0 flex items-center overflow-hidden pr-10 pl-3">
+              class="pointer-events-none absolute inset-0 flex items-center overflow-hidden pr-10 pl-3"
+              [class.pr-16]="showClear()">
               <div class="truncate">
                 @if (selectedTemplate()) {
                   <ng-container
@@ -101,6 +103,20 @@ import { ElementIdService } from 'app/services/element-id-service';
               autocomplete="off"
               (input)="onSearchInput($event)"
               (keydown)="onInputKeydown($event)" />
+          }
+
+          @if (showClear()) {
+            <span class="absolute top-1/2 right-9 -translate-y-1/2 p-1" tabindex="-1">
+              <button
+                type="button"
+                class="cursor-pointer"
+                [disabled]="disabled()"
+                aria-label="Clear selection"
+                title="Clear"
+                (click)="onClearClick($event)">
+                <app-icon iconCode="close" class="text-[16px]" />
+              </button>
+            </span>
           }
           <span class="absolute top-1/2 right-3 -translate-y-1/2 p-1" tabindex="-1">
             <app-icon
@@ -183,9 +199,11 @@ export class DropDown<T = unknown> {
   readonly trackBy = input<(index: number, item: T) => unknown>((index) => index);
   readonly filterFn = input<(item: T, filterText: string) => boolean>();
   readonly disabled = input<boolean>(false);
-  readonly selectedItem = input<T | null>(null);
+  readonly selectedItem = input<T | null | undefined>(undefined);
+  readonly clearable = input<boolean>(false);
 
   readonly selectionChange = output<T>();
+  readonly cleared = output<void>();
 
   protected readonly open = signal(false);
   protected readonly animating = signal(false);
@@ -202,15 +220,23 @@ export class DropDown<T = unknown> {
 
   protected readonly effectiveSelectedItem = computed(() => {
     const selected = this.selectedItem();
-    if (selected !== null) {
+    if (selected !== undefined) {
+      if (selected === null) {
+        return null;
+      }
       const items = this.items();
       const directMatch = items.find((item) => item === selected);
       if (directMatch) {
         return directMatch;
       }
+      return selected;
     }
     return this.internalSelectedItem();
   });
+
+  protected readonly showClear = computed(() =>
+    Boolean(this.clearable() && this.effectiveSelectedItem() !== null && !this.disabled()),
+  );
 
   protected readonly filteredItems = computed(() => {
     const filter = this.filterText().toLowerCase().trim();
@@ -335,6 +361,16 @@ export class DropDown<T = unknown> {
     if (!this.disabled()) {
       this.toggle();
     }
+  }
+
+  protected onClearClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    this.internalSelectedItem.set(null);
+    this.activeIndex.set(0);
+    this.filterText.set('');
+    this.cleared.emit();
   }
 
   protected onSearchInput(event: Event): void {

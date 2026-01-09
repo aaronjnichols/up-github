@@ -33,6 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 Code = cardType.Code,
                 Name = cardType.Name,
                 Description = cardType.Description,
+                IsMetric = cardType.IsMetric,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -54,6 +55,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.Code = cardType.Code;
             entity.Name = cardType.Name;
             entity.Description = cardType.Description;
+            entity.IsMetric = cardType.IsMetric;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 

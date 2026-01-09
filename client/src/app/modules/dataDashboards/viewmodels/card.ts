@@ -2,8 +2,9 @@ export type CardViewModel = {
   id: number;
   dashboardId: number;
   cardTypeId: number;
-  metricId: number;
-  title: string;
+  metricId: number | null;
+  sectionId: number | null;
+  title: string | null;
   description: string | null;
   displayOrder: number;
   isActive: boolean;
@@ -16,6 +17,8 @@ export type CardViewModel = {
   titleJustify?: string;
   descriptionJustify?: string;
   metricJustify?: string;
+  columnSpan: number;
+  content?: string;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -25,8 +28,9 @@ export type CardViewModel = {
 export type CardBindingModel = {
   dashboardId: number;
   cardTypeId: number;
-  metricId: number;
-  title: string;
+  metricId: number | null;
+  sectionId: number | null;
+  title: string | null;
   description: string | null;
   displayOrder: number;
   isActive: boolean;
@@ -39,6 +43,8 @@ export type CardBindingModel = {
   titleJustify?: string;
   descriptionJustify?: string;
   metricJustify?: string;
+  columnSpan: number;
+  content?: string;
 };
 
 export type CardTypeViewModel = {
@@ -46,6 +52,7 @@ export type CardTypeViewModel = {
   code: string;
   name: string;
   description: string | null;
+  isMetric: boolean;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
