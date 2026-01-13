@@ -7,8 +7,16 @@ using UnifiedPlatform.WebApi.Modules.DocumentProcessor.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
 {
+    /// <summary>
+    /// Service for searching processed documents using vector similarity.
+    /// </summary>
     public interface IDocumentSearchService
     {
+        /// <summary>
+        /// Searches for documents and their content chunks based on a semantic query.
+        /// </summary>
+        /// <param name="request">The search request containing the query text and filters.</param>
+        /// <returns>A list of document search results with context chunks.</returns>
         Task<List<DocumentSearchResponse>> SearchDocuments(DocumentSearchRequest request);
     }
 
@@ -17,20 +25,53 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
         private readonly UnifiedPlatformDataContext _context;
         private readonly IConfigurationService _configurationService;
         private readonly IEmbeddingService _embeddingService;
+        private readonly IDocumentGroupSecurityService _securityService;
 
         public DocumentSearchService(
             IConfigurationService configurationService,
             UnifiedPlatformDataContext context,
-            IEmbeddingService embeddingService
+            IEmbeddingService embeddingService,
+            IDocumentGroupSecurityService securityService
         )
         {
             _configurationService = configurationService;
             _context = context;
             _embeddingService = embeddingService;
+            _securityService = securityService;
         }
 
+        /// <inheritdoc />
         public async Task<List<DocumentSearchResponse>> SearchDocuments(DocumentSearchRequest request)
         {
+            var accessibleIds = new List<int>();
+
+            // If a specific group is requested, check access
+            if (request.DocumentGroupCode.HasValue)
+            {
+                var documentGroup = await _context.DocumentProcessingDocumentGroups
+                    .FirstOrDefaultAsync(x => x.Code == request.DocumentGroupCode.Value && !x.IsDeleted);
+
+                if (documentGroup == null)
+                {
+                    return new List<DocumentSearchResponse>();
+                }
+
+                var hasAccess = await _securityService.UserHasAccessToDocumentGroupAsync(documentGroup.Id);
+                if (!hasAccess)
+                {
+                    return new List<DocumentSearchResponse>();
+                }
+            }
+            else
+            {
+                // If searching all groups, get only accessible group IDs and filter
+                accessibleIds = await _securityService.GetAccessibleDocumentGroupIdsAsync();
+                if (!accessibleIds.Any())
+                {
+                    return new List<DocumentSearchResponse>();
+                }
+            }
+
             var results = new List<DocumentSearchResponse>();
             var queryVector = await _embeddingService.GetEmbeddingAsync(request.Query);
 
@@ -50,7 +91,13 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
                 """;
 
             if (request.DocumentGroupCode.HasValue)
+            {
                 getTopChunksSql += " AND dg.Code = @GroupCode";
+            }
+            else
+            {
+                getTopChunksSql += " AND dg.Id IN @AccessibleIds";
+            }
 
             getTopChunksSql += " ORDER BY SimilarityScore ASC";
 
@@ -58,7 +105,8 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             {
                 TopK = request.TopK,
                 PromptVector = System.Text.Json.JsonSerializer.Serialize(queryVector),
-                GroupCode = request.DocumentGroupCode
+                GroupCode = request.DocumentGroupCode,
+                AccessibleIds = accessibleIds
             })).AsList();
 
             if (topResults.Any())
@@ -70,7 +118,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
                     .Distinct()
                     .ToList();
 
-                var documentSearchResponses = await GetDocumentSearchResponses(connection, contextIds, request.DocumentGroupCode);
+                var documentSearchResponses = await GetDocumentSearchResponses(connection, contextIds, request.DocumentGroupCode, accessibleIds);
 
                 results.AddRange(documentSearchResponses);
             }
@@ -91,7 +139,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             return surroundingIds;
         }
 
-        private async Task<List<DocumentSearchResponse>> GetDocumentSearchResponses(DbConnection connection, List<int> chunkIds, Guid? documentGroupCode)
+        private async Task<List<DocumentSearchResponse>> GetDocumentSearchResponses(DbConnection connection, List<int> chunkIds, Guid? documentGroupCode, List<int> accessibleIds)
         {
             var getContextSql = """
                     SELECT
@@ -113,14 +161,21 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
                     """;
 
             if (documentGroupCode.HasValue)
+            {
                 getContextSql += " AND dg.Code = @GroupCode";
+            }
+            else
+            {
+                getContextSql += " AND dg.Id IN @AccessibleIds";
+            }
 
             getContextSql += " ORDER BY DocumentId, ChunkId ASC";
 
             var contextResults = (await connection.QueryAsync<DocumentSearchResponse>(getContextSql, new
             {
                 GroupCode = documentGroupCode,
-                ChunkIds = chunkIds
+                ChunkIds = chunkIds,
+                AccessibleIds = accessibleIds
             })).AsList();
 
             return contextResults;

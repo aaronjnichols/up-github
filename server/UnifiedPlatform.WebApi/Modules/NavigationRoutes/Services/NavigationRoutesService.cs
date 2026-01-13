@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.ViewModels;
@@ -8,10 +9,12 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
     public class NavigationRoutesService : INavigationRoutesService
     {
         private readonly UnifiedPlatformDataContext _dbContext;
+        private readonly IClaimsService _claimsService;
 
-        public NavigationRoutesService(UnifiedPlatformDataContext dbContext)
+        public NavigationRoutesService(UnifiedPlatformDataContext dbContext, IClaimsService claimsService)
         {
             _dbContext = dbContext;
+            _claimsService = claimsService;
         }
 
         public async Task<List<NavigationRouteManagementViewModel>> GetNavigationRoutesAsync()
@@ -80,6 +83,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
             _dbContext.NavigationRoutes.Add(route);
             await _dbContext.SaveChangesAsync();
 
+            _claimsService.InvalidateAllCache();
+
             return new NavigationRouteManagementViewModel
             {
                 Id = route.Id,
@@ -120,6 +125,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
             route.IsBeta = submission.IsBeta;
 
             await _dbContext.SaveChangesAsync();
+
+            _claimsService.InvalidateAllCache();
         }
 
         public async Task DeleteNavigationRouteAsync(int id)
@@ -132,6 +139,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
 
             _dbContext.NavigationRoutes.Remove(route);
             await _dbContext.SaveChangesAsync();
+
+            _claimsService.InvalidateAllCache();
         }
     }
 }

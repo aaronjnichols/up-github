@@ -13,9 +13,6 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
 
         public override ModuleRoleType[] RoleTypes => [];
 
-        public override void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        { }
-
         public override void Configure(WebApplication app)
         {
             Endpoints.AddLoggingEndpoints(app, this);

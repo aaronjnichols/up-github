@@ -23,11 +23,28 @@ import {
   DocumentGroupResponse,
   DocumentResponse,
 } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
+import {
+  DocumentGroupSecurityGroupResponse,
+  DocumentGroupSecurityGroupSubmission,
+} from '../../viewmodels/document-group-security.viewmodel';
+import { DocumentGroupSecurityListComponent } from '../document-group-security-list/document-group-security-list';
+import { DocumentGroupSecurityModalComponent } from '../document-group-security-modal/document-group-security-modal';
 
 @Component({
   selector: 'app-document-group-manager',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Card, CommonModule, FileInput, InputText, ReactiveFormsModule, Table, TextArea],
+  imports: [
+    Button,
+    Card,
+    CommonModule,
+    DocumentGroupSecurityListComponent,
+    DocumentGroupSecurityModalComponent,
+    FileInput,
+    InputText,
+    ReactiveFormsModule,
+    Table,
+    TextArea,
+  ],
   template: `
     <div class="py-4">
       <div class="flex flex-col gap-6">
@@ -87,6 +104,24 @@ import {
             </div>
           }
         </app-card>
+
+        <div class="divider"></div>
+
+        <div>
+          <div class="mb-4 flex items-center justify-between">
+            <h3 class="text-lg font-semibold">Security</h3>
+            <app-button
+              text="Add Security Group"
+              color="Primary"
+              size="Small"
+              [disabled]="isProcessing() || !canAddSecurityGroup()"
+              (click)="openSecurityModal()" />
+          </div>
+          <app-document-group-security-list
+            [securityGroups]="securityGroups()"
+            (edit)="openSecurityModal($event)"
+            (delete)="deleteSecurityGroup($event)" />
+        </div>
 
         <div class="divider"></div>
 
@@ -158,6 +193,13 @@ import {
         </div>
       </div>
     </div>
+
+    <app-document-group-security-modal
+      [(visible)]="isSecurityModalVisible"
+      [group]="selectedSecurityGroup()"
+      [existingTypes]="existingSecurityGroupTypes()"
+      [isSubmitting]="isProcessing()"
+      (save)="onSecurityGroupSave($event)" />
   `,
 })
 export class DocumentGroupManager implements OnInit {
@@ -180,10 +222,24 @@ export class DocumentGroupManager implements OnInit {
   readonly successOccurred = output<string>();
 
   protected readonly documents = signal<DocumentResponse[]>([]);
+  protected readonly securityGroups = signal<DocumentGroupSecurityGroupResponse[]>([]);
   protected readonly selectedFiles = signal<File[]>([]);
   protected readonly isProcessing = signal(false);
   protected readonly isEditing = signal(false);
   protected readonly isAddingDocuments = signal(false);
+  protected readonly selectedSecurityGroup = signal<DocumentGroupSecurityGroupResponse | null>(
+    null,
+  );
+  protected readonly isSecurityModalVisible = signal(false);
+
+  protected readonly existingSecurityGroupTypes = computed(() =>
+    this.securityGroups().map((g) => g.groupType),
+  );
+
+  protected readonly canAddSecurityGroup = computed(() => {
+    const types = this.existingSecurityGroupTypes();
+    return !types.includes('AD') || !types.includes('EntraDynamic');
+  });
 
   protected readonly hasUnprocessedDocuments = computed(() =>
     this.documents().some((d) => d.chunkingStartUtc === null),
@@ -278,6 +334,7 @@ export class DocumentGroupManager implements OnInit {
 
   ngOnInit() {
     this.loadDocuments();
+    this.loadSecurityGroups();
   }
 
   protected toggleEdit() {
@@ -357,6 +414,78 @@ export class DocumentGroupManager implements OnInit {
         this.setProcessing(false);
       },
     });
+  }
+
+  protected loadSecurityGroups() {
+    this.setProcessing(true);
+    this.documentProcessorService.getDocumentGroupSecurityGroups(this.group().id).subscribe({
+      next: (groups) => {
+        this.securityGroups.set(groups);
+        this.setProcessing(false);
+      },
+      error: (err) => {
+        this.errorOccurred.emit('Failed to load security groups: ' + err.message);
+        this.setProcessing(false);
+      },
+    });
+  }
+
+  protected openSecurityModal(group: DocumentGroupSecurityGroupResponse | null = null) {
+    this.selectedSecurityGroup.set(group);
+    this.isSecurityModalVisible.set(true);
+  }
+
+  protected onSecurityGroupSave(submission: DocumentGroupSecurityGroupSubmission) {
+    this.setProcessing(true);
+    const selected = this.selectedSecurityGroup();
+
+    if (selected) {
+      this.documentProcessorService
+        .updateDocumentGroupSecurityGroup(this.group().id, selected.id, submission)
+        .subscribe({
+          next: () => {
+            this.successOccurred.emit('Security group updated successfully.');
+            this.isSecurityModalVisible.set(false);
+            this.loadSecurityGroups();
+          },
+          error: (err) => {
+            this.errorOccurred.emit('Updating security group: ' + err.message);
+            this.setProcessing(false);
+          },
+        });
+    } else {
+      this.documentProcessorService
+        .createDocumentGroupSecurityGroup(this.group().id, submission)
+        .subscribe({
+          next: () => {
+            this.successOccurred.emit('Security group added successfully.');
+            this.isSecurityModalVisible.set(false);
+            this.loadSecurityGroups();
+          },
+          error: (err) => {
+            this.errorOccurred.emit('Adding security group: ' + err.message);
+            this.setProcessing(false);
+          },
+        });
+    }
+  }
+
+  protected deleteSecurityGroup(group: DocumentGroupSecurityGroupResponse) {
+    if (!confirm(`Are you sure you want to remove access for "${group.securityGroup}"?`)) return;
+
+    this.setProcessing(true);
+    this.documentProcessorService
+      .deleteDocumentGroupSecurityGroup(this.group().id, group.id)
+      .subscribe({
+        next: () => {
+          this.successOccurred.emit('Security group removed successfully.');
+          this.loadSecurityGroups();
+        },
+        error: (err) => {
+          this.errorOccurred.emit('Removing security group: ' + err.message);
+          this.setProcessing(false);
+        },
+      });
   }
 
   protected onFilesSelected(files: File[]) {

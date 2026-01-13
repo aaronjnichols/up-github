@@ -16,26 +16,28 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
     [TestClass]
     public class PTORequestEndpointsTests
     {
-        private Mock<IRequestsService> _mockRequestsService = null!;
+        private Mock<HttpContext> _mockHttpContext = null!;
+        private Mock<ICalendarService> _mockCalendarService = null!;
+        private Mock<IClaimsService> _mockClaimsService = null!;
+        private Mock<ICurrentUserService> _mockCurrentUserService = null!;
+        private Mock<IEmailService> _mockEmailService = null!;
         private Mock<IEmployeesService> _mockEmployeesService = null!;
         private Mock<IFileService> _mockFileService = null!;
-        private Mock<ICalendarService> _mockCalendarService = null!;
-        private Mock<IEmailService> _mockEmailService = null!;
-        private Mock<HttpContext> _mockHttpContext = null!;
-        private Mock<ICurrentUserService> _mockCurrentUserService = null!;
         private Mock<IHostEnvironment> _mockHostEnvironment = null!;
+        private Mock<IRequestsService> _mockRequestsService = null!;
 
         [TestInitialize]
         public void Initialize()
         {
-            _mockRequestsService = new Mock<IRequestsService>();
+            _mockCalendarService = new Mock<ICalendarService>();
+            _mockClaimsService = new Mock<IClaimsService>();
+            _mockCurrentUserService = new Mock<ICurrentUserService>();
+            _mockEmailService = new Mock<IEmailService>();
             _mockEmployeesService = new Mock<IEmployeesService>();
             _mockFileService = new Mock<IFileService>();
-            _mockCalendarService = new Mock<ICalendarService>();
-            _mockEmailService = new Mock<IEmailService>();
-            _mockHttpContext = new Mock<HttpContext>();
-            _mockCurrentUserService = new Mock<ICurrentUserService>();
             _mockHostEnvironment = new Mock<IHostEnvironment>();
+            _mockHttpContext = new Mock<HttpContext>();
+            _mockRequestsService = new Mock<IRequestsService>();
         }
 
 
@@ -300,6 +302,7 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             // Act
             var result = await PTORequestEndpoints.GetAllScheduledRequests(
                 _mockRequestsService.Object,
+                _mockClaimsService.Object,
                 _mockCurrentUserService.Object,
                 _mockEmployeesService.Object,
                 _mockHttpContext.Object);
@@ -319,12 +322,13 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             var employee = CreateTestPTOEmployee();
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
                 .ReturnsAsync(employee);
-            _mockCurrentUserService.Setup(x => x.HasClaim(It.IsAny<string>()))
-                .Returns(false);
+            _mockClaimsService.Setup(x => x.HasClaimAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(false);
 
             // Act
             var result = await PTORequestEndpoints.GetAllScheduledRequests(
                 _mockRequestsService.Object,
+                _mockClaimsService.Object,
                 _mockCurrentUserService.Object,
                 _mockEmployeesService.Object,
                 _mockHttpContext.Object);
@@ -350,14 +354,15 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
 
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
                 .ReturnsAsync(employee);
-            _mockCurrentUserService.Setup(x => x.HasClaim(It.IsAny<string>()))
-                .Returns(true);
+            _mockClaimsService.Setup(x => x.HasClaimAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(true);
             _mockRequestsService.Setup(x => x.GetAllScheduledRequestsAsync())
                 .ReturnsAsync(requests);
 
             // Act
             var result = await PTORequestEndpoints.GetAllScheduledRequests(
                 _mockRequestsService.Object,
+                _mockClaimsService.Object,
                 _mockCurrentUserService.Object,
                 _mockEmployeesService.Object,
                 _mockHttpContext.Object);

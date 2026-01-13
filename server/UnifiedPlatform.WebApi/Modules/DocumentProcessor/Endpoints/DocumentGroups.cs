@@ -15,16 +15,16 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Endpoints
 
             group.MapGet("/", GetDocumentGroups)
                 .WithName("GetDocumentGroups")
-                .WithSummary("Get all document groups")
+                .WithSummary("Get all accessible document groups")
                 .Produces<List<DocumentGroupResponse>>(StatusCodes.Status200OK)
-                .RequireAuthorization(DocumentProcessorAuthorizationPolicies.DocumentProcessorAdminVerification);
+                .RequireAuthorization(DocumentProcessorAuthorizationPolicies.DocumentProcessorUserVerification);
 
             group.MapGet("/{code}", GetDocumentGroup)
                 .WithName("GetDocumentGroup")
                 .WithSummary("Get a document group by code")
                 .Produces<DocumentGroupResponse>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .RequireAuthorization(DocumentProcessorAuthorizationPolicies.DocumentProcessorAdminVerification);
+                .RequireAuthorization(DocumentProcessorAuthorizationPolicies.DocumentProcessorUserVerification);
 
             group.MapGet("/{code}/documents", GetDocuments)
                 .WithName("GetDocuments")
@@ -81,9 +81,9 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Endpoints
 
         private static async Task<IResult> GetDocumentGroups(
             IDocumentGroupService documentGroupService,
-            bool? activeOnly = null)
+            HttpContext context)
         {
-            var result = await documentGroupService.GetDocumentGroups(activeOnly);
+            var result = await documentGroupService.GetAccessibleDocumentGroups();
             return Results.Ok(result);
         }
 

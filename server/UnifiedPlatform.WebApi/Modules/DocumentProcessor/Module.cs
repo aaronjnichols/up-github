@@ -20,7 +20,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(DocumentProcessorAuthorizationPolicies.DocumentProcessorUserVerification,
-                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name]));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name], SecurityGroups[ModuleRoleType.Admin.Name]));
                 options.AddPolicy(DocumentProcessorAuthorizationPolicies.DocumentProcessorAdminVerification,
                     policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
             });
@@ -31,6 +31,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor
         public override void Configure(WebApplication app)
         {
             Endpoints.DocumentGroups.AddDocumentGroupEndpoints(app, this);
+            Endpoints.DocumentGroupSecurity.AddDocumentGroupSecurityEndpoints(app, this);
             Endpoints.DocumentSearch.AddDocumentSearchEndpoints(app, this);
         }
     }

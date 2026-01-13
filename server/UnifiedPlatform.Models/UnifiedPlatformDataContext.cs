@@ -60,6 +60,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DocumentProcessingDocumentGroup> DocumentProcessingDocumentGroups { get; set; }
 
+    public virtual DbSet<DocumentProcessingDocumentGroupSecurityGroup> DocumentProcessingDocumentGroupSecurityGroups { get; set; }
+
     public virtual DbSet<FeedbackEntry> FeedbackEntries { get; set; }
 
     public virtual DbSet<FileAttachment> FileAttachments { get; set; }
@@ -539,6 +541,33 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.SearchHint).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<DocumentProcessingDocumentGroupSecurityGroup>(entity =>
+        {
+            entity.ToTable("DocumentGroupSecurityGroups", "DocumentProcessing");
+
+            entity.HasIndex(e => e.DocumentGroupId, "IX_DocumentGroupSecurityGroups_DocumentGroupId");
+
+            entity.HasIndex(e => e.IsEnabled, "IX_DocumentGroupSecurityGroups_IsEnabled");
+
+            entity.HasIndex(e => new { e.DocumentGroupId, e.GroupType, e.EntraGroupId }, "UQ_DocumentGroupSecurityGroups_Group_Type_EntraId").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.GroupType)
+                .HasMaxLength(20)
+                .HasDefaultValue("AD");
+            entity.Property(e => e.IsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.SecurityGroup).HasMaxLength(200);
+
+            entity.HasOne(d => d.DocumentGroup).WithMany(p => p.DocumentProcessingDocumentGroupSecurityGroups)
+                .HasForeignKey(d => d.DocumentGroupId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DocumentGroupSecurityGroups_DocumentGroupId");
         });
 
         modelBuilder.Entity<FeedbackEntry>(entity =>

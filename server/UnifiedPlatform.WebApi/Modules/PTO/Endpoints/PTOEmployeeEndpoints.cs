@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.PTO.Services;
@@ -84,6 +85,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         }
 
         public static async Task<IResult> GetEmployees(IEmployeesService employeesService,
+                                                       IClaimsService claimsService,
                                                        ICurrentUserService currentUserService,
                                                        HttpContext httpContext)
         {
@@ -92,7 +94,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var employee = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (employee == null) { return Results.Unauthorized(); }
 
-            bool isAdmin = currentUserService.HasClaim("PTO_ADMIN");
+            bool isAdmin = await claimsService.HasClaimAsync(username, "PTO_ADMIN");
+
             if (employee == null || !isAdmin)
             {
                 return Results.Unauthorized();

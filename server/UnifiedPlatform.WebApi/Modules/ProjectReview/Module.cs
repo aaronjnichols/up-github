@@ -28,10 +28,5 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview
             Endpoints.Projects.AddProjectEndpoints(app, this);
             Endpoints.Chargeability.AddChargeabilityEndpoints(app, this);
         }
-
-        public override void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims)
-        {
-            base.AddClaims(httpContextAccessor, claims);
-        }
     }
 }

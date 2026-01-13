@@ -15,15 +15,23 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         private readonly string biConnectionString;
         private readonly string visionConnectionString;
         private readonly IEmployeesService _employeesService;
+        private readonly IClaimsService _claimsService;
         private readonly ICurrentUserService _currentUserService;
         private readonly UnifiedPlatformDataContext _unifiedPlatformDataContext;
         private readonly string ptoAdmin = "PTO_ADMIN";
 
-        public RequestsService(IConfigurationService configurationService, IEmployeesService employeesService, ICurrentUserService currentUserService, UnifiedPlatformDataContext unifiedPlatformDataContext)
+        public RequestsService(
+            IConfigurationService configurationService,
+            IEmployeesService employeesService,
+            IClaimsService claimsService,
+            ICurrentUserService currentUserService,
+            UnifiedPlatformDataContext unifiedPlatformDataContext
+        )
         {
             biConnectionString = configurationService.BIConnectionString;
             visionConnectionString = configurationService.VisionConnectionString;
             _employeesService = employeesService;
+            _claimsService = claimsService;
             _currentUserService = currentUserService;
             _unifiedPlatformDataContext = unifiedPlatformDataContext;
         }
@@ -229,7 +237,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             var currentUser = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (currentUser == null) { return false; }
 
-            bool isAdmin = _currentUserService.HasClaim(ptoAdmin);
+            bool isAdmin = await _claimsService.HasClaimAsync(username, ptoAdmin);
             if (isAdmin) return true;
 
             var supervisor = await _employeesService.GetEmployeeByIdOrUsernameAsync(request.SupervisorNumber);
@@ -249,7 +257,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             var currentUser = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (currentUser == null) { return false; }
 
-            bool isAdmin = _currentUserService.HasClaim(ptoAdmin);
+            bool isAdmin = await _claimsService.HasClaimAsync(username, ptoAdmin);
             if (isAdmin) return true;
 
             var user = await _employeesService.GetEmployeeByIdOrUsernameAsync(history.EmployeeNumber);

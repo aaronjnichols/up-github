@@ -147,14 +147,19 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return Results.Ok(attachments);
         }
 
-        public static async Task<IResult> GetAllScheduledRequests(IRequestsService requestsService, ICurrentUserService currentUserService, IEmployeesService employeesService, HttpContext httpContext)
+        public static async Task<IResult> GetAllScheduledRequests(
+            IRequestsService requestsService,
+            IClaimsService claimsService,
+            ICurrentUserService currentUserService,
+            IEmployeesService employeesService,
+             HttpContext httpContext)
         {
             var username = currentUserService.GetCurrentUser();
 
             var user = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (user == null) { return Results.Unauthorized(); }
 
-            bool isAdmin = currentUserService.HasClaim("PTO_ADMIN");
+            bool isAdmin = await claimsService.HasClaimAsync(username, "PTO_ADMIN");
             if (!isAdmin) { return Results.Unauthorized(); }
 
             IEnumerable<PTORequestViewModel> requests = await requestsService.GetAllScheduledRequestsAsync();

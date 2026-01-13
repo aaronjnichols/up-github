@@ -75,6 +75,10 @@
     "omnisharp.enableRoslynAnalyzers": true,
     "omnisharp.enableEditorConfigSupport": true,
     "terminal.integrated.profiles.windows": {
+      "PowerShell 7": {
+        "path": "pwsh.exe",
+        "icon": "terminal-powershell"
+      },
       "Frontend": {
         "path": "pwsh.exe",
         "args": [
@@ -96,9 +100,9 @@
         "overrideName": true
       }
     },
-    "terminal.integrated.defaultProfile.windows": "PowerShell",
+    "terminal.integrated.defaultProfile.windows": "PowerShell 7",
     "dotrush.roslyn.projectOrSolutionFiles": [
-      "e:\\source\\Atwell.UnifiedPlatform\\server\\UnifiedPlatform.sln"
+      "${workspaceFolder:server}/UnifiedPlatform.sln"
     ]
   },
   "launch": {

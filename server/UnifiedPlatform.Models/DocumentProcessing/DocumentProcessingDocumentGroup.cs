@@ -37,5 +37,7 @@ public partial class DocumentProcessingDocumentGroup
 
     public bool IsDeleted { get; set; }
 
+    public virtual ICollection<DocumentProcessingDocumentGroupSecurityGroup> DocumentProcessingDocumentGroupSecurityGroups { get; set; } = new List<DocumentProcessingDocumentGroupSecurityGroup>();
+
     public virtual ICollection<DocumentProcessingDocument> DocumentProcessingDocuments { get; set; } = new List<DocumentProcessingDocument>();
 }

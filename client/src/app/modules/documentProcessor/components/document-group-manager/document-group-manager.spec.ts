@@ -33,6 +33,7 @@ describe('DocumentGroupManager', () => {
           provide: DocumentProcessorService,
           useValue: {
             getDocuments: () => of([]),
+            getDocumentGroupSecurityGroups: () => of([]),
             updateDocumentGroup: () => of(mockGroup),
             uploadFiles: () => of(void 0),
             finalizeDocumentGroup: () => of(void 0),

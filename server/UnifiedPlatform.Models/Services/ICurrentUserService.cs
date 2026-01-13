@@ -4,5 +4,5 @@ public interface ICurrentUserService
 {
     string UnknownUserName { get; }
     string GetCurrentUser();
-    bool HasClaim(string claimValue);
+    Task<bool> IsInSecurityGroup(string securityGroupList);
 }
