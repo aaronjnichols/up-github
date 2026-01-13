@@ -202,6 +202,7 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                             [isMetric]="getIsMetric(item.cardTypeId)"
                             [content]="item.content ?? null"
                             [aggregationStrategy]="getCardAggregationStrategy(item.id)"
+                            [showAggregationStrategy]="item.showAggregationStrategy ?? true"
                             [dataPoints]="getCardDataPoints(item.metricId)"
                             [metricColor]="item.metricColor || 'text-base-content'"
                             [metricSize]="item.metricSize || 'text-lg'"

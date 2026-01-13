@@ -262,7 +262,8 @@ export class ChartFormComponent {
   readonly closeDialog = output<void>();
 
   protected readonly columnSpanOptions = computed(() => {
-    const maxCols = this.dashboardColumnCount() || 2;
+    const section = this.selectedSection();
+    const maxCols = section ? section.columnCount : this.dashboardColumnCount() || 2;
     return Array.from({ length: maxCols }, (_, i) => ({
       label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
       value: i + 1,

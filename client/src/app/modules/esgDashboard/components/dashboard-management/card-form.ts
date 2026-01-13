@@ -52,6 +52,7 @@ type CardFormModel = {
   borderStyle: FormControl<string>;
   borderColor: FormControl<string>;
   showBorder: FormControl<boolean>;
+  showAggregationStrategy: FormControl<boolean>;
   titleJustify: FormControl<string>;
   descriptionJustify: FormControl<string>;
   metricJustify: FormControl<string>;
@@ -238,6 +239,11 @@ export type CardFormValue = Omit<
                         </ng-template>
                       </app-dropdown>
                     </div>
+                    <app-checkbox
+                      [formControl]="showAggregationStrategyControl()"
+                      [checked]="!!showAggregationStrategyControl().value"
+                      label="Show Aggregation Strategy"
+                      class="mt-4 block" />
                   }
 
                   <div>
@@ -448,6 +454,7 @@ export type CardFormValue = Omit<
                   [borderStyle]="previewBorderStyle()"
                   [borderColor]="previewBorderColor()"
                   [showBorder]="!!showBorderValue()"
+                  [showAggregationStrategy]="!!showAggregationStrategyValue()"
                   [titleJustify]="previewTitleJustify()"
                   [descriptionJustify]="previewDescriptionJustify()"
                   [metricJustify]="previewMetricJustify()" />
@@ -531,7 +538,8 @@ export class CardFormComponent {
   ]);
 
   protected readonly columnSpanOptions = computed(() => {
-    const maxCols = this.dashboardColumnCount() || 2;
+    const section = this.selectedSection();
+    const maxCols = section ? section.columnCount : this.dashboardColumnCount() || 2;
     return Array.from({ length: maxCols }, (_, i) => ({
       label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
       value: i + 1,
@@ -553,6 +561,7 @@ export class CardFormComponent {
     borderStyle: this.fb.control('solid'),
     borderColor: this.fb.control('border-base-content'),
     showBorder: this.fb.control(true),
+    showAggregationStrategy: this.fb.control(true),
     titleJustify: this.fb.control('text-left'),
     descriptionJustify: this.fb.control('text-left'),
     metricJustify: this.fb.control('text-left'),
@@ -603,6 +612,12 @@ export class CardFormComponent {
   protected readonly showBorderValue = toSignal(this.cardForm.controls.showBorder.valueChanges, {
     initialValue: this.cardForm.controls.showBorder.value,
   });
+  protected readonly showAggregationStrategyValue = toSignal(
+    this.cardForm.controls.showAggregationStrategy.valueChanges,
+    {
+      initialValue: this.cardForm.controls.showAggregationStrategy.value,
+    },
+  );
   protected readonly titleJustifyValue = toSignal(
     this.cardForm.controls.titleJustify.valueChanges,
     {
@@ -805,6 +820,7 @@ export class CardFormComponent {
           title: card.title,
           cardTypeId: card.cardTypeId,
           metricId: card.metricId,
+          sectionId: card.sectionId ?? null,
           content: card.content || '',
           description: card.description || '',
           isActive: card.isActive,
@@ -815,6 +831,7 @@ export class CardFormComponent {
           borderStyle: card.borderStyle || 'solid',
           borderColor: card.borderColor || 'border-base-content',
           showBorder: card.showBorder !== false,
+          showAggregationStrategy: card.showAggregationStrategy !== false,
           titleJustify: card.titleJustify || 'text-left',
           descriptionJustify: card.descriptionJustify || 'text-left',
           metricJustify: card.metricJustify || 'text-left',
@@ -834,6 +851,7 @@ export class CardFormComponent {
           borderStyle: 'solid',
           borderColor: 'border-base-content',
           showBorder: true,
+          showAggregationStrategy: true,
           titleJustify: 'text-left',
           descriptionJustify: 'text-left',
           metricJustify: 'text-left',
@@ -857,6 +875,8 @@ export class CardFormComponent {
   protected readonly borderStyleControl = () => this.getFormControl('borderStyle');
   protected readonly borderColorControl = () => this.getFormControl('borderColor');
   protected readonly showBorderControl = () => this.getFormControl('showBorder');
+  protected readonly showAggregationStrategyControl = () =>
+    this.getFormControl('showAggregationStrategy');
   protected readonly titleJustifyControl = () => this.getFormControl('titleJustify');
   protected readonly descriptionJustifyControl = () => this.getFormControl('descriptionJustify');
   protected readonly metricJustifyControl = () => this.getFormControl('metricJustify');

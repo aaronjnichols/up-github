@@ -14,6 +14,7 @@ export type CardViewModel = {
   borderStyle?: string;
   borderColor?: string;
   showBorder?: boolean;
+  showAggregationStrategy?: boolean;
   titleJustify?: string;
   descriptionJustify?: string;
   metricJustify?: string;
@@ -40,6 +41,7 @@ export type CardBindingModel = {
   borderStyle?: string;
   borderColor?: string;
   showBorder?: boolean;
+  showAggregationStrategy?: boolean;
   titleJustify?: string;
   descriptionJustify?: string;
   metricJustify?: string;

@@ -437,15 +437,15 @@
   "extensions": {
     "recommendations": [
       "angular.ng-template",
+      "bradlc.vscode-tailwindcss",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "ms-azuretools.vscode-azurestorage",
       "ms-dotnettools.csdevkit",
       "ms-dotnettools.csharp",
       "ms-dotnettools.vscode-dotnet-runtime",
-      "esbenp.prettier-vscode",
-      "dbaeumer.vscode-eslint",
-      "bradlc.vscode-tailwindcss",
       "ms-mssql.mssql",
-      "ms-azuretools.vscode-azurestorage",
-      "usernamehw.errorlens"
+      "ms-playwright.playwright"
     ]
   }
 }

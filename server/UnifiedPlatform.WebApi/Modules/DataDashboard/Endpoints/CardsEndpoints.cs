@@ -106,6 +106,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 BorderStyle = item.BorderStyle,
                 BorderColor = item.BorderColor,
                 ShowBorder = item.ShowBorder,
+                ShowAggregationStrategy = item.ShowAggregationStrategy,
                 TitleJustify = item.TitleJustify,
                 DescriptionJustify = item.DescriptionJustify,
                 MetricJustify = item.MetricJustify,

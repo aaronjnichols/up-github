@@ -53,6 +53,8 @@ public partial class DataDashboardCard
 
     public bool ShowBorder { get; set; }
 
+    public bool ShowAggregationStrategy { get; set; }
+
     public string? TitleJustify { get; set; }
 
     public string? DescriptionJustify { get; set; }

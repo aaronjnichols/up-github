@@ -24,7 +24,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
         <div [ngClass]="metricJustify()">
           <span [ngClass]="valueClass()" class="font-bold">{{ formattedValue() }}</span>
-          @if (isMetric()) {
+          @if (isMetric() && showAggregationStrategy()) {
             <div class="mt-2">
               <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
             </div>
@@ -48,23 +48,56 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
   `,
 })
 export class CardPreviewComponent {
+  /** The title displayed at the top of the card */
   readonly title = input<string | null>(null);
+
+  /** The description text displayed below the title */
   readonly description = input<string | null>(null);
+
+  /** Whether the card displays a metric (numeric value) or custom content */
   readonly isMetric = input<boolean>(true);
+
+  /** The custom content to display when isMetric is false */
   readonly content = input<string | null>(null);
+
+  /** The collection of data points used to compute the metric value */
   readonly dataPoints = input.required<DataPointViewModel[]>();
+
+  /** The strategy used to aggregate the data points into a single value */
   readonly aggregationStrategy = input<
     'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first'
   >('average');
+
+  /** The CSS class for the metric text color */
   readonly metricColor = input<string>('text-base-content');
+
+  /** The CSS class for the base text size of the metric */
   readonly metricSize = input<string>('text-lg');
+
+  /** The CSS class for the card background color */
   readonly backgroundColor = input<string>('bg-base-100');
+
+  /** The border style of the card (solid, dashed, dotted) */
   readonly borderStyle = input<string>('solid');
+
+  /** The CSS class for the card border color */
   readonly borderColor = input<string>('border-base-content');
+
+  /** Whether to show a border around the card */
   readonly showBorder = input<boolean>(true);
+
+  /** Whether to show the badge indicating the aggregation strategy */
+  readonly showAggregationStrategy = input<boolean>(true);
+
+  /** The text alignment for the title */
   readonly titleJustify = input<string>('text-left');
+
+  /** The text alignment for the description */
   readonly descriptionJustify = input<string>('text-left');
+
+  /** The text alignment for the metric value */
   readonly metricJustify = input<string>('text-left');
+
   /** Whether to show the download button */
   readonly showDownload = input<boolean>(false);
 

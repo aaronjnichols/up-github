@@ -17,6 +17,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public string? BorderStyle { get; set; }
         public string? BorderColor { get; set; }
         public bool ShowBorder { get; set; }
+        public bool ShowAggregationStrategy { get; set; }
         public string? TitleJustify { get; set; }
         public string? DescriptionJustify { get; set; }
         public string? MetricJustify { get; set; }

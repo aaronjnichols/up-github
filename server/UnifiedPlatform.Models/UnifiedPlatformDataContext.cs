@@ -145,6 +145,7 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasMaxLength(50)
                 .HasDefaultValue("text-lg");
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ShowAggregationStrategy).HasDefaultValue(true);
             entity.Property(e => e.ShowBorder).HasDefaultValue(true);
             entity.Property(e => e.Title).HasMaxLength(255);
             entity.Property(e => e.TitleJustify)

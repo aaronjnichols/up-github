@@ -69,6 +69,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 BorderStyle = card.BorderStyle,
                 BorderColor = card.BorderColor,
                 ShowBorder = card.ShowBorder,
+                ShowAggregationStrategy = card.ShowAggregationStrategy,
                 TitleJustify = card.TitleJustify,
                 DescriptionJustify = card.DescriptionJustify,
                 MetricJustify = card.MetricJustify,
@@ -106,6 +107,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.BorderStyle = card.BorderStyle;
             entity.BorderColor = card.BorderColor;
             entity.ShowBorder = card.ShowBorder;
+            entity.ShowAggregationStrategy = card.ShowAggregationStrategy;
             entity.TitleJustify = card.TitleJustify;
             entity.DescriptionJustify = card.DescriptionJustify;
             entity.MetricJustify = card.MetricJustify;
