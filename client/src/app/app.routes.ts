@@ -30,6 +30,11 @@ export const routes: Routes = [
         (m) => m.documentProcessorRoutes,
       ),
   },
+  {
+    path: 'due-diligence',
+    loadChildren: () =>
+      import('app/modules/dueDiligence/due-diligence.routes').then((m) => m.dueDiligenceRoutes),
+  },
   { path: 'em', component: IFrameRenderer },
   { path: 'empdir', component: IFrameRenderer },
   {
