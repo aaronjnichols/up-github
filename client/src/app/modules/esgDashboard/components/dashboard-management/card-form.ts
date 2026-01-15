@@ -31,9 +31,17 @@ import {
   SectionViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { CardPreviewComponent } from '../card-preview/card-preview';
-import { BackgroundColorDropdownComponent } from './color-dropdowns/background-color-dropdown';
-import { BorderColorDropdownComponent } from './color-dropdowns/border-color-dropdown';
-import { MetricColorDropdownComponent } from './color-dropdowns/metric-color-dropdown';
+import {
+  BACKGROUND_COLOR_OPTIONS,
+  BORDER_COLOR_OPTIONS,
+  METRIC_COLOR_OPTIONS,
+} from './color-options';
+import { ColorPickerComponent } from './color-picker';
+import {
+  AlignmentPickerComponent,
+  BorderStylePickerComponent,
+  TextSizePickerComponent,
+} from './style-options';
 
 type StyleOption = { label: string; value: string };
 
@@ -54,7 +62,11 @@ type CardFormModel = {
   showBorder: FormControl<boolean>;
   showAggregationStrategy: FormControl<boolean>;
   titleJustify: FormControl<string>;
+  titleColor: FormControl<string>;
+  titleSize: FormControl<string>;
   descriptionJustify: FormControl<string>;
+  descriptionColor: FormControl<string>;
+  descriptionSize: FormControl<string>;
   metricJustify: FormControl<string>;
   columnSpan: FormControl<number>;
 };
@@ -72,18 +84,19 @@ export type CardFormValue = Omit<
 @Component({
   selector: 'app-card-form',
   imports: [
-    BackgroundColorDropdownComponent,
+    AlignmentPickerComponent,
+    BorderStylePickerComponent,
     Button,
     CardPreviewComponent,
     Checkbox,
+    ColorPickerComponent,
     CommonModule,
     DropDown,
-    BorderColorDropdownComponent,
     Icon,
     InputText,
-    MetricColorDropdownComponent,
     Modal,
     ReactiveFormsModule,
+    TextSizePickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -268,153 +281,153 @@ export type CardFormValue = Omit<
               }
 
               @if (activeTab() === 'styling') {
-                <div class="space-y-4">
-                  <div>
-                    <label class="label" for="metric-size-dropdown">
-                      {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Text' }} Size
-                    </label>
-                    <app-dropdown
-                      id="metric-size-dropdown"
-                      [items]="metricSizeOptions()"
-                      [filterFn]="filterMetricSizes"
-                      [trackBy]="trackMetricSize"
-                      [selectedItem]="getSelectedMetricSize()"
-                      (selectionChange)="onMetricSizeSelected($event)"
-                      placeholder="Select size">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
+                <div class="space-y-6">
+                  <!-- Title Styling -->
+                  @if (titleValue()) {
+                    <div
+                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                      <div
+                        class="flex items-center justify-between border-b border-base-content/10 pb-2">
+                        <div class="flex items-center gap-2">
+                          <app-icon iconCode="title" class="text-primary" />
+                          <h4 class="text-xs font-bold opacity-60">Title Styling</h4>
+                        </div>
+                        <app-alignment-picker
+                          [value]="titleJustifyValue() || 'text-left'"
+                          (valueChange)="onTitleJustifySelected($event)" />
+                      </div>
+                      <app-text-size-picker
+                        [value]="titleSizeValue() || 'text-lg'"
+                        (valueChange)="onTitleSizeSelected($event)" />
+                      <app-color-picker
+                        [value]="titleColorValue()"
+                        [options]="metricColorOptions"
+                        (valueChange)="onTitleColorChanged($event || '')" />
+                    </div>
+                  }
 
-                  <div>
-                    <label class="label" for="metric-color-dropdown">
-                      {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Text' }} Color
-                    </label>
-                    <app-metric-color-dropdown
-                      id="metric-color-dropdown"
-                      [value]="metricColorValue()"
-                      (valueChange)="onMetricColorChanged($event)"
-                      placeholder="Select color" />
-                  </div>
+                  <!-- Description Styling -->
+                  @if (descriptionValue()) {
+                    <div
+                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                      <div
+                        class="flex items-center justify-between border-b border-base-content/10 pb-2">
+                        <div class="flex items-center gap-2">
+                          <app-icon iconCode="description" class="text-primary" />
+                          <h4 class="text-xs font-bold opacity-60">Description Styling</h4>
+                        </div>
+                        <app-alignment-picker
+                          [value]="descriptionJustifyValue() || 'text-left'"
+                          (valueChange)="onDescriptionJustifySelected($event)" />
+                      </div>
+                      <app-text-size-picker
+                        [value]="descriptionSizeValue() || 'text-sm'"
+                        (valueChange)="onDescriptionSizeSelected($event)" />
+                      <app-color-picker
+                        [value]="descriptionColorValue()"
+                        [options]="metricColorOptions"
+                        (valueChange)="onDescriptionColorChanged($event || '')" />
+                    </div>
+                  }
 
-                  <div>
-                    <label class="label" for="bg-color-dropdown">Background Color</label>
-                    <app-background-color-dropdown
-                      id="bg-color-dropdown"
-                      [value]="backgroundColorValue()"
-                      (valueChange)="onBackgroundColorChanged($event)"
-                      placeholder="Select background color" />
-                  </div>
+                  <!-- Content / Metric Styling -->
+                  @if (
+                    (selectedCardType()?.isMetric && metricIdValue()) ||
+                    (!selectedCardType()?.isMetric && contentValue())
+                  ) {
+                    <div
+                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                      <div
+                        class="flex items-center justify-between border-b border-base-content/10 pb-2">
+                        <div class="flex items-center gap-2">
+                          <app-icon
+                            [iconCode]="
+                              (selectedCardType()?.isMetric ?? true) ? 'analytics' : 'notes'
+                            "
+                            class="text-primary" />
+                          <h4 class="text-xs font-bold opacity-60">
+                            {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Content' }}
+                            Styling
+                          </h4>
+                        </div>
+                        <app-alignment-picker
+                          [value]="metricJustifyValue() || 'text-left'"
+                          (valueChange)="onMetricJustifySelected($event)" />
+                      </div>
+                      <app-text-size-picker
+                        [value]="metricSizeValue() || 'text-lg'"
+                        (valueChange)="onMetricSizeSelected($event)" />
+                      <app-color-picker
+                        [value]="metricColorValue()"
+                        [options]="metricColorOptions"
+                        (valueChange)="onMetricColorChanged($event || '')" />
+                    </div>
+                  }
 
-                  <div>
-                    <label class="label" for="border-style-dropdown">Border Style</label>
-                    <app-dropdown
-                      id="border-style-dropdown"
-                      [items]="borderStyleOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedBorderStyle()"
-                      (selectionChange)="onBorderStyleSelected($event)"
-                      placeholder="Select border style">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
+                  <!-- Card Styling (Background, Border) -->
+                  <div
+                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                      <app-icon iconCode="style" class="text-primary" />
+                      <h4 class="text-xs font-bold opacity-60">Card Styling</h4>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div>
+                        <div class="label !pt-0">Background</div>
+                        <app-color-picker
+                          [value]="backgroundColorValue()"
+                          [options]="backgroundColorOptions"
+                          (valueChange)="onBackgroundColorChanged($event || '')" />
+                      </div>
+                      <div>
+                        <div class="label !pt-0">Border</div>
+                        <app-color-picker
+                          [value]="borderColorValue()"
+                          [options]="borderColorOptions"
+                          (valueChange)="onBorderColorChanged($event || '')" />
+                      </div>
+                    </div>
 
-                  <div>
-                    <label class="label" for="border-color-dropdown">Border Color</label>
-                    <app-border-color-dropdown
-                      id="border-color-dropdown"
-                      [value]="borderColorValue()"
-                      (valueChange)="onBorderColorChanged($event)"
-                      placeholder="Select border color" />
-                  </div>
+                    <div class="flex flex-col gap-2">
+                      <div class="label !pt-0 !pb-0">Border Style</div>
+                      <app-border-style-picker
+                        [value]="borderStyleValue() || 'solid'"
+                        (valueChange)="onBorderStyleSelected($event)" />
+                    </div>
 
-                  <app-checkbox
-                    [formControl]="showBorderControl()"
-                    [checked]="!!showBorderControl().value"
-                    label="Show Border" />
-
-                  <div>
-                    <label class="label" for="title-justify-dropdown">Title Alignment</label>
-                    <app-dropdown
-                      id="title-justify-dropdown"
-                      [items]="justifyOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedTitleJustify()"
-                      (selectionChange)="onTitleJustifySelected($event)"
-                      placeholder="Select title alignment">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
-
-                  <div>
-                    <label class="label" for="description-justify-dropdown">
-                      Description Alignment
-                    </label>
-                    <app-dropdown
-                      id="description-justify-dropdown"
-                      [items]="justifyOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedDescriptionJustify()"
-                      (selectionChange)="onDescriptionJustifySelected($event)"
-                      placeholder="Select description alignment">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
-
-                  <div>
-                    <label class="label" for="metric-justify-dropdown">
-                      {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Text' }} Alignment
-                    </label>
-                    <app-dropdown
-                      id="metric-justify-dropdown"
-                      [items]="justifyOptions()"
-                      [filterFn]="filterColors"
-                      [trackBy]="trackColor"
-                      [selectedItem]="getSelectedMetricJustify()"
-                      (selectionChange)="onMetricJustifySelected($event)"
-                      placeholder="Select alignment">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                    <app-checkbox
+                      [formControl]="showBorderControl()"
+                      [checked]="!!showBorderControl().value"
+                      label="Show Border" />
                   </div>
                 </div>
               }
 
               <ng-template #footer>
-                <div class="mt-6 flex justify-end gap-2">
-                  <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-                  <app-button
-                    text="Save"
-                    color="Primary"
-                    type="submit"
-                    form="cardForm"
-                    [disabled]="cardForm.invalid" />
+                <div class="mt-6 flex items-center justify-between">
+                  <div>
+                    @if (isEditing() && card()) {
+                      <app-button
+                        text="Delete"
+                        color="Error"
+                        type="button"
+                        icon="delete"
+                        (click)="onDelete()" />
+                    }
+                  </div>
+                  <div class="flex gap-2">
+                    <app-button
+                      text="Cancel"
+                      color="Secondary"
+                      type="button"
+                      (click)="onCancel()" />
+                    <app-button
+                      text="Save"
+                      color="Primary"
+                      type="submit"
+                      form="cardForm"
+                      [disabled]="cardForm.invalid" />
+                  </div>
                 </div>
               </ng-template>
             </form>
@@ -422,7 +435,7 @@ export type CardFormValue = Omit<
 
           <div class="flex flex-col">
             <div class="mb-3 flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-base-content/60 uppercase">Preview</h3>
+              <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
               <button
                 type="button"
                 (click)="togglePreviewTheme()"
@@ -456,7 +469,11 @@ export type CardFormValue = Omit<
                   [showBorder]="!!showBorderValue()"
                   [showAggregationStrategy]="!!showAggregationStrategyValue()"
                   [titleJustify]="previewTitleJustify()"
+                  [titleColor]="previewTitleColor()"
+                  [titleSize]="previewTitleSize()"
                   [descriptionJustify]="previewDescriptionJustify()"
+                  [descriptionColor]="previewDescriptionColor()"
+                  [descriptionSize]="previewDescriptionSize()"
                   [metricJustify]="previewMetricJustify()" />
               } @else {
                 <div
@@ -497,35 +514,17 @@ export class CardFormComponent {
 
   /** Emitted when Save is clicked with the card form value */
   readonly save = output<CardFormValue>();
+  /** Emitted when the item is deleted */
+  readonly delete = output<CardViewModel>();
   /** Emitted when the dialog should close */
   readonly closeDialog = output<void>();
 
+  protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
+  protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;
+  protected readonly borderColorOptions = BORDER_COLOR_OPTIONS;
+
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
-
-  protected readonly metricSizeOptions = computed(() => [
-    { label: 'Extra Small', value: 'text-xs' },
-    { label: 'Small', value: 'text-sm' },
-    { label: 'Base', value: 'text-base' },
-    { label: 'Large', value: 'text-lg' },
-    { label: 'Extra Large', value: 'text-xl' },
-    { label: '2X Large', value: 'text-2xl' },
-    { label: '3X Large', value: 'text-3xl' },
-    { label: '4X Large', value: 'text-4xl' },
-    { label: '5X Large', value: 'text-5xl' },
-  ]);
-
-  protected readonly borderStyleOptions = computed(() => [
-    { label: 'Solid', value: 'solid' },
-    { label: 'Dashed', value: 'dashed' },
-    { label: 'Dotted', value: 'dotted' },
-  ]);
-
-  protected readonly justifyOptions = computed(() => [
-    { label: 'Left', value: 'text-left' },
-    { label: 'Center', value: 'text-center' },
-    { label: 'Right', value: 'text-right' },
-  ]);
 
   protected readonly aggregationStrategyOptions = computed(() => [
     { label: 'Sum', value: 'sum' },
@@ -563,7 +562,11 @@ export class CardFormComponent {
     showBorder: this.fb.control(true),
     showAggregationStrategy: this.fb.control(true),
     titleJustify: this.fb.control('text-left'),
+    titleColor: this.fb.control('text-base-content'),
+    titleSize: this.fb.control('text-lg'),
     descriptionJustify: this.fb.control('text-left'),
+    descriptionColor: this.fb.control('text-base-content'),
+    descriptionSize: this.fb.control('text-sm'),
     metricJustify: this.fb.control('text-left'),
     columnSpan: this.fb.control(1),
   });
@@ -624,10 +627,28 @@ export class CardFormComponent {
       initialValue: this.cardForm.controls.titleJustify.value,
     },
   );
+  protected readonly titleColorValue = toSignal(this.cardForm.controls.titleColor.valueChanges, {
+    initialValue: this.cardForm.controls.titleColor.value,
+  });
+  protected readonly titleSizeValue = toSignal(this.cardForm.controls.titleSize.valueChanges, {
+    initialValue: this.cardForm.controls.titleSize.value,
+  });
   protected readonly descriptionJustifyValue = toSignal(
     this.cardForm.controls.descriptionJustify.valueChanges,
     {
       initialValue: this.cardForm.controls.descriptionJustify.value,
+    },
+  );
+  protected readonly descriptionColorValue = toSignal(
+    this.cardForm.controls.descriptionColor.valueChanges,
+    {
+      initialValue: this.cardForm.controls.descriptionColor.value,
+    },
+  );
+  protected readonly descriptionSizeValue = toSignal(
+    this.cardForm.controls.descriptionSize.valueChanges,
+    {
+      initialValue: this.cardForm.controls.descriptionSize.value,
     },
   );
   protected readonly metricJustifyValue = toSignal(
@@ -660,31 +681,6 @@ export class CardFormComponent {
     return this.aggregationStrategyOptions().find((o) => o.value === value) ?? null;
   }
 
-  protected getSelectedMetricSize(): StyleOption | null {
-    const value = this.metricSizeValue();
-    return this.metricSizeOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedBorderStyle(): StyleOption | null {
-    const value = this.borderStyleValue();
-    return this.borderStyleOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedTitleJustify(): StyleOption | null {
-    const value = this.titleJustifyValue();
-    return this.justifyOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedDescriptionJustify(): StyleOption | null {
-    const value = this.descriptionJustifyValue();
-    return this.justifyOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedMetricJustify(): StyleOption | null {
-    const value = this.metricJustifyValue();
-    return this.justifyOptions().find((o) => o.value === value) ?? null;
-  }
-
   protected readonly previewMetricColor = computed(() => {
     const value = this.metricColorValue();
     return typeof value === 'string' ? value : 'text-base-content';
@@ -714,12 +710,26 @@ export class CardFormComponent {
     const value = this.titleJustifyValue();
     return typeof value === 'string' ? value : 'text-left';
   });
-
+  protected readonly previewTitleColor = computed(() => {
+    const value = this.titleColorValue();
+    return typeof value === 'string' ? value : 'text-base-content';
+  });
+  protected readonly previewTitleSize = computed(() => {
+    const value = this.titleSizeValue();
+    return typeof value === 'string' ? value : 'text-lg';
+  });
   protected readonly previewDescriptionJustify = computed(() => {
     const value = this.descriptionJustifyValue();
     return typeof value === 'string' ? value : 'text-left';
   });
-
+  protected readonly previewDescriptionColor = computed(() => {
+    const value = this.descriptionColorValue();
+    return typeof value === 'string' ? value : 'text-base-content';
+  });
+  protected readonly previewDescriptionSize = computed(() => {
+    const value = this.descriptionSizeValue();
+    return typeof value === 'string' ? value : 'text-sm';
+  });
   protected readonly previewMetricJustify = computed(() => {
     const value = this.metricJustifyValue();
     return typeof value === 'string' ? value : 'text-left';
@@ -833,7 +843,11 @@ export class CardFormComponent {
           showBorder: card.showBorder !== false,
           showAggregationStrategy: card.showAggregationStrategy !== false,
           titleJustify: card.titleJustify || 'text-left',
+          titleColor: card.titleColor || 'text-base-content',
+          titleSize: card.titleSize || 'text-lg',
           descriptionJustify: card.descriptionJustify || 'text-left',
+          descriptionColor: card.descriptionColor || 'text-base-content',
+          descriptionSize: card.descriptionSize || 'text-sm',
           metricJustify: card.metricJustify || 'text-left',
           columnSpan: card.columnSpan || 1,
         });
@@ -878,7 +892,11 @@ export class CardFormComponent {
   protected readonly showAggregationStrategyControl = () =>
     this.getFormControl('showAggregationStrategy');
   protected readonly titleJustifyControl = () => this.getFormControl('titleJustify');
+  protected readonly titleColorControl = () => this.getFormControl('titleColor');
+  protected readonly titleSizeControl = () => this.getFormControl('titleSize');
   protected readonly descriptionJustifyControl = () => this.getFormControl('descriptionJustify');
+  protected readonly descriptionColorControl = () => this.getFormControl('descriptionColor');
+  protected readonly descriptionSizeControl = () => this.getFormControl('descriptionSize');
   protected readonly metricJustifyControl = () => this.getFormControl('metricJustify');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
 
@@ -938,34 +956,6 @@ export class CardFormComponent {
     return option.value;
   };
 
-  protected readonly filterMetricSizes = (
-    option: { label: string; value: string },
-    filterText: string,
-  ): boolean => {
-    return option.label.toLowerCase().includes(filterText.toLowerCase());
-  };
-
-  protected readonly trackMetricSize = (
-    index: number,
-    option: { label: string; value: string },
-  ): string => {
-    return option.value;
-  };
-
-  protected readonly filterColors = (
-    option: { label: string; value: string },
-    filterText: string,
-  ): boolean => {
-    return option.label.toLowerCase().includes(filterText.toLowerCase());
-  };
-
-  protected readonly trackColor = (
-    index: number,
-    option: { label: string; value: string },
-  ): string => {
-    return option.value;
-  };
-
   protected readonly filterColumnSpan = (
     option: { label: string; value: number },
     filterText: string,
@@ -998,20 +988,27 @@ export class CardFormComponent {
     this.closeDialog.emit();
   }
 
+  protected onDelete(): void {
+    const card = this.card();
+    if (card) {
+      this.delete.emit(card);
+    }
+  }
+
   protected onAggregationStrategySelected(option: StyleOption): void {
     (this.aggregationStrategyControl() as FormControl<string>).patchValue(option.value);
   }
 
-  protected onMetricSizeSelected(option: StyleOption): void {
-    (this.metricSizeControl() as FormControl<string>).patchValue(option.value);
+  protected onMetricSizeSelected(value: string): void {
+    (this.metricSizeControl() as FormControl<string>).patchValue(value);
   }
 
   protected onMetricColorChanged(value: string): void {
     (this.metricColorControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onBorderStyleSelected(option: StyleOption): void {
-    (this.borderStyleControl() as FormControl<string>).patchValue(option.value);
+  protected onBorderStyleSelected(value: string): void {
+    (this.borderStyleControl() as FormControl<string>).patchValue(value);
   }
 
   protected onBackgroundColorChanged(value: string): void {
@@ -1022,16 +1019,32 @@ export class CardFormComponent {
     (this.borderColorControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onTitleJustifySelected(option: StyleOption): void {
-    (this.titleJustifyControl() as FormControl<string>).patchValue(option.value);
+  protected onTitleJustifySelected(value: string): void {
+    (this.titleJustifyControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onDescriptionJustifySelected(option: StyleOption): void {
-    (this.descriptionJustifyControl() as FormControl<string>).patchValue(option.value);
+  protected onDescriptionJustifySelected(value: string): void {
+    (this.descriptionJustifyControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onMetricJustifySelected(option: StyleOption): void {
-    (this.metricJustifyControl() as FormControl<string>).patchValue(option.value);
+  protected onMetricJustifySelected(value: string): void {
+    (this.metricJustifyControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onTitleSizeSelected(value: string): void {
+    (this.titleSizeControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onTitleColorChanged(value: string): void {
+    (this.titleColorControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onDescriptionSizeSelected(value: string): void {
+    (this.descriptionSizeControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onDescriptionColorChanged(value: string): void {
+    (this.descriptionColorControl() as FormControl<string>).patchValue(value);
   }
 
   protected togglePreviewTheme(): void {

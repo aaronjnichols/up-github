@@ -16,7 +16,11 @@ export type CardViewModel = {
   showBorder?: boolean;
   showAggregationStrategy?: boolean;
   titleJustify?: string;
+  titleColor?: string;
+  titleSize?: string;
   descriptionJustify?: string;
+  descriptionColor?: string;
+  descriptionSize?: string;
   metricJustify?: string;
   columnSpan: number;
   content?: string;
@@ -43,7 +47,11 @@ export type CardBindingModel = {
   showBorder?: boolean;
   showAggregationStrategy?: boolean;
   titleJustify?: string;
+  titleColor?: string;
+  titleSize?: string;
   descriptionJustify?: string;
+  descriptionColor?: string;
+  descriptionSize?: string;
   metricJustify?: string;
   columnSpan: number;
   content?: string;

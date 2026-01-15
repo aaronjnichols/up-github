@@ -43,7 +43,11 @@ public partial class DataDashboardSection
 
     public string? TitleJustify { get; set; }
 
+    public string? TitleSize { get; set; }
+
     public string? DescriptionJustify { get; set; }
+
+    public string? DescriptionSize { get; set; }
 
     public string? TextColor { get; set; }
 

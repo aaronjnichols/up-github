@@ -1,0 +1,176 @@
+﻿{
+  "$schema": "https://raw.githubusercontent.com/ErikEJ/EFCorePowerTools/master/samples/efcpt-config.schema.json",
+  "code-generation": {
+    "enable-on-configuring": false,
+    "generate-mermaid-diagram": false,
+    "merge-dacpacs": false,
+    "refresh-object-lists": true,
+    "remove-defaultsql-from-bool-properties": false,
+    "soft-delete-obsolete-files": true,
+    "t4-template-path": null,
+    "type": "all",
+    "use-alternate-stored-procedure-resultset-discovery": false,
+    "use-data-annotations": false,
+    "use-database-names": false,
+    "use-database-names-for-routines": true,
+    "use-decimal-data-annotation-for-sproc-results": true,
+    "use-inflector": true,
+    "use-internal-access-modifiers-for-sprocs-and-functions": false,
+    "use-legacy-inflector": false,
+    "use-many-to-many-entity": false,
+    "use-nullable-reference-types": true,
+    "use-prefix-navigation-naming": false,
+    "use-t4": false,
+    "use-t4-split": false
+  },
+  "file-layout": {
+    "output-dbcontext-path": null,
+    "output-path": "Models"
+  },
+  "names": {
+    "dbcontext-name": "UnifiedPlatformContext",
+    "dbcontext-namespace": null,
+    "model-namespace": null,
+    "root-namespace": "UnifiedPlatform.Models"
+  },
+  "tables": [
+    {
+      "name": "[DataDashboard].[CardAggregations]"
+    },
+    {
+      "name": "[DataDashboard].[CardDateRangeFilters]"
+    },
+    {
+      "name": "[DataDashboard].[Cards]"
+    },
+    {
+      "name": "[DataDashboard].[CardTypes]"
+    },
+    {
+      "name": "[DataDashboard].[Categories]"
+    },
+    {
+      "name": "[DataDashboard].[ChartAggregations]"
+    },
+    {
+      "name": "[DataDashboard].[ChartDateRangeFilters]"
+    },
+    {
+      "name": "[DataDashboard].[ChartMetrics]"
+    },
+    {
+      "name": "[DataDashboard].[Charts]"
+    },
+    {
+      "name": "[DataDashboard].[ChartTypes]"
+    },
+    {
+      "name": "[DataDashboard].[Dashboards]"
+    },
+    {
+      "name": "[DataDashboard].[DataPoints]"
+    },
+    {
+      "name": "[DataDashboard].[Metrics]"
+    },
+    {
+      "name": "[DataDashboard].[Sections]"
+    },
+    {
+      "name": "[DataDashboard].[UnitsOfMeasure]"
+    },
+    {
+      "name": "[DataDashboard].[ValueTypes]"
+    },
+    {
+      "name": "[dbo].[ClientLogs]"
+    },
+    {
+      "name": "[dbo].[FeedbackEntries]"
+    },
+    {
+      "name": "[dbo].[FileAttachments]"
+    },
+    {
+      "name": "[dbo].[ModuleSecurityGroups]"
+    },
+    {
+      "name": "[dbo].[NavigationRoutes]"
+    },
+    {
+      "name": "[dbo].[NavigationRoutesRoles]"
+    },
+    {
+      "name": "[dbo].[Roles]"
+    },
+    {
+      "name": "[DocumentProcessing].[DocumentChunks]"
+    },
+    {
+      "name": "[DocumentProcessing].[DocumentGroups]"
+    },
+    {
+      "name": "[DocumentProcessing].[DocumentGroupSecurityGroups]"
+    },
+    {
+      "name": "[DocumentProcessing].[Documents]"
+    },
+    {
+      "name": "[DueDiligence].[ServiceOptions]"
+    },
+    {
+      "name": "[DueDiligence].[Services]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[Files]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[Folders]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[Offices]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[ProjectFolderQueueEntries]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[Servers]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[ServerStandards]"
+    },
+    {
+      "name": "[ProjectFolderCreator].[Standards]"
+    },
+    {
+      "name": "[ProjectLocator].[IndexServers]"
+    },
+    {
+      "name": "[ProjectLocator].[ServerFolders]"
+    },
+    {
+      "name": "[ProjectLocator].[Servers]"
+    },
+    {
+      "name": "[PTO].[CalendarEvents]"
+    },
+    {
+      "name": "[PTO].[FileAttachments]"
+    },
+    {
+      "name": "[PTO].[Holidays]"
+    },
+    {
+      "name": "[PTO].[Requests]"
+    },
+    {
+      "name": "[SoftwareDeployment].[Deployments]"
+    }
+  ],
+  "type-mappings": {
+    "use-DateOnly-TimeOnly": true,
+    "use-HierarchyId": false,
+    "use-NodaTime": false,
+    "use-spatial": false
+  }
+}

@@ -82,13 +82,13 @@ describe('DropDown', () => {
     fixture.detectChanges();
 
     const trigger = fixture.nativeElement.querySelector('button');
-    const rect = { bottom: 100, left: 50, width: 200 };
+    const rect = { top: 60, bottom: 100, left: 50, width: 200 };
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect as DOMRect);
 
     dropdownComponent['openDropdown']();
     fixture.detectChanges();
 
-    expect(dropdownComponent['popoverTop']()).toBe(100);
+    expect(dropdownComponent['popoverTop']()).toBe(104);
     expect(dropdownComponent['popoverLeft']()).toBe(50);
     expect(dropdownComponent['popoverWidth']()).toBe(200);
   });
@@ -98,19 +98,19 @@ describe('DropDown', () => {
     fixture.detectChanges();
 
     const trigger = fixture.nativeElement.querySelector('button');
-    const initialRect = { bottom: 100, left: 50, width: 200 };
+    const initialRect = { top: 60, bottom: 100, left: 50, width: 200 };
     const spy = vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(initialRect as DOMRect);
 
     dropdownComponent['openDropdown']();
     fixture.detectChanges();
 
-    const newRect = { bottom: 120, left: 60, width: 210 };
+    const newRect = { top: 80, bottom: 120, left: 60, width: 210 };
     spy.mockReturnValue(newRect as DOMRect);
 
     window.dispatchEvent(new Event('resize'));
     fixture.detectChanges();
 
-    expect(dropdownComponent['popoverTop']()).toBe(120);
+    expect(dropdownComponent['popoverTop']()).toBe(124);
     expect(dropdownComponent['popoverLeft']()).toBe(60);
     expect(dropdownComponent['popoverWidth']()).toBe(210);
   });

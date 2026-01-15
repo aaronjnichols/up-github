@@ -57,7 +57,15 @@ public partial class DataDashboardCard
 
     public string? TitleJustify { get; set; }
 
+    public string? TitleColor { get; set; }
+
+    public string? TitleSize { get; set; }
+
     public string? DescriptionJustify { get; set; }
+
+    public string? DescriptionColor { get; set; }
+
+    public string? DescriptionSize { get; set; }
 
     public string? MetricJustify { get; set; }
 

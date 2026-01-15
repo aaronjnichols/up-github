@@ -173,15 +173,26 @@ type UnitOfMeasureFormModel = {
         </div>
       </form>
       <ng-template #footer>
-        <div class="flex justify-end gap-2">
-          <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
-          <app-button
-            text="Save"
-            color="Primary"
-            type="submit"
-            form="dataPointForm"
-            [disabled]="!dataPointForm.valid || isSubmitting()"
-            [loading]="isSubmitting()" />
+        <div class="flex w-full items-center justify-between">
+          <div>
+            @if (editingDataPoint()) {
+              <app-button
+                text="Delete"
+                classes="btn-soft"
+                color="Error"
+                (click)="deleteDataPoint(editingDataPoint()!.id)" />
+            }
+          </div>
+          <div class="flex gap-2">
+            <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
+            <app-button
+              text="Save"
+              color="Primary"
+              type="submit"
+              form="dataPointForm"
+              [disabled]="!dataPointForm.valid || isSubmitting()"
+              [loading]="isSubmitting()" />
+          </div>
         </div>
       </ng-template>
     </app-modal>
@@ -412,11 +423,18 @@ export class EsgDataPointManagementComponent {
           const metric = this.metrics().find((m) => m.id === params.value);
           return metric ? categoryMap.get(metric.categoryId) || 'Unknown' : 'Unknown';
         },
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) => {
+          if (!params.data) return 'Unknown';
+          const metric = this.metrics().find((m) => m.id === params.data?.metricId);
+          return metric ? categoryMap.get(metric.categoryId) || 'Unknown' : 'Unknown';
+        },
       },
       {
         field: 'metricId',
         headerName: 'Metric',
         valueFormatter: (params: { value: number }) => metricMap.get(params.value) || 'Unknown',
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          (params.data ? metricMap.get(params.data.metricId) : undefined) || 'Unknown',
       },
       {
         field: 'valueTypeId',
@@ -440,6 +458,8 @@ export class EsgDataPointManagementComponent {
         field: 'entryDateUtc',
         headerName: 'Entry Date',
         valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          params.data ? new Date(params.data.entryDateUtc).toLocaleDateString() : 'Unknown',
         width: 120,
       },
       { field: 'createdBy', headerName: 'Created By', width: 120 },
@@ -447,21 +467,18 @@ export class EsgDataPointManagementComponent {
         field: 'modifiedUtc',
         headerName: 'Modified Date',
         valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          params.data ? new Date(params.data.modifiedUtc).toLocaleDateString() : 'Unknown',
         width: 120,
       },
       { field: 'modifiedBy', headerName: 'Modified By', width: 120 },
       {
         headerName: '',
-        width: 120,
+        width: 80,
+        filter: false,
         cellRenderer: EsgActionsCellRenderer,
         cellRendererParams: {
           onEdit: (data: DataPointViewModel) => this.openModal(data),
-          onDelete: (data: DataPointViewModel) => this.deleteDataPoint(data.id),
-        },
-        cellStyle: {
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
         },
       },
     ];
@@ -543,7 +560,10 @@ export class EsgDataPointManagementComponent {
     }
 
     this.dataDashboardService.removeDataPoint(id).subscribe({
-      next: () => this.refresh.emit(),
+      next: () => {
+        this.isModalOpen.set(false);
+        this.refresh.emit();
+      },
       error: (error) => console.error('Failed to delete data point', error),
     });
   }

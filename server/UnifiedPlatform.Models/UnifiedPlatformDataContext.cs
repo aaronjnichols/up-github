@@ -131,9 +131,15 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.DescriptionColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base-content");
             entity.Property(e => e.DescriptionJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.DescriptionSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-sm");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.MetricColor)
                 .HasMaxLength(50)
@@ -148,9 +154,15 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ShowAggregationStrategy).HasDefaultValue(true);
             entity.Property(e => e.ShowBorder).HasDefaultValue(true);
             entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.TitleColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base-content");
             entity.Property(e => e.TitleJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.TitleSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-lg");
 
             entity.HasOne(d => d.CardType).WithMany(p => p.DataDashboardCards)
                 .HasForeignKey(d => d.CardTypeId)
@@ -427,6 +439,9 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.DescriptionJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.DescriptionSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.Padding)
@@ -440,6 +455,9 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.TitleJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.TitleSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-lg");
 
             entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardSections)
                 .HasForeignKey(d => d.DashboardId)

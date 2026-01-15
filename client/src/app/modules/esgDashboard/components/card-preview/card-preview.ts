@@ -92,8 +92,20 @@ export class CardPreviewComponent {
   /** The text alignment for the title */
   readonly titleJustify = input<string>('text-left');
 
+  /** The CSS class for the title text color */
+  readonly titleColor = input<string>('text-base-content');
+
+  /** The CSS class for the title text size */
+  readonly titleSize = input<string>('text-lg');
+
   /** The text alignment for the description */
   readonly descriptionJustify = input<string>('text-left');
+
+  /** The CSS class for the description text color */
+  readonly descriptionColor = input<string>('text-base-content/70');
+
+  /** The CSS class for the description text size */
+  readonly descriptionSize = input<string>('text-sm');
 
   /** The text alignment for the metric value */
   readonly metricJustify = input<string>('text-left');
@@ -174,17 +186,11 @@ export class CardPreviewComponent {
   });
 
   protected readonly titleClass = computed(() => {
-    return [this.metricSize(), this.titleJustify(), this.metricColor()].join(' ');
+    return [this.titleSize(), this.titleJustify(), this.titleColor()].join(' ');
   });
 
   protected readonly descriptionClass = computed(() => {
-    // If metric color is default base-content, keep the 70% opacity for description
-    // Otherwise use the selected color
-    const color = this.metricColor();
-    if (color === 'text-base-content') {
-      return [this.descriptionJustify(), 'text-base-content/70'].join(' ');
-    }
-    return [this.descriptionJustify(), color, 'opacity-70'].join(' ');
+    return [this.descriptionSize(), this.descriptionJustify(), this.descriptionColor()].join(' ');
   });
 
   protected readonly valueClass = computed(() => {

@@ -29,32 +29,25 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
   template: `
     <div [class]="containerClasses()" [style.border-style]="section().borderStyle || 'solid'">
       @if (section().title || section().isCollapsible) {
-        <div
-          role="button"
-          tabindex="0"
-          class="flex cursor-pointer items-center justify-between"
-          [class.mb-4]="!isCollapsed()"
-          (click)="toggleCollapse()"
-          (keydown.enter)="toggleCollapse()"
-          (keydown.space)="toggleCollapse()">
-          <div class="flex-1" [class]="section().textColor || 'text-base-content'">
+        <div class="flex items-center justify-between" [class.mb-4]="!isCollapsed()">
+          <div class="flex-1 px-4 pr-16">
             @if (section().title) {
-              <h3 [class]="'text-lg font-semibold ' + (section().titleJustify || 'text-left')">
+              <h3 [class]="titleClass()">
                 {{ section().title }}
               </h3>
             }
             @if (section().description && !isCollapsed()) {
-              <p
-                [class]="
-                  'mt-1 text-sm opacity-70 ' + (section().descriptionJustify || 'text-left')
-                ">
+              <p [class]="descriptionClass()">
                 {{ section().description }}
               </p>
             }
           </div>
           @if (section().isCollapsible) {
-            <button type="button" class="btn btn-ghost btn-sm">
-              <app-icon [iconCode]="isCollapsed() ? 'expand_more' : 'expand_less'" />
+            <button type="button" [class]="buttonClass()" (click)="toggleCollapse()">
+              <app-icon
+                iconCode="expand_more"
+                class="transition-transform duration-300"
+                [class.rotate-180]="!isCollapsed()" />
             </button>
           }
         </div>
@@ -143,7 +136,46 @@ export class SectionPreviewComponent {
     const border =
       section.showBorder !== false ? `border ${section.borderColor || 'border-base-content'}` : '';
     const padding = section.padding || 'p-4';
-    return `rounded-lg ${bg} ${border} ${padding}`;
+    return `relative rounded-lg ${bg} ${border} ${padding}`;
+  });
+
+  protected readonly titleClass = computed(() => {
+    const section = this.section();
+    return [
+      'font-semibold',
+      section.titleSize || 'text-lg',
+      section.titleJustify || 'text-left',
+      section.textColor || 'text-base-content',
+    ].join(' ');
+  });
+
+  protected readonly descriptionClass = computed(() => {
+    const section = this.section();
+    const size = section.descriptionSize || 'text-base';
+    const justify = section.descriptionJustify || 'text-left';
+    const color = section.textColor || 'text-base-content';
+
+    const classes = ['mt-1', size, justify];
+
+    if (color === 'text-base-content') {
+      classes.push('text-base-content/70');
+    } else {
+      classes.push(color, 'opacity-70');
+    }
+
+    return classes.join(' ');
+  });
+
+  protected readonly buttonClass = computed(() => {
+    const section = this.section();
+    const color = section.textColor || 'text-base-content';
+    const isCollapsed = this.isCollapsed();
+
+    return [
+      'absolute top-4 right-4 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all duration-300 active:scale-90 hover:bg-current/10',
+      color,
+      isCollapsed ? '' : 'bg-current/5',
+    ].join(' ');
   });
 
   protected readonly gridColumnsClass = computed(() => {

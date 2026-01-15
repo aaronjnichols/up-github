@@ -93,15 +93,26 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
         </div>
       </form>
       <ng-template #footer>
-        <div class="flex justify-end gap-2">
-          <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
-          <app-button
-            text="Save"
-            color="Primary"
-            type="submit"
-            form="metricForm"
-            [disabled]="!metricForm.valid || isSubmitting()"
-            [loading]="isSubmitting()" />
+        <div class="flex w-full items-center justify-between">
+          <div>
+            @if (editingMetric()) {
+              <app-button
+                text="Delete"
+                classes="btn-soft"
+                color="Error"
+                (click)="deleteMetric(editingMetric()!.id)" />
+            }
+          </div>
+          <div class="flex gap-2">
+            <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
+            <app-button
+              text="Save"
+              color="Primary"
+              type="submit"
+              form="metricForm"
+              [disabled]="!metricForm.valid || isSubmitting()"
+              [loading]="isSubmitting()" />
+          </div>
         </div>
       </ng-template>
     </app-modal>
@@ -177,6 +188,8 @@ export class EsgMetricManagementComponent {
         field: 'categoryId',
         headerName: 'Category',
         valueFormatter: (params: { value: number }) => categoryMap.get(params.value) || 'Unknown',
+        filterValueGetter: (params: { data: MetricViewModel | undefined }) =>
+          (params.data ? categoryMap.get(params.data.categoryId) : undefined) || 'Unknown',
       },
       {
         field: 'unitOfMeasureId',
@@ -186,22 +199,28 @@ export class EsgMetricManagementComponent {
           const uom = this.unitOfMeasures().find((u) => u.id === params.value);
           return uom ? uom.name : 'Unknown';
         },
+        filterValueGetter: (params: { data: MetricViewModel | undefined }) => {
+          if (!params.data) return 'Unknown';
+          const uom = this.unitOfMeasures().find((u) => u.id === params.data?.unitOfMeasureId);
+          return uom ? uom.name : 'Unknown';
+        },
       },
       { field: 'createdBy', headerName: 'Created By', width: 120 },
       {
         field: 'modifiedUtc',
         headerName: 'Modified Date',
         valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+        filterValueGetter: (params: { data: MetricViewModel | undefined }) =>
+          params.data ? new Date(params.data.modifiedUtc).toLocaleDateString() : 'Unknown',
         width: 120,
       },
       { field: 'modifiedBy', headerName: 'Modified By', width: 120 },
       {
         headerName: '',
-        width: 120,
+        width: 80,
         cellRenderer: EsgActionsCellRenderer,
         cellRendererParams: {
           onEdit: (data: MetricViewModel) => this.openModal(data),
-          onDelete: (data: MetricViewModel) => this.deleteMetric(data.id),
         },
         cellStyle: {
           display: 'flex',
@@ -262,7 +281,10 @@ export class EsgMetricManagementComponent {
     }
 
     this.dataDashboardService.removeMetric(id).subscribe({
-      next: () => this.refresh.emit(),
+      next: () => {
+        this.isModalOpen.set(false);
+        this.refresh.emit();
+      },
       error: (error) => console.error('Failed to delete metric', error),
     });
   }

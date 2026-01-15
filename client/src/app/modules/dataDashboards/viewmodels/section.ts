@@ -13,7 +13,9 @@ export type SectionViewModel = {
   borderColor?: string;
   showBorder?: boolean;
   titleJustify?: string;
+  titleSize?: string;
   descriptionJustify?: string;
+  descriptionSize?: string;
   textColor?: string;
   padding?: string;
   isActive: boolean;
@@ -37,7 +39,9 @@ export type SectionBindingModel = {
   borderColor?: string;
   showBorder?: boolean;
   titleJustify?: string;
+  titleSize?: string;
   descriptionJustify?: string;
+  descriptionSize?: string;
   textColor?: string;
   padding?: string;
   isActive: boolean;
