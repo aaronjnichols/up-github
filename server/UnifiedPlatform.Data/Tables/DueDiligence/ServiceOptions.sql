@@ -2,6 +2,7 @@ CREATE TABLE [DueDiligence].[ServiceOptions]
 (
     [Id] INT IDENTITY (1, 1) NOT NULL,
     [Code] NVARCHAR (50) NOT NULL,
+    [TypeCode] NVARCHAR (50) NOT NULL,
     [Name] NVARCHAR (255) NOT NULL,
     [DefaultValue] NVARCHAR (255) NOT NULL,
     [IsActive] BIT DEFAULT (1) NOT NULL,
