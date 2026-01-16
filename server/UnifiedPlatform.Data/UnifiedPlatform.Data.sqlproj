@@ -66,6 +66,9 @@
     <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
     <Build Include="Tables\DueDiligence\Services.sql" />
     <Build Include="Security\Schemas\DueDiligence.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequests.sql" />
+    <Build Include="Tables\DueDiligence\ServiceOutputOptions.sql" />
+    <Build Include="Tables\DueDiligence\ServiceOutputs.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />

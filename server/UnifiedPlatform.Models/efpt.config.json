@@ -130,7 +130,19 @@
          "ObjectType": 0
       },
       {
+         "Name": "[DueDiligence].[ReportRequests]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[DueDiligence].[ServiceOptions]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DueDiligence].[ServiceOutputOptions]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DueDiligence].[ServiceOutputs]",
          "ObjectType": 0
       },
       {
