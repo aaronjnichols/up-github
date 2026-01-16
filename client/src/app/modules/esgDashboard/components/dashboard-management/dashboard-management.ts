@@ -59,7 +59,6 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         (addClick)="openAddDashboardDialog()"
         (edit)="openEditDashboardDialog($event)"
         (charts)="openChartsDialog($event)"
-        (delete)="deleteDashboard($event)"
         (reorder)="reorderDashboards($event)" />
 
       <app-dashboard-form
@@ -67,13 +66,15 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         [isEditing]="isEditingDashboard()"
         [dashboard]="currentDashboard()"
         (save)="saveDashboard($event)"
+        (delete)="deleteDashboard($event.id); closeDashboardDialog()"
         (closeDialog)="closeDashboardDialog()" />
 
       <app-modal
         [visible]="isChartsDialogOpen()"
         (visibleChange)="isChartsDialogOpen.set($event)"
         title="Manage Content: {{ currentDashboard()?.name }}"
-        width="Large">
+        width="Full"
+        height="Full">
         <div class="space-y-4">
           <app-dashboard-items-list
             [items]="dashboardItems()"
@@ -87,11 +88,14 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
             (edit)="editItem($event)"
             (editSection)="openEditSectionDialog($event)"
             (metrics)="openMetricsDialog($event)"
-            (delete)="deleteItem($event)"
-            (deleteSection)="deleteSection($event.id)"
+            (duplicate)="duplicateItem($event)"
             (reorder)="reorderItems($event)" />
           <div class="mt-4 flex justify-end">
-            <app-button text="Close" color="Secondary" (click)="closeChartsDialog()" />
+            <app-button
+              text="Close"
+              classes="btn-soft"
+              color="Secondary"
+              (click)="closeChartsDialog()" />
           </div>
         </div>
       </app-modal>
@@ -108,6 +112,7 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         [sectionId]="currentSectionIdForNewItem()"
         [sections]="dashboardSections()"
         (save)="saveCard($event)"
+        (delete)="deleteCard($event.id); closeCardDialog()"
         (closeDialog)="closeCardDialog()" />
 
       <app-chart-form
@@ -124,6 +129,7 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         [sections]="dashboardSections()"
         [getChartTypeCode]="getChartTypeCode"
         (save)="saveChart($event)"
+        (delete)="deleteChart($event.id); closeChartDialog()"
         (closeDialog)="closeChartDialog()" />
 
       <app-chart-metrics
@@ -144,6 +150,7 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         [section]="currentSection()"
         [dashboardColumnCount]="currentDashboard()?.columnCount || 2"
         (save)="saveSection($event)"
+        (delete)="deleteSection($event.id); closeSectionDialog()"
         (closeDialog)="closeSectionDialog()" />
     </div>
   `,
@@ -335,7 +342,11 @@ export class EsgDashboardManagementComponent {
       borderColor: formValue.borderColor,
       showBorder: formValue.showBorder,
       titleJustify: formValue.titleJustify,
+      titleColor: formValue.titleColor,
+      titleSize: formValue.titleSize,
       descriptionJustify: formValue.descriptionJustify,
+      descriptionColor: formValue.descriptionColor,
+      descriptionSize: formValue.descriptionSize,
       metricJustify: formValue.metricJustify,
       columnSpan: formValue.columnSpan || 1,
       content: formValue.content,
@@ -682,14 +693,6 @@ export class EsgDashboardManagementComponent {
     }
   }
 
-  protected deleteItem(item: DashboardItem): void {
-    if ('chartTypeId' in item) {
-      this.deleteChart(item.id);
-    } else if ('cardTypeId' in item) {
-      this.deleteCard(item.id);
-    }
-  }
-
   protected deleteCard(id: number): void {
     if (!confirm('Are you sure you want to delete this card?')) {
       return;
@@ -698,6 +701,21 @@ export class EsgDashboardManagementComponent {
     this.dataDashboardService.removeCard(id).subscribe({
       next: () => this.loadCardsForCurrentDashboard(),
       error: (error) => console.error('Failed to delete card', error),
+    });
+  }
+
+  protected duplicateItem(item: DashboardItem): void {
+    if ('cardTypeId' in item) {
+      this.duplicateCard(item.id);
+    }
+  }
+
+  protected duplicateCard(id: number): void {
+    this.dataDashboardService.duplicateCard(id).subscribe({
+      next: () => {
+        this.loadCardsForCurrentDashboard();
+      },
+      error: (error) => console.error('Failed to duplicate card', error),
     });
   }
 
@@ -736,7 +754,11 @@ export class EsgDashboardManagementComponent {
           borderColor: card.borderColor,
           showBorder: card.showBorder,
           titleJustify: card.titleJustify,
+          titleColor: card.titleColor,
+          titleSize: card.titleSize,
           descriptionJustify: card.descriptionJustify,
+          descriptionColor: card.descriptionColor,
+          descriptionSize: card.descriptionSize,
           metricJustify: card.metricJustify,
           columnSpan: card.columnSpan,
           content: card.content,
@@ -758,7 +780,10 @@ export class EsgDashboardManagementComponent {
           borderColor: section.borderColor,
           showBorder: section.showBorder,
           titleJustify: section.titleJustify,
+          titleSize: section.titleSize,
           descriptionJustify: section.descriptionJustify,
+          descriptionSize: section.descriptionSize,
+          textColor: section.textColor,
           padding: section.padding,
           isActive: section.isActive,
         };
@@ -863,7 +888,9 @@ export class EsgDashboardManagementComponent {
       borderColor: formValue.borderColor,
       showBorder: formValue.showBorder,
       titleJustify: formValue.titleJustify,
+      titleSize: formValue.titleSize,
       descriptionJustify: formValue.descriptionJustify,
+      descriptionSize: formValue.descriptionSize,
       textColor: formValue.textColor,
       padding: formValue.padding,
       isActive: formValue.isActive,

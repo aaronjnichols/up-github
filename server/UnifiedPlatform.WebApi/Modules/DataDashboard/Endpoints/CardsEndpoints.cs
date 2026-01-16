@@ -43,6 +43,11 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("DeleteCard")
                 .Produces(StatusCodes.Status204NoContent)
                 .Produces(StatusCodes.Status404NotFound);
+
+            app.MapPost(UrlExtensions.CombineUrlPath(path, "{id}/duplicate"), DuplicateAsync)
+                .WithName("DuplicateCard")
+                .Produces<CardViewModel>(StatusCodes.Status201Created)
+                .Produces(StatusCodes.Status404NotFound);
         }
 
         private static async Task<IResult> GetAllAsync(ICardsService service)
@@ -88,6 +93,14 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             return deleted ? Results.NoContent() : Results.NotFound();
         }
 
+        private static async Task<IResult> DuplicateAsync(int id, ICardsService service)
+        {
+            var duplicated = await service.DuplicateCard(id);
+            return duplicated == null
+                ? Results.NotFound()
+                : Results.Created($"/data-dashboards/cards/{duplicated.Id}", ToViewModel(duplicated));
+        }
+
         private static CardViewModel ToViewModel(DataDashboardCard item) =>
             new()
             {
@@ -106,8 +119,13 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 BorderStyle = item.BorderStyle,
                 BorderColor = item.BorderColor,
                 ShowBorder = item.ShowBorder,
+                ShowAggregationStrategy = item.ShowAggregationStrategy,
                 TitleJustify = item.TitleJustify,
+                TitleColor = item.TitleColor,
+                TitleSize = item.TitleSize,
                 DescriptionJustify = item.DescriptionJustify,
+                DescriptionColor = item.DescriptionColor,
+                DescriptionSize = item.DescriptionSize,
                 MetricJustify = item.MetricJustify,
                 ColumnSpan = item.ColumnSpan,
                 Content = item.Content,

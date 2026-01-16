@@ -40,7 +40,7 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                 <th>Type</th>
                 <th>Visible</th>
                 <th>Metrics</th>
-                <th>Actions</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -53,27 +53,88 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
               ) {
                 <tr
                   [class.opacity-50]="draggedOverIndex() === idx"
-                  [class.bg-base-200]="isSection(item)"
-                  class="transition-opacity">
-                  <td
-                    class="cursor-grab text-center active:cursor-grabbing"
-                    draggable="true"
-                    (dragstart)="onDragStart($event, idx)"
-                    (dragover)="onDragOver($event, idx)"
-                    (dragleave)="onDragLeave()"
-                    (drop)="onDrop($event, idx)">
-                    <app-icon iconCode="drag_indicator" />
+                  [class.bg-primary/10]="isSection(item)"
+                  [class.bg-primary/30]="isSection(item) && draggedOverSection() === item.id"
+                  [class.bg-success/20]="
+                    !isSection(item) &&
+                    !isInSection(item) &&
+                    draggedOverRootItem() &&
+                    draggedOverIndex() === idx
+                  "
+                  [class.border-l-8]="isInSection(item)"
+                  [class.border-l-primary/30]="isInSection(item)"
+                  [class.ring-4]="
+                    (isSection(item) && draggedOverSection() === item.id) ||
+                    (!isSection(item) &&
+                      !isInSection(item) &&
+                      draggedOverRootItem() &&
+                      draggedOverIndex() === idx)
+                  "
+                  [class.ring-primary]="isSection(item) && draggedOverSection() === item.id"
+                  [class.ring-success]="
+                    !isSection(item) &&
+                    !isInSection(item) &&
+                    draggedOverRootItem() &&
+                    draggedOverIndex() === idx
+                  "
+                  [class.animate-pulse]="recentlyDroppedItemId() === item.id"
+                  [class.bg-accent/30]="recentlyDroppedItemId() === item.id"
+                  (dragover)="onDragOver($event)"
+                  (dragenter)="onDragEnter($event, idx)"
+                  (dragleave)="onDragLeave($event)"
+                  (drop)="onDrop($event, idx)"
+                  class="transition-all">
+                  <td class="cursor-grab text-center active:cursor-grabbing">
+                    <div draggable="true" (dragstart)="onDragStart($event, idx)">
+                      <app-icon iconCode="drag_indicator" />
+                    </div>
                   </td>
-                  <td>
+                  <td [class.pl-4]="isInSection(item)">
                     @if (isSection(item)) {
-                      <strong>📦 {{ item.title }}</strong>
+                      <div class="relative flex items-center gap-2">
+                        <button
+                          type="button"
+                          class="flex h-6 w-6 items-center justify-center rounded transition-all hover:bg-primary/20"
+                          (click)="toggleSection(item.id)">
+                          <app-icon
+                            iconCode="expand_more"
+                            class="transition-transform duration-200"
+                            [class.rotate-270]="isSectionCollapsed(item.id)" />
+                        </button>
+                        <app-icon iconCode="folder" class="text-primary" />
+                        <span class="font-semibold">{{ item.title }}</span>
+                        @if (draggedOverSection() === item.id) {
+                          <span
+                            class="absolute left-full ml-4 rounded bg-primary/90 px-3 py-1 text-sm font-semibold whitespace-nowrap text-primary-content backdrop-blur-sm"
+                            >Drop here to add to section</span
+                          >
+                        }
+                      </div>
+                    } @else if (isInSection(item)) {
+                      <div class="flex items-center gap-2 pl-8">
+                        <app-icon iconCode="subdirectory_arrow_right" class="text-primary/60" />
+                        <span>{{ item.title }}</span>
+                      </div>
                     } @else {
-                      {{ item.title }}
+                      <div class="relative flex items-center gap-2">
+                        <span>{{ item.title }}</span>
+                        @if (
+                          !isSection(item) &&
+                          !isInSection(item) &&
+                          draggedOverRootItem() &&
+                          draggedOverIndex() === idx
+                        ) {
+                          <span
+                            class="absolute left-full ml-4 rounded bg-success/90 px-3 py-1 text-sm font-semibold whitespace-nowrap text-success-content backdrop-blur-sm"
+                            >Drop here to remove from section</span
+                          >
+                        }
+                      </div>
                     }
                   </td>
                   <td>
                     @if (isSection(item)) {
-                      Section
+                      <span class="font-semibold text-primary">Section</span>
                     } @else if (isChart(item)) {
                       {{ getChartTypeName()(item.chartTypeId) }}
                     } @else {
@@ -96,22 +157,36 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                   </td>
                   <td class="flex gap-2">
                     <app-button
-                      text="Edit"
+                      text=""
+                      classes="btn-soft"
+                      icon="edit"
+                      title="Edit"
                       color="Secondary"
                       size="Small"
+                      shape="Square"
                       (click)="isSection(item) ? editSection.emit(item) : edit.emit(item)" />
                     @if (isChart(item)) {
                       <app-button
-                        text="Metrics"
+                        text=""
+                        classes="btn-soft"
+                        icon="analytics"
+                        title="Metrics"
                         color="Info"
                         size="Small"
+                        shape="Square"
                         (click)="metrics.emit(item)" />
                     }
-                    <app-button
-                      text="Delete"
-                      color="Error"
-                      size="Small"
-                      (click)="isSection(item) ? deleteSection.emit(item) : delete.emit(item)" />
+                    @if (!isSection(item) && !isChart(item)) {
+                      <app-button
+                        text=""
+                        classes="btn-soft"
+                        icon="content_copy"
+                        title="Duplicate"
+                        color="Info"
+                        size="Small"
+                        shape="Square"
+                        (click)="duplicate.emit(item)" />
+                    }
                   </td>
                 </tr>
               }
@@ -135,17 +210,46 @@ export class DashboardItemsListComponent {
   readonly edit = output<DashboardItem>();
   readonly editSection = output<SectionViewModel>();
   readonly metrics = output<ChartViewModel>();
-  readonly delete = output<DashboardItem>();
-  readonly deleteSection = output<SectionViewModel>();
+  readonly duplicate = output<DashboardItem>();
   readonly reorder = output<{ items: DashboardItem[] }>();
 
   private readonly draggedIndex = signal<number | null>(null);
   protected readonly draggedOverIndex = signal<number | null>(null);
+  protected readonly draggedOverSection = signal<number | null>(null);
+  protected readonly draggedOverRootItem = signal<boolean>(false);
+  protected readonly recentlyDroppedItemId = signal<number | null>(null);
+  protected readonly collapsedSections = signal<Set<number>>(new Set());
+
   protected readonly sortedItems = computed(() => {
     const items = this.items();
     const sections = this.sections();
-    const allItems = [...items, ...sections] as DashboardItem[];
-    return allItems.sort((a, b) => a.displayOrder - b.displayOrder);
+
+    const rootItems = items.filter((item) => {
+      const sectionId = 'sectionId' in item ? item.sectionId : null;
+      return sectionId === null;
+    });
+
+    const topLevelItems = [...sections, ...rootItems].sort(
+      (a, b) => a.displayOrder - b.displayOrder,
+    );
+
+    const result: DashboardItem[] = [];
+
+    for (const item of topLevelItems) {
+      result.push(item);
+
+      if (this.isSection(item) && !this.isSectionCollapsed(item.id)) {
+        const sectionItems = items
+          .filter((child) => {
+            const sectionId = 'sectionId' in child ? child.sectionId : null;
+            return sectionId === item.id;
+          })
+          .sort((a, b) => a.displayOrder - b.displayOrder);
+        result.push(...sectionItems);
+      }
+    }
+
+    return result;
   });
 
   protected isChart(item: DashboardItem): item is ChartViewModel {
@@ -156,8 +260,30 @@ export class DashboardItemsListComponent {
     return 'columnCount' in item && 'isCollapsible' in item;
   }
 
+  protected isInSection(item: DashboardItem): boolean {
+    if (this.isSection(item)) return false;
+    const sectionId = 'sectionId' in item ? item.sectionId : null;
+    return sectionId !== null;
+  }
+
   protected getMetricsCount(chartId: number): number {
     return this.metricsCount().get(chartId) || 0;
+  }
+
+  protected toggleSection(sectionId: number): void {
+    this.collapsedSections.update((set) => {
+      const newSet = new Set(set);
+      if (newSet.has(sectionId)) {
+        newSet.delete(sectionId);
+      } else {
+        newSet.add(sectionId);
+      }
+      return newSet;
+    });
+  }
+
+  protected isSectionCollapsed(sectionId: number): boolean {
+    return this.collapsedSections().has(sectionId);
   }
 
   protected onDragStart(event: DragEvent, index: number): void {
@@ -168,38 +294,132 @@ export class DashboardItemsListComponent {
     }
   }
 
-  protected onDragOver(event: DragEvent, index: number): void {
+  protected onDragEnter(event: DragEvent, index: number): void {
     event.preventDefault();
     if (this.draggedIndex() === null || this.draggedIndex() === index) return;
 
-    this.draggedOverIndex.set(index);
+    const items = this.sortedItems();
+    const hoveredItem = items[index];
+    const draggedItem = this.draggedIndex() !== null ? items[this.draggedIndex()!] : null;
+
+    if (hoveredItem && draggedItem && this.isSection(hoveredItem) && !this.isSection(draggedItem)) {
+      this.draggedOverSection.set(hoveredItem.id);
+      this.draggedOverIndex.set(null);
+      this.draggedOverRootItem.set(false);
+    } else if (
+      hoveredItem &&
+      draggedItem &&
+      !this.isSection(hoveredItem) &&
+      !this.isInSection(hoveredItem) &&
+      this.isInSection(draggedItem)
+    ) {
+      this.draggedOverSection.set(null);
+      this.draggedOverIndex.set(index);
+      this.draggedOverRootItem.set(true);
+    } else {
+      this.draggedOverSection.set(null);
+      this.draggedOverIndex.set(index);
+      this.draggedOverRootItem.set(false);
+    }
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    event.preventDefault();
     if (event.dataTransfer) {
       event.dataTransfer.dropEffect = 'move';
     }
   }
 
-  protected onDragLeave(): void {
+  protected onDragLeave(event: DragEvent): void {
+    const relatedTarget = event.relatedTarget as HTMLElement;
+    const currentTarget = event.currentTarget as HTMLElement;
+
+    if (relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
+
     this.draggedOverIndex.set(null);
+    this.draggedOverSection.set(null);
+    this.draggedOverRootItem.set(false);
   }
 
   protected onDrop(event: DragEvent, dropIndex: number): void {
     event.preventDefault();
-    this.draggedOverIndex.set(null);
     const dragIndex = this.draggedIndex();
+    const draggedOverSectionId = this.draggedOverSection();
+    const isRemovingFromSection = this.draggedOverRootItem();
 
-    if (dragIndex === null || dragIndex === dropIndex) return;
-
-    const items = [...this.sortedItems()];
-    const [movedItem] = items.splice(dragIndex, 1);
-    items.splice(dropIndex, 0, movedItem);
-
-    // Update display orders
-    const reorderedItems = items.map((item, index) => ({
-      ...item,
-      displayOrder: index,
-    }));
-
-    this.reorder.emit({ items: reorderedItems });
+    this.draggedOverIndex.set(null);
+    this.draggedOverSection.set(null);
+    this.draggedOverRootItem.set(false);
     this.draggedIndex.set(null);
+
+    if (dragIndex === null) return;
+
+    const items = this.sortedItems();
+    const draggedItem = items[dragIndex];
+    const dropTarget = items[dropIndex];
+
+    this.recentlyDroppedItemId.set(draggedItem.id);
+    setTimeout(() => this.recentlyDroppedItemId.set(null), 1500);
+
+    if (draggedOverSectionId !== null && dropTarget && this.isSection(dropTarget)) {
+      if (this.isSection(draggedItem)) return;
+
+      const allItems = [...this.items()];
+      const allSections = [...this.sections()];
+      const itemToUpdate = allItems.find((i) => i.id === draggedItem.id);
+      if (!itemToUpdate) return;
+
+      const sectionItems = allItems.filter((item) => {
+        const sectionId = 'sectionId' in item ? item.sectionId : null;
+        return sectionId === draggedOverSectionId;
+      });
+
+      const maxDisplayOrder =
+        sectionItems.length > 0
+          ? Math.max(...sectionItems.map((i) => i.displayOrder))
+          : dropTarget.displayOrder;
+
+      const updatedItem = {
+        ...itemToUpdate,
+        sectionId: draggedOverSectionId,
+        displayOrder: maxDisplayOrder + 1,
+      };
+
+      const reorderedItems = allItems.map((item) =>
+        item.id === updatedItem.id ? updatedItem : item,
+      );
+
+      this.reorder.emit({ items: [...reorderedItems, ...allSections] });
+    } else if (isRemovingFromSection && this.isInSection(draggedItem)) {
+      const allItems = [...this.items()];
+      const allSections = [...this.sections()];
+      const itemToUpdate = allItems.find((i) => i.id === draggedItem.id);
+      if (!itemToUpdate) return;
+
+      const updatedItem = {
+        ...itemToUpdate,
+        sectionId: null,
+        displayOrder: dropTarget.displayOrder,
+      };
+
+      const reorderedItems = allItems.map((item) =>
+        item.id === updatedItem.id ? updatedItem : item,
+      );
+
+      this.reorder.emit({ items: [...reorderedItems, ...allSections] });
+    } else if (dragIndex !== dropIndex) {
+      const itemsList = [...items];
+      const [movedItem] = itemsList.splice(dragIndex, 1);
+      itemsList.splice(dropIndex, 0, movedItem);
+
+      const reorderedItems = itemsList.map((item, index) => ({
+        ...item,
+        displayOrder: index,
+      }));
+
+      this.reorder.emit({ items: reorderedItems });
+    }
   }
 }

@@ -15,7 +15,15 @@ export type ActionsCellRendererParams<T> = ICellRendererParams & {
   template: `
     <div class="flex gap-1">
       @if (hasEdit()) {
-        <app-button text="Edit" color="Info" size="Small" (click)="onEdit()" />
+        <app-button
+          title="Edit"
+          text=""
+          icon="edit"
+          classes="btn-soft"
+          color="Secondary"
+          shape="Square"
+          size="Small"
+          (click)="onEdit()" />
       }
       @if (hasDelete()) {
         <app-button text="Delete" color="Error" size="Small" (click)="onDelete()" />

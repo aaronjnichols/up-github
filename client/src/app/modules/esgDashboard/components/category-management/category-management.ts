@@ -54,15 +54,26 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
           placeholder="Enter category name" />
       </form>
       <ng-template #footer>
-        <div class="flex justify-end gap-2">
-          <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
-          <app-button
-            text="Save"
-            color="Primary"
-            type="submit"
-            form="categoryForm"
-            [disabled]="!categoryForm.valid || isSubmitting()"
-            [loading]="isSubmitting()" />
+        <div class="flex w-full items-center justify-between">
+          <div>
+            @if (editingCategory()) {
+              <app-button
+                text="Delete"
+                classes="btn-soft"
+                color="Error"
+                (click)="deleteCategory(editingCategory()!.id)" />
+            }
+          </div>
+          <div class="flex gap-2">
+            <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
+            <app-button
+              text="Save"
+              color="Primary"
+              type="submit"
+              form="categoryForm"
+              [disabled]="!categoryForm.valid || isSubmitting()"
+              [loading]="isSubmitting()" />
+          </div>
         </div>
       </ng-template>
     </app-modal>
@@ -90,16 +101,18 @@ export class EsgCategoryManagementComponent {
       field: 'modifiedUtc',
       headerName: 'Modified Date',
       valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+      filterValueGetter: (params: { data: CategoryViewModel | undefined }) =>
+        params.data ? new Date(params.data.modifiedUtc).toLocaleDateString() : 'Unknown',
       width: 120,
     },
     { field: 'modifiedBy', headerName: 'Modified By', width: 120 },
     {
       headerName: '',
-      width: 120,
+      width: 80,
+      filter: false,
       cellRenderer: EsgActionsCellRenderer,
       cellRendererParams: {
         onEdit: (data: CategoryViewModel) => this.openModal(data),
-        onDelete: (data: CategoryViewModel) => this.deleteCategory(data.id),
       },
       cellStyle: {
         display: 'flex',
@@ -151,7 +164,10 @@ export class EsgCategoryManagementComponent {
     }
 
     this.dataDashboardService.removeCategory(id).subscribe({
-      next: () => this.refresh.emit(),
+      next: () => {
+        this.isModalOpen.set(false);
+        this.refresh.emit();
+      },
       error: (error) => console.error('Failed to delete category', error),
     });
   }

@@ -10,16 +10,80 @@ using UnifiedPlatform.WebApi.Modules.DocumentProcessor.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
 {
+    /// <summary>
+    /// Service for managing document groups and their associated documents.
+    /// </summary>
     public interface IDocumentGroupService
     {
-        Task<List<DocumentGroupResponse>> GetDocumentGroups(bool? activeOnly = null);
+        /// <summary>
+        /// Retrieves all non-deleted document groups.
+        /// </summary>
+        /// <returns>A list of document group responses.</returns>
+        Task<List<DocumentGroupResponse>> GetDocumentGroups();
+
+        /// <summary>
+        /// Retrieves document groups that the current user has access to.
+        /// </summary>
+        /// <returns>A list of accessible document group responses.</returns>
+        Task<List<DocumentGroupResponse>> GetAccessibleDocumentGroups();
+
+        /// <summary>
+        /// Retrieves a specific document group by its unique code.
+        /// </summary>
+        /// <param name="code">The unique code of the document group.</param>
+        /// <returns>The document group response if found; otherwise, null.</returns>
         Task<DocumentGroupResponse?> GetDocumentGroup(Guid code);
+
+        /// <summary>
+        /// Retrieves documents associated with a specific document group code.
+        /// </summary>
+        /// <param name="code">The unique code of the document group.</param>
+        /// <returns>A list of document responses.</returns>
         Task<List<DocumentResponse>> GetDocuments(Guid code);
+
+        /// <summary>
+        /// Creates a new document group.
+        /// </summary>
+        /// <param name="request">The request data for creating the document group.</param>
+        /// <returns>The created document group response.</returns>
         Task<DocumentGroupResponse> CreateDocumentGroup(CreateDocumentGroupRequest request);
+
+        /// <summary>
+        /// Updates an existing document group.
+        /// </summary>
+        /// <param name="code">The unique code of the document group to update.</param>
+        /// <param name="request">The updated document group data.</param>
+        /// <returns>The updated document group response if successful; otherwise, null.</returns>
         Task<DocumentGroupResponse?> UpdateDocumentGroup(Guid code, UpdateDocumentGroupRequest request);
+
+        /// <summary>
+        /// Deletes a document group and its associated queue messages.
+        /// </summary>
+        /// <param name="code">The unique code of the document group to delete.</param>
+        /// <returns>True if the deletion was successful; otherwise, false.</returns>
         Task<bool> DeleteDocumentGroup(Guid code);
+
+        /// <summary>
+        /// Deletes a specific document from a document group, including its blobs and associated chunks.
+        /// </summary>
+        /// <param name="code">The unique code of the document group.</param>
+        /// <param name="documentId">The identifier of the document to delete.</param>
+        /// <returns>True if the deletion was successful; otherwise, false.</returns>
         Task<bool> DeleteDocument(Guid code, int documentId);
+
+        /// <summary>
+        /// Uploads files to a specific document group and creates document records.
+        /// </summary>
+        /// <param name="code">The unique code of the document group.</param>
+        /// <param name="files">The collection of files to upload.</param>
+        /// <returns>True if the upload was successful; otherwise, false.</returns>
         Task<bool> UploadFiles(Guid code, IFormFileCollection files);
+
+        /// <summary>
+        /// Finalizes a document group by sending a message to the processing queue.
+        /// </summary>
+        /// <param name="code">The unique code of the document group to finalize.</param>
+        /// <returns>True if successful; otherwise, false.</returns>
         Task<bool> FinalizeDocumentGroup(Guid code);
     }
 
@@ -29,6 +93,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
         private readonly BlobServiceClient _blobServiceClient;
         private readonly QueueServiceClient _queueServiceClient;
         private readonly IConfigurationService _configurationService;
+        private readonly IDocumentGroupSecurityService _securityService;
         private readonly string _containerName;
         private readonly string _completeContainerName;
         private readonly string _queueName;
@@ -38,12 +103,15 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             UnifiedPlatformDataContext context,
             BlobServiceClient blobServiceClient,
             QueueServiceClient queueServiceClient,
-            IConfigurationService configurationService)
+            IConfigurationService configurationService,
+            IDocumentGroupSecurityService securityService
+        )
         {
             _context = context;
             _blobServiceClient = blobServiceClient;
             _queueServiceClient = queueServiceClient;
             _configurationService = configurationService;
+            _securityService = securityService;
 
             _containerName = _configurationService.DocumentProcessorConfig.ContainerName;
             _completeContainerName = _configurationService.DocumentProcessorConfig.CompleteContainerName;
@@ -51,15 +119,11 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             _embeddingQueueName = _configurationService.DocumentProcessorConfig.EmbeddingQueueName;
         }
 
-        public async Task<List<DocumentGroupResponse>> GetDocumentGroups(bool? activeOnly = null)
+        /// <inheritdoc />
+        public async Task<List<DocumentGroupResponse>> GetDocumentGroups()
         {
             var query = _context.DocumentProcessingDocumentGroups
                 .Where(dg => !dg.IsDeleted);
-
-            if (activeOnly.HasValue && activeOnly.Value)
-            {
-                query = query.Where(dg => dg.IsActive);
-            }
 
             return await query
                 .OrderByDescending(dg => dg.CreatedUtc)
@@ -76,6 +140,30 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
                 .ToListAsync();
         }
 
+        /// <inheritdoc />
+        public async Task<List<DocumentGroupResponse>> GetAccessibleDocumentGroups()
+        {
+            var accessibleIds = await _securityService.GetAccessibleDocumentGroupIdsAsync();
+
+            var query = _context.DocumentProcessingDocumentGroups
+                .Where(dg => !dg.IsDeleted && dg.IsActive && accessibleIds.Contains(dg.Id));
+
+            return await query
+                .OrderByDescending(dg => dg.CreatedUtc)
+                .Select(dg => new DocumentGroupResponse
+                {
+                    Id = dg.Id,
+                    Code = dg.Code,
+                    Name = dg.Name,
+                    Description = dg.Description,
+                    SearchHint = dg.SearchHint,
+                    IsActive = dg.IsActive,
+                    CreatedUtc = dg.CreatedUtc
+                })
+                .ToListAsync();
+        }
+
+        /// <inheritdoc />
         public async Task<DocumentGroupResponse?> GetDocumentGroup(Guid code)
         {
             var dg = await _context.DocumentProcessingDocumentGroups
@@ -95,6 +183,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             };
         }
 
+        /// <inheritdoc />
         public async Task<List<DocumentResponse>> GetDocuments(Guid code)
         {
             return await _context.DocumentProcessingDocuments
@@ -116,6 +205,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
                 .ToListAsync();
         }
 
+        /// <inheritdoc />
         public async Task<DocumentGroupResponse> CreateDocumentGroup(CreateDocumentGroupRequest request)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -143,6 +233,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             };
         }
 
+        /// <inheritdoc />
         public async Task<DocumentGroupResponse?> UpdateDocumentGroup(Guid code, UpdateDocumentGroupRequest request)
         {
             var documentGroup = await _context.DocumentProcessingDocumentGroups
@@ -170,6 +261,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             };
         }
 
+        /// <inheritdoc />
         public async Task<bool> DeleteDocumentGroup(Guid code)
         {
             var documentGroup = await _context.DocumentProcessingDocumentGroups
@@ -188,6 +280,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             return true;
         }
 
+        /// <inheritdoc />
         public async Task<bool> DeleteDocument(Guid code, int documentId)
         {
             var document = await _context.DocumentProcessingDocuments
@@ -275,6 +368,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             }
         }
 
+        /// <inheritdoc />
         public async Task<bool> UploadFiles(Guid code, IFormFileCollection files)
         {
             var documentGroup = await _context.DocumentProcessingDocumentGroups
@@ -322,6 +416,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             return true;
         }
 
+        /// <inheritdoc />
         public async Task<bool> FinalizeDocumentGroup(Guid code)
         {
             var documentGroup = await _context.DocumentProcessingDocumentGroups

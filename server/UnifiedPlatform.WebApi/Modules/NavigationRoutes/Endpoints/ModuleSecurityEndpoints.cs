@@ -48,32 +48,39 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Endpoints
 
         private static async Task<IResult> CreateModuleSecurityGroup(
             [FromBody] ModuleSecurityGroupSubmission submission,
+            IClaimsService claimsService,
             IModuleSecurityService moduleSecurityService,
             HttpContext context)
         {
             var user = context.User.Identity?.Name ?? "Unknown";
             var created = await moduleSecurityService.CreateSecurityGroupAsync(submission, user);
+            claimsService.InvalidateAllCache();
+
             return Results.Created($"/navigation-routes/module-security/{created.Id}", created);
         }
 
         private static async Task<IResult> UpdateModuleSecurityGroup(
             int id,
             [FromBody] ModuleSecurityGroupSubmission submission,
+            IClaimsService claimsService,
             IModuleSecurityService moduleSecurityService,
             HttpContext context)
         {
             var user = context.User.Identity?.Name ?? "Unknown";
             await moduleSecurityService.UpdateSecurityGroupAsync(id, submission, user);
+            claimsService.InvalidateAllCache();
             return Results.NoContent();
         }
 
         private static async Task<IResult> DeleteModuleSecurityGroup(
             int id,
+            IClaimsService claimsService,
             IModuleSecurityService moduleSecurityService,
             HttpContext context)
         {
             var user = context.User.Identity?.Name ?? "Unknown";
             await moduleSecurityService.DeleteSecurityGroupAsync(id, user);
+            claimsService.InvalidateAllCache();
             return Results.NoContent();
         }
 

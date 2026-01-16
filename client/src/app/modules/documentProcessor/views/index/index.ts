@@ -86,7 +86,7 @@ export class DocumentProcessorIndex implements OnInit {
 
   protected loadGroups() {
     this.onProcessingChanged(true);
-    this.documentProcessorService.getDocumentGroups(true).subscribe({
+    this.documentProcessorService.getAccessibleDocumentGroups().subscribe({
       next: (groups) => {
         this.documentGroups.set(groups);
         this.onProcessingChanged(false);

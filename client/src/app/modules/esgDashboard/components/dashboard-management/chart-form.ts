@@ -29,6 +29,7 @@ import {
   SectionViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { ChartPreviewComponent } from '../chart-preview/chart-preview';
+import { filterOptionByLabel, trackOptionByValue } from './style-options/style-options';
 
 type ChartFormModel = {
   title: FormControl<string>;
@@ -139,8 +140,8 @@ export type ChartFormValue = Omit<
                 <app-dropdown
                   id="aggregation-dropdown"
                   [items]="aggregationOptions"
-                  [filterFn]="filterAggregationOptions"
-                  [trackBy]="trackAggregationOption"
+                  [filterFn]="filterOptionByLabel"
+                  [trackBy]="trackOptionByValue"
                   [selectedItem]="getSelectedAggregationStrategy()"
                   (selectionChange)="onAggregationStrategySelected($event)"
                   placeholder="Select strategy">
@@ -194,8 +195,8 @@ export type ChartFormValue = Omit<
               <app-dropdown
                 id="column-span-dropdown"
                 [items]="columnSpanOptions()"
-                [filterFn]="filterColumnSpan"
-                [trackBy]="trackColumnSpan"
+                [filterFn]="filterOptionByLabel"
+                [trackBy]="trackOptionByValue"
                 [selectedItem]="getSelectedColumnSpan()"
                 (selectionChange)="onColumnSpanSelected($event)"
                 placeholder="Select column span">
@@ -208,13 +209,25 @@ export type ChartFormValue = Omit<
               </app-dropdown>
             </div>
 
-            <div class="mt-6 flex justify-end gap-2">
-              <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-              <app-button
-                text="Save"
-                color="Primary"
-                type="submit"
-                [disabled]="chartForm.invalid" />
+            <div class="mt-6 flex items-center justify-between">
+              <div>
+                @if (isEditing() && chart()) {
+                  <app-button
+                    text="Delete"
+                    color="Error"
+                    type="button"
+                    icon="delete"
+                    (click)="onDelete()" />
+                }
+              </div>
+              <div class="flex gap-2">
+                <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
+                <app-button
+                  text="Save"
+                  color="Primary"
+                  type="submit"
+                  [disabled]="chartForm.invalid" />
+              </div>
             </div>
           </form>
 
@@ -239,6 +252,9 @@ export type ChartFormValue = Omit<
   `,
 })
 export class ChartFormComponent {
+  protected readonly filterOptionByLabel = filterOptionByLabel;
+  protected readonly trackOptionByValue = trackOptionByValue;
+
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly isOpen = input.required<boolean>();
@@ -258,11 +274,14 @@ export class ChartFormComponent {
 
   /** Emitted when Save is clicked with the chart form value */
   readonly save = output<ChartFormValue>();
+  /** Emitted when the item is deleted */
+  readonly delete = output<ChartViewModel>();
   /** Emitted when the dialog should close */
   readonly closeDialog = output<void>();
 
   protected readonly columnSpanOptions = computed(() => {
-    const maxCols = this.dashboardColumnCount() || 2;
+    const section = this.selectedSection();
+    const maxCols = section ? section.columnCount : this.dashboardColumnCount() || 2;
     return Array.from({ length: maxCols }, (_, i) => ({
       label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
       value: i + 1,
@@ -360,20 +379,6 @@ export class ChartFormComponent {
     (this.sectionIdControl() as FormControl<number | null>).patchValue(null);
   }
 
-  protected readonly filterColumnSpan = (
-    option: { label: string; value: number },
-    filterText: string,
-  ): boolean => {
-    return option.label.toLowerCase().includes(filterText.toLowerCase());
-  };
-
-  protected readonly trackColumnSpan = (
-    index: number,
-    option: { label: string; value: number },
-  ): number => {
-    return option.value;
-  };
-
   protected getSelectedColumnSpan(): { label: string; value: number } | null {
     const value = this.columnSpanControl().value;
     return this.columnSpanOptions().find((o) => o.value === value) ?? null;
@@ -382,20 +387,6 @@ export class ChartFormComponent {
   protected onColumnSpanSelected(option: { label: string; value: number }): void {
     (this.columnSpanControl() as FormControl<number>).patchValue(option.value);
   }
-
-  protected readonly filterAggregationOptions = (
-    option: { label: string; value: string },
-    filterText: string,
-  ): boolean => {
-    return option.label.toLowerCase().includes(filterText.toLowerCase());
-  };
-
-  protected readonly trackAggregationOption = (
-    index: number,
-    option: { label: string; value: string },
-  ): string => {
-    return option.value;
-  };
 
   protected getSelectedAggregationStrategy(): { label: string; value: string } | null {
     const value = this.gaugeAggregationStrategyControl().value;
@@ -425,6 +416,13 @@ export class ChartFormComponent {
 
   protected onCancel(): void {
     this.closeDialog.emit();
+  }
+
+  protected onDelete(): void {
+    const chart = this.chart();
+    if (chart) {
+      this.delete.emit(chart);
+    }
   }
 
   protected getPreviewChartType(): string {

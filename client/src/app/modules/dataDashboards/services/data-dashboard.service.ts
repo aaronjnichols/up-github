@@ -367,6 +367,10 @@ export class DataDashboardService {
     return this.http.delete(`${this.apiUrl}/cards/${id}`);
   }
 
+  duplicateCard(id: number) {
+    return this.http.post<CardViewModel>(`${this.apiUrl}/cards/${id}/duplicate`, {});
+  }
+
   getCardAggregation(cardId: number) {
     return this.http.get<CardAggregationViewModel>(
       `${this.apiUrl}/cardaggregations/card/${cardId}`,

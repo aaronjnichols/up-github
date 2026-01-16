@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -172,15 +173,26 @@ type UnitOfMeasureFormModel = {
         </div>
       </form>
       <ng-template #footer>
-        <div class="flex justify-end gap-2">
-          <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
-          <app-button
-            text="Save"
-            color="Primary"
-            type="submit"
-            form="dataPointForm"
-            [disabled]="!dataPointForm.valid || isSubmitting()"
-            [loading]="isSubmitting()" />
+        <div class="flex w-full items-center justify-between">
+          <div>
+            @if (editingDataPoint()) {
+              <app-button
+                text="Delete"
+                classes="btn-soft"
+                color="Error"
+                (click)="deleteDataPoint(editingDataPoint()!.id)" />
+            }
+          </div>
+          <div class="flex gap-2">
+            <app-button text="Cancel" color="Ghost" (click)="isModalOpen.set(false)" />
+            <app-button
+              text="Save"
+              color="Primary"
+              type="submit"
+              form="dataPointForm"
+              [disabled]="!dataPointForm.valid || isSubmitting()"
+              [loading]="isSubmitting()" />
+          </div>
         </div>
       </ng-template>
     </app-modal>
@@ -310,6 +322,8 @@ export class EsgDataPointManagementComponent {
   protected readonly isAddingMetric = signal(false);
   protected readonly isAddUnitOfMeasureModalOpen = signal(false);
   protected readonly isAddingUnitOfMeasure = signal(false);
+  protected readonly pendingCategorySelection = signal<number | null>(null);
+  protected readonly pendingMetricSelection = signal<number | null>(null);
 
   protected readonly dataPointForm = this.fb.group<DataPointFormModel>({
     categoryId: this.fb.control('', Validators.required),
@@ -331,6 +345,32 @@ export class EsgDataPointManagementComponent {
   protected readonly unitOfMeasureForm = this.fb.group<UnitOfMeasureFormModel>({
     name: this.fb.control('', [Validators.required, Validators.minLength(1)]),
   });
+
+  constructor() {
+    effect(() => {
+      const pendingId = this.pendingCategorySelection();
+      if (pendingId) {
+        const categories = this.categories();
+        if (categories.some((c) => c.id === pendingId)) {
+          this.dataPointControls().categoryId.setValue(pendingId.toString());
+          this.selectedCategory.set(pendingId);
+          this.dataPointControls().metricId.enable();
+          this.pendingCategorySelection.set(null);
+        }
+      }
+    });
+
+    effect(() => {
+      const pendingId = this.pendingMetricSelection();
+      if (pendingId) {
+        const metrics = this.metrics();
+        if (metrics.some((m) => m.id === pendingId)) {
+          this.dataPointControls().metricId.setValue(pendingId.toString());
+          this.pendingMetricSelection.set(null);
+        }
+      }
+    });
+  }
 
   protected readonly dataPointControls = computed(() => ({
     categoryId: this.dataPointForm.controls.categoryId,
@@ -383,11 +423,18 @@ export class EsgDataPointManagementComponent {
           const metric = this.metrics().find((m) => m.id === params.value);
           return metric ? categoryMap.get(metric.categoryId) || 'Unknown' : 'Unknown';
         },
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) => {
+          if (!params.data) return 'Unknown';
+          const metric = this.metrics().find((m) => m.id === params.data?.metricId);
+          return metric ? categoryMap.get(metric.categoryId) || 'Unknown' : 'Unknown';
+        },
       },
       {
         field: 'metricId',
         headerName: 'Metric',
         valueFormatter: (params: { value: number }) => metricMap.get(params.value) || 'Unknown',
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          (params.data ? metricMap.get(params.data.metricId) : undefined) || 'Unknown',
       },
       {
         field: 'valueTypeId',
@@ -411,6 +458,8 @@ export class EsgDataPointManagementComponent {
         field: 'entryDateUtc',
         headerName: 'Entry Date',
         valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          params.data ? new Date(params.data.entryDateUtc).toLocaleDateString() : 'Unknown',
         width: 120,
       },
       { field: 'createdBy', headerName: 'Created By', width: 120 },
@@ -418,21 +467,18 @@ export class EsgDataPointManagementComponent {
         field: 'modifiedUtc',
         headerName: 'Modified Date',
         valueFormatter: (params: { value: number }) => new Date(params.value).toLocaleDateString(),
+        filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
+          params.data ? new Date(params.data.modifiedUtc).toLocaleDateString() : 'Unknown',
         width: 120,
       },
       { field: 'modifiedBy', headerName: 'Modified By', width: 120 },
       {
         headerName: '',
-        width: 120,
+        width: 80,
+        filter: false,
         cellRenderer: EsgActionsCellRenderer,
         cellRendererParams: {
           onEdit: (data: DataPointViewModel) => this.openModal(data),
-          onDelete: (data: DataPointViewModel) => this.deleteDataPoint(data.id),
-        },
-        cellStyle: {
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
         },
       },
     ];
@@ -514,7 +560,10 @@ export class EsgDataPointManagementComponent {
     }
 
     this.dataDashboardService.removeDataPoint(id).subscribe({
-      next: () => this.refresh.emit(),
+      next: () => {
+        this.isModalOpen.set(false);
+        this.refresh.emit();
+      },
       error: (error) => console.error('Failed to delete data point', error),
     });
   }
@@ -533,10 +582,11 @@ export class EsgDataPointManagementComponent {
     const bindingModel: CategoryBindingModel = this.categoryForm.value as CategoryBindingModel;
     bindingModel.applicationCode = 'ESG';
     this.dataDashboardService.addCategory(bindingModel).subscribe({
-      next: () => {
+      next: (newCategory) => {
         this.isAddingCategory.set(false);
         this.isAddCategoryModalOpen.set(false);
         this.categoryForm.reset();
+        this.pendingCategorySelection.set(newCategory.id);
         this.refresh.emit();
       },
       error: (error) => {
@@ -564,10 +614,11 @@ export class EsgDataPointManagementComponent {
       categoryId: this.selectedCategory()!,
     };
     this.dataDashboardService.addMetric(bindingModel).subscribe({
-      next: () => {
+      next: (newMetric) => {
         this.isAddingMetric.set(false);
         this.isAddMetricModalOpen.set(false);
         this.metricForm.reset();
+        this.pendingMetricSelection.set(newMetric.id);
         this.refresh.emit();
       },
       error: (error) => {

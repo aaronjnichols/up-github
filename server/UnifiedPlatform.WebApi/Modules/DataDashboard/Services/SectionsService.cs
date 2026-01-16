@@ -54,7 +54,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 BorderColor = section.BorderColor,
                 ShowBorder = section.ShowBorder,
                 TitleJustify = section.TitleJustify,
+                TitleSize = section.TitleSize,
                 DescriptionJustify = section.DescriptionJustify,
+                DescriptionSize = section.DescriptionSize,
                 TextColor = section.TextColor,
                 Padding = section.Padding,
                 IsActive = section.IsActive,
@@ -89,7 +91,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.BorderColor = section.BorderColor;
             entity.ShowBorder = section.ShowBorder;
             entity.TitleJustify = section.TitleJustify;
+            entity.TitleSize = section.TitleSize;
             entity.DescriptionJustify = section.DescriptionJustify;
+            entity.DescriptionSize = section.DescriptionSize;
             entity.TextColor = section.TextColor;
             entity.Padding = section.Padding;
             entity.IsActive = section.IsActive;

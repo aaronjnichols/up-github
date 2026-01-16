@@ -50,20 +50,23 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
                 </td>
                 <td class="flex gap-2">
                   <app-button
-                    text="Edit"
-                    color="Secondary"
-                    size="Small"
-                    (click)="edit.emit(dashboard)" />
-                  <app-button
-                    text="Content"
+                    text=""
+                    classes="btn-soft"
+                    icon="list"
+                    title="Manage Content"
+                    shape="Square"
                     color="Info"
                     size="Small"
                     (click)="charts.emit(dashboard)" />
                   <app-button
-                    text="Delete"
-                    color="Error"
+                    text=""
+                    classes="btn-soft"
+                    icon="edit"
+                    title="Edit"
+                    shape="Square"
+                    color="Secondary"
                     size="Small"
-                    (click)="delete.emit(dashboard.id)" />
+                    (click)="edit.emit(dashboard)" />
                 </td>
               </tr>
             }
@@ -79,7 +82,6 @@ export class DashboardListComponent {
   readonly addClick = output<void>();
   readonly edit = output<DashboardViewModel>();
   readonly charts = output<DashboardViewModel>();
-  readonly delete = output<number>();
   readonly reorder = output<{ dashboards: DashboardViewModel[] }>();
 
   private readonly draggedIndex = signal<number | null>(null);

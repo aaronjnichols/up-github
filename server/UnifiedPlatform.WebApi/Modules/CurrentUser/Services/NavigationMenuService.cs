@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels;
@@ -9,13 +8,13 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
     public class NavigationMenuService : INavigationMenuService
     {
         private readonly ICurrentUserService _currentUserService;
-        private readonly IUserService _userService;
         private readonly UnifiedPlatformDataContext _context;
 
-        public NavigationMenuService(ICurrentUserService currentUserService, IUserService userService, UnifiedPlatformDataContext context)
+        public NavigationMenuService(
+            ICurrentUserService currentUserService,
+            UnifiedPlatformDataContext context)
         {
             _currentUserService = currentUserService;
-            _userService = userService;
             _context = context;
         }
 
@@ -42,7 +41,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
                 .ToListAsync();
         }
 
-        public async Task<List<NavigationRouteViewModel>> GetUserNavItemsAsync(HttpContext context)
+        public async Task<List<NavigationRouteViewModel>> GetUserNavItemsAsync()
         {
             List<NavigationRouteViewModel> allNavItems = await GetNavItemsAsync();
             ILookup<string, string> moduleSecurityGroups = await GetModuleSecurityGroupsAsync();
@@ -52,48 +51,38 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
             foreach (var navItem in allNavItems)
             {
                 bool hasAccess = false;
+
                 if (!string.IsNullOrEmpty(navItem.ModuleCode) && moduleSecurityGroups.Contains(navItem.ModuleCode))
                 {
                     var securityGroups = moduleSecurityGroups[navItem.ModuleCode];
+
                     foreach (var securityGroup in securityGroups)
                     {
-                        if (context.User.IsInRole(securityGroup))
-                        {
+                        var isMember = await _currentUserService.IsInSecurityGroup(securityGroup);
+
+                        if (isMember)
                             hasAccess = true;
-                            break;
-                        }
                     }
                 }
                 else
                 {
                     var adGroups = navItem.SecurityGroups.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
                     foreach (var securityGroup in adGroups)
                     {
-                        if (context.User.IsInRole(securityGroup))
-                        {
+                        var isMember = await _currentUserService.IsInSecurityGroup(securityGroup);
+
+                        if (isMember)
                             hasAccess = true;
-                            break;
-                        }
                     }
 
                     if (!hasAccess && !string.IsNullOrEmpty(navItem.EntraGroupIds) && !string.IsNullOrEmpty(currentUser))
                     {
-                        var entraGroupIds = navItem.EntraGroupIds
-                            .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                            .Select(id => Guid.TryParse(id, out var guid) ? guid : (Guid?)null)
-                            .Where(g => g.HasValue)
-                            .Select(g => g!.Value)
-                            .ToList();
+                        var isMember = await _currentUserService.IsInSecurityGroup(navItem.EntraGroupIds);
 
-                        foreach (var groupId in entraGroupIds)
+                        if (isMember)
                         {
-                            var isMember = await _userService.IsUserInGroupAsync(currentUser, groupId);
-
-                            if (isMember)
-                            {
-                                hasAccess = true;
-                                break;
-                            }
+                            hasAccess = true;
                         }
                     }
                 }

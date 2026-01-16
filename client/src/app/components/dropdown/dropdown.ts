@@ -132,7 +132,7 @@ import { ElementIdService } from 'app/services/element-id-service';
         popover
         id="dropdown-list"
         role="listbox"
-        class="fixed z-50 mt-1 overflow-hidden rounded-box bg-base-100 shadow-lg"
+        class="fixed z-50 overflow-hidden rounded-box bg-base-100 shadow-lg"
         [class.dropdown-enter]="open() && animating()"
         [class.dropdown-exit]="!open() && animating()"
         [style.maxHeight.px]="maxHeight()"
@@ -255,13 +255,22 @@ export class DropDown<T = unknown> {
     });
   });
 
+  private readonly naturalHeight = computed(() => {
+    const itemCount = this.filteredItems().length;
+    const maxItemCount = Math.min(itemCount, this.maxItems());
+    return maxItemCount * this.itemSize();
+  });
+
   constructor() {
     effect(() => {
-      const itemCount = this.filteredItems().length;
-      const maxItemCount = Math.min(itemCount, this.maxItems());
-      const height = maxItemCount * this.itemSize();
-      this.viewportHeight.set(height);
-      this.maxHeight.set(height);
+      const naturalHeight = this.naturalHeight();
+      if (this.open()) {
+        this.updatePopoverPosition();
+        setTimeout(() => this.viewport()?.checkViewportSize());
+      } else {
+        this.viewportHeight.set(naturalHeight);
+        this.maxHeight.set(naturalHeight);
+      }
     });
   }
 
@@ -288,6 +297,7 @@ export class DropDown<T = unknown> {
     if (this.open()) {
       this.close();
     } else {
+      this.filterText.set('');
       this.openDropdown();
     }
   }
@@ -296,7 +306,6 @@ export class DropDown<T = unknown> {
     this.updatePopoverPosition();
     this.animating.set(true);
     this.open.set(true);
-    this.filterText.set('');
 
     const popoverEl = this.popover()?.nativeElement;
     if (popoverEl) {
@@ -332,9 +341,36 @@ export class DropDown<T = unknown> {
     if (!triggerEl) return;
 
     const rect = triggerEl.getBoundingClientRect();
-    this.popoverTop.set(rect.bottom);
-    this.popoverLeft.set(rect.left);
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+    const buffer = 16;
+    const gap = 4;
+
+    const naturalHeight = this.naturalHeight();
+    const spaceBelow = Math.max(0, viewportHeight - rect.bottom - buffer - gap);
+    const spaceAbove = Math.max(0, rect.top - buffer - gap);
+
+    let top: number;
+    let height: number;
+
+    if (naturalHeight > spaceBelow && spaceAbove > spaceBelow) {
+      height = Math.min(naturalHeight, spaceAbove);
+      top = rect.top - height - gap;
+    } else {
+      height = Math.min(naturalHeight, spaceBelow);
+      top = rect.bottom + gap;
+    }
+
+    let left = rect.left;
+    if (left + rect.width > viewportWidth - buffer) {
+      left = viewportWidth - rect.width - buffer;
+    }
+
+    this.popoverTop.set(top);
+    this.popoverLeft.set(Math.max(buffer, left));
     this.popoverWidth.set(rect.width);
+    this.viewportHeight.set(height);
+    this.maxHeight.set(height);
   }
 
   protected onAnimationEnd(): void {
@@ -386,6 +422,7 @@ export class DropDown<T = unknown> {
     if (!this.open()) {
       if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
         event.preventDefault();
+        this.filterText.set('');
         this.openDropdown();
       }
       return;

@@ -1,6 +1,7 @@
 ﻿using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.Services;
+using UnifiedPlatform.WebApi.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.CurrentUser
 {

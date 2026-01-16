@@ -49,7 +49,7 @@ import {
                 <th>Title</th>
                 <th>Type</th>
                 <th>Active</th>
-                <th>Actions</th>
+                <th class="w-24"></th>
               </tr>
             </thead>
             <tbody>
@@ -64,22 +64,25 @@ import {
                       disabled
                       class="checkbox checkbox-sm" />
                   </td>
-                  <td class="flex gap-2">
+                  <td class="flex items-center gap-1">
                     <app-button
-                      text="Edit"
+                      text=""
+                      title="Edit"
+                      icon="edit"
+                      classes="btn-soft"
                       color="Secondary"
+                      shape="Square"
                       size="Small"
                       (click)="openEditChartDialog(chart)" />
                     <app-button
-                      text="Metrics"
+                      text=""
+                      title="Metrics"
+                      icon="analytics"
+                      classes="btn-soft"
                       color="Info"
+                      shape="Square"
                       size="Small"
                       (click)="openMetricsDialog(chart)" />
-                    <app-button
-                      text="Delete"
-                      color="Error"
-                      size="Small"
-                      (click)="deleteChart(chart.id)" />
                   </td>
                 </tr>
               }
@@ -92,7 +95,7 @@ import {
         [(visible)]="isChartDialogOpen"
         title="{{ isEditingChart() ? 'Edit' : 'Add' }} Chart"
         width="Medium">
-        <form [formGroup]="chartForm" (ngSubmit)="saveChart()" class="space-y-4">
+        <form id="chartForm" [formGroup]="chartForm" (ngSubmit)="saveChart()" class="space-y-4">
           <app-input-text formControlName="title" label="Title" placeholder="Chart title" />
 
           <div>
@@ -142,22 +145,30 @@ import {
               <input type="checkbox" formControlName="isActive" class="checkbox checkbox-primary" />
             </label>
           </div>
+        </form>
 
-          <ng-template #footer>
-            <div class="flex justify-end gap-2">
-              <app-button
-                text="Cancel"
-                color="Secondary"
-                type="button"
-                (click)="closeChartDialog()" />
+        <ng-template #footer>
+          <div class="flex w-full items-center justify-between">
+            <div>
+              @if (isEditingChart()) {
+                <app-button
+                  text="Delete"
+                  classes="btn-soft"
+                  color="Error"
+                  (click)="onDeleteChartClick()" />
+              }
+            </div>
+            <div class="flex gap-2">
+              <app-button text="Cancel" color="Ghost" (click)="closeChartDialog()" />
               <app-button
                 text="Save"
                 color="Primary"
                 type="submit"
+                form="chartForm"
                 [disabled]="chartForm.invalid" />
             </div>
-          </ng-template>
-        </form>
+          </div>
+        </ng-template>
       </app-modal>
 
       <app-chart-metrics
@@ -251,6 +262,14 @@ export class EsgChartManagementComponent {
 
   protected closeChartDialog(): void {
     this.isChartDialogOpen.set(false);
+  }
+
+  protected onDeleteChartClick(): void {
+    const chart = this.currentChart();
+    if (chart && confirm('Are you sure you want to delete this chart?')) {
+      this.deleteChart(chart.id);
+      this.isChartDialogOpen.set(false);
+    }
   }
 
   protected saveChart(): void {

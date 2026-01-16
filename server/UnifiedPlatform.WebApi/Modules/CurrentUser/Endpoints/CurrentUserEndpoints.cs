@@ -1,4 +1,6 @@
-﻿using UnifiedPlatform.WebApi.Modules.CurrentUser.Services;
+﻿using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Modules.CurrentUser.Services;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.CurrentUser
@@ -18,45 +20,42 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
                 .Produces<string>(StatusCodes.Status400BadRequest);
         }
 
-        public static IResult GetCurrentUser(IHttpContextAccessor httpContextAccessor, IEnumerable<IModule> modules)
+        public static async Task<IResult> GetCurrentUser(
+            IHttpContextAccessor httpContextAccessor,
+            IClaimsService claimsService,
+            ICurrentUserService currentUserService)
         {
             var httpContext = httpContextAccessor.HttpContext;
 
-            if (httpContext is null || httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
+            if (httpContext?.User?.Identity?.IsAuthenticated != true ||
+                string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
                 return Results.BadRequest("Unable to determine current user");
             }
 
+            var username = currentUserService.GetCurrentUser();
+
             return Results.Ok(new UserViewModel
             {
-                Name = httpContext.User.Identity.Name,
-                Claims = GetCurrentUserClaims(httpContextAccessor, modules)
+                Name = username,
+                Claims = await claimsService.GetClaimsForUserAsync(username)
             });
         }
 
-        public static async Task<IResult> GetCurrentUserNav(HttpContext httpContext, INavigationMenuService navigationMenuService)
+        public static async Task<IResult> GetCurrentUserNav(
+            HttpContext httpContext,
+            INavigationMenuService navigationMenuService)
         {
-            if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
+            if (httpContext.User?.Identity?.IsAuthenticated != true ||
+                string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
                 return Results.BadRequest("Unable to determine current user");
             }
 
             return Results.Ok(new UserNavViewModel
             {
-                NavItems = await navigationMenuService.GetUserNavItemsAsync(httpContext)
+                NavItems = await navigationMenuService.GetUserNavItemsAsync()
             });
-        }
-
-        private static List<string> GetCurrentUserClaims(IHttpContextAccessor httpContextAccessor, IEnumerable<IModule> modules)
-        {
-            var claims = new List<string>();
-
-            foreach (var module in modules)
-            {
-                module.AddClaims(httpContextAccessor, claims);
-            }
-
-            return claims.OrderBy(x => x).ToList();
         }
     }
 }

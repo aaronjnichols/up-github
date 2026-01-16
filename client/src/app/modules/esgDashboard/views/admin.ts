@@ -47,7 +47,6 @@ type AdminTab = 'dataPoints' | 'categories' | 'metrics' | 'valueTypes' | 'dashbo
         </div>
       } @else {
         <div class="flex h-full flex-auto flex-col p-6">
-          <h1 class="mb-6 text-3xl font-bold">ESG Dashboard Administration</h1>
           <div class="tabs-box mb-6 tabs">
             <button
               class="tab"

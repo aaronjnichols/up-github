@@ -81,13 +81,31 @@ export type DashboardFormValue = {
             </app-dropdown>
           </div>
 
-          <div class="mt-6 flex justify-end gap-2">
-            <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-            <app-button
-              text="Save"
-              color="Primary"
-              type="submit"
-              [disabled]="dashboardForm.invalid" />
+          <div class="mt-6 flex items-center justify-between">
+            <div>
+              @if (isEditing() && dashboard()) {
+                <app-button
+                  text="Delete"
+                  classes="btn-ghost"
+                  color="Error"
+                  type="button"
+                  icon="delete"
+                  (click)="onDelete()" />
+              }
+            </div>
+            <div class="flex gap-2">
+              <app-button
+                text="Cancel"
+                classes="btn-soft"
+                color="Secondary"
+                type="button"
+                (click)="onCancel()" />
+              <app-button
+                text="Save"
+                color="Primary"
+                type="submit"
+                [disabled]="dashboardForm.invalid" />
+            </div>
           </div>
         </form>
       }
@@ -106,6 +124,8 @@ export class DashboardFormComponent {
 
   /** Emitted when form is submitted with dashboard data */
   readonly save = output<DashboardFormValue>();
+  /** Emitted when the item is deleted */
+  readonly delete = output<DashboardViewModel>();
   /** Emitted when dialog should close */
   readonly closeDialog = output<void>();
 
@@ -148,6 +168,13 @@ export class DashboardFormComponent {
 
   protected onCancel(): void {
     this.closeDialog.emit();
+  }
+
+  protected onDelete(): void {
+    const dashboard = this.dashboard();
+    if (dashboard) {
+      this.delete.emit(dashboard);
+    }
   }
 
   protected readonly filterColumnCount = (

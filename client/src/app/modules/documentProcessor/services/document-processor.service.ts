@@ -1,6 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  DocumentGroupSecurityGroupResponse,
+  DocumentGroupSecurityGroupSubmission,
+} from 'app/modules/documentProcessor/viewmodels/document-group-security.viewmodel';
+import {
   CreateDocumentGroupRequest,
   DocumentGroupResponse,
   DocumentResponse,
@@ -20,12 +24,40 @@ export class DocumentProcessorService {
   private readonly apiUrl = `${environment.apiUrl}/document-processor/document-groups`;
   private readonly searchUrl = `${environment.apiUrl}/document-processor/search`;
 
-  getDocumentGroups(activeOnly?: boolean) {
-    let url = this.apiUrl;
-    if (activeOnly !== undefined) {
-      url += `?activeOnly=${activeOnly}`;
-    }
-    return this.http.get<DocumentGroupResponse[]>(url);
+  getAccessibleDocumentGroups() {
+    return this.http.get<DocumentGroupResponse[]>(this.apiUrl);
+  }
+
+  getDocumentGroupSecurityGroups(documentGroupId: number) {
+    return this.http.get<DocumentGroupSecurityGroupResponse[]>(
+      `${this.apiUrl}/${documentGroupId}/security`,
+    );
+  }
+
+  createDocumentGroupSecurityGroup(
+    documentGroupId: number,
+    submission: DocumentGroupSecurityGroupSubmission,
+  ) {
+    return this.http.post<DocumentGroupSecurityGroupResponse>(
+      `${this.apiUrl}/${documentGroupId}/security`,
+      submission,
+    );
+  }
+
+  updateDocumentGroupSecurityGroup(
+    documentGroupId: number,
+    id: number,
+    submission: DocumentGroupSecurityGroupSubmission,
+  ) {
+    return this.http.put<void>(`${this.apiUrl}/${documentGroupId}/security/${id}`, submission);
+  }
+
+  deleteDocumentGroupSecurityGroup(documentGroupId: number, id: number) {
+    return this.http.delete<void>(`${this.apiUrl}/${documentGroupId}/security/${id}`);
+  }
+
+  getDocumentGroups() {
+    return this.http.get<DocumentGroupResponse[]>(this.apiUrl);
   }
 
   getDocumentGroup(code: string) {

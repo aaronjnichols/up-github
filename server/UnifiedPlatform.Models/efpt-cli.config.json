@@ -71,6 +71,10 @@
       "ObjectType": 0
     },
     {
+      "Name": "[DataDashboard].[Sections]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[DataDashboard].[UnitsOfMeasure]",
       "ObjectType": 0
     },
@@ -278,6 +282,11 @@
           "Columns": [],
           "Name": "Metrics",
           "NewName": "DataDashboardMetrics"
+        },
+        {
+          "Columns": [],
+          "Name": "Sections",
+          "NewName": "DataDashboardSections"
         },
         {
           "Columns": [],

@@ -191,7 +191,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     AND PR.Name NOT LIKE 'Reimb%'
                     AND PR.WBS1 NOT LIKE '%.99'
                     AND PR.WBS2 <> '99'
-                    AND CL.CurrentStatus <> 'Confidential'
+                    AND (CL.CurrentStatus IS NULL OR CL.CurrentStatus <> 'Confidential')
                     AND PR.ClientConfidential <> 'Y'
                     AND EM.HomeCompany = '00'
                 ORDER BY
@@ -245,7 +245,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     AND PR.Name NOT LIKE 'Reimb%'
                     AND PR.WBS1 NOT LIKE '%.99'
                     AND PR.WBS2 <> '99'
-                    AND CL.CurrentStatus <> 'Confidential'
+                    AND (CL.CurrentStatus IS NULL OR CL.CurrentStatus <> 'Confidential')
                     AND PR.ClientConfidential <> 'Y'
                     AND EM.HomeCompany = '00'
                 ORDER BY
@@ -284,7 +284,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     AND CONVERT(DATE, PR.CreateDate) <= @EndDate
                     AND PR.ChargeType = 'P'
                     AND PR.LongName NOT LIKE '%Confidential%'
-                    AND CL.CurrentStatus<> 'Confidential'
+                    AND (CL.CurrentStatus IS NULL OR CL.CurrentStatus <> 'Confidential')
                     AND PR.ClientConfidential<> 'Y'
                     AND EM.HomeCompany = '00'
                 ORDER BY

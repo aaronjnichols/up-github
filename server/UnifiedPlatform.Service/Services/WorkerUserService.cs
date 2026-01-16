@@ -8,6 +8,8 @@ namespace UnifiedPlatform.ProjectFolderCreator.Worker.Services
 
         public string GetCurrentUser() => "WorkerService";
 
-        public bool HasClaim(string claimValue) => false;
+        public List<string> GetCurrentUserClaims() => [];
+
+        public Task<bool> IsInSecurityGroup(string securityGroupList) => Task.FromResult(false);
     }
 }

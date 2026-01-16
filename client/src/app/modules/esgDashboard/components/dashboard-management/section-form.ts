@@ -19,11 +19,18 @@ import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { SectionBindingModel, SectionViewModel } from '../../../dataDashboards/viewmodels';
 import { SectionPreviewComponent } from '../section-preview/section-preview';
-import { BackgroundColorDropdownComponent } from './color-dropdowns/background-color-dropdown';
-import { BorderColorDropdownComponent } from './color-dropdowns/border-color-dropdown';
-import { MetricColorDropdownComponent } from './color-dropdowns/metric-color-dropdown';
-
-type StyleOption = { label: string; value: string };
+import {
+  BACKGROUND_COLOR_OPTIONS,
+  BORDER_COLOR_OPTIONS,
+  METRIC_COLOR_OPTIONS,
+} from './color-options';
+import { ColorPickerComponent } from './color-picker';
+import {
+  AlignmentPickerComponent,
+  BorderStylePickerComponent,
+  PaddingPickerComponent,
+  TextSizePickerComponent,
+} from './style-options';
 
 type SectionFormModel = {
   title: FormControl<string | null>;
@@ -38,7 +45,9 @@ type SectionFormModel = {
   borderColor: FormControl<string>;
   showBorder: FormControl<boolean>;
   titleJustify: FormControl<string>;
+  titleSize: FormControl<string>;
   descriptionJustify: FormControl<string>;
+  descriptionSize: FormControl<string>;
   padding: FormControl<string>;
   isActive: FormControl<boolean>;
 };
@@ -48,18 +57,20 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
 @Component({
   selector: 'app-section-form',
   imports: [
-    BackgroundColorDropdownComponent,
-    BorderColorDropdownComponent,
+    AlignmentPickerComponent,
+    BorderStylePickerComponent,
     Button,
     Checkbox,
+    ColorPickerComponent,
     CommonModule,
     DropDown,
     Icon,
     InputText,
-    MetricColorDropdownComponent,
     Modal,
+    PaddingPickerComponent,
     ReactiveFormsModule,
     SectionPreviewComponent,
+    TextSizePickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -69,8 +80,8 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
       [title]="isEditing() ? 'Edit Section' : 'Add Section'"
       width="Large">
       @if (isOpen()) {
-        <div class="my-4 grid grid-cols-2 gap-6">
-          <div class="flex flex-col">
+        <div class="my-4 grid grid-cols-2 gap-6 overflow-x-hidden">
+          <div class="flex min-w-0 flex-col">
             <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
               <button
                 role="tab"
@@ -172,128 +183,151 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
 
               @if (activeTab() === 'styling') {
                 <div class="space-y-4">
-                  <div>
-                    <label class="label" for="bg-color-dropdown">Background Color</label>
-                    <app-background-color-dropdown
-                      id="bg-color-dropdown"
-                      [value]="sectionForm.controls.backgroundColor.value"
-                      (valueChange)="onBackgroundColorChanged($event)" />
+                  <div
+                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                      <app-icon iconCode="palette" class="text-primary" />
+                      <span class="text-xs font-bold opacity-60">General Styles</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                      <div>
+                        <div class="label !pt-0">Background Color</div>
+                        <app-color-picker
+                          [value]="sectionForm.controls.backgroundColor.value"
+                          [options]="backgroundColorOptions"
+                          (valueChange)="onBackgroundColorChanged($event || '')" />
+                      </div>
+
+                      <div>
+                        <div class="label !pt-0">Text Color</div>
+                        <app-color-picker
+                          [value]="sectionForm.controls.textColor.value"
+                          [options]="metricColorOptions"
+                          (valueChange)="onTextColorChanged($event || '')" />
+                      </div>
+                    </div>
                   </div>
 
-                  <div>
-                    <label class="label" for="text-color-dropdown">Text Color</label>
-                    <app-metric-color-dropdown
-                      id="text-color-dropdown"
-                      [value]="sectionForm.controls.textColor.value"
-                      (valueChange)="onTextColorChanged($event)" />
+                  <div
+                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                      <app-icon iconCode="padding" class="text-primary" />
+                      <span class="text-xs font-bold opacity-60">Spacing Styles</span>
+                    </div>
+
+                    <app-padding-picker
+                      [value]="sectionForm.controls.padding.value"
+                      (valueChange)="onPaddingSelected($event)" />
                   </div>
 
-                  <div>
-                    <label class="label" for="border-style-dropdown">Border Style</label>
-                    <app-dropdown
-                      id="border-style-dropdown"
-                      [items]="borderStyleOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedBorderStyle()"
-                      (selectionChange)="onBorderStyleSelected($event)"
-                      placeholder="Select border style">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                  <div
+                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                      <app-icon iconCode="border_style" class="text-primary" />
+                      <span class="text-xs font-bold opacity-60">Border Styles</span>
+                    </div>
+
+                    <app-checkbox
+                      [formControl]="showBorderControl()"
+                      [checked]="!!showBorderControl().value"
+                      label="Show Border"
+                      class="block" />
+
+                    @if (showBorderValue()) {
+                      <div class="flex flex-col gap-1">
+                        <div class="label">Style</div>
+                        <app-border-style-picker
+                          [value]="sectionForm.controls.borderStyle.value"
+                          (valueChange)="onBorderStyleSelected($event)" />
+                      </div>
+
+                      <div>
+                        <div class="label">Color</div>
+                        <app-color-picker
+                          [value]="sectionForm.controls.borderColor.value"
+                          [options]="borderColorOptions"
+                          (valueChange)="onBorderColorChanged($event || '')" />
+                      </div>
+                    }
                   </div>
 
-                  <div>
-                    <label class="label" for="border-color-dropdown">Border Color</label>
-                    <app-border-color-dropdown
-                      id="border-color-dropdown"
-                      [value]="sectionForm.controls.borderColor.value"
-                      (valueChange)="onBorderColorChanged($event)" />
-                  </div>
+                  <div class="space-y-6">
+                    @if (titleValue()) {
+                      <div
+                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                          <app-icon iconCode="title" class="text-primary" />
+                          <span class="text-xs font-bold opacity-60">Title Styles</span>
+                        </div>
 
-                  <app-checkbox
-                    [formControl]="showBorderControl()"
-                    [checked]="!!showBorderControl().value"
-                    label="Show Border"
-                    class="block" />
+                        <app-text-size-picker
+                          [value]="sectionForm.controls.titleSize.value"
+                          (valueChange)="onTitleSizeSelected($event)" />
 
-                  <div>
-                    <label class="label" for="padding-dropdown">Padding</label>
-                    <app-dropdown
-                      id="padding-dropdown"
-                      [items]="paddingOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedPadding()"
-                      (selectionChange)="onPaddingSelected($event)"
-                      placeholder="Select padding">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
+                        <div class="flex flex-col gap-1">
+                          <div class="label">Alignment</div>
+                          <app-alignment-picker
+                            [value]="sectionForm.controls.titleJustify.value"
+                            (valueChange)="onTitleJustifySelected($event)" />
+                        </div>
+                      </div>
+                    }
 
-                  <div>
-                    <label class="label" for="title-justify-dropdown">Title Alignment</label>
-                    <app-dropdown
-                      id="title-justify-dropdown"
-                      [items]="justifyOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedTitleJustify()"
-                      (selectionChange)="onTitleJustifySelected($event)"
-                      placeholder="Select title alignment">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
+                    @if (descriptionValue()) {
+                      <div
+                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                          <app-icon iconCode="description" class="text-primary" />
+                          <span class="text-xs font-bold opacity-60">Description Styles</span>
+                        </div>
 
-                  <div>
-                    <label class="label" for="description-justify-dropdown"
-                      >Description Alignment</label
-                    >
-                    <app-dropdown
-                      id="description-justify-dropdown"
-                      [items]="justifyOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedDescriptionJustify()"
-                      (selectionChange)="onDescriptionJustifySelected($event)"
-                      placeholder="Select description alignment">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                        <app-text-size-picker
+                          [value]="sectionForm.controls.descriptionSize.value"
+                          (valueChange)="onDescriptionSizeSelected($event)" />
+
+                        <div class="flex flex-col gap-1">
+                          <div class="label">Alignment</div>
+                          <app-alignment-picker
+                            [value]="sectionForm.controls.descriptionJustify.value"
+                            (valueChange)="onDescriptionJustifySelected($event)" />
+                        </div>
+                      </div>
+                    }
                   </div>
                 </div>
               }
 
               <ng-template #footer>
-                <div class="mt-6 flex justify-end gap-2">
-                  <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-                  <app-button text="Save" color="Primary" type="submit" form="sectionForm" />
+                <div class="mt-6 flex items-center justify-between">
+                  <div>
+                    @if (isEditing() && section()) {
+                      <app-button
+                        text="Delete"
+                        classes="btn-soft"
+                        color="Error"
+                        type="button"
+                        icon="delete"
+                        (click)="onDelete()" />
+                    }
+                  </div>
+                  <div class="flex gap-2">
+                    <app-button
+                      text="Cancel"
+                      classes="btn-soft"
+                      color="Secondary"
+                      type="button"
+                      (click)="onCancel()" />
+                    <app-button text="Save" color="Primary" type="submit" form="sectionForm" />
+                  </div>
                 </div>
               </ng-template>
             </form>
           </div>
 
-          <div class="flex flex-col">
+          <div class="flex min-w-0 flex-col">
             <div class="mb-3 flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-base-content/60 uppercase">Preview</h3>
+              <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
               <button
                 type="button"
                 (click)="togglePreviewTheme()"
@@ -310,7 +344,7 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
             </div>
             <div
               [attr.data-theme]="previewIsDark() ? 'dark' : 'light'"
-              class="rounded-lg p-4 transition-colors">
+              class="overflow-hidden rounded-lg p-4 transition-colors">
               <app-section-preview [section]="previewSection()" />
             </div>
           </div>
@@ -328,30 +362,15 @@ export class SectionFormComponent {
   readonly dashboardColumnCount = input<number>(2);
 
   readonly save = output<SectionFormValue>();
+  readonly delete = output<SectionViewModel>();
   readonly closeDialog = output<void>();
+
+  protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;
+  protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
+  protected readonly borderColorOptions = BORDER_COLOR_OPTIONS;
 
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
-
-  protected readonly borderStyleOptions = computed(() => [
-    { label: 'Solid', value: 'solid' },
-    { label: 'Dashed', value: 'dashed' },
-    { label: 'Dotted', value: 'dotted' },
-  ]);
-
-  protected readonly justifyOptions = computed(() => [
-    { label: 'Left', value: 'text-left' },
-    { label: 'Center', value: 'text-center' },
-    { label: 'Right', value: 'text-right' },
-  ]);
-
-  protected readonly paddingOptions = computed(() => [
-    { label: 'None', value: 'p-0' },
-    { label: 'Small', value: 'p-2' },
-    { label: 'Medium', value: 'p-4' },
-    { label: 'Large', value: 'p-6' },
-    { label: 'Extra Large', value: 'p-8' },
-  ]);
 
   protected readonly columnCountOptions = computed(() => [
     { label: '1 Column', value: 1 },
@@ -383,7 +402,9 @@ export class SectionFormComponent {
     borderColor: this.fb.control('border-base-content'),
     showBorder: this.fb.control(true),
     titleJustify: this.fb.control('text-left'),
+    titleSize: this.fb.control('text-lg'),
     descriptionJustify: this.fb.control('text-left'),
+    descriptionSize: this.fb.control('text-base'),
     padding: this.fb.control('p-4'),
     isActive: this.fb.control(true),
   });
@@ -415,6 +436,21 @@ export class SectionFormComponent {
     { initialValue: false },
   );
 
+  protected readonly showBorderValue = toSignal(this.sectionForm.controls.showBorder.valueChanges, {
+    initialValue: true,
+  });
+
+  protected readonly titleValue = toSignal(this.sectionForm.controls.title.valueChanges, {
+    initialValue: this.sectionForm.controls.title.value,
+  });
+
+  protected readonly descriptionValue = toSignal(
+    this.sectionForm.controls.description.valueChanges,
+    {
+      initialValue: this.sectionForm.controls.description.value,
+    },
+  );
+
   constructor() {
     effect(() => {
       if (!this.isOpen()) return;
@@ -434,7 +470,9 @@ export class SectionFormComponent {
           borderColor: section.borderColor || 'border-base-content',
           showBorder: section.showBorder !== false,
           titleJustify: section.titleJustify || 'text-left',
+          titleSize: section.titleSize || 'text-lg',
           descriptionJustify: section.descriptionJustify || 'text-left',
+          descriptionSize: section.descriptionSize || 'text-base',
           padding: section.padding || 'p-4',
           isActive: section.isActive,
         });
@@ -452,7 +490,9 @@ export class SectionFormComponent {
           borderColor: 'border-base-content',
           showBorder: true,
           titleJustify: 'text-left',
+          titleSize: 'text-lg',
           descriptionJustify: 'text-left',
+          descriptionSize: 'text-base',
           padding: 'p-4',
           isActive: true,
         });
@@ -486,28 +526,16 @@ export class SectionFormComponent {
     return this.columnSpanOptions().find((o) => o.value === value) ?? null;
   }
 
-  protected getSelectedBorderStyle() {
-    const value = this.sectionForm.controls.borderStyle.value;
-    return this.borderStyleOptions().find((o) => o.value === value) ?? null;
+  protected onDescriptionJustifySelected(value: string): void {
+    this.sectionForm.controls.descriptionJustify.patchValue(value);
   }
 
-  protected getSelectedTitleJustify() {
-    const value = this.sectionForm.controls.titleJustify.value;
-    return this.justifyOptions().find((o) => o.value === value) ?? null;
+  protected onTitleSizeSelected(value: string): void {
+    this.sectionForm.controls.titleSize.patchValue(value);
   }
 
-  protected getSelectedDescriptionJustify() {
-    const value = this.sectionForm.controls.descriptionJustify.value;
-    return this.justifyOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedPadding() {
-    const value = this.sectionForm.controls.padding.value;
-    return this.paddingOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected onDescriptionJustifySelected(option: StyleOption): void {
-    this.sectionForm.controls.descriptionJustify.patchValue(option.value);
+  protected onDescriptionSizeSelected(value: string): void {
+    this.sectionForm.controls.descriptionSize.patchValue(value);
   }
 
   protected togglePreviewTheme(): void {
@@ -530,20 +558,20 @@ export class SectionFormComponent {
     this.sectionForm.controls.textColor.patchValue(value);
   }
 
-  protected onBorderStyleSelected(option: StyleOption): void {
-    this.sectionForm.controls.borderStyle.patchValue(option.value);
+  protected onBorderStyleSelected(value: string): void {
+    this.sectionForm.controls.borderStyle.patchValue(value);
   }
 
   protected onBorderColorChanged(value: string): void {
     this.sectionForm.controls.borderColor.patchValue(value);
   }
 
-  protected onTitleJustifySelected(option: StyleOption): void {
-    this.sectionForm.controls.titleJustify.patchValue(option.value);
+  protected onTitleJustifySelected(value: string): void {
+    this.sectionForm.controls.titleJustify.patchValue(value);
   }
 
-  protected onPaddingSelected(option: StyleOption): void {
-    this.sectionForm.controls.padding.patchValue(option.value);
+  protected onPaddingSelected(value: string): void {
+    this.sectionForm.controls.padding.patchValue(value);
   }
 
   protected onSubmit(): void {
@@ -553,5 +581,12 @@ export class SectionFormComponent {
 
   protected onCancel(): void {
     this.closeDialog.emit();
+  }
+
+  protected onDelete(): void {
+    const section = this.section();
+    if (section) {
+      this.delete.emit(section);
+    }
   }
 }

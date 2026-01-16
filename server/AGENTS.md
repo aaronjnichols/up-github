@@ -195,9 +195,73 @@ Uses **Central Package Management** (`Directory.Packages.props`). Package versio
 
 ## Database Schema Changes
 
-Since models are auto-generated from the database:
+Since models are auto-generated from the database, use one of the following workflows:
+
+### Automated Workflow (Recommended)
 
 1. Make schema changes in `UnifiedPlatform.Data` SQL project
-2. Deploy changes to database
-3. Regenerate models using EF Core Power Tools
-4. Review generated changes before committing
+2. Deploy changes to database (right-click project → Publish in Visual Studio)
+3. Run model regeneration script:
+   ```bash
+   cd E:\source\Atwell.UnifiedPlatform\server
+   dotnet run scripts/regenerate-models.cs
+   ```
+4. Review generated changes
+5. Build and test:
+   ```bash
+   dotnet build UnifiedPlatform.sln
+   dotnet test UnifiedPlatform.sln
+   ```
+6. Commit changes:
+   ```bash
+   git add .
+   git commit -m "Add new schema/table and regenerate EF models"
+   ```
+
+**Note**: The script automatically detects new database schemas and configures them with `UseSchemaName: true` in the EF Core Power Tools configuration files.
+
+### Manual Workflow (Visual Studio)
+
+If you prefer using Visual Studio UI or the automated script is unavailable:
+
+1. Make schema changes in `UnifiedPlatform.Data` SQL project
+2. Deploy changes to database (right-click project → Publish)
+3. Right-click `UnifiedPlatform.Models` → EF Core Power Tools → Reverse Engineer
+4. **Important**: If you added a new schema:
+   - Open `UnifiedPlatform.Models/efpt-cli.config.json`
+   - Add to the `Renamings` section:
+     ```json
+     {
+       "SchemaName": "YourNewSchema",
+       "UseSchemaName": true
+     }
+     ```
+   - Regenerate again to apply schema naming
+5. Review and commit changes
+
+### Prerequisites for Automated Workflow
+
+Ensure EF Core Power Tools CLI is installed:
+
+```bash
+# Install EF Core Power Tools CLI
+dotnet tool install -g ErikEJ.EFCorePowerTools.Cli
+
+# Verify installation
+efpt --version
+```
+
+**Note**: The script uses `dotnet run`, which is built into .NET (no additional tools needed).
+
+### Troubleshooting
+
+**Connection string not found**:
+- Ensure `UnifiedPlatform.WebApi/appsettings.Development.json` exists with `unifiedPlatformConnectionString`
+- Or provide connection string as argument: `dotnet run scripts/regenerate-models.cs -- "your-connection-string"`
+- Or set environment variable: `UNIFIED_PLATFORM_CONNECTION_STRING`
+
+**Models not using schema prefix**:
+- Check that `efpt-cli.config.json` has the schema with `UseSchemaName: true` in the `Renamings` section
+- Run the script again to regenerate
+
+For more details, see `docs/EFPT-Automation-Plan.md`

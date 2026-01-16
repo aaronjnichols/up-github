@@ -18,29 +18,31 @@ import {
   ChartViewModel,
   MetricViewModel,
 } from '../../../dataDashboards/viewmodels';
+import { ColorPickerOption } from './color-options';
+import { ColorPickerComponent } from './color-picker';
 
 export type ChartMetricFormValue = Omit<ChartMetricBindingModel, 'chartId'>;
 
-const COLORS = [
-  { name: 'Primary', value: 'var(--color-primary)', class: 'bg-primary' },
-  { name: 'Secondary', value: 'var(--color-secondary)', class: 'bg-secondary' },
-  { name: 'Accent', value: 'var(--color-accent)', class: 'bg-accent' },
-  { name: 'Neutral', value: 'var(--color-neutral)', class: 'bg-neutral' },
-  { name: 'Info', value: 'var(--color-info)', class: 'bg-info' },
-  { name: 'Success', value: 'var(--color-success)', class: 'bg-success' },
-  { name: 'Warning', value: 'var(--color-warning)', class: 'bg-warning' },
-  { name: 'Error', value: 'var(--color-error)', class: 'bg-error' },
-  { name: 'Atwell Red', value: '#ae132a', class: 'bg-[#ae132a]' },
-  { name: 'Atwell Blue', value: '#1c2b39', class: 'bg-[#1c2b39]' },
-  { name: 'Atwell Dark Blue', value: '#475d76', class: 'bg-[#475d76]' },
-  { name: 'Atwell Light Blue', value: '#6e80a9', class: 'bg-[#6e80a9]' },
-  { name: 'Atwell Gray', value: '#72808a', class: 'bg-[#72808a]' },
-  { name: 'Atwell Yellow', value: '#e1b74c', class: 'bg-[#e1b74c]' },
+const COLORS: ColorPickerOption[] = [
+  { label: 'Primary', value: 'var(--color-primary)', swatchClass: 'bg-primary' },
+  { label: 'Secondary', value: 'var(--color-secondary)', swatchClass: 'bg-secondary' },
+  { label: 'Accent', value: 'var(--color-accent)', swatchClass: 'bg-accent' },
+  { label: 'Neutral', value: 'var(--color-neutral)', swatchClass: 'bg-neutral' },
+  { label: 'Info', value: 'var(--color-info)', swatchClass: 'bg-info' },
+  { label: 'Success', value: 'var(--color-success)', swatchClass: 'bg-success' },
+  { label: 'Warning', value: 'var(--color-warning)', swatchClass: 'bg-warning' },
+  { label: 'Error', value: 'var(--color-error)', swatchClass: 'bg-error' },
+  { label: 'Atwell Red', value: '#ae132a', swatchClass: 'bg-[#ae132a]' },
+  { label: 'Atwell Blue', value: '#1c2b39', swatchClass: 'bg-[#1c2b39]' },
+  { label: 'Atwell Dark Blue', value: '#475d76', swatchClass: 'bg-[#475d76]' },
+  { label: 'Atwell Light Blue', value: '#6e80a9', swatchClass: 'bg-[#6e80a9]' },
+  { label: 'Atwell Gray', value: '#72808a', swatchClass: 'bg-[#72808a]' },
+  { label: 'Atwell Yellow', value: '#e1b74c', swatchClass: 'bg-[#e1b74c]' },
 ];
 
 @Component({
   selector: 'app-chart-metrics',
-  imports: [CommonModule, ReactiveFormsModule, Button, Modal, Icon],
+  imports: [CommonModule, ReactiveFormsModule, Button, Modal, Icon, ColorPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal
@@ -68,7 +70,7 @@ const COLORS = [
                   <th>Axis</th>
                   <th>Color</th>
                   <th>Visible by Default</th>
-                  <th>Actions</th>
+                  <th class="w-16"></th>
                 </tr>
               </thead>
               <tbody>
@@ -85,8 +87,10 @@ const COLORS = [
                     </td>
                     <td>{{ getMetricName()(chartMetric.metricId) }}</td>
                     <td>
-                      @if (chartMetric.chartType) {
-                        <span class="badge badge-ghost badge-sm">{{ chartMetric.chartType }}</span>
+                      @if (chartMetric.chartType && chartMetric.chartType !== 'null') {
+                        <span class="badge badge-ghost badge-sm capitalize">{{
+                          chartMetric.chartType
+                        }}</span>
                       } @else {
                         <span class="text-xs text-base-content/50">Auto</span>
                       }
@@ -114,19 +118,16 @@ const COLORS = [
                         disabled
                         class="checkbox checkbox-sm" />
                     </td>
-                    <td>
-                      <div class="flex gap-2">
-                        <app-button
-                          text="Edit"
-                          color="Neutral"
-                          size="Small"
-                          (click)="openEdit(chartMetric)" />
-                        <app-button
-                          text="Delete"
-                          color="Error"
-                          size="Small"
-                          (click)="deleteMetric.emit(chartMetric.id)" />
-                      </div>
+                    <td class="text-center">
+                      <app-button
+                        text=""
+                        title="Edit"
+                        icon="edit"
+                        classes="btn-soft"
+                        color="Secondary"
+                        shape="Square"
+                        size="Small"
+                        (click)="openEdit(chartMetric)" />
                     </td>
                   </tr>
                 }
@@ -189,32 +190,26 @@ const COLORS = [
 
         <div class="form-control w-full">
           <div class="label"><span class="label-text">Color</span></div>
-          <div class="flex flex-wrap gap-2 rounded-box border border-base-300 p-3">
-            @for (color of colors; track color.name) {
-              <button
-                type="button"
-                class="h-8 w-8 rounded-full border border-base-content/20 transition-transform hover:scale-110"
-                [class]="color.class"
-                [class.ring-2]="colorControl.value === color.value"
-                [class.ring-offset-2]="colorControl.value === color.value"
-                [title]="color.name"
-                (click)="onColorSelected(color.value)"></button>
-            }
-          </div>
-          <div class="label">
-            <span class="label-text-alt text-base-content/60">
-              @if (colorControl.value) {
-                Selected: {{ colorControl.value }}
-              } @else {
-                Auto (Default)
-              }
-            </span>
-          </div>
+          <app-color-picker
+            [options]="colors"
+            [value]="colorControl.value"
+            (valueChange)="onColorSelected($event || '')" />
         </div>
 
-        <div class="mt-4 flex justify-end gap-2">
-          <app-button text="Cancel" color="Neutral" (click)="closeForm()" />
-          <app-button [text]="editingId() ? 'Save' : 'Add'" color="Primary" (click)="onSave()" />
+        <div class="mt-4 flex items-center justify-between">
+          <div>
+            @if (editingId()) {
+              <app-button
+                text="Delete"
+                classes="btn-soft"
+                color="Error"
+                (click)="onDeleteClick()" />
+            }
+          </div>
+          <div class="flex gap-2">
+            <app-button text="Cancel" color="Ghost" (click)="closeForm()" />
+            <app-button [text]="editingId() ? 'Save' : 'Add'" color="Primary" (click)="onSave()" />
+          </div>
         </div>
       </div>
     </app-modal>
@@ -313,7 +308,9 @@ export class ChartMetricsComponent {
     this.metricIdControl.enable();
     this.visibleByDefaultControl.setValue(metric.isVisibleByDefault);
     this.colorControl.setValue(metric.color || '');
-    this.chartTypeControl.setValue(metric.chartType || null);
+    this.chartTypeControl.setValue(
+      metric.chartType === 'null' ? null : (metric.chartType as string),
+    );
     this.yAxisIdControl.setValue(metric.yAxisId || 'left');
     this.isFormOpen.set(true);
   }
@@ -321,6 +318,14 @@ export class ChartMetricsComponent {
   protected closeForm(): void {
     this.isFormOpen.set(false);
     this.editingId.set(null);
+  }
+
+  protected onDeleteClick(): void {
+    const id = this.editingId();
+    if (id && confirm('Are you sure you want to delete this metric?')) {
+      this.deleteMetric.emit(id);
+      this.closeForm();
+    }
   }
 
   protected onSave(): void {
@@ -332,7 +337,8 @@ export class ChartMetricsComponent {
       displayOrder: 0,
       isVisibleByDefault: this.visibleByDefaultControl.value,
       color: this.colorControl.value || null,
-      chartType: this.chartTypeControl.value || null,
+      chartType:
+        this.chartTypeControl.value === 'null' ? null : this.chartTypeControl.value || null,
       yAxisId: this.yAxisIdControl.value || null,
     };
 

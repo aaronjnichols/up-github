@@ -288,6 +288,12 @@ export class ChartPreviewComponent {
       return series;
     });
 
+    const leftAxisMetrics = metrics.filter((m) => m.yAxisId !== 'right');
+    const rightAxisMetrics = metrics.filter((m) => m.yAxisId === 'right');
+
+    const leftAxisLabel = this.getAxisLabel(leftAxisMetrics);
+    const rightAxisLabel = this.getAxisLabel(rightAxisMetrics);
+
     const commonOption = {
       title: {
         text: title,
@@ -314,15 +320,22 @@ export class ChartPreviewComponent {
         },
       },
       grid: {
-        left: '10%',
-        right: '10%',
-        bottom: '10%',
-        top: '20%',
+        left: 30,
+        right: 30,
+        bottom: 40,
+        top: 80,
         containLabel: true,
       },
       xAxis: {
         type: 'category' as const,
         data: xAxisData,
+        name: 'Entry Date',
+        nameLocation: 'middle',
+        nameGap: 30,
+        nameTextStyle: {
+          color: darkMode.textColor,
+          fontSize: 12,
+        },
         axisLabel: {
           color: darkMode.textColor,
         },
@@ -342,6 +355,13 @@ export class ChartPreviewComponent {
           type: 'value',
           position: 'left',
           alignTicks: true,
+          name: leftAxisLabel,
+          nameLocation: 'middle',
+          nameGap: 40,
+          nameTextStyle: {
+            color: darkMode.textColor,
+            fontSize: 12,
+          },
           axisLabel: {
             color: darkMode.textColor,
           },
@@ -360,6 +380,13 @@ export class ChartPreviewComponent {
           type: 'value',
           position: 'right',
           alignTicks: true,
+          name: rightAxisLabel,
+          nameLocation: 'middle',
+          nameGap: 40,
+          nameTextStyle: {
+            color: darkMode.textColor,
+            fontSize: 12,
+          },
           axisLabel: {
             color: darkMode.textColor,
           },
@@ -539,15 +566,22 @@ export class ChartPreviewComponent {
           borderColor: darkMode.borderColor,
         },
         grid: {
-          left: '10%',
-          right: '10%',
-          bottom: '10%',
-          top: '20%',
+          left: 30,
+          right: 30,
+          bottom: 40,
+          top: 80,
           containLabel: true,
         },
         xAxis: {
           type: 'value' as const,
           scale: true,
+          name: 'Entry Date',
+          nameLocation: 'middle',
+          nameGap: 30,
+          nameTextStyle: {
+            color: darkMode.textColor,
+            fontSize: 12,
+          },
           axisLabel: {
             color: darkMode.textColor,
           },
@@ -565,6 +599,13 @@ export class ChartPreviewComponent {
         yAxis: {
           type: 'value' as const,
           scale: true,
+          name: this.getAxisLabel(metrics),
+          nameLocation: 'middle',
+          nameGap: 40,
+          nameTextStyle: {
+            color: darkMode.textColor,
+            fontSize: 12,
+          },
           axisLabel: {
             color: darkMode.textColor,
           },
@@ -657,6 +698,25 @@ export class ChartPreviewComponent {
       case 'sum':
       default:
         return 'Total values';
+    }
+  }
+
+  private getAxisLabel(axisMetrics: ChartMetricViewModel[]): string {
+    if (axisMetrics.length === 0) return '';
+
+    const unitOfMeasures = this.unitOfMeasures();
+    const units = axisMetrics
+      .map((m) => unitOfMeasures.get(m.metricId))
+      .filter((u): u is string => u !== null && u !== undefined && u !== '');
+
+    const uniqueUnits = [...new Set(units)];
+
+    if (uniqueUnits.length === 0) {
+      return 'Value';
+    } else if (uniqueUnits.length === 1) {
+      return uniqueUnits[0];
+    } else {
+      return uniqueUnits.join(' / ');
     }
   }
 }

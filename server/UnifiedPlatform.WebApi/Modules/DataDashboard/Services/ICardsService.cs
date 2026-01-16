@@ -12,5 +12,6 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
         Task<DataDashboardCard> CreateCard(CardViewModel card);
         Task<DataDashboardCard?> UpdateCard(CardViewModel card);
         Task<bool> SoftDeleteCard(int id);
+        Task<DataDashboardCard?> DuplicateCard(int cardId);
     }
 }

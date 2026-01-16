@@ -61,6 +61,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DocumentProcessingDocumentGroup> DocumentProcessingDocumentGroups { get; set; }
 
+    public virtual DbSet<DocumentProcessingDocumentGroupSecurityGroup> DocumentProcessingDocumentGroupSecurityGroups { get; set; }
+
     public virtual DbSet<DueDiligenceService> DueDiligenceServices { get; set; }
 
     public virtual DbSet<DueDiligenceServiceOption> DueDiligenceServiceOptions { get; set; }
@@ -134,9 +136,15 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.DescriptionColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base-content");
             entity.Property(e => e.DescriptionJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.DescriptionSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-sm");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.MetricColor)
                 .HasMaxLength(50)
@@ -148,11 +156,18 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasMaxLength(50)
                 .HasDefaultValue("text-lg");
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ShowAggregationStrategy).HasDefaultValue(true);
             entity.Property(e => e.ShowBorder).HasDefaultValue(true);
             entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.TitleColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base-content");
             entity.Property(e => e.TitleJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.TitleSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-lg");
 
             entity.HasOne(d => d.CardType).WithMany(p => p.DataDashboardCards)
                 .HasForeignKey(d => d.CardTypeId)
@@ -429,6 +444,9 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.DescriptionJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.DescriptionSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-base");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.Padding)
@@ -442,6 +460,9 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.TitleJustify)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-left");
+            entity.Property(e => e.TitleSize)
+                .HasMaxLength(50)
+                .HasDefaultValue("text-lg");
 
             entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardSections)
                 .HasForeignKey(d => d.DashboardId)
@@ -544,6 +565,33 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.SearchHint).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<DocumentProcessingDocumentGroupSecurityGroup>(entity =>
+        {
+            entity.ToTable("DocumentGroupSecurityGroups", "DocumentProcessing");
+
+            entity.HasIndex(e => e.DocumentGroupId, "IX_DocumentGroupSecurityGroups_DocumentGroupId");
+
+            entity.HasIndex(e => e.IsEnabled, "IX_DocumentGroupSecurityGroups_IsEnabled");
+
+            entity.HasIndex(e => new { e.DocumentGroupId, e.GroupType, e.EntraGroupId }, "UQ_DocumentGroupSecurityGroups_Group_Type_EntraId").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.GroupType)
+                .HasMaxLength(20)
+                .HasDefaultValue("AD");
+            entity.Property(e => e.IsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.SecurityGroup).HasMaxLength(200);
+
+            entity.HasOne(d => d.DocumentGroup).WithMany(p => p.DocumentProcessingDocumentGroupSecurityGroups)
+                .HasForeignKey(d => d.DocumentGroupId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DocumentGroupSecurityGroups_DocumentGroupId");
         });
 
         modelBuilder.Entity<DueDiligenceService>(entity =>

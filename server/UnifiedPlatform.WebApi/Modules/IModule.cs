@@ -37,14 +37,5 @@ namespace UnifiedPlatform.WebApi.Modules
         /// </summary>
         /// <param name="app">The web application.</param>
         void Configure(WebApplication app);
-
-        /// <summary>
-        /// Updates the claims the current HTTP context user has pertaining to this module.
-        /// </summary>
-        /// <remarks>This method updates the claims in the current HTTP context.
-        /// The changes apply only for the lifetime of the current request and do not persist beyond it.</remarks>
-        /// <param name="httpContextAccessor">The HTTP context accessor used to retrieve the current HTTP context. Cannot be null.</param>
-        /// <param name="claims">A list of claims to update. Cannot be null or contain null or empty strings.</param>
-        void AddClaims(IHttpContextAccessor httpContextAccessor, List<string> claims);
     }
 }

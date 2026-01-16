@@ -122,6 +122,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[DocumentProcessing].[DocumentGroupSecurityGroups]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[DocumentProcessing].[Documents]",
          "ObjectType": 0
       },

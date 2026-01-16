@@ -7,7 +7,9 @@ using Microsoft.Extensions.Caching.Memory;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.WebApi.Logging.Services;
+using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules;
+using UnifiedPlatform.WebApi.Services;
 using UnifiedPlatform.WebApi.TypeHandlers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -50,6 +52,7 @@ builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserService, GraphService>();
 builder.Services.AddScoped<IEmailService, GraphService>();
 builder.Services.AddScoped<ICalendarService, GraphService>();
+builder.Services.AddScoped<IClaimsService, ClaimsService>();
 
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddSingleton<IApplicationInsightsService, ApplicationInsightsService>();
@@ -85,6 +88,7 @@ foreach (var moduleType in moduleTypes)
 
     moduleInstance.Initialize(builder, configurationServiceInstance, moduleSecurityServiceInstance);
     modules.Add(moduleInstance);
+    builder.Services.AddSingleton(moduleType, moduleInstance);
     builder.Services.AddSingleton(moduleInstance);
 }
 
@@ -100,6 +104,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
+app.UseClaimsMiddleware();
 app.UseAuthorization();
 
 app.UseMiddleware<UserActivityTrackingMiddleware>();
