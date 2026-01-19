@@ -175,7 +175,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     END AS Location,
                     PR.Fee AS Contract,
                     SUBSTRING(dbo.udf_StripHTML(ISNULL(ProjectCustomTabFields.custProjectInstructions, '')), 0, 200) AS Description,
-                    CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate
+                    CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate,
+                    CONCAT(ISNULL(SVP.LastName, ''), ', ', ISNULL(SVP.PreferredName, SVP.FirstName)) AS SeniorVP,
+                    CONCAT(ISNULL(RVP.LastName, ''), ', ', ISNULL(RVP.PreferredName, RVP.FirstName)) AS RegionalVP,
+                    CONCAT(ISNULL(SrDir.LastName, ''), ', ', ISNULL(SrDir.PreferredName, SrDir.FirstName)) AS SeniorDirector,
+                    CONCAT(ISNULL(Supervisor.LastName, ''), ', ', ISNULL(Supervisor.PreferredName, Supervisor.FirstName)) AS Director
                 FROM
                     PR
                     LEFT JOIN EM ON PR.ProjMgr = EM.Employee
@@ -183,6 +187,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     LEFT JOIN Contacts ON PR.ContactID = Contacts.ContactID
                     LEFT JOIN ProjectCustomTabFields ON PR.WBS1 = ProjectCustomTabFields.WBS1 AND PR.WBS2 = ProjectCustomTabFields.WBS2
                     LEFT JOIN Projects_StageChanges ON PR.WBS1 = Projects_StageChanges.WBS1 AND PR.WBS2 = Projects_StageChanges.WBS2
+                    LEFT JOIN EM AS SVP ON SVP.Employee = ProjectCustomTabFields.custSecCorpDevMgr
+                    LEFT JOIN EM AS RVP ON RVP.Employee = PR.Principal
+                    LEFT JOIN EM AS SrDir ON SrDir.Employee = ProjectCustomTabFields.custVP
+                    LEFT JOIN EM AS Supervisor ON Supervisor.Employee = PR.Supervisor
                 WHERE
                     CONVERT(date, Projects_StageChanges.custStageDate) = @Date
                     AND Projects_StageChanges.custPreviousStage = 'Signed'
@@ -228,7 +236,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     PR.Fee AS Contract,
                     SUBSTRING(dbo.udf_StripHTML(ISNULL(ProjectCustomTabFields.custProjectInstructions, '')), 0, 200) AS Description,
                     CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate,
-                    PR.ChargeType
+                    PR.ChargeType,
+                    CONCAT(ISNULL(SVP.LastName, ''), ', ', ISNULL(SVP.PreferredName, SVP.FirstName)) AS SeniorVP,
+                    CONCAT(ISNULL(RVP.LastName, ''), ', ', ISNULL(RVP.PreferredName, RVP.FirstName)) AS RegionalVP,
+                    CONCAT(ISNULL(SrDir.LastName, ''), ', ', ISNULL(SrDir.PreferredName, SrDir.FirstName)) AS SeniorDirector,
+                    CONCAT(ISNULL(Supervisor.LastName, ''), ', ', ISNULL(Supervisor.PreferredName, Supervisor.FirstName)) AS Director
                 FROM
                     PR
                     LEFT JOIN EM ON PR.ProjMgr = EM.Employee
@@ -236,6 +248,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     LEFT JOIN Contacts ON PR.ContactID = Contacts.ContactID
                     LEFT JOIN ProjectCustomTabFields ON PR.WBS1 = ProjectCustomTabFields.WBS1 AND PR.WBS2 = ProjectCustomTabFields.WBS2
                     LEFT JOIN Projects_StageChanges ON PR.WBS1 = Projects_StageChanges.WBS1 AND PR.WBS2 = Projects_StageChanges.WBS2
+                    LEFT JOIN EM AS SVP ON SVP.Employee = ProjectCustomTabFields.custSecCorpDevMgr
+                    LEFT JOIN EM AS RVP ON RVP.Employee = PR.Principal
+                    LEFT JOIN EM AS SrDir ON SrDir.Employee = ProjectCustomTabFields.custVP
+                    LEFT JOIN EM AS Supervisor ON Supervisor.Employee = PR.Supervisor
                 WHERE
                     CONVERT(date, Projects_StageChanges.custStageDate) >= @StartDate
                     AND CONVERT(date, Projects_StageChanges.custStageDate) <= @EndDate
@@ -271,7 +287,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                                END,
                     Description = CASE WHEN SUBSTRING(dbo.udf_StripHTML(IsNull(ProjectCustomTabFields.custProjectInstructions, ' ')), 0, 100) = '' THEN SUBSTRING(dbo.udf_StripHTML(IsNull(Opportunity.description,' ')),0,100) ELSE SUBSTRING(dbo.udf_StripHTML(IsNull(ProjectCustomTabFields.custProjectInstructions,' ')),0,100) END,
                     PR.CreateDate AS StageDate,
-                    PR.ChargeType
+                    PR.ChargeType,
+                    CONCAT(ISNULL(SVP.LastName, ''), ', ', ISNULL(SVP.PreferredName, SVP.FirstName)) AS SeniorVP,
+                    CONCAT(ISNULL(RVP.LastName, ''), ', ', ISNULL(RVP.PreferredName, RVP.FirstName)) AS RegionalVP,
+                    CONCAT(ISNULL(SrDir.LastName, ''), ', ', ISNULL(SrDir.PreferredName, SrDir.FirstName)) AS SeniorDirector,
+                    CONCAT(ISNULL(Supervisor.LastName, ''), ', ', ISNULL(Supervisor.PreferredName, Supervisor.FirstName)) AS Director
                 FROM
                     PR
                     LEFT JOIN EM ON PR.ProjMgr = EM.Employee
@@ -279,6 +299,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     LEFT JOIN Contacts ON PR.ContactID = Contacts.ContactID
                     LEFT JOIN ProjectCustomTabFields ON PR.WBS1 = ProjectCustomTabFields.WBS1 AND PR.WBS2 = ProjectCustomTabFields.WBS2
                     LEFT JOIN Opportunity on PR.OpportunityID = Opportunity.OpportunityID
+                    LEFT JOIN EM AS SVP ON SVP.Employee = ProjectCustomTabFields.custSecCorpDevMgr
+                    LEFT JOIN EM AS RVP ON RVP.Employee = PR.Principal
+                    LEFT JOIN EM AS SrDir ON SrDir.Employee = ProjectCustomTabFields.custVP
+                    LEFT JOIN EM AS Supervisor ON Supervisor.Employee = PR.Supervisor
                 WHERE
                     CONVERT(DATE, PR.CreateDate) >= @StartDate
                     AND CONVERT(DATE, PR.CreateDate) <= @EndDate

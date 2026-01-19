@@ -63,6 +63,26 @@ export type ProjectSummary = {
    * The charge type of the project.
    */
   chargeType: ChargeType;
+
+  /**
+   * The name of the Senior Vice President overseeing the project.
+   */
+  seniorVP: string;
+
+  /**
+   * The name of the Principal / Regional Vice President overseeing the project.
+   */
+  regionalVP: string;
+
+  /**
+   * The name of the VP / Sr Director overseeing the project.
+   */
+  seniorDirector: string;
+
+  /**
+   * The name of the Supervisor overseeing the project.
+   */
+  director: string;
 };
 
 export type ProjectSummaryWithProfitCenter = ProjectSummary & {
