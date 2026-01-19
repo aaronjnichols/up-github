@@ -12,5 +12,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public long ModifiedUtc { get; set; }
         public required string ModifiedBy { get; set; }
         public DueDiligenceServiceOptionViewModel[] Options { get; set; } = [];
+        public DueDiligenceServiceOutputViewModel[] Outputs { get; set; } = [];
+        public DueDiligenceServiceOutputOptionViewModel[] OutputOptions { get; set; } = [];
     }
 }

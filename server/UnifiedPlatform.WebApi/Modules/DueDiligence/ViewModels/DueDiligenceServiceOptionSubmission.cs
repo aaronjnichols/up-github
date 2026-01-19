@@ -3,6 +3,11 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
     public class DueDiligenceServiceOptionSubmission
     {
         /// <summary>
+        /// Code describing the type of the option value.
+        /// </summary>
+        public required string TypeCode { get; set; }
+
+        /// <summary>
         /// A short, unique code identifying the option.
         /// </summary>
         public required string Code { get; set; }

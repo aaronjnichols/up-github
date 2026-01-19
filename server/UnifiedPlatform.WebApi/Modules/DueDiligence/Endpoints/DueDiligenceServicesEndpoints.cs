@@ -117,6 +117,16 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                     .Where(o => !o.IsDeleted)
                     .OrderBy(o => o.Name)
                     .Select(ToOptionViewModel)
+                    .ToArray(),
+                Outputs = item.DueDiligenceServiceOutputs
+                    .Where(o => !o.IsDeleted)
+                    .OrderBy(o => o.Name)
+                    .Select(ToOutputViewModel)
+                    .ToArray(),
+                OutputOptions = item.DueDiligenceServiceOutputOptions
+                    .Where(o => !o.IsDeleted)
+                    .OrderBy(o => o.Name)
+                    .Select(ToOutputOptionViewModel)
                     .ToArray()
             };
 
@@ -125,6 +135,37 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             {
                 Id = item.Id,
                 ServiceId = item.ServiceId,
+                TypeCode = item.TypeCode,
+                Code = item.Code,
+                Name = item.Name,
+                DefaultValue = item.DefaultValue,
+                IsActive = item.IsActive,
+                CreatedUtc = item.CreatedUtc,
+                CreatedBy = item.CreatedBy,
+                ModifiedUtc = item.ModifiedUtc,
+                ModifiedBy = item.ModifiedBy
+            };
+
+        private static DueDiligenceServiceOutputViewModel ToOutputViewModel(DueDiligenceServiceOutput item)
+            => new()
+            {
+                Id = item.Id,
+                ServiceId = item.ServiceId,
+                Code = item.Code,
+                Name = item.Name,
+                IsActive = item.IsActive,
+                CreatedUtc = item.CreatedUtc,
+                CreatedBy = item.CreatedBy,
+                ModifiedUtc = item.ModifiedUtc,
+                ModifiedBy = item.ModifiedBy
+            };
+
+        private static DueDiligenceServiceOutputOptionViewModel ToOutputOptionViewModel(DueDiligenceServiceOutputOption item)
+            => new()
+            {
+                Id = item.Id,
+                ServiceId = item.ServiceId,
+                TypeCode = item.TypeCode,
                 Code = item.Code,
                 Name = item.Name,
                 DefaultValue = item.DefaultValue,

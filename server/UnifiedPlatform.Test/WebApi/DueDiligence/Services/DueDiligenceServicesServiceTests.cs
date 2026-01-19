@@ -13,7 +13,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         {
             public string UnknownUserName => "System";
             public string GetCurrentUser() => "AHI\\testuser";
-            public bool HasClaim(string claimValue) => false;
+            public Task<bool> IsInSecurityGroup(string securityGroupList) => Task.FromResult(false);
         }
 
         private static readonly ICurrentUserService CurrentUserService = new TestCurrentUserService();
@@ -103,6 +103,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             var createdOption = await service.CreateServiceOptionAsync(createdService.Id, new DueDiligenceServiceOptionSubmission
             {
+                TypeCode = "TEXT",
                 Code = "SCOPE",
                 Name = "Scope",
                 DefaultValue = "Phase I",
@@ -111,6 +112,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             Assert.IsNotNull(createdOption);
             Assert.AreEqual(createdService.Id, createdOption.ServiceId);
+            Assert.AreEqual("TEXT", createdOption.TypeCode);
             Assert.AreEqual("SCOPE", createdOption.Code);
             Assert.AreEqual("Scope", createdOption.Name);
             Assert.AreEqual("Phase I", createdOption.DefaultValue);
@@ -126,6 +128,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             var createdOption = await service.CreateServiceOptionAsync(999, new DueDiligenceServiceOptionSubmission
             {
+                TypeCode = "TEXT",
                 Code = "SCOPE",
                 Name = "Scope",
                 DefaultValue = "Phase I",

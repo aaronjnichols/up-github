@@ -65,6 +65,8 @@ describe('DueDiligenceServicesService', () => {
       modifiedUtc: 1,
       modifiedBy: 'AHI\\test',
       options: [],
+      outputs: [],
+      outputOptions: [],
     });
   });
 });

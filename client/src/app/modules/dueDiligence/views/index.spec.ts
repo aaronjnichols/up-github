@@ -1,0 +1,191 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { DueDiligenceReportRequestsService } from 'app/modules/dueDiligence/services/due-diligence-report-requests.service';
+import { DueDiligenceServicesService } from 'app/modules/dueDiligence/services/due-diligence-services.service';
+import { DueDiligenceServiceViewModel } from 'app/modules/dueDiligence/viewmodels/due-diligence-service';
+import { DueDiligenceIndex } from 'app/modules/dueDiligence/views/index';
+import { FileService } from 'app/services/files/file-service';
+import { of } from 'rxjs';
+import type { MockedObject } from 'vitest';
+
+describe('DueDiligenceIndex', () => {
+  let component: DueDiligenceIndex;
+  let fixture: ComponentFixture<DueDiligenceIndex>;
+  let dueDiligenceServicesService: MockedObject<DueDiligenceServicesService>;
+  let dueDiligenceReportRequestsService: MockedObject<DueDiligenceReportRequestsService>;
+  let fileService: MockedObject<FileService>;
+
+  const mockServices: DueDiligenceServiceViewModel[] = [
+    {
+      id: 1,
+      code: 'SVC1',
+      name: 'Service 1',
+      description: 'desc',
+      isActive: true,
+      createdUtc: 0,
+      createdBy: 'test',
+      modifiedUtc: 0,
+      modifiedBy: 'test',
+      options: [
+        {
+          id: 10,
+          serviceId: 1,
+          typeCode: 'Text',
+          code: 'OPT1',
+          name: 'Option 1',
+          defaultValue: 'abc',
+          isActive: true,
+          createdUtc: 0,
+          createdBy: 'test',
+          modifiedUtc: 0,
+          modifiedBy: 'test',
+        },
+      ],
+      outputs: [
+        {
+          id: 20,
+          serviceId: 1,
+          code: 'OUT1',
+          name: 'Output 1',
+          isActive: true,
+          createdUtc: 0,
+          createdBy: 'test',
+          modifiedUtc: 0,
+          modifiedBy: 'test',
+        },
+      ],
+      outputOptions: [
+        {
+          id: 30,
+          serviceId: 1,
+          typeCode: 'Text',
+          code: 'OOPT1',
+          name: 'Output Option 1',
+          defaultValue: 'xyz',
+          isActive: true,
+          createdUtc: 0,
+          createdBy: 'test',
+          modifiedUtc: 0,
+          modifiedBy: 'test',
+        },
+      ],
+    },
+  ];
+
+  beforeEach(async () => {
+    const dueDiligenceServicesServiceSpy = {
+      getAllServices: vi.fn(),
+      getServiceById: vi.fn(),
+    };
+
+    const dueDiligenceReportRequestsServiceSpy = {
+      create: vi.fn(),
+    };
+
+    const fileServiceSpy = {
+      uploadAttachment: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [DueDiligenceIndex],
+      providers: [
+        { provide: DueDiligenceServicesService, useValue: dueDiligenceServicesServiceSpy },
+        {
+          provide: DueDiligenceReportRequestsService,
+          useValue: dueDiligenceReportRequestsServiceSpy,
+        },
+        { provide: FileService, useValue: fileServiceSpy },
+        provideRouter([]),
+      ],
+    }).compileComponents();
+
+    dueDiligenceServicesService = TestBed.inject(
+      DueDiligenceServicesService,
+    ) as MockedObject<DueDiligenceServicesService>;
+    dueDiligenceReportRequestsService = TestBed.inject(
+      DueDiligenceReportRequestsService,
+    ) as MockedObject<DueDiligenceReportRequestsService>;
+    fileService = TestBed.inject(FileService) as MockedObject<FileService>;
+
+    dueDiligenceServicesService.getAllServices.mockReturnValue(of(mockServices));
+    dueDiligenceServicesService.getServiceById.mockReturnValue(of(mockServices[0]));
+
+    fileService.uploadAttachment.mockReturnValue(
+      of({ id: 1, uniqueId: 'u', fileName: 'f', contentType: 't', azureUri: 'https://file' }),
+    );
+
+    dueDiligenceReportRequestsService.create.mockReturnValue(
+      of({
+        id: 123,
+        fileName: 'AOI.zip',
+        fileType: 'zip',
+        fileSize: 1,
+        fileUrl: 'https://file',
+        projectName: 'Project',
+        projectNumber: 'PN',
+        companyName: 'Company',
+        drawnBy: 'AI',
+        logoUrl: 'https://file',
+        mapScale: 0,
+        includeReport: true,
+        createdUtc: 0,
+        createdBy: 'test',
+        modifiedUtc: 0,
+        modifiedBy: 'test',
+      }),
+    );
+
+    fixture = TestBed.createComponent(DueDiligenceIndex);
+    component = fixture.componentInstance;
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('loads services on init', () => {
+    fixture.detectChanges();
+    expect(dueDiligenceServicesService.getAllServices).toHaveBeenCalled();
+    expect(component['services']().length).toBe(1);
+  });
+
+  it('toggles selected service', () => {
+    fixture.detectChanges();
+    component['toggleService'](1);
+    expect(component['selectedServiceCount']()).toBe(1);
+    component['toggleService'](1);
+    expect(component['selectedServiceCount']()).toBe(0);
+  });
+
+  it('starts processing by uploading files and creating request', () => {
+    fixture.detectChanges();
+
+    component['form'].setValue({
+      projectName: 'Project',
+      projectNumber: 'PN',
+      companyName: 'Company',
+      drawnBy: 'AI',
+      mapScale: '0',
+      includeReport: true,
+    });
+
+    component['aoiFile'].set(new File(['a'], 'AOI.zip', { type: 'application/zip' }));
+    component['logoFile'].set(new File(['b'], 'Logo.png', { type: 'image/png' }));
+
+    component['startProcessing']();
+
+    expect(fileService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(dueDiligenceReportRequestsService.create).toHaveBeenCalledTimes(1);
+    expect(component['createdRequestId']()).toBe(123);
+    expect(component['showSuccessModal']()).toBe(true);
+  });
+
+  it('opens service options modal and loads details', () => {
+    fixture.detectChanges();
+
+    component['openServiceOptions'](1);
+
+    expect(component['showServiceOptionsModal']()).toBe(true);
+    expect(dueDiligenceServicesService.getServiceById).toHaveBeenCalledWith(1);
+  });
+});

@@ -4,6 +4,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
     {
         public int Id { get; set; }
         public int ServiceId { get; set; }
+        public required string TypeCode { get; set; }
         public required string Code { get; set; }
         public required string Name { get; set; }
         public required string DefaultValue { get; set; }

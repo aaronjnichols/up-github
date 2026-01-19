@@ -18,11 +18,15 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddScoped<IDueDiligenceServicesService, DueDiligenceServicesService>();
+            builder.Services.AddScoped<IDueDiligenceReportRequestsService, DueDiligenceReportRequestsService>();
+            builder.Services.AddScoped<IDueDiligenceServiceOutputsService, DueDiligenceServiceOutputsService>();
         }
 
         public override void Configure(WebApplication app)
         {
             DueDiligenceServicesEndpoints.AddDueDiligenceServicesEndpoints(app, this);
+            DueDiligenceServiceOutputsEndpoints.AddDueDiligenceServiceOutputsEndpoints(app, this);
+            DueDiligenceReportRequestsEndpoints.AddDueDiligenceReportRequestsEndpoints(app, this);
         }
     }
 }
