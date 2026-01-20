@@ -10,6 +10,7 @@ export const routes: Routes = [
   { path: 'brandfolder', component: IFrameRenderer },
   { path: 'cert', component: IFrameRenderer },
   { path: 'change', component: IFrameRenderer },
+  { path: 'concur', component: IFrameRenderer },
   {
     path: '',
     redirectTo: 'home',
