@@ -41,9 +41,10 @@ export class Projects implements OnInit {
   gridOptions: GridOptions = {
     groupDefaultExpanded: 1,
     groupDisplayType: 'multipleColumns',
-    animateRows: true,
+    animateRows: false,
     sideBar: true,
     grandTotalRow: 'bottom',
+    suppressAnimationFrame: true,
     statusBar: {
       statusPanels: [
         { statusPanel: 'agTotalAndFilteredRowCountComponent', align: 'left' },
@@ -124,10 +125,11 @@ export class Projects implements OnInit {
       field: 'percentBudgetUsed',
       enableRowGroup: true,
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number' || Number.isNaN(params.value)) return '';
         return `${params.value.toFixed(2)}%`;
       },
       cellStyle: (params) => {
+        if (typeof params.value !== 'number') return undefined;
         if (params.value >= 80 && params.value < 100) {
           return { backgroundColor: '#ca8a04' };
         }
@@ -239,20 +241,25 @@ export class Projects implements OnInit {
     effect(() => {
       switch (this.viewState()) {
         case 'Active':
-          this.rowData.set(this.projectsData().filter((x) => x.status == 'A'));
+          this.rowData.set(this.projectsData().filter((x) => x.status == 'Active'));
           break;
         case 'Inactive':
-          this.rowData.set(this.projectsData().filter((x) => x.status == 'I'));
+          this.rowData.set(this.projectsData().filter((x) => x.status == 'Inactive'));
           break;
         case 'Budget Warning':
           this.rowData.set(
-            this.projectsData().filter((x) => x.status == 'A' && x.percentBudgetUsed >= 80),
+            this.projectsData().filter((x) => x.status == 'Active' && x.percentBudgetUsed >= 80),
           );
           break;
         case 'Missing Work Orders':
           this.rowData.set(
-            this.projectsData().filter((x) => x.status == 'I' && x.statusReason == 'No Work Order'),
+            this.projectsData().filter(
+              (x) => x.status == 'Inactive' && x.statusReason == 'No Work Order',
+            ),
           );
+          break;
+        default:
+          this.rowData.set(this.projectsData().filter((x) => x.status == 'Active'));
           break;
       }
     });

@@ -1,10 +1,11 @@
-﻿using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
+﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Security
 {
     public interface IUserContext
     {
-        Task<bool> SetCurrentEmployee(string employeeNumber);
-        Task<List<Employee>> GetProjectManagers();
+        Task<Result<bool>> SetCurrentEmployee(string employeeNumber);
+        Task<Result<List<Employee>>> GetProjectManagers();
     }
 }

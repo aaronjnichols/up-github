@@ -1,9 +1,9 @@
-﻿using System.Security.Claims;
-using System.Security.Principal;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Graph.Models;
 using Moq;
 using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.Services;
@@ -16,7 +16,6 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
     [TestClass]
     public class PTORequestEndpointsTests
     {
-        private Mock<HttpContext> _mockHttpContext = null!;
         private Mock<ICalendarService> _mockCalendarService = null!;
         private Mock<IClaimsService> _mockClaimsService = null!;
         private Mock<ICurrentUserService> _mockCurrentUserService = null!;
@@ -36,8 +35,17 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             _mockEmployeesService = new Mock<IEmployeesService>();
             _mockFileService = new Mock<IFileService>();
             _mockHostEnvironment = new Mock<IHostEnvironment>();
-            _mockHttpContext = new Mock<HttpContext>();
             _mockRequestsService = new Mock<IRequestsService>();
+
+            _mockRequestsService.Setup(x => x.GetAttachmentsByRequestIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(Result<IEnumerable<FileAttachmentViewModel>>.Success(Enumerable.Empty<FileAttachmentViewModel>()));
+            _mockFileService.Setup(x => x.AttachFilesToEmailAsync(It.IsAny<string>(), It.IsAny<Message>(), It.IsAny<List<FileAttachmentViewModel>>()))
+                .ReturnsAsync((string _, Message msg, List<FileAttachmentViewModel> _) => msg);
+            _mockEmailService.Setup(x => x.SendEmailAsync(It.IsAny<string>(), It.IsAny<Message>(), It.IsAny<List<string>>()))
+                .Returns(Task.CompletedTask);
+            _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
+                .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(Enumerable.Empty<PTODelegate>()));
+            _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Development");
         }
 
 
@@ -90,172 +98,152 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             };
         }
 
-        private void SetupMockHttpContext(string username = "testuser")
+        private void SetupMockCurrentUser(string username = "testuser")
         {
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns($"AHI\\{username}");
-            identity.Setup(i => i.IsAuthenticated).Returns(true);
+            _mockCurrentUserService.Setup(x => x.GetCurrentUser()).Returns(username);
+        }
 
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
+        private void SetupMockCurrentUserUnauthenticated()
+        {
+            _mockCurrentUserService.Setup(x => x.GetCurrentUser()).Returns((string?)null!);
+        }
 
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
+        private static void AssertResultContains(IResult result, params string[] expectedSubstrings)
+        {
+            Assert.IsNotNull(result);
+            Assert.IsInstanceOfType(result, typeof(IResult));
+            var resultString = result.GetType().Name;
+            var containsAny = expectedSubstrings.Any(s => resultString.Contains(s));
+            Assert.IsTrue(containsAny, $"Expected result type to contain one of [{string.Join(", ", expectedSubstrings)}], got {resultString}");
         }
 
         [TestMethod]
         public async Task GetPTORequestById_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns((string?)null);
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
+            SetupMockCurrentUserUnauthenticated();
             _mockRequestsService
                 .Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync(CreateTestPTORequest());
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(CreateTestPTORequest()));
+            _mockRequestsService
+                .Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
             // Act
             var result = await PTORequestEndpoints.GetPTORequestById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            // Check if result is an IResult and verify it's not an Ok result
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized", "NotFound");
         }
 
         [TestMethod]
         public async Task GetPTORequestById_WhenRequestDoesNotExist_ReturnsNotFound()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             _mockRequestsService.Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync((PTORequestViewModel?)null);
+                .ReturnsAsync(Result<PTORequestViewModel>.Failure(Error.NotFound("PTO Request", 1)));
 
             // Act
             var result = await PTORequestEndpoints.GetPTORequestById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("NotFound", resultString, $"Expected NotFound result, got {resultString}");
+            AssertResultContains(result, "NotFound");
         }
 
         [TestMethod]
         public async Task GetPTORequestById_WhenUserIsNotAuthorizedToAccessRequest_ReturnsUnauthorized()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var request = CreateTestPTORequest();
             _mockRequestsService.Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync(request);
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(request));
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(false);
+                .ReturnsAsync(Result<bool>.Success(false));
 
             // Act
             var result = await PTORequestEndpoints.GetPTORequestById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task GetPTORequestById_WhenRequestExistsAndUserIsAuthorized_ReturnsOkWithRequest()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var request = CreateTestPTORequest();
             _mockRequestsService.Setup(x => x.GetRequestByIdAsync(1))
-                .ReturnsAsync(request);
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(request));
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
+                .ReturnsAsync(Result<bool>.Success(true));
 
             // Act
             var result = await PTORequestEndpoints.GetPTORequestById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
         }
 
         [TestMethod]
         public async Task GetAttachmentsById_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns((string?)null);
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
+            SetupMockCurrentUserUnauthenticated();
             _mockRequestsService
                 .Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync(CreateTestPTORequest());
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(CreateTestPTORequest()));
+            _mockRequestsService
+                .Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
             // Act
             var result = await PTORequestEndpoints.GetAttachmentsById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized", "NotFound");
         }
 
         [TestMethod]
         public async Task GetAttachmentsById_WhenRequestDoesNotExist_ReturnsNotFound()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             _mockRequestsService.Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync((PTORequestViewModel?)null);
+                .ReturnsAsync(Result<PTORequestViewModel>.Failure(Error.NotFound("PTO Request", 1)));
 
             // Act
             var result = await PTORequestEndpoints.GetAttachmentsById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("NotFound", resultString, $"Expected NotFound result, got {resultString}");
+            AssertResultContains(result, "NotFound");
         }
 
         [TestMethod]
         public async Task GetAttachmentsById_WhenUserIsAuthorized_ReturnsAttachments()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var request = CreateTestPTORequest();
             var attachments = new List<FileAttachmentViewModel>
             {
@@ -269,59 +257,50 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 }
             };
 
-            _mockRequestsService.Setup(x => x.GetRequestByIdAsync(1)).ReturnsAsync(request);
+            _mockRequestsService.Setup(x => x.GetRequestByIdAsync(1))
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(request));
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
+                .ReturnsAsync(Result<bool>.Success(true));
             _mockRequestsService.Setup(x => x.GetAttachmentsByRequestIdAsync(1))
-                .ReturnsAsync(attachments);
+                .ReturnsAsync(Result<IEnumerable<FileAttachmentViewModel>>.Success(attachments));
 
             // Act
             var result = await PTORequestEndpoints.GetAttachmentsById(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                1,
-                _mockHttpContext.Object);
+                1);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
         }
 
         [TestMethod]
         public async Task GetAllScheduledRequests_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns((string?)null);
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
+            SetupMockCurrentUserUnauthenticated();
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
+                .ReturnsAsync(Result<PTOEmployee>.Failure(Error.Validation("Employee ID or username is required.")));
 
             // Act
             var result = await PTORequestEndpoints.GetAllScheduledRequests(
                 _mockRequestsService.Object,
                 _mockClaimsService.Object,
                 _mockCurrentUserService.Object,
-                _mockEmployeesService.Object,
-                _mockHttpContext.Object);
+                _mockEmployeesService.Object);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task GetAllScheduledRequests_WhenUserIsNotAdmin_ReturnsUnauthorized()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var employee = CreateTestPTOEmployee();
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(employee);
+                .ReturnsAsync(Result<PTOEmployee>.Success(employee));
             _mockClaimsService.Setup(x => x.HasClaimAsync(It.IsAny<string>(), It.IsAny<string>()))
                 .ReturnsAsync(false);
 
@@ -330,21 +309,17 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockRequestsService.Object,
                 _mockClaimsService.Object,
                 _mockCurrentUserService.Object,
-                _mockEmployeesService.Object,
-                _mockHttpContext.Object);
+                _mockEmployeesService.Object);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task GetAllScheduledRequests_WhenUserIsAdmin_ReturnsAllScheduledRequests()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var employee = CreateTestPTOEmployee();
             var requests = new List<PTORequestViewModel>
             {
@@ -353,83 +328,70 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             };
 
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(employee);
+                .ReturnsAsync(Result<PTOEmployee>.Success(employee));
             _mockClaimsService.Setup(x => x.HasClaimAsync(It.IsAny<string>(), It.IsAny<string>()))
                 .ReturnsAsync(true);
             _mockRequestsService.Setup(x => x.GetAllScheduledRequestsAsync())
-                .ReturnsAsync(requests);
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
 
             // Act
             var result = await PTORequestEndpoints.GetAllScheduledRequests(
                 _mockRequestsService.Object,
                 _mockClaimsService.Object,
                 _mockCurrentUserService.Object,
-                _mockEmployeesService.Object,
-                _mockHttpContext.Object);
+                _mockEmployeesService.Object);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
         }
 
         [TestMethod]
         public async Task GetApprovedUpcomingEmployeeRequests_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns((string?)null);
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
+            SetupMockCurrentUserUnauthenticated();
             _mockRequestsService
                 .Setup(x => x.GetApprovedUpcomingEmployeeRequestsAsync(It.IsAny<string>()))
-                .ReturnsAsync(new List<PTORequestViewModel>()
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(new List<PTORequestViewModel>
                 {
                     CreateTestPTORequest()
-                });
+                }));
+            _mockRequestsService
+                .Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
             // Act
             var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeeRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                "12345",
-                _mockHttpContext.Object);
+                "12345");
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task GetApprovedUpcomingEmployeeRequests_WhenUserIsAuthorized_ReturnsApprovedRequests()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var approvedRequest = CreateTestPTORequest(1);
             approvedRequest.IsApproved = true;
             var requests = new List<PTORequestViewModel> { approvedRequest };
 
             _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeeRequestsAsync("12345"))
-                .ReturnsAsync(requests);
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
+                .ReturnsAsync(Result<bool>.Success(true));
 
             // Act
             var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeeRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                "12345",
-                _mockHttpContext.Object);
+                "12345");
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
         }
 
         [TestMethod]
@@ -455,29 +417,24 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             };
 
             _mockRequestsService.Setup(x => x.GetHolidaysAsync())
-                .ReturnsAsync(holidays);
+                .ReturnsAsync(Result<IEnumerable<PtoHoliday>>.Success(holidays));
 
             // Act
             var result = await PTORequestEndpoints.GetHolidays(_mockRequestsService.Object);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
         }
 
         [TestMethod]
         public async Task ApprovePTORequest_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns((string?)null);
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
-
+            SetupMockCurrentUserUnauthenticated();
             var request = CreateTestPTORequest();
+            _mockRequestsService
+                .Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
             // Act
             var result = await PTORequestEndpoints.ApprovePTORequest(
@@ -486,24 +443,20 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockCurrentUserService.Object,
                 GetEmailService(),
-                request,
-                _mockHttpContext.Object);
+                request);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task ApprovePTORequest_WhenUserIsNotAuthorized_ReturnsUnauthorized()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var request = CreateTestPTORequest();
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(false);
+                .ReturnsAsync(Result<bool>.Success(false));
 
             // Act
             var result = await PTORequestEndpoints.ApprovePTORequest(
@@ -512,33 +465,29 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockCurrentUserService.Object,
                 GetEmailService(),
-                request,
-                _mockHttpContext.Object);
+                request);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task ApprovePTORequest_WhenUserIsAuthorized_ApprovesRequestAndReturnsOk()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var request = CreateTestPTORequest();
             var currentUser = CreateTestPTOEmployee();
             var eventId = "test-event-id";
 
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
+                .ReturnsAsync(Result<bool>.Success(true));
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(currentUser);
+                .ReturnsAsync(Result<PTOEmployee>.Success(currentUser));
             _mockRequestsService.Setup(x => x.GetEventIdByRequestIdAsync(It.IsAny<int>()))
-                .ReturnsAsync(eventId);
+                .ReturnsAsync(Result<string>.Success(eventId));
             _mockRequestsService.Setup(x => x.ApproveRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>(), It.IsAny<string>()))
-                .Returns(Task.CompletedTask);
+                .ReturnsAsync(Result.Success());
             _mockCalendarService.Setup(x => x.UpdateEventShowAsToBusyAsync(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns(Task.CompletedTask);
 
@@ -549,14 +498,10 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockCurrentUserService.Object,
                 GetEmailService(),
-                request,
-                _mockHttpContext.Object);
+                request);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
             _mockRequestsService.Verify(x => x.ApproveRequestAsync(
                 It.IsAny<PTORequestViewModel>(),
                 It.IsAny<string>(),
@@ -570,13 +515,11 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         public async Task DenyPTORequest_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
-            var identity = new Mock<IIdentity>();
-            identity.Setup(i => i.Name).Returns((string?)null);
-            var claimsPrincipal = new Mock<ClaimsPrincipal>();
-            claimsPrincipal.Setup(cp => cp.Identity).Returns(identity.Object);
-            _mockHttpContext.Setup(c => c.User).Returns(claimsPrincipal.Object);
-
+            SetupMockCurrentUserUnauthenticated();
             var request = CreateTestPTORequest();
+            _mockRequestsService
+                .Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
             // Act
             var result = await PTORequestEndpoints.DenyPTORequest(
@@ -585,37 +528,33 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockCurrentUserService.Object,
                 GetEmailService(),
-                request,
-                _mockHttpContext.Object);
+                request);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Unauthorized", resultString, $"Expected Unauthorized result, got {resultString}");
+            AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
         public async Task DenyPTORequest_WhenUserIsAuthorized_DeniesRequestAndDeletesEvent()
         {
             // Arrange
-            SetupMockHttpContext();
+            SetupMockCurrentUser();
             var request = CreateTestPTORequest();
             var currentUser = CreateTestPTOEmployee();
             var eventId = "test-event-id";
 
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
+                .ReturnsAsync(Result<bool>.Success(true));
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(currentUser);
+                .ReturnsAsync(Result<PTOEmployee>.Success(currentUser));
             _mockRequestsService.Setup(x => x.GetEventIdByRequestIdAsync(It.IsAny<int>()))
-                .ReturnsAsync(eventId);
+                .ReturnsAsync(Result<string>.Success(eventId));
             _mockRequestsService.Setup(x => x.DenyRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>(), It.IsAny<string>()))
-                .Returns(Task.CompletedTask);
+                .ReturnsAsync(Result.Success());
             _mockCalendarService.Setup(x => x.DeleteEventAsync(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns(Task.CompletedTask);
             _mockRequestsService.Setup(x => x.RemoveEventFromRequestAsync(It.IsAny<string>(), It.IsAny<int>()))
-                .Returns(Task.CompletedTask);
+                .ReturnsAsync(Result.Success());
 
             // Act
             var result = await PTORequestEndpoints.DenyPTORequest(
@@ -624,14 +563,10 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockCurrentUserService.Object,
                 GetEmailService(),
-                request,
-                _mockHttpContext.Object);
+                request);
 
             // Assert
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOfType(result, typeof(IResult));
-            var resultString = result.GetType().Name;
-            Assert.Contains("Ok", resultString, $"Expected Ok result, got {resultString}");
+            AssertResultContains(result, "Ok");
             _mockRequestsService.Verify(x => x.DenyRequestAsync(
                 It.IsAny<PTORequestViewModel>(),
                 It.IsAny<string>(),

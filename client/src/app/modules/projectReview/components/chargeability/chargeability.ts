@@ -46,19 +46,15 @@ export class Chargeability implements OnInit {
   summaryGridOptions: GridOptions = {
     groupDefaultExpanded: 1,
     groupDisplayType: 'multipleColumns',
-    animateRows: true,
+    animateRows: false,
     sideBar: true,
-    grandTotalRow: 'bottom',
+    suppressAggFuncInHeader: true,
+    suppressAnimationFrame: true,
     statusBar: {
       statusPanels: [
         { statusPanel: 'agTotalAndFilteredRowCountComponent', align: 'left' },
         { statusPanel: 'agAggregationComponent', align: 'right' },
       ],
-    },
-    getRowId: (params) => {
-      return String(
-        params.data?.employee + '-' + params.data?.targetRatio + '-' + params.data?.billRate,
-      );
     },
     rowDragManaged: true,
     enableGroupEdit: true,
@@ -69,19 +65,15 @@ export class Chargeability implements OnInit {
   detailGridOptions: GridOptions = {
     groupDefaultExpanded: 1,
     groupDisplayType: 'multipleColumns',
-    animateRows: true,
+    animateRows: false,
     sideBar: true,
-    grandTotalRow: 'bottom',
+    suppressAggFuncInHeader: true,
+    suppressAnimationFrame: true,
     statusBar: {
       statusPanels: [
         { statusPanel: 'agTotalAndFilteredRowCountComponent', align: 'left' },
         { statusPanel: 'agAggregationComponent', align: 'right' },
       ],
-    },
-    getRowId: (params) => {
-      return String(
-        params.data?.employee + '-' + params.data?.targetRatio + '-' + params.data?.billRate,
-      );
     },
     rowDragManaged: true,
     enableGroupEdit: true,
@@ -112,7 +104,7 @@ export class Chargeability implements OnInit {
       headerName: 'Target Ratio',
       field: 'targetRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       enableRowGroup: true,
@@ -207,7 +199,7 @@ export class Chargeability implements OnInit {
       headerName: 'Target Ratio',
       field: 'targetRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       enableRowGroup: true,
@@ -218,7 +210,7 @@ export class Chargeability implements OnInit {
       headerName: 'Current Week',
       field: 'currentWeekRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       cellStyle: (params) => {
@@ -237,7 +229,7 @@ export class Chargeability implements OnInit {
       headerName: 'Last Week',
       field: 'lastWeekRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       cellStyle: (params) => {
@@ -256,7 +248,7 @@ export class Chargeability implements OnInit {
       headerName: 'Two Weeks Ago',
       field: 'twoWeeksAgoRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       cellStyle: (params) => {
@@ -275,7 +267,7 @@ export class Chargeability implements OnInit {
       headerName: 'Current Month',
       field: 'currentPeriodRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       cellStyle: (params) => {
@@ -294,7 +286,7 @@ export class Chargeability implements OnInit {
       headerName: 'YTD',
       field: 'yearToDateRatio',
       valueFormatter: (params: ValueFormatterParams) => {
-        if (params.value == null) return '';
+        if (typeof params.value !== 'number') return '';
         return `${params.value.toFixed(2)}%`;
       },
       cellStyle: (params) => {

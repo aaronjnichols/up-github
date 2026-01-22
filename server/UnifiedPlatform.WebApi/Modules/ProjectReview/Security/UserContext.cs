@@ -1,4 +1,5 @@
-﻿using UnifiedPlatform.Models.Services;
+﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.Services;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
 
@@ -20,79 +21,89 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Security
             _currentUserService = currentUserService;
         }
 
-        public async Task<bool> SetCurrentEmployee(string employeeNumber)
+        public async Task<Result<bool>> SetCurrentEmployee(string employeeNumber)
         {
             if (string.IsNullOrWhiteSpace(employeeNumber))
-                return false;
+                return Result.Failure<bool>(Error.Validation("Employee number is required."));
 
             if (_currentEmployee?.EmployeeNumber == employeeNumber)
-                return true;
+                return Result.Success(true);
 
             var currentUsername = _currentUserService.GetCurrentUser();
 
             if (string.IsNullOrWhiteSpace(currentUsername) || currentUsername == _currentUserService.UnknownUserName)
-                return false;
+                return Result.Failure<bool>(Error.Unauthorized("Current user is not authenticated."));
 
-            var currentEmployee = await _employeesService.GetEmployeeFromUsernameOrEmployeeNumber(currentUsername);
+            var currentEmployeeResult = await _employeesService.GetEmployeeFromUsernameOrEmployeeNumber(currentUsername);
 
-            if (currentEmployee == null)
-                return false;
+            if (currentEmployeeResult.IsFailure)
+                return Result.Failure<bool>(currentEmployeeResult.Error);
+
+            var currentEmployee = currentEmployeeResult.Value;
 
             if (currentEmployee.EmployeeNumber == employeeNumber)
             {
                 _currentEmployee = currentEmployee;
-                return true;
+                return Result.Success(true);
             }
 
-            var employeeToSet = await _employeesService.GetEmployeeFromUsernameOrEmployeeNumber(employeeNumber);
+            var employeeToSetResult = await _employeesService.GetEmployeeFromUsernameOrEmployeeNumber(employeeNumber);
 
-            if (employeeToSet == null)
-                return false;
+            if (employeeToSetResult.IsFailure)
+                return Result.Failure<bool>(employeeToSetResult.Error);
 
-            var isAdmin = await _employeesService.IsEmployeeAdmin(currentEmployee);
+            var employeeToSet = employeeToSetResult.Value;
 
-            if (isAdmin)
+            var isAdminResult = await _employeesService.IsEmployeeAdmin(currentEmployee);
+
+            if (isAdminResult.IsSuccess && isAdminResult.Value)
             {
                 _currentEmployee = employeeToSet;
-                return true;
+                return Result.Success(true);
             }
 
-            var projectManagers = await _employeesService.GetProjectManagersUnderProjectManager(currentEmployee);
+            var projectManagersResult = await _employeesService.GetProjectManagersUnderProjectManager(currentEmployee.EmployeeNumber);
 
-            if (projectManagers.Any(pm => pm.EmployeeNumber == employeeNumber))
+            if (projectManagersResult.IsFailure)
+                return Result.Failure<bool>(projectManagersResult.Error);
+
+            if (projectManagersResult.Value.Any(pm => pm.EmployeeNumber == employeeNumber))
             {
                 _currentEmployee = employeeToSet;
-                return true;
+                return Result.Success(true);
             }
 
-            return false;
+            return Result.Failure<bool>(Error.Forbidden("User does not have permission to access this employee context."));
         }
 
-        public async Task<List<Employee>> GetProjectManagers()
+        public async Task<Result<List<Employee>>> GetProjectManagers()
         {
-            var results = new List<Employee>();
-            var employee = await GetCurrentEmployee();
+            var employeeResult = await GetCurrentEmployee();
 
-            if (employee == null)
-                return results;
+            if (employeeResult.IsFailure)
+                return Result.Failure<List<Employee>>(employeeResult.Error);
 
-            return await _employeesService.GetProjectManagersUnderProjectManager(employee);
+            return await _employeesService.GetProjectManagersUnderProjectManager(employeeResult.Value.EmployeeNumber);
         }
 
-        private async Task<Employee?> GetCurrentEmployee()
+        private async Task<Result<Employee>> GetCurrentEmployee()
         {
-            if (_currentEmployee != null)
-                return _currentEmployee;
+            if (_currentEmployee is not null)
+                return Result.Success(_currentEmployee);
 
             var currentUsername = _currentUserService.GetCurrentUser();
 
             if (string.IsNullOrWhiteSpace(currentUsername) || currentUsername == _currentUserService.UnknownUserName)
-                return null;
+                return Result.Failure<Employee>(Error.Unauthorized("Current user is not authenticated."));
 
-            _currentEmployee = await _employeesService.GetEmployeeFromUsernameOrEmployeeNumber(currentUsername);
+            var currentEmployeeResult = await _employeesService.GetEmployeeFromUsernameOrEmployeeNumber(currentUsername);
 
-            return _currentEmployee;
+            if (currentEmployeeResult.IsFailure)
+                return Result.Failure<Employee>(currentEmployeeResult.Error);
+
+            _currentEmployee = currentEmployeeResult.Value;
+
+            return Result.Success(_currentEmployee);
         }
-
     }
 }

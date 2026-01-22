@@ -1,5 +1,4 @@
 ﻿using Microsoft.Graph.Models;
-using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
@@ -37,17 +36,19 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             }
             else { recipients.Add(requestor.Email); }
 
-            IEnumerable<PTODelegate> delegates = await _employeeService.GetDelegatesAsync();
-            delegates = delegates.Where(x => x.EmployeeNumber == requestor.EmployeeNumber);
+            var delegatesResult = await _employeeService.GetDelegatesAsync();
+            var delegates = delegatesResult?.IsSuccess == true
+                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
+                : [];
 
             if (!environment.IsDevelopment())
             {
                 foreach (PTODelegate dg in delegates)
                 {
-                    PTOEmployee? employee = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employee != null)
+                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
+                    if (employeeResult.IsSuccess)
                     {
-                        recipients.Add(employee.Email);
+                        recipients.Add(employeeResult.Value.Email);
                     }
                 }
             }
@@ -73,16 +74,18 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             message.Subject = $"New PTO Request from {newRequest.FirstName} {newRequest.LastName}";
 
-            IEnumerable<FileAttachmentViewModel> attachments = await _requestsService.GetAttachmentsByRequestIdAsync(newRequest.Id);
-            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments.ToList());
+            var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(newRequest.Id);
+            var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
+            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments);
             await _emailService.SendEmailAsync(username, messageWithAttachments, recipients);
         }
 
         public async Task SendApprovedRequestNotification(string username, string containerName, PTORequestViewModel approvedRequest, PTOEmployee approver)
         {
-            PTOEmployee? requestor = await _employeeService.GetEmployeeByIdOrUsernameAsync(approvedRequest.EmployeeNumber);
-            if (requestor == null) { return; }
+            var requestorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(approvedRequest.EmployeeNumber);
+            if (requestorResult.IsFailure) { return; }
 
+            var requestor = requestorResult.Value;
             var message = new Message();
             List<string> recipients = new();
 
@@ -94,24 +97,26 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             }
             else { recipients.Add(requestor.Email); }
 
-            IEnumerable<PTODelegate> delegates = await _employeeService.GetDelegatesAsync();
-            delegates = delegates.Where(x => x.EmployeeNumber == requestor.EmployeeNumber);
+            var delegatesResult = await _employeeService.GetDelegatesAsync();
+            var delegates = delegatesResult?.IsSuccess == true
+                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
+                : [];
 
             if (!environment.IsDevelopment())
             {
                 foreach (PTODelegate dg in delegates)
                 {
-                    PTOEmployee? employee = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employee == null) { continue; }
-                    recipients.Add(employee.Email);
+                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
+                    if (employeeResult.IsFailure) { continue; }
+                    recipients.Add(employeeResult.Value.Email);
                 }
 
                 if (approver.EmployeeNumber != requestor.SupervisorNumber)
                 {
-                    PTOEmployee? supervisor = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
-                    if (supervisor != null)
+                    var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
+                    if (supervisorResult.IsSuccess)
                     {
-                        recipients.Add(supervisor.Email);
+                        recipients.Add(supervisorResult.Value.Email);
                     }
                 }
             }
@@ -141,16 +146,18 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             message.Subject = $"PTO request for {requestor.NameToString()} approved";
 
-            IEnumerable<FileAttachmentViewModel> attachments = await _requestsService.GetAttachmentsByRequestIdAsync(approvedRequest.Id);
-            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments.ToList());
+            var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(approvedRequest.Id);
+            var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
+            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments);
             await _emailService.SendEmailAsync(username, messageWithAttachments, recipients);
         }
 
-        public async Task SendDeniedRequestNotification(string containerName, string username, PTORequestViewModel deniedRequest, PTOEmployee denier)
+        public async Task SendDeniedRequestNotification(string username, string containerName, PTORequestViewModel deniedRequest, PTOEmployee denier)
         {
-            PTOEmployee? requestor = await _employeeService.GetEmployeeByIdOrUsernameAsync(deniedRequest.EmployeeNumber);
-            if (requestor == null) { return; }
+            var requestorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(deniedRequest.EmployeeNumber);
+            if (requestorResult.IsFailure) { return; }
 
+            var requestor = requestorResult.Value;
             var message = new Message();
             List<string> recipients = new();
 
@@ -163,24 +170,26 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             else
             { recipients.Add(requestor.Email); }
 
-            IEnumerable<PTODelegate> delegates = await _employeeService.GetDelegatesAsync();
-            delegates = delegates.Where(x => x.EmployeeNumber == requestor.EmployeeNumber);
+            var delegatesResult = await _employeeService.GetDelegatesAsync();
+            var delegates = delegatesResult?.IsSuccess == true
+                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
+                : [];
 
             if (!environment.IsDevelopment())
             {
                 foreach (PTODelegate dg in delegates)
                 {
-                    PTOEmployee? employee = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employee == null) { continue; }
-                    recipients.Add(employee.Email);
+                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
+                    if (employeeResult.IsFailure) { continue; }
+                    recipients.Add(employeeResult.Value.Email);
                 }
 
                 if (denier.EmployeeNumber != requestor.SupervisorNumber)
                 {
-                    PTOEmployee? supervisor = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
-                    if (supervisor != null)
+                    var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
+                    if (supervisorResult.IsSuccess)
                     {
-                        recipients.Add(supervisor.Email);
+                        recipients.Add(supervisorResult.Value.Email);
                     }
                 }
             }
@@ -210,16 +219,18 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             message.Subject = $"PTO request for {requestor.NameToString()} denied";
 
-            IEnumerable<FileAttachmentViewModel> attachments = await _requestsService.GetAttachmentsByRequestIdAsync(deniedRequest.Id);
-            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments.ToList());
+            var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(deniedRequest.Id);
+            var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
+            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments);
             await _emailService.SendEmailAsync(username, messageWithAttachments, recipients);
         }
 
         public async Task SendDeletedRequestNotification(string username, string containerName, PTORequestViewModel deletedRequest, PTOEmployee deleter)
         {
-            PTOEmployee? requestor = await _employeeService.GetEmployeeByIdOrUsernameAsync(deletedRequest.EmployeeNumber);
-            if (requestor == null) { return; }
+            var requestorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(deletedRequest.EmployeeNumber);
+            if (requestorResult.IsFailure) { return; }
 
+            var requestor = requestorResult.Value;
             var message = new Message();
             List<string> recipients = new();
 
@@ -235,24 +246,26 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             }
             else { recipients.Add(requestor.Email); }
 
-            IEnumerable<PTODelegate> delegates = await _employeeService.GetDelegatesAsync();
-            delegates = delegates.Where(x => x.EmployeeNumber == requestor.EmployeeNumber);
+            var delegatesResult = await _employeeService.GetDelegatesAsync();
+            var delegates = delegatesResult?.IsSuccess == true
+                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
+                : [];
 
             if (!environment.IsDevelopment())
             {
                 foreach (PTODelegate dg in delegates)
                 {
-                    PTOEmployee? employee = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employee == null) { continue; }
-                    recipients.Add(employee.Email);
+                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
+                    if (employeeResult.IsFailure) { continue; }
+                    recipients.Add(employeeResult.Value.Email);
                 }
 
                 if (deleter.EmployeeNumber != requestor.SupervisorNumber)
                 {
-                    PTOEmployee? supervisor = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
-                    if (supervisor != null)
+                    var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
+                    if (supervisorResult.IsSuccess)
                     {
-                        recipients.Add(supervisor.Email);
+                        recipients.Add(supervisorResult.Value.Email);
                     }
                 }
             }
@@ -278,8 +291,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             message.Subject = $"PTO request for {requestor.NameToString()} deleted";
 
-            IEnumerable<FileAttachmentViewModel> attachments = await _requestsService.GetAttachmentsByRequestIdAsync(deletedRequest.Id);
-            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments.ToList());
+            var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(deletedRequest.Id);
+            var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
+            var messageWithAttachments = await _fileService.AttachFilesToEmailAsync(containerName, message, attachments);
             await _emailService.SendEmailAsync(username, messageWithAttachments, recipients);
         }
     }

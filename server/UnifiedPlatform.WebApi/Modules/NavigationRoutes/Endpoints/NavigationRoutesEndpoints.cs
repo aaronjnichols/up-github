@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.Security;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.ViewModels;
@@ -53,29 +54,33 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
 
         private static async Task<IResult> GetNavigationRoutes(INavigationRoutesService navigationRoutesService)
         {
-            var routes = await navigationRoutesService.GetNavigationRoutesAsync();
-            return Results.Ok(routes);
+            var result = await navigationRoutesService.GetNavigationRoutesAsync();
+
+            return result.Match(
+                onSuccess: routes => Results.Ok(routes),
+                onFailure: error => Results.Problem(error.Description));
         }
 
         private static async Task<IResult> GetNavigationRoute(int id, INavigationRoutesService navigationRoutesService)
         {
-            var route = await navigationRoutesService.GetNavigationRouteAsync(id);
-            return route != null ? Results.Ok(route) : Results.NotFound();
+            var result = await navigationRoutesService.GetNavigationRouteAsync(id);
+
+            return result.Match(
+                onSuccess: route => Results.Ok(route),
+                onFailure: error => error.Code == "NotFound"
+                    ? Results.NotFound(error.Description)
+                    : Results.Problem(error.Description));
         }
 
         private static async Task<IResult> CreateNavigationRoute(
             [FromBody] NavigationRouteSubmission navigationRouteSubmission,
             INavigationRoutesService navigationRoutesService)
         {
-            try
-            {
-                var createdRoute = await navigationRoutesService.CreateNavigationRouteAsync(navigationRouteSubmission);
-                return Results.Created($"/navigation-routes/{createdRoute.Id}", createdRoute);
-            }
-            catch (Exception ex)
-            {
-                return Results.Problem(ex.Message);
-            }
+            var result = await navigationRoutesService.CreateNavigationRouteAsync(navigationRouteSubmission);
+
+            return result.Match(
+                onSuccess: createdRoute => Results.Created($"/navigation-routes/{createdRoute.Id}", createdRoute),
+                onFailure: error => Results.Problem(error.Description));
         }
 
         private static async Task<IResult> UpdateNavigationRoute(
@@ -83,38 +88,26 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
             [FromBody] NavigationRouteSubmission navigationRouteSubmission,
             INavigationRoutesService navigationRoutesService)
         {
-            try
-            {
-                await navigationRoutesService.UpdateNavigationRouteAsync(id, navigationRouteSubmission);
-                return Results.NoContent();
-            }
-            catch (KeyNotFoundException)
-            {
-                return Results.NotFound();
-            }
-            catch (Exception ex)
-            {
-                return Results.Problem(ex.Message);
-            }
+            var result = await navigationRoutesService.UpdateNavigationRouteAsync(id, navigationRouteSubmission);
+
+            return result.Match(
+                onSuccess: () => Results.NoContent(),
+                onFailure: error => error.Code == "NotFound"
+                    ? Results.NotFound(error.Description)
+                    : Results.Problem(error.Description));
         }
 
         private static async Task<IResult> DeleteNavigationRoute(
             int id,
             INavigationRoutesService navigationRoutesService)
         {
-            try
-            {
-                await navigationRoutesService.DeleteNavigationRouteAsync(id);
-                return Results.NoContent();
-            }
-            catch (KeyNotFoundException)
-            {
-                return Results.NotFound();
-            }
-            catch (Exception ex)
-            {
-                return Results.Problem(ex.Message);
-            }
+            var result = await navigationRoutesService.DeleteNavigationRouteAsync(id);
+
+            return result.Match(
+                onSuccess: () => Results.NoContent(),
+                onFailure: error => error.Code == "NotFound"
+                    ? Results.NotFound(error.Description)
+                    : Results.Problem(error.Description));
         }
     }
 }

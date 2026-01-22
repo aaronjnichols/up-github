@@ -20,13 +20,13 @@ export const projectReviewRoutes: Routes = [
     loadComponent: () =>
       import('./views/chargeability/chargeability').then((m) => m.ChargeabilityView),
   },
-  {
-    path: 'outstanding-ar-alerts',
-    loadComponent: () =>
-      import('./views/outstanding-ar-alerts/outstanding-ar-alerts').then(
-        (m) => m.OutstandingARAlertsView,
-      ),
-  },
+  // {
+  //   path: 'outstanding-ar-alerts',
+  //   loadComponent: () =>
+  //     import('./views/outstanding-ar-alerts/outstanding-ar-alerts').then(
+  //       (m) => m.OutstandingARAlertsView,
+  //     ),
+  // },
   {
     path: 'projects',
     loadComponent: () => import('./views/projects/projects').then((m) => m.ProjectsView),

@@ -1,5 +1,6 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
@@ -16,10 +17,18 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<FlattenedOrgCode>> GetFlattenedOrgCodesAsync()
+        public async Task<Result<List<FlattenedOrgCode>>> GetFlattenedOrgCodesAsync()
         {
-            var orgCodes = await GetOrgCodesAsync();
-            var organizations = await GetOrganizationsAsync();
+            var orgCodesResult = await GetOrgCodesAsync();
+            if (orgCodesResult.IsFailure)
+                return Result.Failure<List<FlattenedOrgCode>>(orgCodesResult.Error);
+
+            var organizationsResult = await GetOrganizationsAsync();
+            if (organizationsResult.IsFailure)
+                return Result.Failure<List<FlattenedOrgCode>>(organizationsResult.Error);
+
+            var orgCodes = orgCodesResult.Value;
+            var organizations = organizationsResult.Value;
             var flattenedOrgCodes = new List<FlattenedOrgCode>();
 
             foreach (var organization in organizations)
@@ -61,13 +70,16 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 }
             }
 
-            return flattenedOrgCodes;
+            return Result.Success(flattenedOrgCodes);
         }
 
 
         /// <inheritdoc />
-        public List<OrgCodeNode> CreateHierarchy(IEnumerable<FlattenedOrgCode> flattenedOrgCodes)
+        public Result<List<OrgCodeNode>> CreateHierarchy(IEnumerable<FlattenedOrgCode> flattenedOrgCodes)
         {
+            if (!flattenedOrgCodes.Any())
+                return Result.Success(new List<OrgCodeNode>());
+
             var hierarchy = new List<OrgCodeNode>();
             var topLevel = flattenedOrgCodes.Min(x => x.Level);
             var rootNodes = flattenedOrgCodes.Where(x => x.Level == topLevel);
@@ -77,7 +89,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 hierarchy.Add(AddChildren(rootNode, flattenedOrgCodes, level: topLevel));
             }
 
-            return hierarchy;
+            return Result.Success(hierarchy);
         }
 
         private OrgCodeNode AddChildren(FlattenedOrgCode flattedOrgCode, IEnumerable<FlattenedOrgCode> flattenedOrgCodes, int level)
@@ -99,7 +111,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<OrgCode>> GetOrgCodesAsync()
+        public async Task<Result<List<OrgCode>>> GetOrgCodesAsync()
         {
             string sql = """
                 ;WITH OrgLevels AS (
@@ -128,12 +140,13 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             using (var connection = new SqlConnection(_visionConnectionString))
             {
                 await connection.OpenAsync();
-                return (await connection.QueryAsync<OrgCode>(sql)).AsList();
+                var results = (await connection.QueryAsync<OrgCode>(sql)).AsList();
+                return Result.Success(results);
             }
         }
 
         /// <inheritdoc />
-        public async Task<List<Organization>> GetOrganizationsAsync()
+        public async Task<Result<List<Organization>>> GetOrganizationsAsync()
         {
             string sql = """
                 SELECT
@@ -150,12 +163,13 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             using (var connection = new SqlConnection(_visionConnectionString))
             {
                 await connection.OpenAsync();
-                return (await connection.QueryAsync<Organization>(sql)).AsList();
+                var results = (await connection.QueryAsync<Organization>(sql)).AsList();
+                return Result.Success(results);
             }
         }
 
         /// <inheritdoc />
-        public async Task<List<ProjectSummary>> GetProjectSummariesForDayAsync(DateOnly date)
+        public async Task<Result<List<ProjectSummary>>> GetProjectSummariesForDayAsync(DateOnly date)
         {
             string sql = """
                 SELECT
@@ -209,13 +223,13 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             using (var connection = new SqlConnection(_visionConnectionString))
             {
                 await connection.OpenAsync();
-
-                return (await connection.QueryAsync<ProjectSummary>(sql, new { Date = date })).AsList();
+                var results = (await connection.QueryAsync<ProjectSummary>(sql, new { Date = date })).AsList();
+                return Result.Success(results);
             }
         }
 
         /// <inheritdoc />
-        public async Task<List<ProjectSummary>> GetProjectSummariesForDateRangeAsync(DateOnly startDate, DateOnly endDate)
+        public async Task<Result<List<ProjectSummary>>> GetProjectSummariesForDateRangeAsync(DateOnly startDate, DateOnly endDate)
         {
             string projectsQuery = """
                 SELECT
@@ -322,7 +336,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 var projects = (await connection.QueryAsync<ProjectSummary>(projectsQuery, new { StartDate = startDate, EndDate = endDate })).AsList();
                 var proposals = (await connection.QueryAsync<ProjectSummary>(proposalsQuery, new { StartDate = startDate, EndDate = endDate })).AsList();
 
-                return projects.Concat(proposals).ToList();
+                return Result.Success(projects.Concat(proposals).ToList());
             }
         }
     }

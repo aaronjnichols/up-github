@@ -2,6 +2,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.PTOSchema;
@@ -37,28 +38,34 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         }
 
         #region Requests
-        public async Task<PTORequestViewModel?> GetRequestByIdAsync(int id)
+
+        public async Task<Result<PTORequestViewModel>> GetRequestByIdAsync(int id)
         {
-            PtoRequest? request = await _unifiedPlatformDataContext.PtoRequests
+            var request = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => x.Id == id)
                 .FirstOrDefaultAsync();
 
-            return request != null ? MapToPTORequestViewModel(request) : null;
+            return request is not null
+                ? MapToPTORequestViewModel(request)
+                : Error.NotFound("PTO Request", id);
         }
 
         /// <inheritdoc/>
-        public async Task<IEnumerable<PTORequestViewModel>> GetAllScheduledRequestsAsync()
+        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetAllScheduledRequestsAsync()
         {
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => x.EndDate > DateTime.UtcNow && x.IsApproved)
                 .ToListAsync();
 
-            return requests.Select(x => MapToPTORequestViewModel(x)).ToList();
+            return requests.Select(MapToPTORequestViewModel).ToList();
         }
 
         /// <inheritdoc/>
-        public async Task<IEnumerable<PTORequestViewModel>> GetApprovedUpcomingEmployeeRequestsAsync(string empNo)
+        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetApprovedUpcomingEmployeeRequestsAsync(string empNo)
         {
+            if (string.IsNullOrWhiteSpace(empNo))
+                return Error.Validation("Employee number is required.");
+
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
                     && x.StartDate >= DateTime.UtcNow
@@ -66,12 +73,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                     && x.IsApproved)
                 .ToListAsync();
 
-            return requests.Select(x => MapToPTORequestViewModel(x)).ToList();
+            return requests.Select(MapToPTORequestViewModel).ToList();
         }
 
         /// <inheritdoc/>
-        public async Task<IEnumerable<PTORequestViewModel>> GetPendingUpcomingEmployeeRequestsAsync(string empNo)
+        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetPendingUpcomingEmployeeRequestsAsync(string empNo)
         {
+            if (string.IsNullOrWhiteSpace(empNo))
+                return Error.Validation("Employee number is required.");
+
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
                     && x.StartDate >= DateTime.UtcNow
@@ -79,12 +89,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                     && !x.IsApproved)
                 .ToListAsync();
 
-            return requests.Select(x => MapToPTORequestViewModel(x)).ToList();
+            return requests.Select(MapToPTORequestViewModel).ToList();
         }
 
         /// <inheritdoc/>
-        public async Task<IEnumerable<PTORequestViewModel>> GetApprovedUpcomingEmployeesRequestsAsync(string[] employees)
+        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetApprovedUpcomingEmployeesRequestsAsync(string[] employees)
         {
+            if (employees is null || employees.Length == 0)
+                return Error.Validation("At least one employee number is required.");
+
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
                     && x.StartDate >= DateTime.UtcNow
@@ -92,12 +105,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                     && x.IsApproved)
                 .ToListAsync();
 
-            return requests.Select(x => MapToPTORequestViewModel(x)).ToList();
+            return requests.Select(MapToPTORequestViewModel).ToList();
         }
 
         /// <inheritdoc/>
-        public async Task<IEnumerable<PTORequestViewModel>> GetPendingUpcomingEmployeesRequestsAsync(string[] employees)
+        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetPendingUpcomingEmployeesRequestsAsync(string[] employees)
         {
+            if (employees is null || employees.Length == 0)
+                return Error.Validation("At least one employee number is required.");
+
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
                     && x.StartDate >= DateTime.UtcNow
@@ -105,11 +121,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                     && !x.IsApproved)
                 .ToListAsync();
 
-            return requests.Select(r => MapToPTORequestViewModel(r)).ToList();
+            return requests.Select(MapToPTORequestViewModel).ToList();
         }
 
-        public async Task<IEnumerable<PTOHistory>> GetPTOUsedYTDAsync(string empNo)
+        public async Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDAsync(string empNo)
         {
+            if (string.IsNullOrWhiteSpace(empNo))
+                return Error.Validation("Employee number is required.");
+
             string sql = """
                          SELECT [EmployeeNumber]
                                ,[FirstName]
@@ -130,17 +149,17 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                             AND TransactionDate <= GETDATE()
                          """;
 
-            using (var connection = new SqlConnection(biConnectionString))
-            {
-                await connection.OpenAsync();
-                IEnumerable<PTOHistory> histList = await connection.QueryAsync<PTOHistory>(sql, new { EmployeeNumber = empNo });
-                return histList;
-            }
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            var histList = await connection.QueryAsync<PTOHistory>(sql, new { EmployeeNumber = empNo });
+            return histList.ToList();
         }
 
-        public async Task<IEnumerable<PTOHistory>> GetPTOUsedYTDsAsync(string[] employees)
+        public async Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDsAsync(string[] employees)
         {
-            List<string> empList = employees.ToList();
+            if (employees is null || employees.Length == 0)
+                return Error.Validation("At least one employee number is required.");
+
             string sql = """
                          SELECT [EmployeeNumber]
                                ,[FirstName]
@@ -161,30 +180,38 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                              AND EmployeeNumber IN @Employees
                          """;
 
-            using (var connection = new SqlConnection(biConnectionString))
-            {
-                await connection.OpenAsync();
-                IEnumerable<PTOHistory> histList = await connection.QueryAsync<PTOHistory>(sql, new { Employees = empList });
-                return histList;
-            }
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            var histList = await connection.QueryAsync<PTOHistory>(sql, new { Employees = employees.ToList() });
+            return histList.ToList();
         }
 
-        public async Task AddRequestAsync(PtoRequest request)
+        public async Task<Result<PtoRequest>> AddRequestAsync(PtoRequest request)
         {
+            if (request is null)
+                return Error.Validation("Request cannot be null.");
+
             _unifiedPlatformDataContext.PtoRequests.Add(request);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return request;
         }
 
-        public async Task UpdateRequestAsync(PTORequestViewModel oldRequest, PTORequestViewModel newRequest)
+        public async Task<Result> UpdateRequestAsync(PTORequestViewModel oldRequest, PTORequestViewModel newRequest)
         {
-            if (!oldRequest.IsApproved && newRequest.IsApproved || !oldRequest.IsDeleted && newRequest.IsDeleted)
-                return;
+            if (oldRequest is null || newRequest is null)
+                return Error.Validation("Both old and new request must be provided.");
+
+            if (!oldRequest.IsApproved && newRequest.IsApproved)
+                return Error.Validation("Cannot approve request through update. Use ApproveRequestAsync instead.");
+
+            if (!oldRequest.IsDeleted && newRequest.IsDeleted)
+                return Error.Validation("Cannot delete request through update. Use DenyRequestAsync instead.");
 
             var request = await _unifiedPlatformDataContext.PtoRequests
                 .FirstOrDefaultAsync(r => r.Id == oldRequest.Id);
 
-            if (request == null)
-                return;
+            if (request is null)
+                return Error.NotFound("PTO Request", oldRequest.Id);
 
             request.StartDate = newRequest.StartDate;
             request.EndDate = newRequest.EndDate;
@@ -197,15 +224,28 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Update(request);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
-        public async Task ApproveRequestAsync(PTORequestViewModel request, string approvedBy, string approvedNotes)
+        public async Task<Result> ApproveRequestAsync(PTORequestViewModel request, string approvedBy, string approvedNotes)
         {
+            if (request is null)
+                return Error.Validation("Request cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(approvedBy))
+                return Error.Validation("Approver must be specified.");
+
             var requestToApprove = await _unifiedPlatformDataContext.PtoRequests
                 .FirstOrDefaultAsync(r => r.Id == request.Id);
 
-            if (requestToApprove == null || requestToApprove.IsDeleted)
-                return;
+            if (requestToApprove is null)
+                return Error.NotFound("PTO Request", request.Id);
+
+            if (requestToApprove.IsDeleted)
+                return Error.Conflict("Cannot approve a deleted request.");
+
+            if (requestToApprove.IsApproved)
+                return Error.Conflict("Request is already approved.");
 
             requestToApprove.IsApproved = true;
             requestToApprove.ApprovedDate = DateTime.UtcNow;
@@ -214,14 +254,25 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Update(requestToApprove);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
-        public async Task DenyRequestAsync(PTORequestViewModel request, string deletedBy, string deletedNotes)
+        public async Task<Result> DenyRequestAsync(PTORequestViewModel request, string deletedBy, string deletedNotes)
         {
+            if (request is null)
+                return Error.Validation("Request cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(deletedBy))
+                return Error.Validation("Denier must be specified.");
+
             var ptoRequest = await _unifiedPlatformDataContext.PtoRequests
                 .FirstOrDefaultAsync(r => r.Id == request.Id);
 
-            if (ptoRequest == null || ptoRequest.IsDeleted) return;
+            if (ptoRequest is null)
+                return Error.NotFound("PTO Request", request.Id);
+
+            if (ptoRequest.IsDeleted)
+                return Error.Conflict("Request is already denied/deleted.");
 
             ptoRequest.IsDeleted = true;
             ptoRequest.DeletedDate = DateTime.UtcNow;
@@ -230,77 +281,130 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Update(ptoRequest);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
-        public async Task<bool> CanUserAccessRequestAsync(PTORequestViewModel request, string username)
+        public async Task<Result<bool>> CanUserAccessRequestAsync(PTORequestViewModel request, string username)
         {
-            var currentUser = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
-            if (currentUser == null) { return false; }
+            if (request is null)
+                return Error.Validation("Request cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(username))
+                return Error.Validation("Username is required.");
 
             bool isAdmin = await _claimsService.HasClaimAsync(username, ptoAdmin);
             if (isAdmin) return true;
 
-            var supervisor = await _employeesService.GetEmployeeByIdOrUsernameAsync(request.SupervisorNumber);
+            var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUserResult.IsFailure)
+                return Error.NotFound("User", username);
 
-            if (request.EmployeeNumber == currentUser.EmployeeNumber ||
-                request.SupervisorNumber == currentUser.EmployeeNumber ||
-                supervisor!.SupervisorNumber == currentUser.EmployeeNumber)
-            {
+            var currentUser = currentUserResult.Value;
+
+            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
                 return true;
-            }
 
-            return false;
+            var supervisorResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(request.SupervisorNumber);
+            if (supervisorResult.IsFailure)
+                return false;
+
+            var supervisor = supervisorResult.Value;
+
+            bool hasAccess = request.EmployeeNumber == currentUser.EmployeeNumber ||
+                             request.SupervisorNumber == currentUser.EmployeeNumber ||
+                             supervisor.SupervisorNumber == currentUser.EmployeeNumber;
+
+            return hasAccess;
         }
 
-        public async Task<bool> CanUserAccessRequestAsync(PTOHistory history, string username)
+        public async Task<Result<bool>> CanUserAccessRequestAsync(PTOHistory history, string username)
         {
-            var currentUser = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
-            if (currentUser == null) { return false; }
+            if (history is null)
+                return Error.Validation("History cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(username))
+                return Error.Validation("Username is required.");
 
             bool isAdmin = await _claimsService.HasClaimAsync(username, ptoAdmin);
             if (isAdmin) return true;
 
-            var user = await _employeesService.GetEmployeeByIdOrUsernameAsync(history.EmployeeNumber);
-            if (user == null) { return false; }
+            var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUserResult.IsFailure)
+                return Error.NotFound("User", username);
 
-            var supervisor = await _employeesService.GetEmployeeByIdOrUsernameAsync(user.SupervisorNumber);
+            var currentUser = currentUserResult.Value;
 
-            if (history.EmployeeNumber == currentUser.EmployeeNumber ||
-                user.SupervisorNumber == currentUser.EmployeeNumber ||
-                supervisor!.SupervisorNumber == currentUser.EmployeeNumber)
-            {
+            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
                 return true;
-            }
 
-            return false;
+            var userResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(history.EmployeeNumber);
+            if (userResult.IsFailure)
+                return false;
+
+            var user = userResult.Value;
+
+            var supervisorResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(user.SupervisorNumber);
+            if (supervisorResult.IsFailure)
+                return false;
+
+            var supervisor = supervisorResult.Value;
+
+            bool hasAccess = history.EmployeeNumber == currentUser.EmployeeNumber ||
+                             user.SupervisorNumber == currentUser.EmployeeNumber ||
+                             supervisor.SupervisorNumber == currentUser.EmployeeNumber;
+
+            return hasAccess;
         }
+
         #endregion Requests
 
         #region Attachments
 
-        public async Task AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId)
+        public async Task<Result> AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
             var ptoRequest = await _unifiedPlatformDataContext.PtoRequests
-                                                        .FirstAsync(x => x.Id == ptoRequestId);
+                .FirstOrDefaultAsync(x => x.Id == ptoRequestId);
+
+            if (ptoRequest is null)
+                return Error.NotFound("PTO Request", ptoRequestId);
+
             var fileAttachment = await _unifiedPlatformDataContext.FileAttachments
-                                                        .FirstAsync(x => x.Id == fileAttachmentId);
+                .FirstOrDefaultAsync(x => x.Id == fileAttachmentId);
+
+            if (fileAttachment is null)
+                return Error.NotFound("File Attachment", fileAttachmentId);
+
             ptoRequest.FileAttachments.Add(fileAttachment);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
-        public async Task RemoveAttachmentFromRequestAsync(int ptoRequestId, int fileAttachmentId)
+        public async Task<Result> RemoveAttachmentFromRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
             var ptoRequest = await _unifiedPlatformDataContext.PtoRequests
-                                            .FirstAsync(x => x.Id == ptoRequestId);
+                .FirstOrDefaultAsync(x => x.Id == ptoRequestId);
+
+            if (ptoRequest is null)
+                return Error.NotFound("PTO Request", ptoRequestId);
+
             var fileAttachment = await _unifiedPlatformDataContext.FileAttachments
-                                                        .FirstAsync(x => x.Id == fileAttachmentId);
+                .FirstOrDefaultAsync(x => x.Id == fileAttachmentId);
+
+            if (fileAttachment is null)
+                return Error.NotFound("File Attachment", fileAttachmentId);
+
             ptoRequest.FileAttachments.Remove(fileAttachment);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
         /// <inheritdoc/>
-        public async Task<IEnumerable<FileAttachmentViewModel>> GetAttachmentsByRequestIdAsync(int id)
+        public async Task<Result<IEnumerable<FileAttachmentViewModel>>> GetAttachmentsByRequestIdAsync(int id)
         {
+            var requestExists = await _unifiedPlatformDataContext.PtoRequests.AnyAsync(x => x.Id == id);
+            if (!requestExists)
+                return Error.NotFound("PTO Request", id);
+
             var attachments = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => x.Id == id)
                 .Include(x => x.FileAttachments)
@@ -319,45 +423,63 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         }
 
         /// <inheritdoc/>
-        public async Task<int?> GetRequestByAttachmentIdAsync(int id)
+        public async Task<Result<int>> GetRequestByAttachmentIdAsync(int id)
         {
             var ptoRequest = await _unifiedPlatformDataContext.FileAttachments
                 .Where(x => x.Id == id)
                 .SelectMany(x => x.Ptorequests)
                 .FirstOrDefaultAsync();
 
-            return ptoRequest?.Id;
+            return ptoRequest is not null
+                ? ptoRequest.Id
+                : Error.NotFound("PTO Request for Attachment", id);
         }
 
-        public async Task<bool> CheckForAttachmentsAsync(int id)
+        public async Task<Result<bool>> CheckForAttachmentsAsync(int id)
         {
-            return await _unifiedPlatformDataContext.FileAttachments.AnyAsync(x => x.Ptorequests.Any(r => r.Id == id));
+            var requestExists = await _unifiedPlatformDataContext.PtoRequests.AnyAsync(x => x.Id == id);
+            if (!requestExists)
+                return Error.NotFound("PTO Request", id);
+
+            var hasAttachments = await _unifiedPlatformDataContext.FileAttachments
+                .AnyAsync(x => x.Ptorequests.Any(r => r.Id == id));
+
+            return hasAttachments;
         }
 
         #endregion Attachments
 
         #region Calendar
 
-        public async Task<IEnumerable<PtoHoliday>> GetHolidaysAsync()
+        public async Task<Result<IEnumerable<PtoHoliday>>> GetHolidaysAsync()
         {
-            return await _unifiedPlatformDataContext.PtoHolidays.ToListAsync();
+            var holidays = await _unifiedPlatformDataContext.PtoHolidays.ToListAsync();
+            return holidays;
         }
 
-        public async Task<HashSet<DateTime>> GetHolidaysAsDateTimeAsync()
+        public async Task<Result<HashSet<DateTime>>> GetHolidaysAsDateTimeAsync()
         {
-            IEnumerable<PtoHoliday> holidays = await GetHolidaysAsync();
-            HashSet<DateTime> dtHolidays = new HashSet<DateTime>();
+            var holidaysResult = await GetHolidaysAsync();
 
-            foreach (PtoHoliday holiday in holidays)
-            {
-                dtHolidays.Add(new DateTime(holiday.Date.Year, holiday.Date.Month, holiday.Date.Day));
-            }
-
-            return dtHolidays;
+            return holidaysResult.Match(
+                onSuccess: holidays =>
+                {
+                    var dtHolidays = holidays
+                        .Select(h => new DateTime(h.Date.Year, h.Date.Month, h.Date.Day))
+                        .ToHashSet();
+                    return Result<HashSet<DateTime>>.Success(dtHolidays);
+                },
+                onFailure: error => Result<HashSet<DateTime>>.Failure(error));
         }
 
-        public float CalculateWorkHours(DateTime startDate, DateTime endDate, HashSet<DateTime> holidays)
+        public Result<float> CalculateWorkHours(DateTime startDate, DateTime endDate, HashSet<DateTime> holidays)
         {
+            if (holidays is null)
+                return Error.Validation("Holidays set cannot be null.");
+
+            if (endDate < startDate)
+                return Error.Validation("End date must be after start date.");
+
             startDate = startDate.ToLocalTime();
             endDate = endDate.ToLocalTime();
             const int workStartHour = 8;
@@ -425,8 +547,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             return dateTime;
         }
 
-        public async Task AddEventToRequestAsync(string eventId, int ptoRequestId)
+        public async Task<Result> AddEventToRequestAsync(string eventId, int ptoRequestId)
         {
+            if (string.IsNullOrWhiteSpace(eventId))
+                return Error.Validation("Event ID is required.");
+
+            var requestExists = await _unifiedPlatformDataContext.PtoRequests.AnyAsync(x => x.Id == ptoRequestId);
+            if (!requestExists)
+                return Error.NotFound("PTO Request", ptoRequestId);
+
             var calendarEvent = new PtoCalendarEvent
             {
                 Id = eventId,
@@ -435,40 +564,42 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoCalendarEvents.Add(calendarEvent);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
-        public async Task RemoveEventFromRequestAsync(string eventId, int ptoRequestId)
+        public async Task<Result> RemoveEventFromRequestAsync(string eventId, int ptoRequestId)
         {
+            if (string.IsNullOrWhiteSpace(eventId))
+                return Error.Validation("Event ID is required.");
+
             var calendarEvent = await _unifiedPlatformDataContext.PtoCalendarEvents
                 .FirstOrDefaultAsync(x => x.Id == eventId && x.PtorequestId == ptoRequestId);
 
-            if (calendarEvent != null)
-            {
-                _unifiedPlatformDataContext.PtoCalendarEvents.Remove(calendarEvent);
-                await _unifiedPlatformDataContext.SaveChangesAsync();
-            }
+            if (calendarEvent is null)
+                return Error.NotFound("Calendar Event", eventId);
+
+            _unifiedPlatformDataContext.PtoCalendarEvents.Remove(calendarEvent);
+            await _unifiedPlatformDataContext.SaveChangesAsync();
+            return Result.Success();
         }
 
-        public async Task<string> GetEventIdByRequestIdAsync(int id)
+        public async Task<Result<string>> GetEventIdByRequestIdAsync(int id)
         {
             var eventId = await _unifiedPlatformDataContext.PtoCalendarEvents
                 .Where(x => x.PtorequestId == id)
                 .Select(x => x.Id)
                 .FirstOrDefaultAsync();
 
-            if (string.IsNullOrWhiteSpace(eventId))
-            {
-                throw new InvalidOperationException($"No calendar event found for PTO Request #{id}.");
-            }
-
-            return eventId;
+            return !string.IsNullOrWhiteSpace(eventId)
+                ? eventId
+                : Error.NotFound("Calendar Event for PTO Request", id);
         }
 
         #endregion Calendar
 
         #region Helpers
 
-        private PTORequestViewModel MapToPTORequestViewModel(PtoRequest request)
+        private static PTORequestViewModel MapToPTORequestViewModel(PtoRequest request)
         {
             return new PTORequestViewModel
             {
@@ -495,7 +626,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             };
         }
 
-        private PtoRequest MapToPTORequest(PTORequestViewModel request)
+        private static PtoRequest MapToPTORequest(PTORequestViewModel request)
         {
             return new PtoRequest
             {

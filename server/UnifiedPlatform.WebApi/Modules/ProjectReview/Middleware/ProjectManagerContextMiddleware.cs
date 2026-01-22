@@ -21,9 +21,9 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Middleware
 
                     if (!string.IsNullOrWhiteSpace(projectManager))
                     {
-                        var isCurrentEmployeeSetSuccessfully = await userContext.SetCurrentEmployee(projectManager);
+                        var setEmployeeResult = await userContext.SetCurrentEmployee(projectManager);
 
-                        if (!isCurrentEmployeeSetSuccessfully)
+                        if (setEmployeeResult.IsFailure || !setEmployeeResult.Value)
                         {
                             context.Response.StatusCode = StatusCodes.Status403Forbidden;
                             await context.Response.WriteAsync("Forbidden");

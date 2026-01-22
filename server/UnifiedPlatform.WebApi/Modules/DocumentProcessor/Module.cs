@@ -20,7 +20,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(DocumentProcessorAuthorizationPolicies.DocumentProcessorUserVerification,
-                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name], SecurityGroups[ModuleRoleType.Admin.Name]));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name].Concat(SecurityGroups[ModuleRoleType.Admin.Name])));
                 options.AddPolicy(DocumentProcessorAuthorizationPolicies.DocumentProcessorAdminVerification,
                     policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
             });

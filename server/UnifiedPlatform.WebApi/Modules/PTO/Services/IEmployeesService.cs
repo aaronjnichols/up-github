@@ -1,19 +1,20 @@
-﻿using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
+﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 {
     public interface IEmployeesService
     {
-        Task<IEnumerable<PTOEmployee>> GetEmployeesAsync();
-        Task<PTOEmployee?> GetEmployeeByIdOrUsernameAsync(string idOrUsername);
-        Task<IEnumerable<PTOEmployee>> GetEmployeesByIdAsync(List<string> employees);
-        Task<bool> EmployeeIsDirectorAsync(string empNo);
-        Task<IEnumerable<PTOEmployee>> GetDirectlySupervisedEmployeesAsync(string supNo);
-        Task<IEnumerable<PTOEmployee>> GetEmployeesUnderSupervisorAsync(string supNo);
-        Task<IEnumerable<PTODelegate>> GetDelegatesAsync();
-        Task<IEnumerable<PTOEmployee>> GetDelegatesByIdAsync(int id);
-        Task<IEnumerable<PTOEmployee>> GetDelegatesByIdForCalendarAsync(int id);
-        Task AddDelegateAsync(PTODelegate dg);
-        Task DeleteDelegateAsync(int id);
+        Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesAsync();
+        Task<Result<PTOEmployee>> GetEmployeeByIdOrUsernameAsync(string idOrUsername);
+        Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesByIdAsync(List<string> employees);
+        Task<Result<bool>> EmployeeIsDirectorAsync(string empNo);
+        Task<Result<IEnumerable<PTOEmployee>>> GetDirectlySupervisedEmployeesAsync(string supNo);
+        Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesUnderSupervisorAsync(string supNo);
+        Task<Result<IEnumerable<PTODelegate>>> GetDelegatesAsync();
+        Task<Result<IEnumerable<PTOEmployee>>> GetDelegatesByIdAsync(int id);
+        Task<Result<IEnumerable<PTOEmployee>>> GetDelegatesByIdForCalendarAsync(int id);
+        Task<Result> AddDelegateAsync(PTODelegate dg);
+        Task<Result> DeleteDelegateAsync(int id);
     }
 }

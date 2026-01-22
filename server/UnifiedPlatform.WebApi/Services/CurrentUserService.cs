@@ -31,12 +31,11 @@ public class CurrentUserService : ICurrentUserService
         return identityName;
     }
 
-    public async Task<bool> IsInSecurityGroup(string securityGroupList)
+    public async Task<bool> IsInAnySecurityGroup(IEnumerable<string> securityGroups)
     {
         var user = _httpContextAccessor.HttpContext?.User;
         var username = GetCurrentUser();
         if (user == null) return false;
-        var securityGroups = securityGroupList.Split('|');
 
         foreach (var securityGroup in securityGroups)
         {
