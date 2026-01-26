@@ -1,5 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import {
   FormControl,
   FormGroup,
@@ -27,6 +34,7 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
 import { Table } from 'app/components/table/table';
 import { TextArea } from 'app/components/textarea/textarea';
+import { ToastService } from 'app/components/toast/toast.service';
 import { Highlight, HighlightModule } from 'ngx-highlightjs';
 
 type Person = {
@@ -586,6 +594,54 @@ type DropdownItem = {
 
         <section>
           <app-card>
+            <h2 class="mb-4 text-2xl font-bold">Toast Notifications</h2>
+            <p class="mb-4 text-sm">
+              Non-intrusive notifications that appear in the bottom-right corner.
+            </p>
+            <div class="flex flex-wrap gap-4">
+              <app-button
+                text="Success Toast"
+                color="Success"
+                (click)="toastService.success('Success', 'Operation completed successfully!')" />
+              <app-button
+                text="Error Toast"
+                color="Error"
+                (click)="toastService.error('Error', 'Something went wrong.')" />
+              <app-button
+                text="Warning Toast"
+                color="Warning"
+                (click)="toastService.warning('Warning', 'Please check your inputs.')" />
+              <app-button
+                text="Info Toast"
+                color="Info"
+                (click)="toastService.info('Information', 'Your session will expire soon.')" />
+              <app-button
+                text="Custom Duration (10s)"
+                color="Neutral"
+                (click)="
+                  toastService.info('Long Toast', 'This will stay for 10 seconds.', {
+                    duration: 10000,
+                  })
+                " />
+              <app-button
+                text="Dismiss All"
+                color="Error"
+                classes="btn-outline"
+                (click)="toastService.dismissAll()" />
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="toastCode" language="typescript"></code></pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card>
             <h2 class="mb-4 text-2xl font-bold">Atwell Colors</h2>
             <p class="mb-6 text-sm">Color swatches with CSS class names</p>
 
@@ -633,6 +689,7 @@ type DropdownItem = {
   `,
 })
 export default class Demo implements OnInit, OnDestroy {
+  protected readonly toastService = inject(ToastService);
   private intervalId: number | null = null;
 
   ngOnInit(): void {
@@ -1053,6 +1110,23 @@ columnDefs: ColDef<Person>[] = [
     <p class="text-warning">Warning Text</p>
     <p class="text-error">Error Text</p>
    `;
+
+  protected readonly toastCode = `// Inject the service
+private readonly toastService = inject(ToastService);
+
+// Trigger toasts
+this.toastService.success('Success', 'Operation completed successfully!');
+this.toastService.error('Error', 'Something went wrong.');
+this.toastService.warning('Warning', 'Please check your inputs.');
+this.toastService.info('Information', 'Your session will expire soon.');
+
+// With custom duration
+this.toastService.info('Long Toast', 'This will stay for 10 seconds.', {
+  duration: 10000
+});
+
+// Dismiss all
+this.toastService.dismissAll();`;
 
   protected readonly dropdownItems: DropdownItem[] = [
     { id: 1, name: 'Option 1', description: 'First option description' },

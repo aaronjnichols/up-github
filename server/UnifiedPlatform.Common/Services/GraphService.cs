@@ -22,22 +22,29 @@ namespace UnifiedPlatform.Common.Services
         private readonly GraphServiceClient? _graphClient;
         private readonly IGraphServiceClientWrapper? _graphClientWrapper;
         private readonly IMemoryCache _cache;
+        private readonly IFileService _fileService;
         private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(15);
         private const string GroupMembershipCachePrefix = "entra_group_member_";
         private const string UserIdCachePrefix = "entra_user_id_";
         private const string UserGroupMembershipsCachePrefix = "entra_user_memberships_";
 
-        public GraphService(IConfigurationService configurationService, IMemoryCache cache, IGraphServiceClientWrapper? graphServiceClientWrapper = null)
+        public GraphService(
+            IConfigurationService configurationService,
+            IMemoryCache cache,
+            IFileService fileService,
+            IGraphServiceClientWrapper? graphServiceClientWrapper = null
+        )
         {
-            this._cache = cache;
+            _cache = cache;
+            _fileService = fileService;
 
             if (graphServiceClientWrapper != null)
             {
-                this._graphClientWrapper = graphServiceClientWrapper;
+                _graphClientWrapper = graphServiceClientWrapper;
             }
             else
             {
-                this._graphClient = CreateGraphServiceClient(new GraphServiceOptions
+                _graphClient = CreateGraphServiceClient(new GraphServiceOptions
                 {
                     AzureAppID = configurationService.MicrosoftGraphAppId,
                     AzureClientSecret = configurationService.MicrosoftGraphClientSecret,
@@ -48,7 +55,7 @@ namespace UnifiedPlatform.Common.Services
 
         private GraphServiceClient CreateGraphServiceClient(GraphServiceOptions options)
         {
-            var scopes = new[] { "https://graph.microsoft.com/.default" };
+            string[] scopes = new[] { "https://graph.microsoft.com/.default" };
 
             var clientSecretCredential = new ClientSecretCredential(
                 options.AzureTenantID,
@@ -64,7 +71,7 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(username))
                 throw new ArgumentException("Username cannot be null or empty.", nameof(username));
 
-            var cacheKey = $"{UserIdCachePrefix}{username}";
+            string cacheKey = $"{UserIdCachePrefix}{username}";
 
             if (_cache.TryGetValue(cacheKey, out string? cachedId))
                 return cachedId;
@@ -74,7 +81,7 @@ namespace UnifiedPlatform.Common.Services
                 : await _graphClient!.Users.GetAsync(requestConfiguration =>
                 {
                     requestConfiguration.QueryParameters.Filter = $"onPremisesSamAccountName eq '{username}'";
-                    requestConfiguration.QueryParameters.Select = new[] { "id", "displayName", "userPrincipalName" };
+                    requestConfiguration.QueryParameters.Select = ["id", "displayName", "userPrincipalName"];
                     requestConfiguration.QueryParameters.Count = true;
                     requestConfiguration.Headers.Add("ConsistencyLevel", "eventual");
                 });
@@ -82,7 +89,7 @@ namespace UnifiedPlatform.Common.Services
             if (matchingUsers == null || matchingUsers.Value == null || matchingUsers.Value.Count == 0)
                 return null;
 
-            var userId = matchingUsers?.Value?.FirstOrDefault()?.Id;
+            string? userId = matchingUsers?.Value?.FirstOrDefault()?.Id;
             _cache.Set(cacheKey, userId, _cacheDuration);
             return userId;
         }
@@ -92,12 +99,12 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userPrincipalName))
                 throw new ArgumentException("User principal name cannot be null or empty.", nameof(userPrincipalName));
 
-            var cacheKey = $"{GroupMembershipCachePrefix}{userPrincipalName}_{groupId:N}";
+            string cacheKey = $"{GroupMembershipCachePrefix}{userPrincipalName}_{groupId:N}";
 
             if (_cache.TryGetValue(cacheKey, out bool cachedResult))
                 return cachedResult;
 
-            var result = await CheckGroupMembershipAsync(userPrincipalName, groupId);
+            bool result = await CheckGroupMembershipAsync(userPrincipalName, groupId);
 
             _cache.Set(cacheKey, result, _cacheDuration);
 
@@ -109,21 +116,21 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userPrincipalName))
                 throw new ArgumentException("User principal name cannot be null or empty.", nameof(userPrincipalName));
 
-            var cacheKey = $"{UserGroupMembershipsCachePrefix}{userPrincipalName}";
+            string cacheKey = $"{UserGroupMembershipsCachePrefix}{userPrincipalName}";
 
             if (_cache.TryGetValue(cacheKey, out List<Guid>? cachedGroups))
                 return cachedGroups!;
 
-            var userId = await GetUserIdAsync(userPrincipalName);
+            string? userId = await GetUserIdAsync(userPrincipalName);
             if (string.IsNullOrEmpty(userId))
-                return new List<Guid>();
+                return [];
 
             var groupIds = new List<Guid>();
             var memberOfResponse = _graphClientWrapper != null
                 ? await _graphClientWrapper.GetUserMemberOfAsync(userId)
                 : await _graphClient!.Users[userId].MemberOf.GetAsync(requestConfiguration =>
                 {
-                    requestConfiguration.QueryParameters.Select = new[] { "id" };
+                    requestConfiguration.QueryParameters.Select = ["id"];
                 });
 
             if (memberOfResponse == null)
@@ -169,14 +176,14 @@ namespace UnifiedPlatform.Common.Services
         {
             try
             {
-                var userId = await GetUserIdAsync(userPrincipalName);
+                string? userId = await GetUserIdAsync(userPrincipalName);
 
                 if (string.IsNullOrEmpty(userId))
                     return false;
 
                 var requestBody = new CheckMemberGroupsPostRequestBody
                 {
-                    GroupIds = new List<string> { groupId.ToString() }
+                    GroupIds = [groupId.ToString()]
                 };
 
                 var result = _graphClientWrapper != null
@@ -195,7 +202,7 @@ namespace UnifiedPlatform.Common.Services
         #region Calendar
         private List<CalendarEvent> ToCalendarEvent(EventCollectionResponse events)
         {
-            List<CalendarEvent> results = new();
+            List<CalendarEvent> results = [];
 
             if (events.Value == null)
                 return results;
@@ -209,7 +216,7 @@ namespace UnifiedPlatform.Common.Services
                     EndDate = ConvertToDateTimeOffset(item.End!),
                     Location = item.Location?.DisplayName ?? "",
                     Description = item.Body?.Content ?? "",
-                    Attendees = item.Attendees != null ? item.Attendees.Select(x => x.EmailAddress?.Address ?? "").ToList() : new List<string>(),
+                    Attendees = item.Attendees != null ? [.. item.Attendees.Select(x => x.EmailAddress?.Address ?? "")] : [],
                     ShowAs = CalendarEventShowAs.Busy
                 });
             }
@@ -291,7 +298,7 @@ namespace UnifiedPlatform.Common.Services
                     requestConfiguration.QueryParameters.StartDateTime = start.ToString("o");
                     requestConfiguration.QueryParameters.EndDateTime = end.ToString("o");
                     requestConfiguration.Headers.Add("Prefer", "outlook.timezone=\"Eastern Standard Time\"");
-                    requestConfiguration.QueryParameters.Select = new[] { "subject", "body", "start", "end", "organizer", "location", "attendees" };
+                    requestConfiguration.QueryParameters.Select = ["subject", "body", "start", "end", "organizer", "location", "attendees"];
                 });
 
             return ToCalendarEvent(events!);
@@ -385,16 +392,12 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            Event? existingEvent = _graphClientWrapper != null
+            Event? existingEvent = (_graphClientWrapper != null
                 ? await _graphClientWrapper.GetEventAsync(userId, eventId)
                 : await _graphClient!.Users[userId].Events[eventId].GetAsync(requestConfiguration =>
                 {
-                    requestConfiguration.QueryParameters.Select = new[] { "attendees" };
-                });
-
-            if (existingEvent == null)
-                throw new InvalidOperationException($"Event with ID '{eventId}' not found.");
-
+                    requestConfiguration.QueryParameters.Select = ["attendees"];
+                })) ?? throw new InvalidOperationException($"Event with ID '{eventId}' not found.");
             var attendeesList = new List<Attendee>();
 
             if (existingEvent.Attendees != null)
@@ -471,13 +474,13 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            message.ToRecipients = recipients.Select(email => new Recipient
+            message.ToRecipients = [.. recipients.Select(email => new Recipient
             {
                 EmailAddress = new EmailAddress
                 {
                     Address = email
                 }
-            }).ToList();
+            })];
 
             try
             {
@@ -496,9 +499,38 @@ namespace UnifiedPlatform.Common.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error sending email: {ex.Message}");
+                // TODO: logging
+                Console.WriteLine($"Error sending email", ex.Message);
                 throw;
             }
+        }
+
+        public async Task SendEmailAsync(
+            string sender,
+            string subject,
+            string body,
+            List<string> recipients,
+            bool isHtml,
+            List<FileAttachmentViewModel>? attachments = null)
+        {
+            var message = new Message
+            {
+                Subject = subject,
+                Body = new ItemBody
+                {
+                    Content = body,
+                    ContentType = isHtml ? BodyType.Html : BodyType.Text
+                }
+            };
+
+            if (attachments?.Count > 0)
+            {
+                // Note: Using a generic container name for notification attachments. 
+                // In a real scenario, this might be configurable.
+                await _fileService.AttachFilesToEmailAsync("notifications", message, attachments);
+            }
+
+            await SendEmailAsync(sender, message, recipients);
         }
         #endregion Email
     }

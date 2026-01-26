@@ -70,6 +70,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<NavigationRoute> NavigationRoutes { get; set; }
 
+    public virtual DbSet<Notification> Notifications { get; set; }
+
     public virtual DbSet<ProjectFolderCreatorFile> ProjectFolderCreatorFiles { get; set; }
 
     public virtual DbSet<ProjectFolderCreatorFolder> ProjectFolderCreatorFolders { get; set; }
@@ -658,6 +660,58 @@ public partial class UnifiedPlatformDataContext : DbContext
                     {
                         j.HasKey("NavigationRouteId", "RoleId");
                         j.ToTable("NavigationRoutesRoles");
+                    });
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasIndex(e => new { e.Type, e.Status, e.Priority, e.ScheduledSendTimeUtc }, "IX_Notifications_Type_Status_Priority_ScheduledSendTimeUTC");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.LockedBy).HasMaxLength(100);
+            entity.Property(e => e.LockedUntilUtc).HasColumnName("LockedUntilUTC");
+            entity.Property(e => e.Metadata).HasComment("JSON for channel-specific options");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.NextRetryTimeUtc).HasColumnName("NextRetryTimeUTC");
+            entity.Property(e => e.Priority).HasComment("0 = Normal, 1 = High, 2 = Critical");
+            entity.Property(e => e.ReadTimeUtc).HasColumnName("ReadTimeUTC");
+            entity.Property(e => e.Recipient)
+                .HasMaxLength(255)
+                .HasComment("Recipient (email, phone number, etc.)");
+            entity.Property(e => e.ScheduledSendTimeUtc).HasColumnName("ScheduledSendTimeUTC");
+            entity.Property(e => e.SenderIdentifier)
+                .HasMaxLength(255)
+                .HasComment("Email: sender username, SMS: sender phone, etc.");
+            entity.Property(e => e.SentTimeUtc).HasColumnName("SentTimeUTC");
+            entity.Property(e => e.Status)
+                .HasMaxLength(50)
+                .HasDefaultValue("Pending")
+                .HasComment("Pending, Processing, Sent, Failed, Abandoned");
+            entity.Property(e => e.Subject)
+                .HasMaxLength(500)
+                .HasComment("Subject (for email) or null for SMS");
+            entity.Property(e => e.Type)
+                .HasMaxLength(50)
+                .HasComment("Email, SMS, Push, etc.");
+
+            entity.HasMany(d => d.FileAttachments).WithMany(p => p.Notifications)
+                .UsingEntity<Dictionary<string, object>>(
+                    "NotificationAttachment",
+                    r => r.HasOne<FileAttachment>().WithMany()
+                        .HasForeignKey("FileAttachmentId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_NotificationAttachments_FileAttachments"),
+                    l => l.HasOne<Notification>().WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_NotificationAttachments_Notifications"),
+                    j =>
+                    {
+                        j.HasKey("NotificationId", "FileAttachmentId");
+                        j.ToTable("NotificationAttachments");
+                        j.HasIndex(new[] { "FileAttachmentId" }, "IX_NotificationAttachments_FileAttachmentId");
                     });
         });
 

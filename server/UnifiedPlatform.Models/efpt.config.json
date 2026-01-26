@@ -5,7 +5,7 @@
    "FilterSchemas": false,
    "IncludeConnectionString": false,
    "IrregularWords": null,
-   "MinimumProductVersion": "2.6.1248",
+   "MinimumProductVersion": "2.6.1301",
    "ModelNamespace": null,
    "OutputContextPath": null,
    "OutputPath": "",
@@ -104,6 +104,14 @@
       },
       {
          "Name": "[dbo].[NavigationRoutesRoles]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[NotificationAttachments]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[Notifications]",
          "ObjectType": 0
       },
       {

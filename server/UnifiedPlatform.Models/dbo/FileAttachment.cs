@@ -27,5 +27,7 @@ public partial class FileAttachment
 
     public virtual ICollection<ProjectFolderCreatorFile> ProjectFolderCreatorFiles { get; set; } = new List<ProjectFolderCreatorFile>();
 
+    public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
+
     public virtual ICollection<PtoRequest> Ptorequests { get; set; } = new List<PtoRequest>();
 }

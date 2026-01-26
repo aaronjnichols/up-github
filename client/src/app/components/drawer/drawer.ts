@@ -16,6 +16,7 @@ import { RolesService } from 'app/modules/roles/services';
 import { RoleViewModel } from 'app/modules/roles/viewmodels';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { filter, map } from 'rxjs';
 
@@ -60,6 +61,20 @@ import { filter, map } from 'rxjs';
           </div>
 
           <div class="flex flex-col justify-center">
+            <a
+              id="notifications-link"
+              routerLink="/notifications"
+              title="View Notifications"
+              class="btn btn-circle py-4 opacity-50 btn-ghost hover:opacity-100">
+              <div class="indicator">
+                @if (unreadCount() > 0) {
+                  <span class="indicator-item badge badge-xs badge-primary">
+                    {{ unreadCount() }}
+                  </span>
+                }
+                <app-icon iconCode="notifications" />
+              </div>
+            </a>
             <a
               id="feedback-link"
               routerLink="/feedback"
@@ -140,6 +155,22 @@ import { filter, map } from 'rxjs';
                 <button
                   type="button"
                   class="btn w-full btn-sm"
+                  aria-label="view notifications"
+                  routerLink="/notifications"
+                  (click)="drawerOpen.set(false)">
+                  <div class="indicator">
+                    @if (unreadCount() > 0) {
+                      <span class="indicator-item badge badge-sm badge-primary">
+                        {{ unreadCount() }}
+                      </span>
+                    }
+                    <app-icon iconCode="notifications" />
+                  </div>
+                  View Notifications
+                </button>
+                <button
+                  type="button"
+                  class="btn w-full btn-sm"
                   aria-label="give feedback"
                   routerLink="/feedback"
                   (click)="drawerOpen.set(false)">
@@ -181,6 +212,7 @@ import { filter, map } from 'rxjs';
 })
 export class Drawer implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
+  private readonly notificationService = inject(InAppNotificationService);
   private readonly rolesService = inject(RolesService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
@@ -188,6 +220,7 @@ export class Drawer implements OnInit {
   readonly navItems = input<NavigationRouteViewModel[]>([]);
   readonly selected = output<string>();
 
+  protected readonly unreadCount = this.notificationService.unreadCount;
   protected readonly drawerOpen = signal<boolean>(false);
   protected readonly currentUrl = toSignal(
     this.router.events.pipe(

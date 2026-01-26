@@ -1,0 +1,7 @@
+{
+  "servers": {
+    "Microsoft Learn": {
+      "url": "https://learn.microsoft.com/api/mcp"
+    }
+  }
+}

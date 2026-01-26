@@ -55,6 +55,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'notifications',
+    loadChildren: () =>
+      import('app/modules/notifications/notifications.routes').then((m) => m.notificationRoutes),
+  },
+  {
     path: 'new-projects',
     loadComponent: () => import('app/modules/newProjects/views/index/index').then((m) => m.default),
   },

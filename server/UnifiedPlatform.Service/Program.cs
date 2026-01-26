@@ -35,6 +35,11 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 
 builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
 builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<ILoggingService, LoggingService>();
+builder.Services.AddScoped<IEmailService, GraphService>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddAzureClients(clientBuilder =>
@@ -43,6 +48,7 @@ builder.Services.AddAzureClients(clientBuilder =>
 });
 
 builder.Services.AddHostedService<ProjectFolderCreatorWorker>();
+builder.Services.AddHostedService<NotificationWorker>();
 
 var host = builder.Build();
 

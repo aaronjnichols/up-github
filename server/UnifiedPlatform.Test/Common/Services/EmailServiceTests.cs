@@ -10,6 +10,7 @@ public class EmailServiceTests
 {
     private Mock<IConfigurationService> _configurationServiceMock = null!;
     private Mock<IGraphServiceClientWrapper> _graphClientWrapperMock = null!;
+    private Mock<IFileService> _fileServiceMock = null!;
     private MemoryCache _memoryCache = null!;
 
     [TestInitialize]
@@ -17,6 +18,7 @@ public class EmailServiceTests
     {
         _configurationServiceMock = new Mock<IConfigurationService>();
         _graphClientWrapperMock = new Mock<IGraphServiceClientWrapper>();
+        _fileServiceMock = new Mock<IFileService>();
         _memoryCache = new MemoryCache(new MemoryCacheOptions());
     }
 
@@ -122,6 +124,6 @@ public class EmailServiceTests
 
     private IEmailService GetEmailService()
     {
-        return new GraphService(_configurationServiceMock.Object, _memoryCache, _graphClientWrapperMock.Object);
+        return new GraphService(_configurationServiceMock.Object, _memoryCache, _fileServiceMock.Object, _graphClientWrapperMock.Object);
     }
 }

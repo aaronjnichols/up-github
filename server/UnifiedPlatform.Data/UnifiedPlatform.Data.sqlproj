@@ -63,6 +63,8 @@
     <Build Include="Tables\SoftwareDeployment\Deployments.sql" />
     <Build Include="Tables\DataDashboard\Sections.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroupSecurityGroups.sql" />
+    <Build Include="Tables\dbo\Notifications.sql" />
+    <Build Include="Tables\dbo\NotificationAttachments.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />

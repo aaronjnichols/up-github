@@ -1,0 +1,208 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.WebApi.Modules.Notifications.ViewModels;
+
+namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
+{
+    public class NotificationService : INotificationService
+    {
+        private readonly UnifiedPlatformDataContext _dbContext;
+        private readonly INotificationQueueService _notificationQueueService;
+        private readonly IConfigurationService _configurationService;
+
+        public NotificationService(
+            UnifiedPlatformDataContext dbContext,
+            INotificationQueueService notificationQueueService,
+            IConfigurationService configurationService)
+        {
+            _dbContext = dbContext;
+            _notificationQueueService = notificationQueueService;
+            _configurationService = configurationService;
+        }
+
+        /// <inheritdoc />
+        public async Task<List<InAppNotificationViewModel>> GetPendingInAppNotificationsAsync(string username)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            var notifications = await _dbContext.Notifications
+                .Where(n => n.Recipient == username)
+                .Where(n => !n.IsDeleted)
+                .Where(n => n.Type == NotificationType.InApp)
+                .Where(n => n.Status == "Pending")
+                .Where(n => n.ScheduledSendTimeUtc <= now)
+                .OrderByDescending(n => n.Priority)
+                .ThenBy(n => n.CreatedUtc)
+                .ToListAsync();
+
+            var viewModels = new List<InAppNotificationViewModel>();
+            foreach (var notification in notifications)
+            {
+                notification.Status = "Sent";
+                notification.SentTimeUtc = now;
+
+                var toastType = "info";
+                if (!string.IsNullOrEmpty(notification.Metadata))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(notification.Metadata);
+                        if (doc.RootElement.TryGetProperty("toastType", out var toastTypeElement))
+                        {
+                            toastType = toastTypeElement.GetString() ?? "info";
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                viewModels.Add(new InAppNotificationViewModel
+                {
+                    Id = notification.Id,
+                    Title = notification.Subject ?? string.Empty,
+                    Body = notification.Body,
+                    ToastType = toastType,
+                    CreatedUtc = notification.CreatedUtc
+                });
+            }
+
+            await _dbContext.SaveChangesAsync();
+
+            return viewModels;
+        }
+
+        /// <inheritdoc />
+        public async Task<int> GetUnreadInAppNotificationCountAsync(string username)
+        {
+            return await _dbContext.Notifications
+                .Where(n => n.Recipient == username)
+                .Where(n => !n.IsDeleted)
+                .Where(n => n.Type == NotificationType.InApp)
+                .Where(n => n.ReadTimeUtc == null)
+                .CountAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task MarkAsReadAsync(int notificationId, string username)
+        {
+            var notification = await _dbContext.Notifications
+                .Where(n => n.Recipient == username)
+                .Where(n => n.Id == notificationId)
+                .Where(n => !n.IsDeleted)
+                .Where(n => n.Type == NotificationType.InApp)
+                .FirstOrDefaultAsync();
+
+            if (notification != null)
+            {
+                notification.ReadTimeUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                await _dbContext.SaveChangesAsync();
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<List<NotificationFullViewModel>> GetNotificationsBetweenDatesAsync(long startTimeUTC, long endTimeUTC)
+        {
+            var notifications = await _dbContext.Notifications
+                .Where(n => !n.IsDeleted)
+                .Where(n => n.CreatedUtc >= startTimeUTC && n.CreatedUtc <= endTimeUTC)
+                .OrderByDescending(n => n.CreatedUtc)
+                .ToListAsync();
+
+            var viewModels = notifications.Select(n => new NotificationFullViewModel
+            {
+                Id = n.Id,
+                Type = n.Type,
+                SenderIdentifier = n.SenderIdentifier,
+                Recipient = n.Recipient,
+                Subject = n.Subject,
+                Body = n.Body,
+                IsHtml = n.IsHtml,
+                Metadata = n.Metadata,
+                Priority = n.Priority,
+                ScheduledSendTimeUtc = n.ScheduledSendTimeUtc,
+                SentTimeUtc = n.SentTimeUtc,
+                ReadTimeUtc = n.ReadTimeUtc,
+                Status = n.Status,
+                RetryCount = n.RetryCount,
+                NextRetryTimeUtc = n.NextRetryTimeUtc,
+                LockedUntilUtc = n.LockedUntilUtc,
+                LockedBy = n.LockedBy,
+                ErrorMessage = n.ErrorMessage,
+                CreatedUtc = n.CreatedUtc,
+                CreatedBy = n.CreatedBy,
+                ModifiedUtc = n.ModifiedUtc,
+                ModifiedBy = n.ModifiedBy
+            }).ToList();
+
+            return viewModels;
+        }
+
+        /// <inheritdoc />
+        public async Task<List<NotificationFullViewModel>> GetUserNotificationsBetweenDatesAsync(string username, long startTimeUTC, long endTimeUTC)
+        {
+            var notifications = await _dbContext.Notifications
+                .Where(n => n.Recipient == username)
+                .Where(n => !n.IsDeleted)
+                .Where(n => n.CreatedUtc >= startTimeUTC && n.CreatedUtc <= endTimeUTC)
+                .OrderByDescending(n => n.CreatedUtc)
+                .ToListAsync();
+
+            var viewModels = notifications.Select(n => new NotificationFullViewModel
+            {
+                Id = n.Id,
+                Type = n.Type,
+                SenderIdentifier = n.SenderIdentifier,
+                Recipient = n.Recipient,
+                Subject = n.Subject,
+                Body = n.Body,
+                IsHtml = n.IsHtml,
+                Metadata = n.Metadata,
+                Priority = n.Priority,
+                ScheduledSendTimeUtc = n.ScheduledSendTimeUtc,
+                SentTimeUtc = n.SentTimeUtc,
+                ReadTimeUtc = n.ReadTimeUtc,
+                Status = n.Status,
+                RetryCount = n.RetryCount,
+                NextRetryTimeUtc = n.NextRetryTimeUtc,
+                LockedUntilUtc = n.LockedUntilUtc,
+                LockedBy = n.LockedBy,
+                ErrorMessage = n.ErrorMessage,
+                CreatedUtc = n.CreatedUtc,
+                CreatedBy = n.CreatedBy,
+                ModifiedUtc = n.ModifiedUtc,
+                ModifiedBy = n.ModifiedBy
+            }).ToList();
+
+            return viewModels;
+        }
+
+        /// <inheritdoc />
+        public async Task CreateNotificationAsync(CreateNotificationRequest request)
+        {
+            if (request.Channel == NotificationType.Email)
+            {
+                await _notificationQueueService.QueueEmailAsync(
+                    _configurationService.NotificationConfig.SystemSenderEmail,
+                    request.Title,
+                    request.Body,
+                    new List<string> { request.Recipient },
+                    false,
+                    request.ScheduledTimeUtc,
+                    request.Priority);
+            }
+            else
+            {
+                await _notificationQueueService.QueueInAppAsync(
+                    request.Title,
+                    request.Body,
+                    request.Recipient,
+                    request.Type,
+                    request.ScheduledTimeUtc,
+                    request.Priority);
+            }
+        }
+    }
+}

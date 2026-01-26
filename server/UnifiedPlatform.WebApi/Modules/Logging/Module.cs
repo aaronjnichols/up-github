@@ -1,5 +1,4 @@
 ﻿using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.WebApi.Logging.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.Logging
 {

@@ -1,9 +1,8 @@
 using System.Text.Json;
 using UnifiedPlatform.Common.Models;
-using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 
-namespace UnifiedPlatform.WebApi.Logging.Services
+namespace UnifiedPlatform.Common.Services
 {
     public class LoggingService : ILoggingService
     {
@@ -16,7 +15,7 @@ namespace UnifiedPlatform.WebApi.Logging.Services
 
         public async Task Log(ClientLogViewModel log)
         {
-            _unifiedPlatformDataContext.ClientLogs.Add(new Models.dboSchema.ClientLog
+            _unifiedPlatformDataContext.ClientLogs.Add(new UnifiedPlatform.Models.dboSchema.ClientLog
             {
                 LogLevel = log.Level,
                 LogMessage = log.Message,

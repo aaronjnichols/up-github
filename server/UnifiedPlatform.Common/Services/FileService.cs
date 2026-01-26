@@ -146,8 +146,14 @@ namespace UnifiedPlatform.Common.Services
                 }
                 catch (Exception ex)
                 {
-                    // TODO: logging
-                    Console.WriteLine($"Error attaching file {attachment.FileName}: {ex.Message}");
+                    await _loggingService.Log(new ClientLogViewModel
+                    {
+                        Level = "Error",
+                        Message = $"Error attaching file {attachment.FileName}",
+                        Data = ex.Message,
+                        Username = "FileService",
+                        Source = nameof(AttachFilesToEmailAsync)
+                    });
                 }
             }
 

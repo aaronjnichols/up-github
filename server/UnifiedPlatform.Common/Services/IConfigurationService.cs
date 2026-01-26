@@ -18,5 +18,6 @@ namespace UnifiedPlatform.Common.Services
         DocumentSearchConfig DocumentSearchConfig { get; }
         OpenAIConfig OpenAIConfig { get; }
         PDQConnectConfig PDQConnectConfig { get; }
+        NotificationConfig NotificationConfig { get; }
     }
 }

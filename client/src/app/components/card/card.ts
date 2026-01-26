@@ -21,7 +21,7 @@ export type CardType = 'default' | 'ghost' | 'outlined';
       [class]="combinedClasses()">
       <ng-content select="figure" />
 
-      <div class="card-body">
+      <div class="card-body" [class]="bodyClasses()">
         @if (title()) {
           <h2 class="card-title">{{ title() }}</h2>
         }
@@ -67,6 +67,9 @@ export class Card {
 
   /** Additional CSS classes to apply to the card container. */
   readonly classes = input<string>('');
+
+  /** Additional CSS classes to apply to the card body. */
+  readonly bodyClasses = input<string>('');
 
   protected readonly sizeClass = computed(() => {
     const s = this.size();

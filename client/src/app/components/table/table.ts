@@ -53,7 +53,7 @@ LicenseManager.setLicenseKey(
 export class Table<T> {
   private readonly themeSwitcher = inject(ThemeSwitcher);
 
-  private api!: GridApi;
+  public api!: GridApi;
   themeQuartz = themeQuartz;
   themeQuartzDark = themeQuartz.withPart(colorSchemeDark);
 

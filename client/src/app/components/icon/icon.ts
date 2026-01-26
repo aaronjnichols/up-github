@@ -37,16 +37,24 @@ export type AppIcons = (typeof APP_ICONS)[number];
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'flex items-center justify-center',
-    '[style.min-width.px]': '24',
-    '[style.min-height.px]': '24',
-    '[style.max-width.px]': '24',
-    '[style.max-height.px]': '24',
+    '[style.width.px]': 'size()',
+    '[style.height.px]': 'size()',
+    '[style.min-width.px]': 'size()',
+    '[style.min-height.px]': 'size()',
+    '[style.max-width.px]': 'size()',
+    '[style.max-height.px]': 'size()',
+    '[style.flex-shrink]': '0',
+    '[style.overflow]': "'hidden'",
+    '[style.display]': "'inline-block'",
+    '[style.vertical-align]': "'middle'",
   },
   styles: `
     :host {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
-      overflow: hidden;
+      vertical-align: middle;
     }
     :host svg {
       display: block;
@@ -54,8 +62,9 @@ export type AppIcons = (typeof APP_ICONS)[number];
       height: 100%;
     }
     :host span {
-      font-size: 24px;
+      font-family: 'Material Symbols Outlined';
       line-height: 1;
+      display: block;
     }
   `,
   template: `@if (isAppIcon()) {
@@ -86,7 +95,7 @@ export type AppIcons = (typeof APP_ICONS)[number];
         }
       }
     } @else {
-      <span class="material-symbols-outlined" [class]="class()">{{ iconCode() }}</span>
+      <span class="material-symbols-outlined" [style.font-size.px]="size()">{{ iconCode() }}</span>
     }`,
 })
 export class Icon {
@@ -94,6 +103,8 @@ export class Icon {
   readonly iconCode = input.required<IconCode>();
   /** Additional CSS classes to apply to the icon. */
   readonly class = input('');
+  /** The size of the icon in pixels. */
+  readonly size = input(24);
 
   protected readonly isAppIcon = computed(() =>
     (APP_ICONS as readonly string[]).includes(this.iconCode()),

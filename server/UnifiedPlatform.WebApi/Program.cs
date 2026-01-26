@@ -41,10 +41,10 @@ builder.Services.AddCors(options =>
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient();
 
-builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
+builder.Services.AddDbContext<UnifiedPlatformDataContext>((serviceProvider, options) =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
-});
+}, contextLifetime: ServiceLifetime.Scoped, optionsLifetime: ServiceLifetime.Scoped);
 
 builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
 builder.Services.AddScoped<IModuleSecurityService, ModuleSecurityService>();
@@ -53,6 +53,10 @@ builder.Services.AddScoped<IUserService, GraphService>();
 builder.Services.AddScoped<IEmailService, GraphService>();
 builder.Services.AddScoped<ICalendarService, GraphService>();
 builder.Services.AddScoped<IClaimsService, ClaimsService>();
+
+// Register ICurrentUserContext adapter - bridges ICurrentUserService to DbContext
+// This avoids having DbContext depend directly on ICurrentUserService
+builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddSingleton<IApplicationInsightsService, ApplicationInsightsService>();
