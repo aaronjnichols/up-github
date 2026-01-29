@@ -62,10 +62,10 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
 
         <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
           <app-card
-            classes="group h-full border border-base-300 bg-base-200/50 backdrop-blur-sm transition-all duration-300 hover:border-primary/50"
-            [bordered]="false">
-            <div
-              class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 transition-transform group-hover:scale-110">
+            classes="group h-full border border-base-300 bg-base-200/50 backdrop-blur-sm"
+            [bordered]="false"
+            [hoverable]="false">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
               <app-icon iconCode="search" class="text-primary" />
             </div>
             <h3 class="card-title">Internal Tools</h3>
@@ -75,10 +75,10 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
           </app-card>
 
           <app-card
-            classes="group h-full border border-base-300 bg-base-200/50 backdrop-blur-sm transition-all duration-300 hover:border-primary/50"
-            [bordered]="false">
-            <div
-              class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-secondary/10 transition-transform group-hover:scale-110">
+            classes="group h-full border border-base-300 bg-base-200/50 backdrop-blur-sm"
+            [bordered]="false"
+            [hoverable]="false">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-secondary/10">
               <app-icon iconCode="open_in_new" class="text-secondary" />
             </div>
             <h3 class="card-title">External Resources</h3>
@@ -86,10 +86,10 @@ import { TourConfig } from 'app/services/tour-service/tour-service';
           </app-card>
 
           <app-card
-            classes="group h-full border border-base-300 bg-base-200/50 backdrop-blur-sm transition-all duration-300 hover:border-primary/50"
-            [bordered]="false">
-            <div
-              class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-accent/10 transition-transform group-hover:scale-110">
+            classes="group h-full border border-base-300 bg-base-200/50 backdrop-blur-sm"
+            [bordered]="false"
+            [hoverable]="false">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-accent/10">
               <app-icon iconCode="chat" class="text-accent" />
             </div>
             <h3 class="card-title">Built With You</h3>

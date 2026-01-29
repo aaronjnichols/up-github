@@ -1,4 +1,5 @@
 import { IconCode } from 'app/components/icon/icon';
+import { BrowserType } from 'app/services/browser-service';
 
 export type NavigationRouteViewModel = {
   id: number;
@@ -11,4 +12,5 @@ export type NavigationRouteViewModel = {
   openInNewTab: boolean;
   isEnabled: boolean;
   isBeta: boolean;
+  requiredBrowser: BrowserType | null;
 };

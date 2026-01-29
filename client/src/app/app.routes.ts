@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { IFrameRenderer } from 'app/components/iframe-renderer/iframe-renderer';
+import { UnsupportedBrowserView } from './components/unsupported-browser';
 
 export const routes: Routes = [
   { path: 'adp', component: IFrameRenderer },
@@ -104,6 +105,7 @@ export const routes: Routes = [
   },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },
+  { path: 'unsupported-browser', component: UnsupportedBrowserView },
   { path: 'vendors', component: IFrameRenderer },
   { path: 'vision', component: IFrameRenderer },
 ];

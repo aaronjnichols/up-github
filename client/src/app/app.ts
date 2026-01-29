@@ -13,6 +13,7 @@ import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/n
 import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { NavigationService } from 'app/services/navigation-service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
+import { BrowserService } from './services/browser-service';
 
 @Component({
   selector: 'app-root',
@@ -32,6 +33,7 @@ import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
   `,
 })
 export class App implements OnInit, OnDestroy {
+  private readonly browserService = inject(BrowserService);
   private readonly navigationService = inject(NavigationService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
@@ -45,6 +47,10 @@ export class App implements OnInit, OnDestroy {
     this.themeSwitcher.init();
     this.navigationService.getNavItems().subscribe({
       next: (navItems) => {
+        const vision = navItems.find((item) => item.routeCode === 'vision');
+        if (vision) {
+          vision.requiredBrowser = 'Edge';
+        }
         this.navItems.set(navItems);
       },
     });
@@ -56,6 +62,17 @@ export class App implements OnInit, OnDestroy {
   }
 
   navigateToRoute(code: string) {
+    const navItem = this.navItems().find((item) => item.routeCode === code);
+
+    if (navItem?.requiredBrowser) {
+      const browser = this.browserService.getCurrentBrowser();
+
+      if (browser !== navItem.requiredBrowser) {
+        this.router.navigate(['unsupported-browser']);
+        return;
+      }
+    }
+
     this.router.navigate([this.navigationService.lookUpRoute(code)]);
   }
 }
