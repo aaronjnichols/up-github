@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
 import { Chargeability } from './chargeability';
 
 describe('Chargeability', () => {
@@ -16,6 +18,12 @@ describe('Chargeability', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideZonelessChangeDetection(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            url: of([{ path: 'chargeability' }]),
+          },
+        },
       ],
     }).compileComponents();
 

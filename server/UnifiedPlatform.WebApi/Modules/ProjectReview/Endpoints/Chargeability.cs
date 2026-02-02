@@ -108,8 +108,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
                                                                 IChargeabilityService chargeabilityService,
                                                                 ICurrentUserService currentUserService,
                                                                 string projectManager,
-                                                                DateTime monday,
-                                                                bool exportToExcel = false)
+                                                                DateTime monday)
         {
             if (monday.DayOfWeek != DayOfWeek.Monday)
             {
@@ -140,7 +139,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
             if (employeesResult.IsFailure)
                 return Results.Problem(employeesResult.Error.Description);
 
-            var reportResult = await chargeabilityService.GetWeeklyChargeabilityReport(projectManagerEmployeeNumber, monday, employeesResult.Value, exportToExcel);
+            var reportResult = await chargeabilityService.GetWeeklyChargeabilityReport(projectManagerEmployeeNumber, monday, employeesResult.Value);
 
             return reportResult.Match(
                 onSuccess: report => Results.Ok(report),

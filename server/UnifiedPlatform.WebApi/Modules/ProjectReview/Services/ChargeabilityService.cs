@@ -247,8 +247,7 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
 
         public async Task<Result<List<ChargeabilityDailySummaryResult>>> GetWeeklyChargeabilityReport(string projectManager,
                                                                                               DateTime monday,
-                                                                                              List<Employee> employees,
-                                                                                              bool exportToExcel = false)
+                                                                                              List<Employee> employees)
         {
             string cacheKey = $"WEEKLY_CHARGEABILITY_REPORT_{projectManager}_{monday:yyyyMMdd}";
 

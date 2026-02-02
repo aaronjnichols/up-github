@@ -51,6 +51,10 @@ export class ProjectReviewService {
     this.currentProjectManager.set(projectManager);
   }
 
+  getProjectManagerNumber() {
+    return this.currentProjectManager();
+  }
+
   getCurrentUserEmployeeNumber() {
     return this.http.get<string>(`${this.getRootUrl()}/employees/me`);
   }

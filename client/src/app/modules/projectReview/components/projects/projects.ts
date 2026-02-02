@@ -1,16 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  effect,
-  inject,
-  input,
-  OnInit,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ColDef, GridOptions, ValueFormatterParams } from 'ag-grid-enterprise';
 import { Table } from 'app/components/table/table';
 import { ProjectReviewService } from '../../services/project-review-service';
+import { Store } from '../../services/store';
 import { Project } from '../../viewmodels/project';
 
 type ViewState = 'Active' | 'Inactive' | 'Budget Warning' | 'Missing Work Orders';
@@ -29,14 +24,18 @@ type ViewState = 'Active' | 'Inactive' | 'Budget Warning' | 'Missing Work Orders
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Projects implements OnInit {
+export class Projects {
   private readonly projectReviewService = inject(ProjectReviewService);
   private readonly currencyPipe = inject(CurrencyPipe);
+  private readonly store = inject(Store);
+  private readonly route = inject(ActivatedRoute);
+  private readonly isActive = toSignal(this.route.url, { initialValue: [] });
 
   viewState = input<ViewState>('Active');
 
   protected readonly rowData = signal<Project[]>([]);
   protected readonly projectsData = signal<Project[]>([]);
+  private readonly hasLoadedData = signal(false);
 
   gridOptions: GridOptions = {
     groupDefaultExpanded: 1,
@@ -263,21 +262,33 @@ export class Projects implements OnInit {
           break;
       }
     });
+
+    effect(() => {
+      const active = this.isActive();
+      const shouldReload = this.store.shouldReloadData();
+      const hasLoaded = this.hasLoadedData();
+
+      if (active.length > 0 && (shouldReload || !hasLoaded)) {
+        this.loadData();
+      }
+    });
   }
 
-  ngOnInit(): void {
-    const existingEmployeeNumber = this.projectReviewService.getEmployeeNumber() ?? '';
+  private loadData(): void {
+    const employeeNumber = this.store.getEmployeeNumber();
 
-    if (existingEmployeeNumber.length === 5) {
-      this.projectReviewService
-        .getProjectsForProjectManager(existingEmployeeNumber)
-        .subscribe((data) => {
-          this.projectsData.set(data);
-        });
+    if (employeeNumber && employeeNumber.length === 5) {
+      this.projectReviewService.getProjectsForProjectManager(employeeNumber).subscribe((data) => {
+        this.projectsData.set(data);
+        this.hasLoadedData.set(true);
+        this.store.markDataAsLoaded();
+      });
     } else {
-      this.projectReviewService.getCurrentUserEmployeeNumber().subscribe((employeeNumber) => {
-        this.projectReviewService.getProjectsForProjectManager(employeeNumber).subscribe((data) => {
+      this.projectReviewService.getCurrentUserEmployeeNumber().subscribe((empNumber) => {
+        this.projectReviewService.getProjectsForProjectManager(empNumber).subscribe((data) => {
           this.projectsData.set(data);
+          this.hasLoadedData.set(true);
+          this.store.markDataAsLoaded();
         });
       });
     }

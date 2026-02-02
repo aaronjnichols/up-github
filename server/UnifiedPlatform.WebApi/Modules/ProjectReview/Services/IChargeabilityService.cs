@@ -14,7 +14,6 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
         Task<Result<List<ChargeabilityWeekSummaryGrouped>>> GetChargeabilityWeekSummaryGroupedAsync(List<Employee> employees, Employee currentEmployee);
         Task<Result<List<ChargeabilityDailySummaryResult>>> GetWeeklyChargeabilityReport(string projectManager,
                                                                                          DateTime monday,
-                                                                                         List<Employee> employees,
-                                                                                         bool exportToExcel = false);
+                                                                                         List<Employee> employees);
     }
 }

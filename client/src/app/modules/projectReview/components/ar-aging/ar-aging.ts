@@ -1,9 +1,12 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ColDef, GridOptions, ValueFormatterParams, ValueGetterParams } from 'ag-grid-enterprise';
 import { Table } from 'app/components/table/table';
 import { OutstandingArService } from '../../services/outstanding-ar-service';
 import { ProjectReviewService } from '../../services/project-review-service';
+import { Store } from '../../services/store';
 import { ARAgingItem } from '../../viewmodels/arAgingItem';
 
 @Component({
@@ -20,12 +23,28 @@ import { ARAgingItem } from '../../viewmodels/arAgingItem';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ArAging implements OnInit {
+export class ArAging {
   protected readonly projectReviewService = inject(ProjectReviewService);
   private readonly outstandingARService = inject(OutstandingArService);
   private readonly currencyPipe = inject(CurrencyPipe);
+  private readonly store = inject(Store);
+  private readonly route = inject(ActivatedRoute);
+  private readonly isActive = toSignal(this.route.url, { initialValue: [] });
 
   rowData = signal<ARAgingItem[]>([]);
+  private readonly hasLoadedData = signal(false);
+
+  constructor() {
+    effect(() => {
+      const active = this.isActive();
+      const shouldReload = this.store.shouldReloadData();
+      const hasLoaded = this.hasLoadedData();
+
+      if (active.length > 0 && (shouldReload || !hasLoaded)) {
+        this.loadData();
+      }
+    });
+  }
 
   protected readonly columnDefs: ColDef<ARAgingItem>[] = [
     {
@@ -118,19 +137,13 @@ export class ArAging implements OnInit {
     suppressMoveWhenRowDragging: true,
   };
 
-  ngOnInit(): void {
+  private loadData(): void {
     const employeeNumber = this.projectReviewService.getEmployeeNumber();
-    if (employeeNumber === null) {
-      this.outstandingARService
-        .getARAging(employeeNumber === null ? null : employeeNumber)
-        .subscribe((data) => {
-          this.rowData.set(data);
-        });
-    } else {
-      this.outstandingARService.getARAging(employeeNumber).subscribe((data) => {
-        this.rowData.set(data);
-      });
-    }
+    this.outstandingARService.getARAging(employeeNumber).subscribe((data) => {
+      this.rowData.set(data);
+      this.hasLoadedData.set(true);
+      this.store.markDataAsLoaded();
+    });
   }
 
   private formatCurrency(value: number | null | undefined): string {

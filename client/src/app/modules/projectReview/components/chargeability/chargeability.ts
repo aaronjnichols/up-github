@@ -1,9 +1,12 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ColDef, GridOptions, ValueFormatterParams } from 'ag-grid-enterprise';
 import { Table } from 'app/components/table/table';
 import { ChargeabilityService } from '../../services/chargeability-service';
 import { ProjectReviewService } from '../../services/project-review-service';
+import { Store } from '../../services/store';
 import { ChargeabilityDailySummaryResult } from '../../viewmodels/chargeabilityDailySummaryResult';
 import { ChargeabilityWeekSummaryGrouped } from '../../viewmodels/chargeabilityWeekSummaryGrouped';
 
@@ -34,14 +37,31 @@ type ViewState = 'Summary' | 'Details';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Chargeability implements OnInit {
+export class Chargeability {
   private readonly chargeabilityService = inject(ChargeabilityService);
   private readonly projectReviewService = inject(ProjectReviewService);
   private readonly currencyPipe = inject(CurrencyPipe);
+  private readonly store = inject(Store);
+  private readonly route = inject(ActivatedRoute);
+  private readonly isActive = toSignal(this.route.url, { initialValue: [] });
+
   viewState = input<ViewState>('Summary');
 
   protected readonly chargeabilityWeeklyData = signal<ChargeabilityWeekSummaryGrouped[]>([]);
   protected readonly chargeabilityDailyData = signal<ChargeabilityDailySummaryResult[]>([]);
+  private readonly hasLoadedData = signal(false);
+
+  constructor() {
+    effect(() => {
+      const active = this.isActive();
+      const shouldReload = this.store.shouldReloadData();
+      const hasLoaded = this.hasLoadedData();
+
+      if (active.length > 0 && (shouldReload || !hasLoaded)) {
+        this.loadData();
+      }
+    });
+  }
 
   summaryGridOptions: GridOptions = {
     groupDefaultExpanded: 1,
@@ -308,15 +328,15 @@ export class Chargeability implements OnInit {
     },
   ];
 
-  ngOnInit(): void {
+  private loadData(): void {
     const monday = this.getNearestMonday();
-    const existingEmployeeNumber = this.projectReviewService.getEmployeeNumber() ?? '';
+    const employeeNumber = this.store.getEmployeeNumber();
 
-    if (existingEmployeeNumber.length === 5) {
-      this.loadChargeabilityData(existingEmployeeNumber, monday);
+    if (employeeNumber && employeeNumber.length === 5) {
+      this.loadChargeabilityData(employeeNumber, monday);
     } else {
-      this.projectReviewService.getCurrentUserEmployeeNumber().subscribe((employeeNumber) => {
-        this.loadChargeabilityData(employeeNumber, monday);
+      this.projectReviewService.getCurrentUserEmployeeNumber().subscribe((empNumber) => {
+        this.loadChargeabilityData(empNumber, monday);
       });
     }
   }
@@ -328,6 +348,8 @@ export class Chargeability implements OnInit {
 
     this.chargeabilityService.getChargeabilityWeekSummary(employeeNumber).subscribe((data) => {
       this.chargeabilityWeeklyData.set(data);
+      this.hasLoadedData.set(true);
+      this.store.markDataAsLoaded();
     });
   }
 

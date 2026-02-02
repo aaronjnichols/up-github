@@ -1,9 +1,12 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ColDef, GridOptions, ValueFormatterParams } from 'ag-grid-enterprise';
 import { Table } from 'app/components/table/table';
 import { OutstandingArService } from '../../services/outstanding-ar-service';
 import { ProjectReviewService } from '../../services/project-review-service';
+import { Store } from '../../services/store';
 import { ARCollectionItem } from '../../viewmodels/arCollectionItem';
 
 @Component({
@@ -20,11 +23,28 @@ import { ARCollectionItem } from '../../viewmodels/arCollectionItem';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ArCollections implements OnInit {
+export class ArCollections {
   private readonly projectReviewService = inject(ProjectReviewService);
   private readonly outstandingARService = inject(OutstandingArService);
   private readonly currencyPipe = inject(CurrencyPipe);
+  private readonly store = inject(Store);
+  private readonly route = inject(ActivatedRoute);
+  private readonly isActive = toSignal(this.route.url, { initialValue: [] });
+
   protected readonly rowData = signal<ARCollectionItem[]>([]);
+  private readonly hasLoadedData = signal(false);
+
+  constructor() {
+    effect(() => {
+      const active = this.isActive();
+      const shouldReload = this.store.shouldReloadData();
+      const hasLoaded = this.hasLoadedData();
+
+      if (active.length > 0 && (shouldReload || !hasLoaded)) {
+        this.loadData();
+      }
+    });
+  }
 
   protected readonly columnDefs: ColDef<ARCollectionItem>[] = [
     {
@@ -43,28 +63,8 @@ export class ArCollections implements OnInit {
       enableRowGroup: true,
     },
     {
-      headerName: 'Task',
-      field: 'task',
-      enableRowGroup: true,
-    },
-    {
-      headerName: 'Task Manager',
-      field: 'taskManager',
-      enableRowGroup: true,
-    },
-    {
-      headerName: 'Task Manager Last Name',
-      field: 'taskManagerLastName',
-      enableRowGroup: true,
-    },
-    {
-      headerName: 'Task Manager First Name',
-      field: 'taskManagerFirstName',
-      enableRowGroup: true,
-    },
-    {
-      headerName: 'Task Manager Org',
-      field: 'taskManagerOrg',
+      headerName: 'Project Name',
+      field: 'projectName',
       enableRowGroup: true,
     },
     {
@@ -144,11 +144,13 @@ export class ArCollections implements OnInit {
     suppressMoveWhenRowDragging: true,
   };
 
-  ngOnInit(): void {
+  private loadData(): void {
     this.outstandingARService
       .getARCollections(this.projectReviewService.getEmployeeNumber()!)
       .subscribe((data) => {
         this.rowData.set(data);
+        this.hasLoadedData.set(true);
+        this.store.markDataAsLoaded();
       });
   }
 
