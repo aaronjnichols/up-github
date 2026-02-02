@@ -238,7 +238,7 @@ export class PTOTables {
       field: 'startDate',
       valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
       tooltipValueGetter: (params) =>
-        `Starts at: ${new Date(params.data!.startDateUnix!).toLocaleTimeString()}`,
+        `Starts at: ${new Date(params.data!.startDate!).toLocaleTimeString()}`,
       headerTooltip:
         'Date when the approved PTO event will begin. Hover over the cell to see the exact time.',
     },
@@ -247,7 +247,7 @@ export class PTOTables {
       field: 'endDate',
       valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
       tooltipValueGetter: (params) =>
-        `Ends at: ${new Date(params.data!.endDateUnix!).toLocaleTimeString()}`,
+        `Ends at: ${new Date(params.data!.endDate!).toLocaleTimeString()}`,
       headerTooltip:
         'Date when the approved PTO event will end. Hover over the cell to see the exact time.',
     },

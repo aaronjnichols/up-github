@@ -17,5 +17,10 @@
         {
             return double.IsNaN(val) ? 0 : val;
         }
+
+        public static DateTime ToLocalDateTime(this long unixTimeMilliseconds)
+        {
+            return DateTimeOffset.FromUnixTimeMilliseconds(unixTimeMilliseconds).ToLocalTime().DateTime;
+        }
     }
 }

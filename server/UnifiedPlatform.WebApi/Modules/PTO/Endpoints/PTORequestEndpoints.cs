@@ -31,13 +31,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests"), GetAllScheduledRequests)
-               .WithName("GetAllScheduledRequests")
-               .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
-               .Produces<string>(StatusCodes.Status400BadRequest)
-               .Produces<string>(StatusCodes.Status401Unauthorized)
-               .Produces<string>(StatusCodes.Status403Forbidden);
-
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/approved/{id}"), GetApprovedUpcomingEmployeeRequests)
                .WithName("GetApprovedUpcomingEmployeeRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
@@ -120,6 +113,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
+
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/downstream"), LoadAllDownstreamEvents)
+               .WithName("LoadAllDownstreamEvents")
+               .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
+               .Produces<string>(StatusCodes.Status400BadRequest)
+               .Produces<string>(StatusCodes.Status401Unauthorized)
+               .Produces<string>(StatusCodes.Status403Forbidden);
         }
 
         public static async Task<IResult> GetPTORequestById(IRequestsService requestsService, ICurrentUserService currentUserService, int id)
@@ -155,22 +155,25 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 onFailure: error => Results.Problem(error.Description));
         }
 
-        public static async Task<IResult> GetAllScheduledRequests(
+        public static async Task<IResult> GetAllUpcomingRequests(
             IRequestsService requestsService,
             IClaimsService claimsService,
             ICurrentUserService currentUserService,
-            IEmployeesService employeesService)
+            IEmployeesService employeesService,
+            string[] ids)
         {
-            var username = currentUserService.GetCurrentUser();
+            var isDirectorResult = await employeesService.EmployeeIsDirectorAsync(currentUserService.GetCurrentUser());
+            if (isDirectorResult.IsFailure)
+                return Results.NotFound(isDirectorResult.Error.Description);
 
-            var userResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
-            if (userResult.IsFailure)
-                return Results.Unauthorized();
+            if (!isDirectorResult.Value)
+            {
+                var isAdminResult = await claimsService.HasClaimAsync(currentUserService.GetCurrentUser(), "PTO_ADMIN");
+                if (!isAdminResult)
+                    return Results.Unauthorized();
+            }
 
-            bool isAdmin = await claimsService.HasClaimAsync(username, "PTO_ADMIN");
-            if (!isAdmin) { return Results.Unauthorized(); }
-
-            var requestsResult = await requestsService.GetAllScheduledRequestsAsync();
+            var requestsResult = await requestsService.GetAllUpcomingEmployeesRequestsAsync(ids);
             return requestsResult.Match(
                 onSuccess: requests => Results.Ok(requests),
                 onFailure: error => Results.Problem(error.Description));
@@ -295,6 +298,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                                                         IEmployeesService employeesService,
                                                         IRequestsService requestsService,
                                                         ICurrentUserService currentUserService,
+                                                        IHostEnvironment environment,
                                                         EmailService emailService,
                                                         HttpRequest request)
         {
@@ -336,13 +340,18 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 return Results.NotFound(supervisorResult.Error.Description);
 
             var supervisor = supervisorResult.Value;
-            List<string> attendees = [user.Email, supervisor.Email];
+
+            List<string> attendees = new() { user.Email };
+            if (!environment.IsDevelopment())
+            {
+                attendees.Add(supervisor.Email);
+            }
 
             CalendarEvent newCalendarEvent = new()
             {
-                Title = $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {ptoRequest.StartDate}",
-                StartDate = new DateTimeOffset(ptoRequest.StartDate),
-                EndDate = new DateTimeOffset(ptoRequest.EndDate),
+                Title = $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
+                StartDate = DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
+                EndDate = DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
                 Description = $"{ptoRequest.EmployeeNotes}",
                 ShowAs = CalendarEventShowAs.Busy,
                 Attendees = attendees
@@ -375,7 +384,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             }
 
             await emailService.SendNewRequestNotification(username, containerName, ptoRequest, user, supervisor);
-            return Results.Created($"/pto/requests", ptoRequest);
+
+            var createdRequestResult = await requestsService.GetRequestByIdAsync(ptoRequest.Id);
+            if (createdRequestResult.IsFailure)
+                return Results.Problem(createdRequestResult.Error.Description);
+
+            return Results.Created($"/pto/requests/{ptoRequest.Id}", createdRequestResult.Value);
         }
 
         public static async Task<IResult> UpdatePTORequest(IFileService fileService,
@@ -383,6 +397,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                                                            IRequestsService requestsService,
                                                            IEmployeesService employeesService,
                                                            ICurrentUserService currentUserService,
+                                                           IHostEnvironment environment,
                                                            HttpRequest request)
         {
             var username = currentUserService.GetCurrentUser();
@@ -431,12 +446,17 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 return Results.Problem(updateResult.Error.Description);
             }
 
-            List<string> attendees = supervisor is not null ? [user.Email, supervisor.Email] : [user.Email];
+            List<string> attendees = new() { user.Email };
+            if (!environment.IsDevelopment() && supervisor is not null)
+            {
+                attendees.Add(supervisor.Email);
+            }
+
             CalendarEvent newCalendarEvent = new()
             {
-                Title = $"{newRequest.NameToString()} PTO: {newRequest.StartDate}",
-                StartDate = new DateTimeOffset(newRequest.StartDate),
-                EndDate = new DateTimeOffset(newRequest.EndDate),
+                Title = $"{newRequest.NameToString()} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(newRequest.StartDate):d}",
+                StartDate = DateTimeOffset.FromUnixTimeMilliseconds(newRequest.StartDate),
+                EndDate = DateTimeOffset.FromUnixTimeMilliseconds(newRequest.EndDate),
                 Description = $"{newRequest.EmployeeNotes}",
                 ShowAs = CalendarEventShowAs.Tentative,
                 Attendees = attendees
@@ -637,6 +657,86 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 onFailure: error => Results.Problem(error.Description));
         }
 
+        public static async Task<IResult> LoadAllDownstreamEvents(IEmployeesService employeesService,
+                                                                  IRequestsService requestsService,
+                                                                  ICurrentUserService currentUserService,
+                                                                  string[] ids)
+        {
+            var username = currentUserService.GetCurrentUser();
+            var employeeResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (employeeResult.IsFailure)
+                return Results.NotFound(employeeResult.Error.Description);
+            PTOEmployee currentEmployee = employeeResult.Value;
+
+            PTOEmployee emp = employeeResult.Value;
+            var directorResult = await employeesService.EmployeeIsDirectorAsync(emp.EmployeeNumber);
+            if (directorResult.IsFailure)
+                return Results.NotFound(directorResult.Error.Description);
+            if (directorResult.Value == false)
+                return Results.Unauthorized();
+
+            var employeesListResult = await employeesService.GetEmployeesUnderSupervisorAsync(emp.SupervisorNumber);
+            if (employeesListResult.IsFailure)
+                return Results.NotFound(employeesListResult.Error.Description);
+
+            List<PTOEmployee> employees = employeesListResult.Value.ToList();
+
+            var delegatesResult = await employeesService.GetDelegatesAsync();
+            if (delegatesResult.IsFailure)
+                return Results.NotFound(delegatesResult.Error.Description);
+
+            IEnumerable<PTODelegate> delegates = delegatesResult.Value;
+
+            if (delegates.Any(x => x.SupervisorNumber == emp.EmployeeNumber))
+            {
+                List<string> delegateEmpNos = new List<string>();
+                foreach (PTODelegate dg in delegates)
+                {
+                    if (dg.SupervisorNumber == emp.EmployeeNumber && dg.IsNotified) { delegateEmpNos.Add(dg.EmployeeNumber); }
+                }
+
+                var delegateEmployeesResult = await employeesService.GetEmployeesByIdAsync(delegateEmpNos);
+                if (delegateEmployeesResult.IsFailure)
+                    return Results.NotFound(delegateEmployeesResult.Error.Description);
+
+                List<PTOEmployee> delegateEmployees = delegateEmployeesResult.Value.ToList();
+                foreach (PTOEmployee em in delegateEmployees)
+                {
+                    employees.Add(em);
+                }
+            }
+
+            var requests = new List<PTORequestViewModel>();
+            var histories = new List<PTOHistory>();
+
+            if (employees.Any(x => x.EmployeeNumber != emp.EmployeeNumber))
+            {
+                var requestsResult = await requestsService.GetAllUpcomingEmployeesRequestsAsync(employees.Select(x => x.EmployeeNumber).ToArray());
+                if (requestsResult.IsFailure)
+                    return Results.NotFound(requestsResult.Error.Description);
+                requests = requestsResult.Value.ToList();
+
+                var historiesResult = await requestsService.GetPTOUsedYTDsAsync(employees.Select(x => x.EmployeeNumber).ToArray());
+                if (historiesResult.IsFailure)
+                    return Results.NotFound(historiesResult.Error.Description);
+                histories = historiesResult.Value.ToList();
+            }
+            else
+            {
+                var requestsResult = await requestsService.GetAllUpcomingEmployeesRequestsAsync(new[] { currentEmployee.EmployeeNumber.ToString() });
+                if (requestsResult.IsFailure)
+                    return Results.NotFound(requestsResult.Error.Description);
+                requests = requestsResult.Value.ToList();
+
+                var historiesResult = await requestsService.GetPTOUsedYTDsAsync(new[] { currentEmployee.EmployeeNumber.ToString() });
+                if (historiesResult.IsFailure)
+                    return Results.NotFound(historiesResult.Error.Description);
+                histories = historiesResult.Value.ToList();
+            }
+
+            return Results.Ok(new PTOCalendarViewModel() { Histories = histories, Requests = requests });
+        }
+
         public static async Task<IResult> AddAttendeeToEvent(IRequestsService requestsService,
                                                              IEmployeesService employeesService,
                                                              ICalendarService calendarService,
@@ -657,9 +757,18 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (eventIdResult.IsFailure)
                 return Results.NotFound(eventIdResult.Error.Description);
 
-            await calendarService.AddAttendeeToEventAsync(username, eventIdResult.Value, userResult.Value.Email);
+            var addAttendeeResult = await calendarService.AddAttendeeToEventAsync(username, eventIdResult.Value, userResult.Value.Email);
 
-            return Results.Ok();
+            return addAttendeeResult.Match(
+                onSuccess: () => Results.Ok("Attendee added successfully"),
+                onFailure: error => error.Code switch
+                {
+                    "NotFound" => Results.NotFound(error.Description),
+                    "Validation" => Results.BadRequest(error.Description),
+                    "GraphAPI" => Results.Problem(error.Description),
+                    "Internal" => Results.Problem(error.Description),
+                    _ => Results.Problem(error.Description)
+                });
         }
     }
 }

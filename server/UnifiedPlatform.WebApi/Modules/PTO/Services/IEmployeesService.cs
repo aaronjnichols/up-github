@@ -5,7 +5,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 {
     public interface IEmployeesService
     {
-        Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesAsync();
+        Task<Result<IEnumerable<PTOEmployeesViewModel>>> GetEmployeesAsync();
         Task<Result<PTOEmployee>> GetEmployeeByIdOrUsernameAsync(string idOrUsername);
         Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesByIdAsync(List<string> employees);
         Task<Result<bool>> EmployeeIsDirectorAsync(string empNo);

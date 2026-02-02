@@ -19,7 +19,7 @@ public partial class PtoHoliday
 
     public string Name { get; set; } = null!;
 
-    public DateOnly Date { get; set; }
+    public long Date { get; set; }
 
     public string? Notes { get; set; }
 }

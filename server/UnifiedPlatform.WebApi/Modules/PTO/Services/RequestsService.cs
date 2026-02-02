@@ -14,10 +14,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
     public class RequestsService : IRequestsService
     {
         private readonly string biConnectionString;
-        private readonly string visionConnectionString;
         private readonly IEmployeesService _employeesService;
         private readonly IClaimsService _claimsService;
-        private readonly ICurrentUserService _currentUserService;
         private readonly UnifiedPlatformDataContext _unifiedPlatformDataContext;
         private readonly string ptoAdmin = "PTO_ADMIN";
 
@@ -30,10 +28,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         )
         {
             biConnectionString = configurationService.BIConnectionString;
-            visionConnectionString = configurationService.VisionConnectionString;
             _employeesService = employeesService;
             _claimsService = claimsService;
-            _currentUserService = currentUserService;
             _unifiedPlatformDataContext = unifiedPlatformDataContext;
         }
 
@@ -51,10 +47,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         }
 
         /// <inheritdoc/>
-        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetAllScheduledRequestsAsync()
+        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetAllUpcomingEmployeesRequestsAsync(string[] employees)
         {
+            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
-                .Where(x => x.EndDate > DateTime.UtcNow && x.IsApproved)
+                .Where(x => x.StartDate > nowUtc
+                         && !x.IsDeleted
+                         && employees.Contains(x.EmployeeNumber))
+                .OrderBy(x => x.StartDate)
                 .ToListAsync();
 
             return requests.Select(MapToPTORequestViewModel).ToList();
@@ -66,11 +66,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (string.IsNullOrWhiteSpace(empNo))
                 return Error.Validation("Employee number is required.");
 
+            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
-                    && x.StartDate >= DateTime.UtcNow
+                    && x.StartDate >= nowUtc
                     && x.EmployeeNumber == empNo
                     && x.IsApproved)
+                .OrderBy(x => x.StartDate)
+                .ThenBy(x => x.LastName)
                 .ToListAsync();
 
             return requests.Select(MapToPTORequestViewModel).ToList();
@@ -82,11 +85,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (string.IsNullOrWhiteSpace(empNo))
                 return Error.Validation("Employee number is required.");
 
+            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
-                    && x.StartDate >= DateTime.UtcNow
+                    && x.StartDate >= nowUtc
                     && x.EmployeeNumber == empNo
                     && !x.IsApproved)
+                .OrderBy(x => x.StartDate)
+                .ThenBy(x => x.LastName)
                 .ToListAsync();
 
             return requests.Select(MapToPTORequestViewModel).ToList();
@@ -98,11 +104,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (employees is null || employees.Length == 0)
                 return Error.Validation("At least one employee number is required.");
 
+            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
-                    && x.StartDate >= DateTime.UtcNow
+                    && x.StartDate >= nowUtc
                     && employees.Contains(x.EmployeeNumber)
                     && x.IsApproved)
+                .OrderBy(x => x.StartDate)
+                .ThenBy(x => x.LastName)
                 .ToListAsync();
 
             return requests.Select(MapToPTORequestViewModel).ToList();
@@ -114,11 +123,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (employees is null || employees.Length == 0)
                 return Error.Validation("At least one employee number is required.");
 
+            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
-                    && x.StartDate >= DateTime.UtcNow
+                    && x.StartDate >= nowUtc
                     && employees.Contains(x.EmployeeNumber)
                     && !x.IsApproved)
+                .OrderBy(x => x.StartDate)
+                .ThenBy(x => x.LastName)
                 .ToListAsync();
 
             return requests.Select(MapToPTORequestViewModel).ToList();
@@ -134,7 +146,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                                ,[FirstName]
                                ,[LastName]
                                ,[Email]
-                               ,[TransactionDate]
+                               ,DATEDIFF_BIG(MILLISECOND, '1970-01-01 00:00:00', [TransactionDate]) AS [TransactionDate]
                                ,[TimesheetComment]
                                ,[PTOHourly]
                                ,[PTOSalary]
@@ -147,6 +159,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                          WHERE EmployeeNumber = @EmployeeNumber
                             AND TransactionDate >= DATEADD(YEAR, -1, GETDATE())
                             AND TransactionDate <= GETDATE()
+                         ORDER BY TransactionDate DESC, LastName
                          """;
 
             using var connection = new SqlConnection(biConnectionString);
@@ -165,7 +178,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                                ,[FirstName]
                                ,[LastName]
                                ,[Email]
-                               ,[TransactionDate]
+                               ,DATEDIFF_BIG(MILLISECOND, '1970-01-01 00:00:00', [TransactionDate]) AS [TransactionDate]
                                ,[TimesheetComment]
                                ,[PTOHourly]
                                ,[PTOSalary]
@@ -178,6 +191,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                          WHERE TransactionDate >= DATEADD(YEAR, -1, GETDATE())
                              AND TransactionDate <= GETDATE()
                              AND EmployeeNumber IN @Employees
+                         ORDER BY TransactionDate DESC, LastName
                          """;
 
             using var connection = new SqlConnection(biConnectionString);
@@ -248,7 +262,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 return Error.Conflict("Request is already approved.");
 
             requestToApprove.IsApproved = true;
-            requestToApprove.ApprovedDate = DateTime.UtcNow;
+            requestToApprove.ApprovedDate = request.ApprovedDate ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             requestToApprove.ApprovedBy = approvedBy;
             requestToApprove.ApprovedNotes = approvedNotes;
 
@@ -275,7 +289,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 return Error.Conflict("Request is already denied/deleted.");
 
             ptoRequest.IsDeleted = true;
-            ptoRequest.DeletedDate = DateTime.UtcNow;
+            ptoRequest.DeletedDate = request.DeletedDate ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             ptoRequest.DeletedBy = deletedBy;
             ptoRequest.DeletedNotes = deletedNotes;
 
@@ -363,6 +377,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         public async Task<Result> AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
             var ptoRequest = await _unifiedPlatformDataContext.PtoRequests
+                .Include(x => x.FileAttachments)
                 .FirstOrDefaultAsync(x => x.Id == ptoRequestId);
 
             if (ptoRequest is null)
@@ -382,6 +397,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         public async Task<Result> RemoveAttachmentFromRequestAsync(int ptoRequestId, int fileAttachmentId)
         {
             var ptoRequest = await _unifiedPlatformDataContext.PtoRequests
+                .Include(x => x.FileAttachments)
                 .FirstOrDefaultAsync(x => x.Id == ptoRequestId);
 
             if (ptoRequest is null)
@@ -465,31 +481,32 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 onSuccess: holidays =>
                 {
                     var dtHolidays = holidays
-                        .Select(h => new DateTime(h.Date.Year, h.Date.Month, h.Date.Day))
+                        .Select(h => DateTimeOffset.FromUnixTimeMilliseconds(h.Date).UtcDateTime.Date)
                         .ToHashSet();
                     return Result<HashSet<DateTime>>.Success(dtHolidays);
                 },
                 onFailure: error => Result<HashSet<DateTime>>.Failure(error));
         }
 
-        public Result<float> CalculateWorkHours(DateTime startDate, DateTime endDate, HashSet<DateTime> holidays)
+        public Result<float> CalculateWorkHours(long startDateUnixMs, long endDateUnixMs, HashSet<DateTime> holidays)
         {
             if (holidays is null)
                 return Error.Validation("Holidays set cannot be null.");
 
-            if (endDate < startDate)
+            if (endDateUnixMs < startDateUnixMs)
                 return Error.Validation("End date must be after start date.");
 
-            startDate = startDate.ToLocalTime();
-            endDate = endDate.ToLocalTime();
+            var startDate = DateTimeOffset.FromUnixTimeMilliseconds(startDateUnixMs).ToLocalTime().DateTime;
+            var endDate = DateTimeOffset.FromUnixTimeMilliseconds(endDateUnixMs).ToLocalTime().DateTime;
+
             const int workStartHour = 8;
             const int workEndHour = 17;
 
             float totalHours = 0;
             DateTime current = startDate.Date;
 
-            if (startDate.Minute != 0 && startDate.Minute != 30) { startDate = RoundToNearestHalfHour(startDate); }
-            if (endDate.Minute != 0 && endDate.Minute != 30) { endDate = RoundToNearestHalfHour(startDate); }
+            if (startDate.Minute != 0 && startDate.Minute != 30) { startDate = RoundToNearestHalfHourInternal(startDate); }
+            if (endDate.Minute != 0 && endDate.Minute != 30) { endDate = RoundToNearestHalfHourInternal(endDate); }
 
             while (current <= endDate.Date)
             {
@@ -530,7 +547,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             return totalHours;
         }
 
-        public DateTime RoundToNearestHalfHour(DateTime dateTime)
+        public long RoundToNearestHalfHour(long dateTimeUnixMs)
+        {
+            var dateTime = DateTimeOffset.FromUnixTimeMilliseconds(dateTimeUnixMs).DateTime;
+            var rounded = RoundToNearestHalfHourInternal(dateTime);
+            return new DateTimeOffset(rounded, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        }
+
+        private DateTime RoundToNearestHalfHourInternal(DateTime dateTime)
         {
             if (dateTime.Minute == 30) { return dateTime; }
 

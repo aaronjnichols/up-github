@@ -8,21 +8,19 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 {
     public class EmployeesService : IEmployeesService
     {
-        private readonly string visionConnectionString;
         private readonly string biConnectionString;
 
         public EmployeesService(IConfigurationService configurationService)
         {
-            visionConnectionString = configurationService.VisionConnectionString;
             biConnectionString = configurationService.BIConnectionString;
         }
 
-        public async Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesAsync()
+        public async Task<Result<IEnumerable<PTOEmployeesViewModel>>> GetEmployeesAsync()
         {
-            string sql = "SELECT * FROM PTOEmployees ORDER BY LastName, FirstName";
+            string sql = "SELECT FirstName, LastName, EmployeeNumber FROM PTOEmployees ORDER BY LastName, FirstName";
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
-            var empList = await connection.QueryAsync<PTOEmployee>(sql);
+            var empList = await connection.QueryAsync<PTOEmployeesViewModel>(sql);
             return empList.ToList();
         }
 
@@ -46,7 +44,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (employees is null || employees.Count == 0)
                 return Error.Validation("At least one employee ID is required.");
 
-            string sql = "SELECT * FROM PTOEmployees WHERE EmployeeNumber IN @Employees";
+            string sql = "SELECT * FROM PTOEmployees WHERE EmployeeNumber IN @Employees ORDER BY LastName, FirstName";
 
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
@@ -104,6 +102,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                             PTOEmployees.PTOPercentOfStandard
                          FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
                          JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
+                         ORDER BY PTOEmployees.LastName, PTOEmployees.FirstName
                          """;
 
             var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
@@ -144,7 +143,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                          FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
                          JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
                          WHERE ProjectManager.SupervisorEmployee = @Employee
-                         OR ProjectManager.Employee = @Employee
+                            OR ProjectManager.Employee = @Employee
+                         ORDER BY PTOEmployees.LastName, PTOEmployees.FirstName
                          """;
 
             var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
@@ -160,6 +160,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                                ,[EmployeeNumber]
                                ,[SupervisorNumber]
                                ,[CreatedDate]
+                               ,[CreatedDateMs]
                                ,[CreatedBy]
                                ,[IsCalendar]
                                ,[IsNotified]
@@ -274,14 +275,16 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (string.IsNullOrWhiteSpace(dg.SupervisorNumber))
                 return Error.Validation("Supervisor number is required.");
 
-            string sql = "INSERT INTO PTODelegate (EmployeeNumber, SupervisorNumber, CreatedDate, CreatedBy, IsCalendar, IsNotified) VALUES (@EmployeeNumber, @SupervisorNumber, @CreatedDate, @CreatedBy, @IsCalendar, @IsNotified)";
+            dg.CreatedDateMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            string sql = "INSERT INTO PTODelegate (EmployeeNumber, SupervisorNumber, CreatedDate, CreatedDateMs, CreatedBy, IsCalendar, IsNotified) VALUES (@EmployeeNumber, @SupervisorNumber, @CreatedDate, @CreatedDateMs, @CreatedBy, @IsCalendar, @IsNotified)";
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
             await connection.ExecuteAsync(sql, new
             {
                 dg.EmployeeNumber,
                 dg.SupervisorNumber,
-                dg.CreatedDate,
+                dg.CreatedDateMs,
                 dg.CreatedBy,
                 dg.IsCalendar,
                 dg.IsNotified

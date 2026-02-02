@@ -66,6 +66,7 @@ export class ManageRequestForm {
       this.selectedRequestData()!.approvedNotes = formValue.notes as string;
       this.selectedRequestData()!.approvedBy =
         this.store.currentEmployee().firstName + ' ' + this.store.currentEmployee().lastName;
+      this.selectedRequestData()!.approvedDate = Date.now();
       this.requestsService.approvePTORequest(this.selectedRequestData()!).subscribe({
         next: (response) => {
           this.ptoManagementForm.reset();
@@ -80,6 +81,7 @@ export class ManageRequestForm {
       this.selectedRequestData()!.deletedNotes = formValue.notes as string;
       this.selectedRequestData()!.deletedBy =
         this.store.currentEmployee().firstName + ' ' + this.store.currentEmployee().lastName;
+      this.selectedRequestData()!.deletedDate = Date.now();
       this.requestsService.denyPTORequest(this.selectedRequestData()!).subscribe({
         next: () => {
           this.ptoManagementForm.reset();
@@ -94,6 +96,7 @@ export class ManageRequestForm {
       this.selectedRequestData()!.deletedNotes = 'Deleted';
       this.selectedRequestData()!.deletedBy =
         this.store.currentEmployee().firstName + ' ' + this.store.currentEmployee().lastName;
+      this.selectedRequestData()!.deletedDate = Date.now();
       this.requestsService.denyPTORequest(this.selectedRequestData()!).subscribe({
         next: () => {
           this.ptoManagementForm.reset();

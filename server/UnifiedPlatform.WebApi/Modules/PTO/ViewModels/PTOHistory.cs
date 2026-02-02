@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO.ViewModels
 {
@@ -15,9 +14,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.ViewModels
         public required string Email { get; set; }
         public float PTOStandard { get; set; }
         public float PTOOther { get; set; }
-        public DateTime TransactionDate { get; set; }
-        [NotMapped]
-        public long TransactionDateUnix => new DateTimeOffset(TransactionDate, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        public long TransactionDate { get; set; }
         public required string TimesheetComment { get; set; }
 
         public string NameToString()

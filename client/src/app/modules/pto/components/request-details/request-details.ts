@@ -103,12 +103,18 @@ export class RequestDetails implements OnInit {
     });
   }
 
-  getDateString(date: Date) {
-    const str = String(date + 'Z');
-    if (str.split('T')[1] === '00:00:00Z') {
-      return str.split('T')[0];
+  getDateString(unixMs: number) {
+    if (!unixMs) {
+      return '';
     }
-    return new Date(str).toLocaleString();
+    const date = new Date(unixMs);
+    const timeStr = date.toISOString().split('T')[1];
+    if (timeStr.startsWith('00:00:00')) {
+      return date.toISOString().split('T')[0];
+    }
+    const datePart = date.toLocaleDateString();
+    const timePart = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return `${datePart} ${timePart}`;
   }
 
   downloadFile(file: FileAttachmentViewModel) {

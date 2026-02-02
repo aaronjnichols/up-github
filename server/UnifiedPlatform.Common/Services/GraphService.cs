@@ -7,6 +7,7 @@ using Microsoft.Graph.Users.Item.CheckMemberGroups;
 using Microsoft.Graph.Users.Item.SendMail;
 using TimeZoneConverter;
 using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 
 namespace UnifiedPlatform.Common.Services
 {
@@ -377,27 +378,45 @@ namespace UnifiedPlatform.Common.Services
             }
         }
 
-        public async Task AddAttendeeToEventAsync(string username, string eventId, string attendeeEmail)
+        public async Task<Result> AddAttendeeToEventAsync(string username, string eventId, string attendeeEmail)
         {
             if (string.IsNullOrWhiteSpace(username))
-                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
+                return Error.Validation("Username cannot be null or empty.");
 
             if (string.IsNullOrWhiteSpace(eventId))
-                throw new ArgumentException("Event ID cannot be null or empty.", nameof(eventId));
+                return Error.Validation("Event ID cannot be null or empty.");
 
             if (string.IsNullOrWhiteSpace(attendeeEmail))
-                throw new ArgumentException("Attendee email cannot be null or empty.", nameof(attendeeEmail));
+                return Error.Validation("Attendee email cannot be null or empty.");
 
             string? userId = await GetUserIdAsync(username);
             if (string.IsNullOrWhiteSpace(userId))
-                throw new InvalidOperationException($"UserId for '{username}' not found.");
+                return Error.Validation($"UserId for '{username}' not found.");
 
-            Event? existingEvent = (_graphClientWrapper != null
-                ? await _graphClientWrapper.GetEventAsync(userId, eventId)
-                : await _graphClient!.Users[userId].Events[eventId].GetAsync(requestConfiguration =>
-                {
-                    requestConfiguration.QueryParameters.Select = ["attendees"];
-                })) ?? throw new InvalidOperationException($"Event with ID '{eventId}' not found.");
+            Event? existingEvent;
+            try
+            {
+                existingEvent = _graphClientWrapper != null
+                    ? await _graphClientWrapper.GetEventAsync(userId, eventId)
+                    : await _graphClient!.Users[userId].Events[eventId].GetAsync(requestConfiguration =>
+                    {
+                        requestConfiguration.QueryParameters.Select = new[] { "attendees" };
+                    });
+            }
+            catch (Microsoft.Graph.Models.ODataErrors.ODataError odataEx)
+            {
+                return new Error("GraphAPI", odataEx.Error?.Message ?? "An error occurred while accessing the calendar event");
+            }
+            catch (Exception ex)
+            {
+                return Error.Internal($"Failed to add attendee to calendar event: {ex.Message}");
+            }
+
+            if (existingEvent == null)
+            {
+                return Error.NotFound("Calendar Event", eventId);
+            }
+
             var attendeesList = new List<Attendee>();
 
             if (existingEvent.Attendees != null)
@@ -415,21 +434,22 @@ namespace UnifiedPlatform.Common.Services
                     },
                     Type = AttendeeType.Required
                 });
-            }
 
-            var updatedEvent = new Event
-            {
-                Attendees = attendeesList
-            };
+                var updatedEvent = new Event
+                {
+                    Attendees = attendeesList
+                };
 
-            if (_graphClientWrapper != null)
-            {
-                await _graphClientWrapper.PatchEventAsync(userId, eventId, updatedEvent);
+                if (_graphClientWrapper != null)
+                {
+                    await _graphClientWrapper.PatchEventAsync(userId, eventId, updatedEvent);
+                }
+                else
+                {
+                    await _graphClient!.Users[userId].Events[eventId].PatchAsync(updatedEvent);
+                }
             }
-            else
-            {
-                await _graphClient!.Users[userId].Events[eventId].PatchAsync(updatedEvent);
-            }
+            return Result.Success();
         }
 
         public async Task UpdateEventShowAsToBusyAsync(string username, string eventId)

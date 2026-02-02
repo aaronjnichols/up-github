@@ -12,7 +12,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         /// <summary>
         /// Retrieves all approved PTO requests that have not yet started or completed.
         /// </summary>
-        Task<Result<IEnumerable<PTORequestViewModel>>> GetAllScheduledRequestsAsync();
+        Task<Result<IEnumerable<PTORequestViewModel>>> GetAllUpcomingEmployeesRequestsAsync(string[] employees);
 
         /// <summary>
         /// Retrieves approved, upcoming PTO for single Employee. Filters by Start Date for PTO that has not yet expired.
@@ -68,8 +68,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         Task<Result<bool>> CheckForAttachmentsAsync(int id);
         Task<Result<IEnumerable<PtoHoliday>>> GetHolidaysAsync();
         Task<Result<HashSet<DateTime>>> GetHolidaysAsDateTimeAsync();
-        Result<float> CalculateWorkHours(DateTime startDate, DateTime endDate, HashSet<DateTime> holidays);
-        DateTime RoundToNearestHalfHour(DateTime dateTime);
+        Result<float> CalculateWorkHours(long startDateUnixMs, long endDateUnixMs, HashSet<DateTime> holidays);
+        long RoundToNearestHalfHour(long dateTimeUnixMs);
         Task<Result> AddEventToRequestAsync(string eventId, int ptoRequestId);
         Task<Result> RemoveEventFromRequestAsync(string eventId, int ptoRequestId);
         Task<Result<string>> GetEventIdByRequestIdAsync(int id);

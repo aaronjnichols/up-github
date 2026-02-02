@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Graph.Models;
 using Moq;
@@ -24,6 +25,7 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         private Mock<IFileService> _mockFileService = null!;
         private Mock<IHostEnvironment> _mockHostEnvironment = null!;
         private Mock<IRequestsService> _mockRequestsService = null!;
+        private Mock<IConfiguration> _mockConfiguration = null!;
 
         [TestInitialize]
         public void Initialize()
@@ -36,7 +38,9 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             _mockFileService = new Mock<IFileService>();
             _mockHostEnvironment = new Mock<IHostEnvironment>();
             _mockRequestsService = new Mock<IRequestsService>();
+            _mockConfiguration = new Mock<IConfiguration>();
 
+            _mockConfiguration.Setup(x => x["EmailConfig:AdminEmail"]).Returns("test-admin@atwell.com");
             _mockRequestsService.Setup(x => x.GetAttachmentsByRequestIdAsync(It.IsAny<int>()))
                 .ReturnsAsync(Result<IEnumerable<FileAttachmentViewModel>>.Success(Enumerable.Empty<FileAttachmentViewModel>()));
             _mockFileService.Setup(x => x.AttachFilesToEmailAsync(It.IsAny<string>(), It.IsAny<Message>(), It.IsAny<List<FileAttachmentViewModel>>()))
@@ -60,9 +64,9 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 SupervisorNumber = "67890",
                 SupervisorFirstName = "Jane",
                 SupervisorLastName = "Smith",
-                RequestDate = DateTime.Now,
-                StartDate = DateTime.Now.AddDays(7),
-                EndDate = DateTime.Now.AddDays(9),
+                RequestDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                StartDate = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeMilliseconds(),
+                EndDate = DateTimeOffset.UtcNow.AddDays(9).ToUnixTimeMilliseconds(),
                 TotalHours = 24,
                 EmployeeNotes = "Test vacation",
                 IsApproved = false,
@@ -275,77 +279,6 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         }
 
         [TestMethod]
-        public async Task GetAllScheduledRequests_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
-        {
-            // Arrange
-            SetupMockCurrentUserUnauthenticated();
-            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(Result<PTOEmployee>.Failure(Error.Validation("Employee ID or username is required.")));
-
-            // Act
-            var result = await PTORequestEndpoints.GetAllScheduledRequests(
-                _mockRequestsService.Object,
-                _mockClaimsService.Object,
-                _mockCurrentUserService.Object,
-                _mockEmployeesService.Object);
-
-            // Assert
-            AssertResultContains(result, "Unauthorized");
-        }
-
-        [TestMethod]
-        public async Task GetAllScheduledRequests_WhenUserIsNotAdmin_ReturnsUnauthorized()
-        {
-            // Arrange
-            SetupMockCurrentUser();
-            var employee = CreateTestPTOEmployee();
-            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(Result<PTOEmployee>.Success(employee));
-            _mockClaimsService.Setup(x => x.HasClaimAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(false);
-
-            // Act
-            var result = await PTORequestEndpoints.GetAllScheduledRequests(
-                _mockRequestsService.Object,
-                _mockClaimsService.Object,
-                _mockCurrentUserService.Object,
-                _mockEmployeesService.Object);
-
-            // Assert
-            AssertResultContains(result, "Unauthorized");
-        }
-
-        [TestMethod]
-        public async Task GetAllScheduledRequests_WhenUserIsAdmin_ReturnsAllScheduledRequests()
-        {
-            // Arrange
-            SetupMockCurrentUser();
-            var employee = CreateTestPTOEmployee();
-            var requests = new List<PTORequestViewModel>
-            {
-                CreateTestPTORequest(1),
-                CreateTestPTORequest(2)
-            };
-
-            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
-                .ReturnsAsync(Result<PTOEmployee>.Success(employee));
-            _mockClaimsService.Setup(x => x.HasClaimAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
-            _mockRequestsService.Setup(x => x.GetAllScheduledRequestsAsync())
-                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
-
-            // Act
-            var result = await PTORequestEndpoints.GetAllScheduledRequests(
-                _mockRequestsService.Object,
-                _mockClaimsService.Object,
-                _mockCurrentUserService.Object,
-                _mockEmployeesService.Object);
-
-            // Assert
-            AssertResultContains(result, "Ok");
-        }
-
-        [TestMethod]
         public async Task GetApprovedUpcomingEmployeeRequests_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
@@ -403,14 +336,14 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 new PtoHoliday
                 {
                     Id = 1,
-                    Date = new DateOnly(2024, 12, 25),
+                    Date = new DateTimeOffset(new DateTime(2024, 12, 25), TimeSpan.Zero).ToUnixTimeMilliseconds(),
                     Name = "Christmas Day",
                     Notes = "Notes"
                 },
                 new PtoHoliday
                 {
                     Id = 2,
-                    Date = new DateOnly(2024, 1, 1),
+                    Date = new DateTimeOffset(new DateTime(2024, 1, 1), TimeSpan.Zero).ToUnixTimeMilliseconds(),
                     Name = "New Year's Day",
                     Notes = "Notes"
                 }
@@ -586,7 +519,8 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockRequestsService.Object,
                 _mockFileService.Object,
-                _mockHostEnvironment.Object
+                _mockHostEnvironment.Object,
+                _mockConfiguration.Object
             );
         }
     }

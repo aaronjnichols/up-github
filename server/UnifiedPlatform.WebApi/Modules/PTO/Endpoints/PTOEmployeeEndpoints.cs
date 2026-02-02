@@ -14,9 +14,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         {
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/all"), GetEmployees)
                 .WithName("GetPTOEmployees")
-                .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
+                .Produces<IEnumerable<PTOEmployeesViewModel>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized);
+                .Produces<string>(StatusCodes.Status401Unauthorized)
+                .RequireAuthorization("PTOAdminOnly");
 
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/{id}"), GetEmployeeByIdOrUsername)
                 .WithName("GetPTOEmployeeByIdOrUsername")
@@ -89,19 +90,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                                                        IClaimsService claimsService,
                                                        ICurrentUserService currentUserService)
         {
-            var username = currentUserService.GetCurrentUser();
-
-            var employeeResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
-            if (employeeResult.IsFailure)
-                return Results.Unauthorized();
-
-            bool isAdmin = await claimsService.HasClaimAsync(username, "PTO_ADMIN");
-
-            if (!isAdmin)
-            {
-                return Results.Unauthorized();
-            }
-
             var employeesResultList = await employeesService.GetEmployeesAsync();
             return employeesResultList.Match(
                 onSuccess: employees => Results.Ok(employees),
