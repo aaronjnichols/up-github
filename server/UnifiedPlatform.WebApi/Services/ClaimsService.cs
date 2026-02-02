@@ -129,7 +129,8 @@ public class ClaimsService : IClaimsService
             {
                 if (currentUser != null && !string.IsNullOrWhiteSpace(securityGroup.SecurityGroup))
                 {
-                    var isAuthorized = await _currentUserService.IsInAnySecurityGroup(new[] { securityGroup.SecurityGroup });
+                    var splitSecurityGroups = securityGroup.SecurityGroup.Split('|', StringSplitOptions.TrimEntries);
+                    var isAuthorized = await _currentUserService.IsInAnySecurityGroup(splitSecurityGroups);
 
                     if (isAuthorized) return true;
                 }
