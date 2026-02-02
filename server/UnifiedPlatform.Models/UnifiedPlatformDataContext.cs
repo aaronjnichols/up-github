@@ -919,14 +919,12 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ApprovedBy)
                 .HasMaxLength(100)
                 .IsUnicode(false);
-            entity.Property(e => e.ApprovedDate).HasColumnType("bigint");
             entity.Property(e => e.ApprovedNotes)
                 .HasMaxLength(500)
                 .IsUnicode(false);
             entity.Property(e => e.DeletedBy)
                 .HasMaxLength(100)
                 .IsUnicode(false);
-            entity.Property(e => e.DeletedDate).HasColumnType("bigint");
             entity.Property(e => e.DeletedNotes)
                 .HasMaxLength(500)
                 .IsUnicode(false);
@@ -934,15 +932,12 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasMaxLength(500)
                 .IsUnicode(false);
             entity.Property(e => e.EmployeeNumber).HasMaxLength(10);
-            entity.Property(e => e.EndDate).HasColumnType("bigint");
             entity.Property(e => e.FirstName)
                 .HasMaxLength(50)
                 .IsUnicode(false);
             entity.Property(e => e.LastName)
                 .HasMaxLength(50)
                 .IsUnicode(false);
-            entity.Property(e => e.RequestDate).HasColumnType("bigint");
-            entity.Property(e => e.StartDate).HasColumnType("bigint");
             entity.Property(e => e.SupervisorFirstName)
                 .HasMaxLength(50)
                 .IsUnicode(false);
