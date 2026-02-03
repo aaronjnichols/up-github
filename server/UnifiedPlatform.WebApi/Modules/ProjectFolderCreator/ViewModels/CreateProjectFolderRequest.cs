@@ -6,5 +6,6 @@
         public int StandardId { get; set; }
         public required string ProjectNumber { get; set; }
         public string? ProjectName { get; set; }
+        public string? ParentFolderName { get; set; }
     }
 }

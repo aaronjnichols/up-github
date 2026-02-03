@@ -43,7 +43,9 @@ namespace UnifiedPlatform.ProjectFolderCreator.Worker
 
                             try
                             {
-                                string projectFolderPath = $"\\\\{queuedItem.ServerName}\\{queuedItem.BaseDirectory}\\{queuedItem.ProjectNumber} - {queuedItem.ProjectName}";
+                                string projectFolderPath = string.IsNullOrEmpty(queuedItem.ParentFolderName)
+                                    ? $"\\\\{queuedItem.ServerName}\\{queuedItem.BaseDirectory}\\{queuedItem.ProjectNumber} - {queuedItem.ProjectName}"
+                                    : $"\\\\{queuedItem.ServerName}\\{queuedItem.BaseDirectory}\\{queuedItem.ParentFolderName}\\{queuedItem.ProjectNumber} - {queuedItem.ProjectName}";
 
                                 log.AppendLine($"Checking if '{projectFolderPath}' already exists");
 

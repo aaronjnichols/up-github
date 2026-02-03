@@ -95,6 +95,15 @@ import { forkJoin } from 'rxjs';
         }
       </div>
       <div>
+        <label class="label flex cursor-pointer items-center justify-start gap-3">
+          <input
+            type="checkbox"
+            class="checkbox checkbox-primary"
+            formControlName="isParentFolderRequired" />
+          <span class="label-text">Parent Folder Required</span>
+        </label>
+      </div>
+      <div>
         <span class="label mb-1">Standards</span>
         <div class="flex flex-col gap-2">
           @for (std of standards(); track std.id) {
@@ -148,6 +157,7 @@ export class ServerFormComponent {
     alias: [''],
     baseDirectory: ['', [Validators.required]],
     officeId: [0, [Validators.required]],
+    isParentFolderRequired: [false],
     standardIds: [[] as number[]],
   });
   protected readonly showOfficeForm = signal(false);
@@ -186,11 +196,19 @@ export class ServerFormComponent {
           alias: s.alias ?? '',
           baseDirectory: s.baseDirectory ?? '',
           officeId: s.officeId,
+          isParentFolderRequired: s.isParentFolderRequired,
           standardIds: (s.standards ?? []).map((std) => std.id),
         });
         this.submitText.set('Update');
       } else {
-        this.form.reset({ name: '', alias: '', baseDirectory: '', officeId: 0, standardIds: [] });
+        this.form.reset({
+          name: '',
+          alias: '',
+          baseDirectory: '',
+          officeId: 0,
+          isParentFolderRequired: false,
+          standardIds: [],
+        });
         this.submitText.set('Create');
       }
     });
@@ -227,11 +245,13 @@ export class ServerFormComponent {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
-    const name = this.form.value.name ?? '';
-    const alias = this.form.value.alias ?? null;
-    const baseDirectory = this.form.value.baseDirectory ?? '';
-    const officeId = this.form.value.officeId ?? 0;
-    const standardIds = this.form.value.standardIds ?? [];
+    const values = this.form.getRawValue();
+    const name = values.name ?? '';
+    const alias = values.alias ?? null;
+    const baseDirectory = values.baseDirectory ?? '';
+    const officeId = values.officeId ?? 0;
+    const isParentFolderRequired = values.isParentFolderRequired ?? false;
+    const standardIds = values.standardIds ?? [];
 
     const s = this.server();
     if (!s) {
@@ -240,6 +260,7 @@ export class ServerFormComponent {
         alias,
         baseDirectory,
         officeId,
+        isParentFolderRequired,
       };
       this.serverService.create(request).subscribe({
         next: (created) => {
@@ -289,6 +310,7 @@ export class ServerFormComponent {
         alias,
         baseDirectory,
         officeId,
+        isParentFolderRequired,
       };
       this.serverService.update(s.id, request).subscribe({
         next: (updated) => {

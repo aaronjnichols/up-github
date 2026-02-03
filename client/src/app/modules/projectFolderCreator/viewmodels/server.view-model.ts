@@ -7,6 +7,7 @@ export type ServerViewModel = {
   alias?: string | null;
   baseDirectory: string;
   officeId: number;
+  isParentFolderRequired: boolean;
   office: OfficeViewModel;
 };
 
@@ -16,6 +17,7 @@ export type ServerDetailViewModel = {
   alias?: string | null;
   baseDirectory: string;
   officeId: number;
+  isParentFolderRequired: boolean;
   officeName: string;
   standards: StandardViewModel[];
 };
@@ -25,6 +27,7 @@ export type CreateServerRequest = {
   alias?: string | null;
   baseDirectory: string;
   officeId: number;
+  isParentFolderRequired: boolean;
 };
 
 export type UpdateServerRequest = {
@@ -32,6 +35,7 @@ export type UpdateServerRequest = {
   alias?: string | null;
   baseDirectory: string;
   officeId: number;
+  isParentFolderRequired: boolean;
 };
 
 export type ServerStandardRequest = {

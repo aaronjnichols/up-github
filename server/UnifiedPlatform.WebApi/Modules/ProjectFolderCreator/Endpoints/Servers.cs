@@ -64,6 +64,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 .Produces(StatusCodes.Status204NoContent)
                 .Produces(StatusCodes.Status404NotFound)
                 .RequireAuthorization(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorAdminVerification);
+
+            app.MapGet("/projectfoldercreator/servers/{id}/directories", GetServerDirectoriesAsync)
+                .WithName("GetServerDirectories")
+                .WithSummary("Get subdirectories of the server's base directory")
+                .Produces<IEnumerable<string>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAuthorization(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorUserVerification);
         }
 
         private static async Task<IResult> GetAllServersAsync(IServerService serverService)
@@ -76,6 +83,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = s.Alias,
                 BaseDirectory = s.BaseDirectory,
                 OfficeId = s.OfficeId,
+                IsParentFolderRequired = s.IsParentFolderRequired,
                 Office = new OfficeViewModel
                 {
                     Id = s.Office.Id,
@@ -100,6 +108,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = server.Alias,
                 BaseDirectory = server.BaseDirectory,
                 OfficeId = server.OfficeId,
+                IsParentFolderRequired = server.IsParentFolderRequired,
                 OfficeName = server.Office.Name,
                 Standards = server.Standards.Select(st => new StandardViewModel
                 {
@@ -123,6 +132,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = s.Alias,
                 BaseDirectory = s.BaseDirectory,
                 OfficeId = s.OfficeId,
+                IsParentFolderRequired = s.IsParentFolderRequired,
                 Office = new OfficeViewModel
                 {
                     Id = s.Office.Id,
@@ -142,7 +152,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Name = request.Name,
                 Alias = request.Alias,
                 BaseDirectory = request.BaseDirectory,
-                OfficeId = request.OfficeId
+                OfficeId = request.OfficeId,
+                IsParentFolderRequired = request.IsParentFolderRequired
             };
 
             var created = await serverService.CreateAsync(server);
@@ -155,6 +166,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = created.Alias,
                 BaseDirectory = created.BaseDirectory,
                 OfficeId = created.OfficeId,
+                IsParentFolderRequired = created.IsParentFolderRequired,
                 Office = new OfficeViewModel
                 {
                     Id = office!.Id,
@@ -175,7 +187,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Name = request.Name,
                 Alias = request.Alias,
                 BaseDirectory = request.BaseDirectory,
-                OfficeId = request.OfficeId
+                OfficeId = request.OfficeId,
+                IsParentFolderRequired = request.IsParentFolderRequired
             };
 
             var updated = await serverService.UpdateAsync(id, server);
@@ -189,6 +202,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = updated.Alias,
                 BaseDirectory = updated.BaseDirectory,
                 OfficeId = updated.OfficeId,
+                IsParentFolderRequired = updated.IsParentFolderRequired,
                 Office = new OfficeViewModel
                 {
                     Id = updated.Office.Id,
@@ -223,6 +237,14 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
         {
             var success = await serverService.RemoveStandardFromServerAsync(serverId, standardId);
             return success ? Results.NoContent() : Results.NotFound();
+        }
+
+        private static async Task<IResult> GetServerDirectoriesAsync(
+            int id,
+            IServerService serverService)
+        {
+            var directories = await serverService.GetDirectoriesAsync(id);
+            return Results.Ok(directories);
         }
     }
 }

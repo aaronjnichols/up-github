@@ -61,4 +61,10 @@ export class ServerService {
       `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/standards/${standardId}`,
     );
   }
+
+  getDirectories(serverId: number) {
+    return this.http.get<string[]>(
+      `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
+    );
+  }
 }

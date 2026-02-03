@@ -12,5 +12,6 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         Task<bool> DeleteAsync(int id);
         Task<bool> AddStandardToServerAsync(int serverId, int standardId);
         Task<bool> RemoveStandardFromServerAsync(int serverId, int standardId);
+        Task<IEnumerable<string>> GetDirectoriesAsync(int serverId);
     }
 }

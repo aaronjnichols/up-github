@@ -37,6 +37,7 @@ describe('ServerListComponent', () => {
       alias: 'test',
       baseDirectory: 'C:\\test',
       officeId: 1,
+      isParentFolderRequired: false,
       office: { id: 1, name: 'Test Office' },
     };
 
@@ -59,6 +60,7 @@ describe('ServerListComponent', () => {
       alias: 'test',
       baseDirectory: 'C:\\test',
       officeId: 1,
+      isParentFolderRequired: false,
       office: { id: 1, name: 'Test Office' },
     };
 
@@ -90,6 +92,7 @@ describe('ServerListComponent', () => {
         alias: 'srv1',
         baseDirectory: 'C:\\server1',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office 1' },
       },
       {
@@ -98,6 +101,7 @@ describe('ServerListComponent', () => {
         alias: 'srv2',
         baseDirectory: 'C:\\server2',
         officeId: 2,
+        isParentFolderRequired: false,
         office: { id: 2, name: 'Office 2' },
       },
     ];

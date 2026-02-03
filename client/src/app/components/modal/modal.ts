@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,7 +9,6 @@ import {
   ElementRef,
   input,
   model,
-  OnInit,
   output,
   signal,
   TemplateRef,
@@ -78,9 +78,9 @@ export type ModalWidth =
     </dialog>
   `,
 })
-export class Modal implements OnInit {
+export class Modal implements AfterViewInit {
   footerTemplate = contentChild<TemplateRef<void>>('footer');
-  dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
 
   errorMessage = signal('');
 
@@ -141,20 +141,33 @@ export class Modal implements OnInit {
     return Array.from(classes).join(' ');
   });
 
-  ngOnInit(): void {
-    this.dialog().nativeElement.onclose = () => {
-      this.visible.set(false);
-      this.closed.emit();
-    };
+  ngAfterViewInit(): void {
+    const dialog = this.dialog();
+    if (dialog) {
+      dialog.nativeElement.onclose = () => {
+        this.visible.set(false);
+        this.closed.emit();
+      };
+    }
   }
 
   constructor() {
     effect(() => {
-      if (this.visible()) {
-        this.dialog().nativeElement.showModal();
+      const isVisible = this.visible();
+      const dialog = this.dialog();
+
+      if (!dialog) {
+        return;
+      }
+
+      if (isVisible) {
+        dialog.nativeElement.showModal();
         this.opened.emit();
       } else {
-        this.dialog().nativeElement.close();
+        // Only close if it's actually open to avoid errors if the dialog isn't open yet
+        if (dialog.nativeElement.open) {
+          dialog.nativeElement.close();
+        }
         this.closed.emit();
       }
     });

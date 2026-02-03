@@ -25,6 +25,8 @@ public partial class ProjectFolderCreatorServer
 
     public int OfficeId { get; set; }
 
+    public bool IsParentFolderRequired { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;

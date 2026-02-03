@@ -60,6 +60,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             existing.Alias = server.Alias;
             existing.BaseDirectory = server.BaseDirectory;
             existing.OfficeId = server.OfficeId;
+            existing.IsParentFolderRequired = server.IsParentFolderRequired;
 
             await _dbContext.SaveChangesAsync();
             return existing;
@@ -116,6 +117,25 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
 
             await _dbContext.SaveChangesAsync();
             return true;
+        }
+
+        public async Task<IEnumerable<string>> GetDirectoriesAsync(int serverId)
+        {
+            var server = await _dbContext.ProjectFolderCreatorServers.FindAsync(serverId);
+
+            if (server == null)
+                return Enumerable.Empty<string>();
+
+            string path = $"\\\\{server.Name}\\{server.BaseDirectory}";
+
+            if (!Directory.Exists(path))
+                return Enumerable.Empty<string>();
+
+            return Directory.GetDirectories(path)
+                .Select(Path.GetFileName)
+                .Where(name => !string.IsNullOrEmpty(name))
+                .Cast<string>()
+                .OrderBy(name => name);
         }
     }
 }

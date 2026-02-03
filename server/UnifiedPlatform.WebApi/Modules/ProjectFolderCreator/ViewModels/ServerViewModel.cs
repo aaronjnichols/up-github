@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
 {
     public class ServerViewModel
@@ -7,6 +9,9 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
         public string? Alias { get; set; }
         public required string BaseDirectory { get; set; }
         public required int OfficeId { get; set; }
+
+        [JsonPropertyName("isParentFolderRequired")]
+        public bool IsParentFolderRequired { get; set; }
 
         public required OfficeViewModel Office { get; set; }
     }
@@ -18,6 +23,10 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
         public string? Alias { get; set; }
         public required string BaseDirectory { get; set; }
         public int OfficeId { get; set; }
+
+        [JsonPropertyName("isParentFolderRequired")]
+        public bool IsParentFolderRequired { get; set; }
+
         public required string OfficeName { get; set; }
         public List<StandardViewModel> Standards { get; set; } = new();
     }
@@ -28,6 +37,9 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
         public string? Alias { get; set; }
         public required string BaseDirectory { get; set; }
         public int OfficeId { get; set; }
+
+        [JsonPropertyName("isParentFolderRequired")]
+        public bool IsParentFolderRequired { get; set; }
     }
 
     public class UpdateServerRequest
@@ -36,6 +48,9 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
         public string? Alias { get; set; }
         public required string BaseDirectory { get; set; }
         public int OfficeId { get; set; }
+
+        [JsonPropertyName("isParentFolderRequired")]
+        public bool IsParentFolderRequired { get; set; }
     }
 
     public class ServerStandardRequest

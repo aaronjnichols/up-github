@@ -14,6 +14,8 @@
 
         public string ProjectName { get; set; } = null!;
 
+        public string? ParentFolderName { get; set; }
+
         public bool IsCompleted { get; set; }
 
         public bool IsErrored { get; set; }
