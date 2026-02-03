@@ -104,6 +104,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 MetricId = dataPoint.MetricId,
                 ValueTypeId = dataPoint.ValueTypeId,
                 NumericValue = dataPoint.NumericValue,
+                TextValue = dataPoint.TextValue,
                 EntryDateUtc = dataPoint.EntryDateUtc,
                 CreatedUtc = dataPoint.CreatedUtc,
                 CreatedBy = dataPoint.CreatedBy,

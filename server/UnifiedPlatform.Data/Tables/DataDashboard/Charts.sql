@@ -9,6 +9,7 @@ CREATE TABLE [DataDashboard].[Charts]
     [RefreshIntervalSeconds] INT DEFAULT (0) NOT NULL,
     [IsActive] BIT DEFAULT (1) NOT NULL,
     [ColumnSpan] INT DEFAULT (1) NOT NULL,
+    [ColumnOffset] INT DEFAULT (0) NOT NULL,
     [CreatedUTC] BIGINT NOT NULL,
     [CreatedBy] NVARCHAR (50) NOT NULL,
     [ModifiedUTC] BIGINT NOT NULL,

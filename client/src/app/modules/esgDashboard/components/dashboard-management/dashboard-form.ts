@@ -24,6 +24,7 @@ type DashboardFormModel = {
   description: FormControl<string>;
   isPublic: FormControl<boolean>;
   columnCount: FormControl<number>;
+  showDateRangePicker: FormControl<boolean>;
 };
 
 export type DashboardFormValue = {
@@ -31,6 +32,7 @@ export type DashboardFormValue = {
   description: string;
   isPublic: boolean;
   columnCount: number;
+  showDateRangePicker: boolean;
 };
 
 @Component({
@@ -58,6 +60,16 @@ export type DashboardFormValue = {
               <input
                 type="checkbox"
                 [formControl]="isPublicControl()"
+                class="checkbox checkbox-primary" />
+            </label>
+          </div>
+
+          <div class="form-control">
+            <label class="label cursor-pointer">
+              <span class="label-text">Show Date Picker</span>
+              <input
+                type="checkbox"
+                [formControl]="showDateRangePickerControl()"
                 class="checkbox checkbox-primary" />
             </label>
           </div>
@@ -143,6 +155,7 @@ export class DashboardFormComponent {
     description: this.fb.control(''),
     isPublic: this.fb.control(false),
     columnCount: this.fb.control(2),
+    showDateRangePicker: this.fb.control(true),
   });
 
   constructor() {
@@ -160,6 +173,7 @@ export class DashboardFormComponent {
   protected readonly descriptionControl = () => this.getFormControl('description');
   protected readonly isPublicControl = () => this.getFormControl('isPublic');
   protected readonly columnCountControl = () => this.getFormControl('columnCount');
+  protected readonly showDateRangePickerControl = () => this.getFormControl('showDateRangePicker');
 
   protected onSubmit(): void {
     if (this.dashboardForm.invalid) return;
@@ -206,6 +220,7 @@ export class DashboardFormComponent {
       description: '',
       isPublic: false,
       columnCount: 2,
+      showDateRangePicker: true,
     });
     return this.dashboardForm;
   }
@@ -216,6 +231,7 @@ export class DashboardFormComponent {
       description: dashboard.description || '',
       isPublic: dashboard.isPublic,
       columnCount: dashboard.columnCount || 2,
+      showDateRangePicker: dashboard.showDateRangePicker ?? true,
     });
     return this.dashboardForm;
   }

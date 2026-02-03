@@ -8,8 +8,10 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { JSONContent } from '@tiptap/core';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import {
   CardViewModel,
   ChartMetricViewModel,
@@ -23,7 +25,7 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
 
 @Component({
   selector: 'app-section-preview',
-  imports: [Card, CardPreviewComponent, ChartPreviewComponent, CommonModule, Icon],
+  imports: [Card, CardPreviewComponent, ChartPreviewComponent, CommonModule, Icon, RichTextEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col' },
   template: `
@@ -32,14 +34,28 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
         <div class="flex items-center justify-between" [class.mb-4]="!isCollapsed()">
           <div class="flex-1 px-4 pr-16">
             @if (section().title) {
-              <h3 [class]="titleClass()">
-                {{ section().title }}
-              </h3>
+              <div [class]="titleClass()">
+                <app-rich-text-editor
+                  [value]="parsedTitle()"
+                  [readOnly]="true"
+                  [showToolbarInReadonly]="false"
+                  [showFooter]="false"
+                  [noPadding]="true"
+                  [minHeight]="0"
+                  class="block" />
+              </div>
             }
             @if (section().description && !isCollapsed()) {
-              <p [class]="descriptionClass()">
-                {{ section().description }}
-              </p>
+              <div [class]="descriptionClass()">
+                <app-rich-text-editor
+                  [value]="parsedDescription()"
+                  [readOnly]="true"
+                  [showToolbarInReadonly]="false"
+                  [showFooter]="false"
+                  [noPadding]="true"
+                  [minHeight]="0"
+                  class="block" />
+              </div>
             }
           </div>
           @if (section().isCollapsible) {
@@ -56,9 +72,19 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
       @if (!isCollapsed()) {
         <div [class]="'grid gap-4 ' + gridColumnsClass()">
           @for (item of sectionItems(); track item.id + '-' + (isChart(item) ? 'chart' : 'card')) {
+            @if (item.columnOffset > 0) {
+              <div [class]="getOffsetSpacerClass(item)"></div>
+            }
+
             @if (isChart(item)) {
-              <div [class]="getColumnSpanClass(item)">
-                <app-card classes="h-full">
+              <div [class]="getColumnClasses(item)">
+                <app-card
+                  classes="h-full"
+                  [backgroundColor]="getChartStyle(item).backgroundColor"
+                  [textColor]="getChartStyle(item).textColor"
+                  [borderColor]="getChartStyle(item).lineColor"
+                  [bordered]="getChartStyle(item).showBorder ?? false"
+                  [borderStyle]="getChartStyle(item).borderStyle">
                   <app-chart-preview
                     [chartType]="getChartTypeCode(item.chartTypeId)"
                     [title]="item.title"
@@ -78,11 +104,18 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                     [gaugeAggregationStrategy]="
                       (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
                         .aggregationStrategy
-                    " />
+                    "
+                    [pieAggregationStrategy]="
+                      (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
+                        .aggregationStrategy
+                    "
+                    [backgroundColor]="getChartStyle(item).backgroundColor"
+                    [textColor]="getChartStyle(item).textColor"
+                    [lineColor]="getChartStyle(item).lineColor" />
                 </app-card>
               </div>
             } @else {
-              <div [class]="getColumnSpanClass(item)">
+              <div [class]="getColumnClasses(item)">
                 <app-card-preview
                   [title]="item.title"
                   [description]="item.description"
@@ -91,15 +124,12 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                   [aggregationStrategy]="getCardAggregationStrategy(item.id)"
                   [showAggregationStrategy]="item.showAggregationStrategy ?? true"
                   [dataPoints]="getCardDataPoints(item.metricId)"
-                  [metricColor]="item.metricColor || 'text-base-content'"
-                  [metricSize]="item.metricSize || 'text-lg'"
                   [backgroundColor]="item.backgroundColor || 'bg-base-100'"
                   [borderStyle]="item.borderStyle || 'solid'"
                   [borderColor]="item.borderColor || 'border-base-content'"
                   [showBorder]="item.showBorder ?? true"
-                  [titleJustify]="item.titleJustify || 'text-left'"
-                  [descriptionJustify]="item.descriptionJustify || 'text-left'"
-                  [metricJustify]="item.metricJustify || 'text-left'" />
+                  [prefix]="item.prefix || null"
+                  [suffix]="item.suffix || null" />
               </div>
             }
           }
@@ -123,6 +153,62 @@ export class SectionPreviewComponent {
   readonly collapseChange = output<boolean>();
 
   protected readonly isCollapsed = signal(false);
+
+  protected readonly parsedTitle = computed((): JSONContent => {
+    const raw = this.section().title;
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: raw }],
+        },
+      ],
+    };
+  });
+
+  protected readonly parsedDescription = computed((): JSONContent => {
+    const raw = this.section().description;
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: raw }],
+        },
+      ],
+    };
+  });
 
   protected readonly sectionItems = computed(() => {
     const sectionCards = this.cards().filter((c) => c.sectionId === this.section().id);
@@ -182,13 +268,13 @@ export class SectionPreviewComponent {
     const columnCount = this.section().columnCount || 2;
     const gridClasses: Record<number, string> = {
       1: 'grid-cols-1',
-      2: 'grid-cols-1 lg:grid-cols-2',
+      2: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2',
       3: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
       4: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
       5: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-5',
       6: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-6',
     };
-    return gridClasses[columnCount] || 'grid-cols-1 lg:grid-cols-2';
+    return gridClasses[columnCount] || 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2';
   });
 
   constructor() {
@@ -207,17 +293,50 @@ export class SectionPreviewComponent {
     return 'chartTypeId' in item;
   }
 
-  protected getColumnSpanClass(item: ChartViewModel | CardViewModel): string {
-    const columnSpan = this.isChart(item) ? item.columnSpan : (item as CardViewModel).columnSpan;
-    if (!columnSpan || columnSpan <= 1) return '';
-    const spanClasses: Record<number, string> = {
-      2: 'lg:col-span-2',
-      3: 'lg:col-span-3',
-      4: 'lg:col-span-4',
-      5: 'lg:col-span-5',
-      6: 'lg:col-span-6',
+  protected isCard(item: SectionViewModel | ChartViewModel | CardViewModel): item is CardViewModel {
+    return 'cardTypeId' in item;
+  }
+
+  protected getColumnClasses(item: ChartViewModel | CardViewModel): string {
+    const isChart = 'chartTypeId' in item;
+    const columnSpan = isChart ? item.columnSpan : (item as CardViewModel).columnSpan;
+    const classes: string[] = [];
+
+    if (columnSpan && columnSpan > 1) {
+      const lgSpanClasses: Record<number, string> = {
+        2: 'lg:col-span-2',
+        3: 'lg:col-span-3',
+        4: 'lg:col-span-4',
+        5: 'lg:col-span-5',
+        6: 'lg:col-span-6',
+      };
+      if (lgSpanClasses[columnSpan]) {
+        classes.push(lgSpanClasses[columnSpan]);
+      }
+
+      // Also add md: spans (capped at 2 since md is usually grid-cols-2)
+      if (columnSpan >= 2) {
+        classes.push('md:col-span-2');
+      }
+    }
+
+    return classes.join(' ');
+  }
+
+  protected getOffsetSpacerClass(item: ChartViewModel | CardViewModel | SectionViewModel): string {
+    const offset = item.columnOffset;
+    if (!offset || offset <= 0) return 'hidden';
+
+    // Same breakpoints as getColumnClasses
+    const offsetClasses: Record<number, string> = {
+      1: 'md:col-span-1 lg:col-span-1',
+      2: 'md:col-span-2 lg:col-span-2',
+      3: 'md:col-span-3 lg:col-span-3',
+      4: 'md:col-span-4 lg:col-span-4',
+      5: 'md:col-span-5 lg:col-span-5',
     };
-    return spanClasses[columnSpan] || '';
+
+    return `hidden md:block ${offsetClasses[offset] || ''}`;
   }
 
   protected getChartTypeCode(chartTypeId: number): string {
@@ -280,6 +399,28 @@ export class SectionPreviewComponent {
       return { min, max, aggregationStrategy };
     } catch {
       return null;
+    }
+  }
+
+  protected getChartStyle(chart: ChartViewModel): {
+    backgroundColor?: string;
+    textColor?: string;
+    lineColor?: string;
+    showBorder?: boolean;
+    borderStyle?: string;
+  } {
+    if (!chart.configurationJson) return {};
+    try {
+      const config = JSON.parse(chart.configurationJson);
+      return {
+        backgroundColor: config.backgroundColor,
+        textColor: config.textColor,
+        lineColor: config.lineColor,
+        showBorder: config.showBorder,
+        borderStyle: config.borderStyle,
+      };
+    } catch {
+      return {};
     }
   }
 }

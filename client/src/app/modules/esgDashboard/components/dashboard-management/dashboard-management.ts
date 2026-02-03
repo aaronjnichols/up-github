@@ -225,6 +225,7 @@ export class EsgDashboardManagementComponent {
       isPublic: formValue.isPublic,
       displayOrder: displayOrder,
       columnCount: formValue.columnCount,
+      showDateRangePicker: formValue.showDateRangePicker,
     };
 
     if (this.isEditingDashboard() && current) {
@@ -335,20 +336,15 @@ export class EsgDashboardManagementComponent {
       description: formValue.description || null,
       displayOrder: displayOrder,
       isActive: formValue.isActive,
-      metricColor: formValue.metricColor,
-      metricSize: formValue.metricSize,
       backgroundColor: formValue.backgroundColor,
       borderStyle: formValue.borderStyle,
       borderColor: formValue.borderColor,
       showBorder: formValue.showBorder,
-      titleJustify: formValue.titleJustify,
-      titleColor: formValue.titleColor,
-      titleSize: formValue.titleSize,
-      descriptionJustify: formValue.descriptionJustify,
-      descriptionColor: formValue.descriptionColor,
-      descriptionSize: formValue.descriptionSize,
-      metricJustify: formValue.metricJustify,
+      showAggregationStrategy: formValue.showAggregationStrategy,
+      prefix: formValue.prefix,
+      suffix: formValue.suffix,
       columnSpan: formValue.columnSpan || 1,
+      columnOffset: formValue.columnOffset || 0,
       content: formValue.content,
     };
 
@@ -360,7 +356,7 @@ export class EsgDashboardManagementComponent {
         error: (error) => console.error('Failed to update card', error),
       });
     } else {
-      this.dataDashboardService.addCard(cardData).subscribe({
+      this.dataDashboardService.createCard(cardData).subscribe({
         next: (createdCard) => {
           this.saveCardAggregation(createdCard.id, formValue.aggregationStrategy);
         },
@@ -482,7 +478,8 @@ export class EsgDashboardManagementComponent {
     const unitOfMeasuresById = new Map(this.unitOfMeasures().map((u) => [u.id, u.name]));
     const map = new Map<number, string>();
     this.availableMetrics().forEach((m) => {
-      const unitName = unitOfMeasuresById.get(m.unitOfMeasureId);
+      const unitName =
+        m.unitOfMeasureId != null ? unitOfMeasuresById.get(m.unitOfMeasureId) : undefined;
       if (unitName) {
         map.set(m.id, unitName);
       }
@@ -524,15 +521,6 @@ export class EsgDashboardManagementComponent {
       ? current.displayOrder
       : Math.max(0, ...this.dashboardCharts().map((c) => c.displayOrder), -1) + 1;
 
-    let configurationJson: string | null = null;
-    if (formValue.chartTypeId === this.getChartTypeIdByCode('gauge')) {
-      configurationJson = JSON.stringify({
-        min: Number(formValue.gaugeMin),
-        max: Number(formValue.gaugeMax),
-        aggregationStrategy: formValue.gaugeAggregationStrategy ?? 'latest',
-      });
-    }
-
     const chartData: ChartBindingModel = {
       dashboardId: dashboard.id,
       chartTypeId: formValue.chartTypeId,
@@ -543,7 +531,8 @@ export class EsgDashboardManagementComponent {
       isActive: formValue.isActive,
       refreshIntervalSeconds: 0,
       columnSpan: formValue.columnSpan || 1,
-      configurationJson: configurationJson,
+      columnOffset: formValue.columnOffset || 0,
+      configurationJson: formValue.configurationJson,
     };
 
     if (this.isEditingChart() && current) {
@@ -733,6 +722,7 @@ export class EsgDashboardManagementComponent {
           isActive: chart.isActive,
           refreshIntervalSeconds: chart.refreshIntervalSeconds,
           columnSpan: chart.columnSpan,
+          columnOffset: chart.columnOffset,
           configurationJson: chart.configurationJson,
         };
         return this.dataDashboardService.updateChart(chart.id, chartData);
@@ -747,20 +737,15 @@ export class EsgDashboardManagementComponent {
           description: card.description,
           displayOrder: card.displayOrder,
           isActive: card.isActive,
-          metricColor: card.metricColor,
-          metricSize: card.metricSize,
           backgroundColor: card.backgroundColor,
           borderStyle: card.borderStyle,
           borderColor: card.borderColor,
           showBorder: card.showBorder,
-          titleJustify: card.titleJustify,
-          titleColor: card.titleColor,
-          titleSize: card.titleSize,
-          descriptionJustify: card.descriptionJustify,
-          descriptionColor: card.descriptionColor,
-          descriptionSize: card.descriptionSize,
-          metricJustify: card.metricJustify,
+          showAggregationStrategy: card.showAggregationStrategy,
+          prefix: card.prefix || null,
+          suffix: card.suffix || null,
           columnSpan: card.columnSpan,
+          columnOffset: card.columnOffset,
           content: card.content,
         };
         return this.dataDashboardService.updateCard(card.id, cardData);
@@ -773,6 +758,7 @@ export class EsgDashboardManagementComponent {
           displayOrder: section.displayOrder,
           columnCount: section.columnCount,
           columnSpan: section.columnSpan,
+          columnOffset: section.columnOffset,
           isCollapsible: section.isCollapsible,
           isCollapsedByDefault: section.isCollapsedByDefault,
           backgroundColor: section.backgroundColor,
@@ -815,6 +801,7 @@ export class EsgDashboardManagementComponent {
         isPublic: dashboard.isPublic,
         displayOrder: dashboard.displayOrder,
         columnCount: dashboard.columnCount,
+        showDateRangePicker: dashboard.showDateRangePicker,
       };
       return this.dataDashboardService.updateDashboard(dashboard.id, dashboardData);
     });
@@ -881,6 +868,7 @@ export class EsgDashboardManagementComponent {
       displayOrder: displayOrder,
       columnCount: formValue.columnCount,
       columnSpan: formValue.columnSpan,
+      columnOffset: formValue.columnOffset || 0,
       isCollapsible: formValue.isCollapsible,
       isCollapsedByDefault: formValue.isCollapsedByDefault,
       backgroundColor: formValue.backgroundColor,

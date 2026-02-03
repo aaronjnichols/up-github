@@ -49,7 +49,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
   - This refers to the `imports` array inside the `@Component` decorator
 - When adding new components, ensure they follow the same structure and conventions as existing components
 - When changing functionality of a component, create or modify unit tests in the corresponding spec file
-  - Run the unit tests using `ng test --watch false` to verify all tests pass
+  - Run the unit tests using `npm run test-no-watch` to verify all tests pass
 - Do not create SVG icons manually. Instead, use <app-icon> component with the appropriate icon name. The names are from Google Material Icons (https://fonts.google.com/icons).
 
 ## State Management

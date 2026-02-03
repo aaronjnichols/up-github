@@ -25,6 +25,7 @@ export type AppIcons = (typeof APP_ICONS)[number];
 
 @Component({
   selector: 'app-icon',
+  standalone: true,
   imports: [
     ADPIcon,
     AdvisorIcon,
@@ -100,13 +101,14 @@ export type AppIcons = (typeof APP_ICONS)[number];
 })
 export class Icon {
   /** The code for the icon to display. */
-  readonly iconCode = input.required<IconCode>();
+  readonly iconCode = input<IconCode | null>(null);
   /** Additional CSS classes to apply to the icon. */
   readonly class = input('');
   /** The size of the icon in pixels. */
   readonly size = input(24);
 
-  protected readonly isAppIcon = computed(() =>
-    (APP_ICONS as readonly string[]).includes(this.iconCode()),
-  );
+  protected readonly isAppIcon = computed(() => {
+    const code = this.iconCode();
+    return code !== null && (APP_ICONS as readonly string[]).includes(code);
+  });
 }

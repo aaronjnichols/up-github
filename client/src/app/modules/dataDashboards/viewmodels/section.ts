@@ -6,6 +6,7 @@ export type SectionViewModel = {
   displayOrder: number;
   columnCount: number;
   columnSpan: number;
+  columnOffset: number;
   isCollapsible: boolean;
   isCollapsedByDefault: boolean;
   backgroundColor?: string;
@@ -32,6 +33,7 @@ export type SectionBindingModel = {
   displayOrder: number;
   columnCount: number;
   columnSpan: number;
+  columnOffset: number;
   isCollapsible: boolean;
   isCollapsedByDefault: boolean;
   backgroundColor?: string;

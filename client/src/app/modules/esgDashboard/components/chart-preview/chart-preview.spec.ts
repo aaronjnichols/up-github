@@ -27,6 +27,7 @@ describe('ChartPreviewComponent', () => {
     metricId,
     valueTypeId: 1,
     numericValue: 100,
+    textValue: null,
     entryDateUtc,
     createdUtc: Date.now(),
     createdBy: 'test',

@@ -69,6 +69,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 Name = item.Name,
                 Description = item.Description,
                 IsPublic = item.IsPublic,
+                ShowDateRangePicker = item.ShowDateRangePicker,
 
                 DisplayOrder = item.DisplayOrder,
                 ColumnCount = item.ColumnCount,

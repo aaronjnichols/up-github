@@ -22,7 +22,9 @@ public partial class DataDashboardDataPoint
 
     public int ValueTypeId { get; set; }
 
-    public decimal NumericValue { get; set; }
+    public decimal? NumericValue { get; set; }
+
+    public string? TextValue { get; set; }
 
     public long EntryDateUtc { get; set; }
 

@@ -47,6 +47,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 DisplayOrder = section.DisplayOrder,
                 ColumnCount = section.ColumnCount > 0 ? section.ColumnCount : 2,
                 ColumnSpan = section.ColumnSpan > 0 ? section.ColumnSpan : 1,
+                ColumnOffset = section.ColumnOffset,
                 IsCollapsible = section.IsCollapsible,
                 IsCollapsedByDefault = section.IsCollapsedByDefault,
                 BackgroundColor = section.BackgroundColor,
@@ -84,6 +85,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.DisplayOrder = section.DisplayOrder;
             entity.ColumnCount = section.ColumnCount > 0 ? section.ColumnCount : entity.ColumnCount;
             entity.ColumnSpan = section.ColumnSpan > 0 ? section.ColumnSpan : entity.ColumnSpan;
+            entity.ColumnOffset = section.ColumnOffset;
             entity.IsCollapsible = section.IsCollapsible;
             entity.IsCollapsedByDefault = section.IsCollapsedByDefault;
             entity.BackgroundColor = section.BackgroundColor;

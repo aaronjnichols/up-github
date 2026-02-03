@@ -41,6 +41,7 @@ type DataPointFormModel = {
   metricId: FormControl<string>;
   valueTypeId: FormControl<string>;
   numericValue: FormControl<string>;
+  textValue: FormControl<string>;
   entryDate: FormControl<string>;
 };
 
@@ -50,6 +51,7 @@ type CategoryFormModel = {
 
 type MetricFormModel = {
   name: FormControl<string>;
+  dataType: FormControl<string>;
   unitOfMeasureId: FormControl<string>;
 };
 
@@ -130,6 +132,7 @@ type UnitOfMeasureFormModel = {
                 id="metricId"
                 [formControl]="dataPointControls().metricId"
                 class="select-bordered select w-full flex-1"
+                (change)="onMetricChange()"
                 required>
                 <option value="" disabled>Select a metric</option>
                 @for (metric of metricOptions(); track metric.id) {
@@ -160,11 +163,18 @@ type UnitOfMeasureFormModel = {
             }
           </select>
         </div>
-        <app-input-text
-          [formControl]="dataPointControls().numericValue"
-          label="Numeric Value"
-          type="number"
-          placeholder="Enter numeric value" />
+        @if (selectedMetricDataType() === 'Numeric') {
+          <app-input-text
+            [formControl]="dataPointControls().numericValue"
+            label="Numeric Value"
+            type="number"
+            placeholder="Enter numeric value" />
+        } @else if (selectedMetricDataType() === 'Text') {
+          <app-input-text
+            [formControl]="dataPointControls().textValue"
+            label="Text Value"
+            placeholder="Enter text value" />
+        }
         <div>
           <div class="mb-2 block text-sm font-medium">Entry Date</div>
           <app-date-picker
@@ -235,27 +245,40 @@ type UnitOfMeasureFormModel = {
           label="Metric Name"
           placeholder="Enter metric name" />
         <div>
-          <label for="unitOfMeasureId" class="mb-2 block text-sm font-medium">
-            Unit of Measure
-          </label>
-          <div class="flex gap-2">
-            <select
-              id="unitOfMeasureId"
-              [formControl]="metricControls().unitOfMeasureId"
-              class="select-bordered select w-full flex-1"
-              required>
-              <option value="" disabled>Select a unit of measure</option>
-              @for (unitOfMeasure of unitOfMeasures(); track unitOfMeasure.id) {
-                <option [value]="unitOfMeasure.id">{{ unitOfMeasure.name }}</option>
-              }
-            </select>
-            <app-button
-              text="New"
-              color="Info"
-              (click)="openAddUnitOfMeasureModal()"
-              title="Add a new unit of measure" />
-          </div>
+          <label for="metricDataType" class="mb-2 block text-sm font-medium">Data Type</label>
+          <select
+            id="metricDataType"
+            [formControl]="metricControls().dataType"
+            class="select-bordered select w-full"
+            (change)="onMetricFormDataTypeChange()">
+            <option value="Numeric">Numeric</option>
+            <option value="Text">Text</option>
+          </select>
         </div>
+        @if (metricControls().dataType.value === 'Numeric') {
+          <div>
+            <label for="unitOfMeasureId" class="mb-2 block text-sm font-medium">
+              Unit of Measure
+            </label>
+            <div class="flex gap-2">
+              <select
+                id="unitOfMeasureId"
+                [formControl]="metricControls().unitOfMeasureId"
+                class="select-bordered select w-full flex-1"
+                required>
+                <option value="" disabled>Select a unit of measure</option>
+                @for (unitOfMeasure of unitOfMeasures(); track unitOfMeasure.id) {
+                  <option [value]="unitOfMeasure.id">{{ unitOfMeasure.name }}</option>
+                }
+              </select>
+              <app-button
+                text="New"
+                color="Info"
+                (click)="openAddUnitOfMeasureModal()"
+                title="Add a new unit of measure" />
+            </div>
+          </div>
+        }
       </form>
       <ng-template #footer>
         <div class="flex justify-end gap-2">
@@ -324,12 +347,14 @@ export class EsgDataPointManagementComponent {
   protected readonly isAddingUnitOfMeasure = signal(false);
   protected readonly pendingCategorySelection = signal<number | null>(null);
   protected readonly pendingMetricSelection = signal<number | null>(null);
+  protected readonly selectedMetricDataType = signal<string | null>(null);
 
   protected readonly dataPointForm = this.fb.group<DataPointFormModel>({
     categoryId: this.fb.control('', Validators.required),
     metricId: this.fb.control({ value: '', disabled: true }, Validators.required),
     valueTypeId: this.fb.control('', Validators.required),
     numericValue: this.fb.control('', [Validators.required, Validators.pattern(/^-?\d+(\.\d+)?$/)]),
+    textValue: this.fb.control(''),
     entryDate: this.fb.control('', Validators.required),
   });
 
@@ -339,6 +364,7 @@ export class EsgDataPointManagementComponent {
 
   protected readonly metricForm = this.fb.group<MetricFormModel>({
     name: this.fb.control('', [Validators.required, Validators.minLength(1)]),
+    dataType: this.fb.control('Numeric', Validators.required),
     unitOfMeasureId: this.fb.control('', Validators.required),
   });
 
@@ -377,6 +403,7 @@ export class EsgDataPointManagementComponent {
     metricId: this.dataPointForm.controls.metricId,
     valueTypeId: this.dataPointForm.controls.valueTypeId,
     numericValue: this.dataPointForm.controls.numericValue,
+    textValue: this.dataPointForm.controls.textValue,
     entryDate: this.dataPointForm.controls.entryDate,
   }));
 
@@ -386,6 +413,7 @@ export class EsgDataPointManagementComponent {
 
   protected readonly metricControls = computed(() => ({
     name: this.metricForm.controls.name,
+    dataType: this.metricForm.controls.dataType,
     unitOfMeasureId: this.metricForm.controls.unitOfMeasureId,
   }));
 
@@ -445,14 +473,16 @@ export class EsgDataPointManagementComponent {
         width: 110,
       },
       {
-        field: 'numericValue',
         headerName: 'Value',
-        width: 100,
-        cellStyle: () => {
-          return { textAlign: 'right' };
+        width: 150,
+        valueGetter: (params: { data: DataPointViewModel | undefined }) => {
+          if (!params.data) return '';
+          const metric = this.metrics().find((m) => m.id === params.data!.metricId);
+          if (metric?.dataType === 'Text') return params.data.textValue ?? '';
+          return params.data.numericValue != null
+            ? new Intl.NumberFormat('en-US').format(params.data.numericValue)
+            : '';
         },
-        valueFormatter: (params: { value: number }) =>
-          new Intl.NumberFormat('en-US').format(params.value),
       },
       {
         field: 'entryDateUtc',
@@ -488,6 +518,7 @@ export class EsgDataPointManagementComponent {
     const selectElement = event.target as HTMLSelectElement;
     const categoryId = parseInt(selectElement.value, 10);
     this.selectedCategory.set(categoryId);
+    this.selectedMetricDataType.set(null);
     const metricControl = this.dataPointForm.get('metricId');
     if (categoryId) {
       metricControl?.enable();
@@ -495,6 +526,40 @@ export class EsgDataPointManagementComponent {
       metricControl?.disable();
     }
     metricControl?.reset();
+    this.updateValueValidators(null);
+  }
+
+  protected onMetricChange(): void {
+    const metricIdStr = this.dataPointForm.get('metricId')?.value;
+    if (!metricIdStr) {
+      this.selectedMetricDataType.set(null);
+      this.updateValueValidators(null);
+      return;
+    }
+    const metricId = parseInt(metricIdStr, 10);
+    const metric = this.metrics().find((m) => m.id === metricId);
+    const dataType = metric?.dataType ?? null;
+    this.selectedMetricDataType.set(dataType);
+    this.updateValueValidators(dataType);
+  }
+
+  private updateValueValidators(dataType: string | null): void {
+    const numericControl = this.dataPointForm.get('numericValue');
+    const textControl = this.dataPointForm.get('textValue');
+    if (dataType === 'Numeric') {
+      numericControl?.setValidators([Validators.required, Validators.pattern(/^-?\d+(\.\d+)?$/)]);
+      textControl?.clearValidators();
+      textControl?.setValue('');
+    } else if (dataType === 'Text') {
+      textControl?.setValidators([Validators.required]);
+      numericControl?.clearValidators();
+      numericControl?.setValue('');
+    } else {
+      numericControl?.setValidators([Validators.required, Validators.pattern(/^-?\d+(\.\d+)?$/)]);
+      textControl?.clearValidators();
+    }
+    numericControl?.updateValueAndValidity();
+    textControl?.updateValueAndValidity();
   }
 
   protected openModal(dataPoint?: DataPointViewModel): void {
@@ -502,22 +567,30 @@ export class EsgDataPointManagementComponent {
       this.editingDataPoint.set(dataPoint);
       const metric = this.metrics().find((m) => m.id === dataPoint.metricId);
       this.selectedCategory.set(metric?.categoryId || null);
+      this.selectedMetricDataType.set(metric?.dataType ?? null);
       const dateStr = new Date(dataPoint.entryDateUtc).toISOString().split('T')[0];
       this.dataPointForm.patchValue({
         categoryId: metric?.categoryId?.toString() || '',
         metricId: dataPoint.metricId.toString(),
         valueTypeId: dataPoint.valueTypeId.toString(),
-        numericValue: dataPoint.numericValue.toString(),
+        numericValue: dataPoint.numericValue?.toString() ?? '',
+        textValue: dataPoint.textValue ?? '',
         entryDate: dateStr,
       });
       const metricControl = this.dataPointForm.get('metricId');
       if (metric?.categoryId) {
         metricControl?.enable();
       }
+      this.updateValueValidators(metric?.dataType ?? null);
     } else {
       this.editingDataPoint.set(null);
       this.selectedCategory.set(null);
-      this.dataPointForm.reset();
+      this.selectedMetricDataType.set(null);
+      const today = new Date().toISOString().split('T')[0];
+      this.dataPointForm.reset({
+        entryDate: today,
+      });
+      this.updateValueValidators(null);
     }
     this.isModalOpen.set(true);
   }
@@ -530,10 +603,12 @@ export class EsgDataPointManagementComponent {
     this.isSubmitting.set(true);
     const formValue = this.dataPointForm.getRawValue();
     const date = new Date(`${formValue.entryDate}T12:00:00Z`);
+    const isText = this.selectedMetricDataType() === 'Text';
     const bindingModel: DataPointBindingModel = {
       metricId: parseInt(formValue.metricId, 10),
       valueTypeId: parseInt(formValue.valueTypeId, 10),
-      numericValue: parseFloat(formValue.numericValue),
+      numericValue: isText ? null : parseFloat(formValue.numericValue),
+      textValue: isText ? formValue.textValue : null,
       entryDateUtc: date.getTime(),
     };
 
@@ -597,7 +672,9 @@ export class EsgDataPointManagementComponent {
   }
 
   protected openAddMetricModal(): void {
-    this.metricForm.reset();
+    this.metricForm.reset({ dataType: 'Numeric' });
+    this.metricForm.get('unitOfMeasureId')?.setValidators([Validators.required]);
+    this.metricForm.get('unitOfMeasureId')?.updateValueAndValidity();
     this.isAddMetricModalOpen.set(true);
   }
 
@@ -608,9 +685,11 @@ export class EsgDataPointManagementComponent {
 
     this.isAddingMetric.set(true);
     const formValue = this.metricForm.getRawValue();
+    const isText = formValue.dataType === 'Text';
     const bindingModel: MetricBindingModel = {
       name: formValue.name,
-      unitOfMeasureId: parseInt(formValue.unitOfMeasureId, 10),
+      dataType: formValue.dataType,
+      unitOfMeasureId: isText ? null : parseInt(formValue.unitOfMeasureId, 10),
       categoryId: this.selectedCategory()!,
     };
     this.dataDashboardService.addMetric(bindingModel).subscribe({
@@ -626,6 +705,18 @@ export class EsgDataPointManagementComponent {
         console.error('Failed to save metric', error);
       },
     });
+  }
+
+  protected onMetricFormDataTypeChange(): void {
+    const dataType = this.metricForm.get('dataType')?.value;
+    const uomControl = this.metricForm.get('unitOfMeasureId');
+    if (dataType === 'Text') {
+      uomControl?.setValue('');
+      uomControl?.clearValidators();
+    } else {
+      uomControl?.setValidators([Validators.required]);
+    }
+    uomControl?.updateValueAndValidity();
   }
 
   protected openAddUnitOfMeasureModal(): void {

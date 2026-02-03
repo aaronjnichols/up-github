@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, JsonPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +7,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -14,6 +15,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { type JSONContent } from '@tiptap/core';
 import { ColDef } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import { ButtonCellRenderer } from 'app/components/button/button-cell-renderer';
@@ -32,6 +34,7 @@ import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { Table } from 'app/components/table/table';
 import { TextArea } from 'app/components/textarea/textarea';
 import { ToastService } from 'app/components/toast/toast.service';
@@ -71,10 +74,12 @@ type DropdownItem = {
     HighlightModule,
     Icon,
     InputText,
+    JsonPipe,
     Modal,
     NavBar,
     PageComponent,
     ReactiveFormsModule,
+    RichTextEditor,
     Table,
     TextArea,
   ],
@@ -641,6 +646,52 @@ type DropdownItem = {
         </section>
 
         <section>
+          <app-card title="Rich Text Editor Component">
+            <p class="mb-4 text-sm">Full-featured rich text editor with toolbar</p>
+            <div class="space-y-6">
+              <app-rich-text-editor
+                [formControl]="richTextForm.controls.content"
+                label="Rich Text Editor"
+                placeholder="Start typing something amazing..."
+                [minHeight]="200" />
+
+              <details class="rounded-lg bg-base-200 p-4">
+                <summary class="cursor-pointer font-semibold select-none">JSON Output</summary>
+                <pre
+                  class="mt-4 overflow-x-auto text-xs"><code>{{ richTextValue() | json }}</code></pre>
+              </details>
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre class="m-0 mt-2 flex gap-4 overflow-x-auto rounded-lg">
+                <code class="block w-1/2 p-4 text-sm leading-relaxed" [highlight]="richTextCodeHtml" language="xml"></code>
+                <code class="block w-1/2 p-4 text-sm leading-relaxed" [highlight]="richTextCodeTs" language="typescript"></code>
+              </pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card>
+            <p class="mb-4 text-sm">Editor with read-only mode enabled</p>
+            <div class="space-y-6">
+              <app-rich-text-editor [value]="richTextValue()" [readOnly]="true" [minHeight]="150" />
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="richTextReadOnlyCodeHtml" language="xml"></code></pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
           <app-card>
             <h2 class="mb-4 text-2xl font-bold">Atwell Colors</h2>
             <p class="mb-6 text-sm">Color swatches with CSS class names</p>
@@ -745,6 +796,12 @@ export default class Demo implements OnInit, OnDestroy {
     description: new FormControl(''),
     comments: new FormControl('', [Validators.required]),
   });
+  protected readonly richTextForm = new FormGroup({
+    content: new FormControl<JSONContent | null>(null),
+  });
+  protected readonly richTextValue = toSignal(this.richTextForm.controls.content.valueChanges, {
+    initialValue: this.richTextForm.controls.content.value,
+  });
   protected readonly modalVisible = signal(false);
   protected readonly modalFormVisible = signal(false);
   protected readonly modalFormGroup = new FormGroup({
@@ -848,6 +905,28 @@ protected toggleCheckboxOption3Checked(): void {
   const control = this.checkboxForm.controls.option3;
   control.setValue(!control.value);
 }`;
+
+  protected readonly richTextCodeHtml = `<app-rich-text-editor
+  [formControl]="richTextForm.controls.content"
+  label="Rich Text Editor"
+  placeholder="Start typing something amazing..."
+  [minHeight]="200"
+/>`;
+
+  protected readonly richTextCodeTs = `protected readonly richTextForm = new FormGroup({
+  content: new FormControl<JSONContent | null>(null),
+});
+
+protected readonly richTextValue = toSignal(
+  this.richTextForm.controls.content.valueChanges, 
+  { initialValue: this.richTextForm.controls.content.value }
+);`;
+
+  protected readonly richTextReadOnlyCodeHtml = `<app-rich-text-editor
+  [value]="richTextValue()"
+  [readOnly]="true"
+  [minHeight]="150"
+/>`;
 
   protected readonly inputTextCode = `<form [formGroup]="inputForm" class="max-w-md space-y-3">
   <div>

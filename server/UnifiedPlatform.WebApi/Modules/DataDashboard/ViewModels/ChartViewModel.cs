@@ -12,6 +12,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public int RefreshIntervalSeconds { get; set; }
         public bool IsActive { get; set; }
         public int ColumnSpan { get; set; }
+        public int ColumnOffset { get; set; }
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = null!;
         public long ModifiedUtc { get; set; }

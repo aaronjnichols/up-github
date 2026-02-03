@@ -294,6 +294,7 @@ export class EsgChartManagementComponent {
       isActive: Boolean(formValue.isActive),
       refreshIntervalSeconds: 0,
       columnSpan: 1,
+      columnOffset: 0,
       configurationJson: configurationJson,
     };
 

@@ -46,6 +46,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 IsPublic = dashboard.IsPublic,
                 DisplayOrder = dashboard.DisplayOrder,
                 ColumnCount = dashboard.ColumnCount > 0 ? dashboard.ColumnCount : 2,
+                ShowDateRangePicker = dashboard.ShowDateRangePicker,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -70,6 +71,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.IsPublic = dashboard.IsPublic;
             entity.DisplayOrder = dashboard.DisplayOrder;
             entity.ColumnCount = dashboard.ColumnCount > 0 ? dashboard.ColumnCount : entity.ColumnCount;
+            entity.ShowDateRangePicker = dashboard.ShowDateRangePicker;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 

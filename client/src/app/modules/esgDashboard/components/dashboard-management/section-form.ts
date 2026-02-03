@@ -11,12 +11,13 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
-import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { SectionBindingModel, SectionViewModel } from '../../../dataDashboards/viewmodels';
 import { SectionPreviewComponent } from '../section-preview/section-preview';
 import {
@@ -33,10 +34,11 @@ import {
 } from './style-options';
 
 type SectionFormModel = {
-  title: FormControl<string | null>;
-  description: FormControl<string>;
+  title: FormControl<string | JSONContent | null>;
+  description: FormControl<string | JSONContent>;
   columnCount: FormControl<number>;
   columnSpan: FormControl<number>;
+  columnOffset: FormControl<number>;
   isCollapsible: FormControl<boolean>;
   isCollapsedByDefault: FormControl<boolean>;
   backgroundColor: FormControl<string>;
@@ -52,7 +54,9 @@ type SectionFormModel = {
   isActive: FormControl<boolean>;
 };
 
-export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displayOrder'>;
+export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displayOrder'> & {
+  columnOffset: number;
+};
 
 @Component({
   selector: 'app-section-form',
@@ -65,10 +69,10 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
     CommonModule,
     DropDown,
     Icon,
-    InputText,
     Modal,
     PaddingPickerComponent,
     ReactiveFormsModule,
+    RichTextEditor,
     SectionPreviewComponent,
     TextSizePickerComponent,
   ],
@@ -109,17 +113,17 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
               class="flex flex-auto flex-col gap-4">
               @if (activeTab() === 'settings') {
                 <div class="space-y-4">
-                  <app-input-text
+                  <app-rich-text-editor
                     [formControl]="titleControl()"
                     label="Title"
                     placeholder="Section title"
-                    class="block" />
+                    [minHeight]="100" />
 
-                  <app-input-text
+                  <app-rich-text-editor
                     [formControl]="descriptionControl()"
                     label="Description"
                     placeholder="Section description"
-                    class="block" />
+                    [minHeight]="100" />
 
                   <div>
                     <label class="label" for="column-count-dropdown">Section Columns</label>
@@ -150,6 +154,25 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                       [selectedItem]="getSelectedColumnSpan()"
                       (selectionChange)="onColumnSpanSelected($event)"
                       placeholder="Select column span">
+                      <ng-template #selected let-item>
+                        <div>{{ item.label }}</div>
+                      </ng-template>
+                      <ng-template #item let-option>
+                        <div class="px-4 py-3">{{ option.label }}</div>
+                      </ng-template>
+                    </app-dropdown>
+                  </div>
+
+                  <div>
+                    <label class="label" for="column-offset-dropdown">Column Offset</label>
+                    <app-dropdown
+                      id="column-offset-dropdown"
+                      [items]="columnOffsetOptions()"
+                      [filterFn]="filterOptions"
+                      [trackBy]="trackOption"
+                      [selectedItem]="getSelectedColumnOffset()"
+                      (selectionChange)="onColumnOffsetSelected($event)"
+                      placeholder="Select column offset">
                       <ng-template #selected let-item>
                         <div>{{ item.label }}</div>
                       </ng-template>
@@ -389,11 +412,20 @@ export class SectionFormComponent {
     }));
   });
 
+  protected readonly columnOffsetOptions = computed(() => {
+    const maxCols = this.dashboardColumnCount() || 2;
+    return Array.from({ length: maxCols }, (_, i) => ({
+      label: i === 0 ? 'No Offset' : `${i} Column${i > 1 ? 's' : ''} Offset`,
+      value: i,
+    }));
+  });
+
   protected readonly sectionForm = this.fb.group<SectionFormModel>({
-    title: this.fb.control(''),
-    description: this.fb.control(''),
+    title: this.fb.control({ type: 'doc', content: [] } as JSONContent),
+    description: this.fb.control({ type: 'doc', content: [] } as JSONContent),
     columnCount: this.fb.control(2),
     columnSpan: this.fb.control(1),
+    columnOffset: this.fb.control(0),
     isCollapsible: this.fb.control(false),
     isCollapsedByDefault: this.fb.control(false),
     backgroundColor: this.fb.control('bg-base-100'),
@@ -458,10 +490,11 @@ export class SectionFormComponent {
       const section = this.section();
       if (this.isEditing() && section) {
         this.sectionForm.patchValue({
-          title: section.title,
-          description: section.description || '',
+          title: this.parseContent(section.title || ''),
+          description: this.parseContent(section.description || ''),
           columnCount: section.columnCount || 2,
           columnSpan: section.columnSpan || 1,
+          columnOffset: section.columnOffset || 0,
           isCollapsible: section.isCollapsible,
           isCollapsedByDefault: section.isCollapsedByDefault,
           backgroundColor: section.backgroundColor || 'bg-base-100',
@@ -478,10 +511,11 @@ export class SectionFormComponent {
         });
       } else {
         this.sectionForm.reset({
-          title: '',
-          description: '',
+          title: { type: 'doc', content: [] },
+          description: { type: 'doc', content: [] },
           columnCount: 2,
           columnSpan: 1,
+          columnOffset: 0,
           isCollapsible: false,
           isCollapsedByDefault: false,
           backgroundColor: 'bg-base-100',
@@ -526,6 +560,11 @@ export class SectionFormComponent {
     return this.columnSpanOptions().find((o) => o.value === value) ?? null;
   }
 
+  protected getSelectedColumnOffset() {
+    const value = this.sectionForm.controls.columnOffset.value;
+    return this.columnOffsetOptions().find((o) => o.value === value) ?? null;
+  }
+
   protected onDescriptionJustifySelected(value: string): void {
     this.sectionForm.controls.descriptionJustify.patchValue(value);
   }
@@ -548,6 +587,10 @@ export class SectionFormComponent {
 
   protected onColumnSpanSelected(option: { value: number }): void {
     this.sectionForm.controls.columnSpan.patchValue(option.value);
+  }
+
+  protected onColumnOffsetSelected(option: { value: number }): void {
+    this.sectionForm.controls.columnOffset.patchValue(option.value);
   }
 
   protected onBackgroundColorChanged(value: string): void {
@@ -576,7 +619,21 @@ export class SectionFormComponent {
 
   protected onSubmit(): void {
     if (this.sectionForm.invalid) return;
-    this.save.emit(this.sectionForm.getRawValue());
+    const rawValue = this.sectionForm.getRawValue();
+    const title =
+      typeof rawValue.title === 'string' || rawValue.title === null
+        ? rawValue.title
+        : JSON.stringify(rawValue.title);
+    const description =
+      typeof rawValue.description === 'string'
+        ? rawValue.description
+        : JSON.stringify(rawValue.description);
+
+    this.save.emit({
+      ...rawValue,
+      title,
+      description,
+    } as SectionFormValue);
   }
 
   protected onCancel(): void {
@@ -588,5 +645,28 @@ export class SectionFormComponent {
     if (section) {
       this.delete.emit(section);
     }
+  }
+
+  private parseContent(content: string): JSONContent {
+    if (!content) return { type: 'doc', content: [] };
+
+    try {
+      const parsed = JSON.parse(content);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: content }],
+        },
+      ],
+    };
   }
 }

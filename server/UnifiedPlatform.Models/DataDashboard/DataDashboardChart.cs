@@ -34,6 +34,8 @@ public partial class DataDashboardChart
 
     public int ColumnSpan { get; set; }
 
+    public int ColumnOffset { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;

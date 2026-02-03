@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import {
   CardViewModel,
   ChartViewModel,
@@ -102,7 +103,7 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                             [class.rotate-270]="isSectionCollapsed(item.id)" />
                         </button>
                         <app-icon iconCode="folder" class="text-primary" />
-                        <span class="font-semibold">{{ item.title }}</span>
+                        <span class="font-semibold">{{ formatTitle(item.title) }}</span>
                         @if (draggedOverSection() === item.id) {
                           <span
                             class="absolute left-full ml-4 rounded bg-primary/90 px-3 py-1 text-sm font-semibold whitespace-nowrap text-primary-content backdrop-blur-sm"
@@ -113,11 +114,11 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                     } @else if (isInSection(item)) {
                       <div class="flex items-center gap-2 pl-8">
                         <app-icon iconCode="subdirectory_arrow_right" class="text-primary/60" />
-                        <span>{{ item.title }}</span>
+                        <span>{{ formatTitle(item.title) }}</span>
                       </div>
                     } @else {
                       <div class="relative flex items-center gap-2">
-                        <span>{{ item.title }}</span>
+                        <span>{{ formatTitle(item.title) }}</span>
                         @if (
                           !isSection(item) &&
                           !isInSection(item) &&
@@ -251,6 +252,10 @@ export class DashboardItemsListComponent {
 
     return result;
   });
+
+  protected formatTitle(title: string | null | undefined): string {
+    return TiptapUtils.getPlainText(title);
+  }
 
   protected isChart(item: DashboardItem): item is ChartViewModel {
     return 'chartTypeId' in item;

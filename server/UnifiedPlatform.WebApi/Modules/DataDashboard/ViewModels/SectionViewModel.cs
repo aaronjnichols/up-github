@@ -9,6 +9,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public int DisplayOrder { get; set; }
         public int ColumnCount { get; set; }
         public int ColumnSpan { get; set; }
+        public int ColumnOffset { get; set; }
         public bool IsCollapsible { get; set; }
         public bool IsCollapsedByDefault { get; set; }
         public string? BackgroundColor { get; set; }

@@ -9,6 +9,7 @@ export type ChartViewModel = {
   refreshIntervalSeconds: number;
   isActive: boolean;
   columnSpan: number;
+  columnOffset: number;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -26,6 +27,7 @@ export type ChartBindingModel = {
   refreshIntervalSeconds: number;
   isActive: boolean;
   columnSpan: number;
+  columnOffset: number;
   configurationJson: string | null;
 };
 

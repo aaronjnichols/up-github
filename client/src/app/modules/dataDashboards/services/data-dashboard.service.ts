@@ -355,7 +355,7 @@ export class DataDashboardService {
     return this.http.get<CardViewModel>(`${this.apiUrl}/cards/${id}`);
   }
 
-  addCard(card: CardBindingModel) {
+  createCard(card: CardBindingModel) {
     return this.http.post<CardViewModel>(`${this.apiUrl}/cards`, card);
   }
 

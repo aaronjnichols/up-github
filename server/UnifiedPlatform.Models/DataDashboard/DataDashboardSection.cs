@@ -30,6 +30,8 @@ public partial class DataDashboardSection
 
     public int ColumnSpan { get; set; }
 
+    public int ColumnOffset { get; set; }
+
     public bool IsCollapsible { get; set; }
 
     public bool IsCollapsedByDefault { get; set; }

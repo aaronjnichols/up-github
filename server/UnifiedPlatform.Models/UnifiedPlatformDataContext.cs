@@ -164,38 +164,13 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(500);
-            entity.Property(e => e.DescriptionColor)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-base-content");
-            entity.Property(e => e.DescriptionJustify)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-left");
-            entity.Property(e => e.DescriptionSize)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-sm");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
-            entity.Property(e => e.MetricColor)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-base-content");
-            entity.Property(e => e.MetricJustify)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-left");
-            entity.Property(e => e.MetricSize)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-lg");
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.Prefix).HasMaxLength(10);
             entity.Property(e => e.ShowAggregationStrategy).HasDefaultValue(true);
             entity.Property(e => e.ShowBorder).HasDefaultValue(true);
+            entity.Property(e => e.Suffix).HasMaxLength(10);
             entity.Property(e => e.Title).HasMaxLength(255);
-            entity.Property(e => e.TitleColor)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-base-content");
-            entity.Property(e => e.TitleJustify)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-left");
-            entity.Property(e => e.TitleSize)
-                .HasMaxLength(50)
-                .HasDefaultValue("text-lg");
 
             entity.HasOne(d => d.CardType).WithMany(p => p.DataDashboardCards)
                 .HasForeignKey(d => d.CardTypeId)
@@ -403,6 +378,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(255);
+            entity.Property(e => e.ShowDateRangePicker).HasDefaultValue(true);
         });
 
         modelBuilder.Entity<DataDashboardDataPoint>(entity =>
@@ -435,6 +411,9 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.DataType)
+                .HasMaxLength(50)
+                .HasDefaultValue("Numeric");
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(255);
@@ -446,7 +425,6 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasOne(d => d.UnitOfMeasure).WithMany(p => p.DataDashboardMetrics)
                 .HasForeignKey(d => d.UnitOfMeasureId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Metrics_UnitOfMeasures");
         });
 

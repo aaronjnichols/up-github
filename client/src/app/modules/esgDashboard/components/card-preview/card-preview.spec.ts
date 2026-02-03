@@ -16,6 +16,7 @@ describe('CardPreviewComponent', () => {
     metricId,
     valueTypeId: 1,
     numericValue: value,
+    textValue: null,
     entryDateUtc,
     createdUtc: Date.now(),
     createdBy: 'test',

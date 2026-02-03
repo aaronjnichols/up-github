@@ -279,7 +279,9 @@ export class ChartMetricsComponent {
     }
 
     return allMetrics.filter(
-      (m) => !usedMetricIds.has(m.id) || (currentMetricId !== null && m.id === currentMetricId),
+      (m) =>
+        m.dataType === 'Numeric' &&
+        (!usedMetricIds.has(m.id) || (currentMetricId !== null && m.id === currentMetricId)),
     );
   });
 

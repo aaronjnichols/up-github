@@ -1,35 +1,67 @@
-import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
 @Component({
   selector: 'app-card-preview',
-  imports: [CommonModule, Card, Button],
+  imports: [Button, Card, RichTextEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card [classes]="containerClass() + ' flex h-full flex-col'" [bordered]="false">
-      <div class="flex-1" [ngClass]="metricColor()">
+      <div class="flex flex-1 flex-col justify-center">
         <div>
           @if (title()) {
-            <h3 [ngClass]="titleClass()" class="mb-2 font-semibold">{{ title() }}</h3>
+            <div [class]="titleClass()" class="mb-2 font-semibold">
+              <app-rich-text-editor
+                [value]="parsedTitle()"
+                [readOnly]="true"
+                [showToolbarInReadonly]="false"
+                [showFooter]="false"
+                [noPadding]="true"
+                [minHeight]="0"
+                class="block" />
+            </div>
           }
           @if (description()) {
-            <p [ngClass]="descriptionClass()" class="mb-4 text-sm">
-              {{ description() }}
-            </p>
-          }
-        </div>
-
-        <div [ngClass]="metricJustify()">
-          <span [ngClass]="valueClass()" class="font-bold">{{ formattedValue() }}</span>
-          @if (isMetric() && showAggregationStrategy()) {
-            <div class="mt-2">
-              <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+            <div [class]="descriptionClass()" class="mb-4 text-sm">
+              <app-rich-text-editor
+                [value]="parsedDescription()"
+                [readOnly]="true"
+                [showToolbarInReadonly]="false"
+                [showFooter]="false"
+                [noPadding]="true"
+                [minHeight]="0"
+                class="block" />
             </div>
           }
         </div>
+
+        @if (isMetric()) {
+          <div class="text-left">
+            <span [class]="valueClass()" class="font-bold">
+              {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
+            </span>
+            @if (showAggregationStrategy()) {
+              <div class="mt-2">
+                <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="h-full w-full overflow-hidden">
+            <app-rich-text-editor
+              [value]="parsedContent()"
+              [readOnly]="true"
+              [showToolbarInReadonly]="false"
+              [showFooter]="false"
+              [noPadding]="true"
+              [minHeight]="0"
+              class="block h-full w-full" />
+          </div>
+        }
       </div>
 
       @if (showDownload()) {
@@ -49,16 +81,16 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 })
 export class CardPreviewComponent {
   /** The title displayed at the top of the card */
-  readonly title = input<string | null>(null);
+  readonly title = input<string | JSONContent | null>(null);
 
   /** The description text displayed below the title */
-  readonly description = input<string | null>(null);
+  readonly description = input<string | JSONContent | null>(null);
 
   /** Whether the card displays a metric (numeric value) or custom content */
   readonly isMetric = input<boolean>(true);
 
   /** The custom content to display when isMetric is false */
-  readonly content = input<string | null>(null);
+  readonly content = input<string | JSONContent | null>(null);
 
   /** The collection of data points used to compute the metric value */
   readonly dataPoints = input.required<DataPointViewModel[]>();
@@ -67,12 +99,6 @@ export class CardPreviewComponent {
   readonly aggregationStrategy = input<
     'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first'
   >('average');
-
-  /** The CSS class for the metric text color */
-  readonly metricColor = input<string>('text-base-content');
-
-  /** The CSS class for the base text size of the metric */
-  readonly metricSize = input<string>('text-lg');
 
   /** The CSS class for the card background color */
   readonly backgroundColor = input<string>('bg-base-100');
@@ -89,26 +115,11 @@ export class CardPreviewComponent {
   /** Whether to show the badge indicating the aggregation strategy */
   readonly showAggregationStrategy = input<boolean>(true);
 
-  /** The text alignment for the title */
-  readonly titleJustify = input<string>('text-left');
+  /** The text to display before the metric value */
+  readonly prefix = input<string | null>(null);
 
-  /** The CSS class for the title text color */
-  readonly titleColor = input<string>('text-base-content');
-
-  /** The CSS class for the title text size */
-  readonly titleSize = input<string>('text-lg');
-
-  /** The text alignment for the description */
-  readonly descriptionJustify = input<string>('text-left');
-
-  /** The CSS class for the description text color */
-  readonly descriptionColor = input<string>('text-base-content/70');
-
-  /** The CSS class for the description text size */
-  readonly descriptionSize = input<string>('text-sm');
-
-  /** The text alignment for the metric value */
-  readonly metricJustify = input<string>('text-left');
+  /** The text to display after the metric value */
+  readonly suffix = input<string | null>(null);
 
   /** Whether to show the download button */
   readonly showDownload = input<boolean>(false);
@@ -125,32 +136,32 @@ export class CardPreviewComponent {
 
     switch (strategy) {
       case 'average': {
-        const sum = points.reduce((acc, p) => acc + p.numericValue, 0);
+        const sum = points.reduce((acc, p) => acc + (p.numericValue ?? 0), 0);
         return roundToTwoDecimals(sum / points.length);
       }
       case 'min':
-        return roundToTwoDecimals(Math.min(...points.map((p) => p.numericValue)));
+        return roundToTwoDecimals(Math.min(...points.map((p) => p.numericValue ?? 0)));
       case 'max':
-        return roundToTwoDecimals(Math.max(...points.map((p) => p.numericValue)));
+        return roundToTwoDecimals(Math.max(...points.map((p) => p.numericValue ?? 0)));
       case 'count':
         return points.length;
       case 'latest': {
         const sorted = [...points].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
-        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+        return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'first': {
         const sorted = [...points].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
-        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+        return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'sum':
       default:
-        return roundToTwoDecimals(points.reduce((acc, p) => acc + p.numericValue, 0));
+        return roundToTwoDecimals(points.reduce((acc, p) => acc + (p.numericValue ?? 0), 0));
     }
   });
 
   protected readonly formattedValue = computed(() => {
     if (!this.isMetric()) {
-      return this.content() || '';
+      return '';
     }
     const val = this.value();
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);
@@ -186,26 +197,98 @@ export class CardPreviewComponent {
   });
 
   protected readonly titleClass = computed(() => {
-    return [this.titleSize(), this.titleJustify(), this.titleColor()].join(' ');
+    return 'text-lg text-left text-base-content';
   });
 
   protected readonly descriptionClass = computed(() => {
-    return [this.descriptionSize(), this.descriptionJustify(), this.descriptionColor()].join(' ');
+    return 'text-sm text-left text-base-content/70';
   });
 
   protected readonly valueClass = computed(() => {
-    const sizeMap: Record<string, string> = {
-      'text-xs': 'text-2xl',
-      'text-sm': 'text-3xl',
-      'text-base': 'text-4xl',
-      'text-lg': 'text-4xl',
-      'text-xl': 'text-5xl',
-      'text-2xl': 'text-6xl',
-      'text-3xl': 'text-7xl',
-      'text-4xl': 'text-8xl',
-      'text-5xl': 'text-9xl',
+    return 'text-4xl text-base-content';
+  });
+
+  protected readonly parsedTitle = computed((): JSONContent => {
+    const raw = this.title();
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: raw }],
+        },
+      ],
     };
-    const baseSize = sizeMap[this.metricSize()] || 'text-4xl';
-    return [baseSize, this.metricColor()].join(' ');
+  });
+
+  protected readonly parsedDescription = computed((): JSONContent => {
+    const raw = this.description();
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: raw }],
+        },
+      ],
+    };
+  });
+
+  protected readonly parsedContent = computed((): JSONContent => {
+    const raw = this.content();
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: raw }],
+        },
+      ],
+    };
   });
 }

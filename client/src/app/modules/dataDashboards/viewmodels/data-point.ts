@@ -2,7 +2,8 @@ export type DataPointViewModel = {
   id: number;
   metricId: number;
   valueTypeId: number;
-  numericValue: number;
+  numericValue: number | null;
+  textValue: string | null;
   entryDateUtc: number;
   createdUtc: number;
   createdBy: string;
@@ -13,6 +14,7 @@ export type DataPointViewModel = {
 export type DataPointBindingModel = {
   metricId: number;
   valueTypeId: number;
-  numericValue: number;
+  numericValue: number | null;
+  textValue: string | null;
   entryDateUtc: number;
 };

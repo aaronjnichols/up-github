@@ -2,7 +2,8 @@ export type MetricViewModel = {
   id: number;
   categoryId: number;
   name: string;
-  unitOfMeasureId: number;
+  dataType: string;
+  unitOfMeasureId: number | null;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -12,5 +13,6 @@ export type MetricViewModel = {
 export type MetricBindingModel = {
   categoryId: number;
   name: string;
-  unitOfMeasureId: number;
+  dataType: string;
+  unitOfMeasureId: number | null;
 };

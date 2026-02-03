@@ -30,6 +30,8 @@ public partial class DataDashboardDashboard
 
     public int ColumnCount { get; set; }
 
+    public bool ShowDateRangePicker { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;

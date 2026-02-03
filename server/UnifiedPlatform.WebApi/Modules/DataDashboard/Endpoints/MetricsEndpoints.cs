@@ -99,6 +99,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 Id = metric.Id,
                 CategoryId = metric.CategoryId,
                 Name = metric.Name,
+                DataType = metric.DataType,
                 UnitOfMeasureId = metric.UnitOfMeasureId,
                 CreatedUtc = metric.CreatedUtc,
                 CreatedBy = metric.CreatedBy,

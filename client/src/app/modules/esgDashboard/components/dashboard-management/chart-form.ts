@@ -7,6 +7,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -15,11 +16,14 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import {
   ChartBindingModel,
   ChartMetricViewModel,
@@ -29,19 +33,39 @@ import {
   SectionViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { ChartPreviewComponent } from '../chart-preview/chart-preview';
-import { filterOptionByLabel, trackOptionByValue } from './style-options/style-options';
+import {
+  BACKGROUND_COLOR_OPTIONS,
+  BORDER_COLOR_OPTIONS,
+  METRIC_COLOR_OPTIONS,
+} from './color-options';
+import { ColorPickerComponent } from './color-picker';
+import {
+  BORDER_STYLE_OPTIONS,
+  BorderStylePickerComponent,
+  ColumnOffsetPickerComponent,
+  ColumnSpanPickerComponent,
+  filterOptionByLabel,
+  trackOptionByValue,
+} from './style-options';
+import { ThemeToggleComponent } from './theme-toggle';
 
 type ChartFormModel = {
-  title: FormControl<string>;
+  title: FormControl<string | JSONContent>;
   chartTypeId: FormControl<number>;
-  description: FormControl<string>;
+  description: FormControl<string | JSONContent>;
   isActive: FormControl<boolean>;
   refreshIntervalSeconds: FormControl<number>;
   columnSpan: FormControl<number>;
+  columnOffset: FormControl<number>;
   sectionId: FormControl<number | null>;
   gaugeMin: FormControl<number>;
   gaugeMax: FormControl<number>;
   gaugeAggregationStrategy: FormControl<string>;
+  backgroundColor: FormControl<string>;
+  textColor: FormControl<string>;
+  lineColor: FormControl<string>;
+  showBorder: FormControl<boolean>;
+  borderStyle: FormControl<string>;
 };
 
 export type ChartFormValue = Omit<
@@ -49,22 +73,33 @@ export type ChartFormValue = Omit<
   'dashboardId' | 'displayOrder' | 'sectionId'
 > & {
   sectionId: number | null;
+  columnOffset: number;
   gaugeMin: number;
   gaugeMax: number;
   gaugeAggregationStrategy: string;
+  backgroundColor: string;
+  textColor: string;
+  lineColor: string;
 };
 
 @Component({
   selector: 'app-chart-form',
   imports: [
+    BorderStylePickerComponent,
     Button,
+    Card,
     ChartPreviewComponent,
+    ColorPickerComponent,
+    ColumnOffsetPickerComponent,
+    ColumnSpanPickerComponent,
     CommonModule,
     DropDown,
+    Icon,
     InputText,
     Modal,
     ReactiveFormsModule,
-    Icon,
+    RichTextEditor,
+    ThemeToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -74,176 +109,274 @@ export type ChartFormValue = Omit<
       title="{{ isEditing() ? 'Edit' : 'Add' }} Chart"
       [width]="isEditing() ? 'Large' : 'Medium'">
       @if (isOpen()) {
-        <div [class]="isEditing() ? 'grid grid-cols-2 gap-6' : ''">
-          <form [formGroup]="chartForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
-            <app-input-text
-              [formControl]="titleControl()"
-              label="Title"
-              placeholder="Chart title" />
+        <div [class]="metrics().length > 0 ? 'grid grid-cols-2 gap-6' : ''">
+          <div class="flex flex-col">
+            <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
+              <button
+                role="tab"
+                type="button"
+                class="tab"
+                [class.tab-active]="activeTab() === 'settings'"
+                (click)="activeTab.set('settings')">
+                Settings
+              </button>
+              <button
+                role="tab"
+                type="button"
+                class="tab"
+                [class.tab-active]="activeTab() === 'styling'"
+                (click)="activeTab.set('styling')">
+                Styling
+              </button>
+            </div>
 
-            <div>
-              <label class="label" for="chart-type-dropdown">Chart Type</label>
-              <app-dropdown
-                id="chart-type-dropdown"
-                [items]="chartTypes()"
-                [filterFn]="filterChartTypes"
-                [trackBy]="trackChartType"
-                [selectedItem]="selectedChartTypeComputed()"
-                (selectionChange)="onChartTypeSelected($event)"
-                placeholder="Select chart type">
-                <ng-template #selected let-item>
+            <form [formGroup]="chartForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
+              @if (activeTab() === 'settings') {
+                <div class="space-y-4">
+                  <app-rich-text-editor
+                    [formControl]="titleControl()"
+                    label="Title"
+                    placeholder="Chart title"
+                    [minHeight]="100" />
+
                   <div>
-                    {{ item.name }}
+                    <label class="label" for="chart-type-dropdown">Chart Type</label>
+                    <app-dropdown
+                      id="chart-type-dropdown"
+                      [items]="chartTypes()"
+                      [filterFn]="filterChartTypes"
+                      [trackBy]="trackChartType"
+                      [selectedItem]="selectedChartTypeComputed()"
+                      (selectionChange)="onChartTypeSelected($event)"
+                      placeholder="Select chart type">
+                      <ng-template #selected let-item>
+                        <div>
+                          {{ item.name }}
+                        </div>
+                      </ng-template>
+                      <ng-template #item let-type>
+                        <div class="px-4 py-3">
+                          {{ type.name }}
+                        </div>
+                      </ng-template>
+                    </app-dropdown>
+                    @if (chartTypeIdControl().value) {
+                      @for (type of chartTypes(); track type.id) {
+                        @if (type.id === chartTypeIdControl().value && type.code === 'mixed') {
+                          <div class="mt-2 alert py-2 text-sm alert-info">
+                            <app-icon iconCode="info" />
+                            <span
+                              >For Mixed charts, use the "Metrics" button on the chart list to
+                              configure individual series types (Bar, Line, etc.).</span
+                            >
+                          </div>
+                        }
+                      }
+                    }
                   </div>
-                </ng-template>
-                <ng-template #item let-type>
-                  <div class="px-4 py-3">
-                    {{ type.name }}
-                  </div>
-                </ng-template>
-              </app-dropdown>
-              @if (chartTypeIdControl().value) {
-                @for (type of chartTypes(); track type.id) {
-                  @if (type.id === chartTypeIdControl().value && type.code === 'mixed') {
-                    <div class="mt-2 alert py-2 text-sm alert-info">
-                      <app-icon iconCode="info" />
-                      <span
-                        >For Mixed charts, use the "Metrics" button on the chart list to configure
-                        individual series types (Bar, Line, etc.).</span
-                      >
+
+                  <app-rich-text-editor
+                    [formControl]="descriptionControl()"
+                    label="Description"
+                    placeholder="Chart description"
+                    [minHeight]="100" />
+
+                  @if (getPreviewChartType() === 'gauge') {
+                    <div class="grid grid-cols-2 gap-4">
+                      <app-input-text
+                        [formControl]="gaugeMinControl()"
+                        label="Gauge Min"
+                        type="number"
+                        placeholder="0" />
+                      <app-input-text
+                        [formControl]="gaugeMaxControl()"
+                        label="Gauge Max"
+                        type="number"
+                        placeholder="100" />
+                    </div>
+                    <div>
+                      <label class="label" for="aggregation-dropdown">Aggregation Strategy</label>
+                      <app-dropdown
+                        id="aggregation-dropdown"
+                        [items]="aggregationOptions"
+                        [filterFn]="filterOptionByLabel"
+                        [trackBy]="trackOptionByValue"
+                        [selectedItem]="getSelectedAggregationStrategy()"
+                        (selectionChange)="onAggregationStrategySelected($event)"
+                        placeholder="Select strategy">
+                        <ng-template #selected let-item>
+                          <div>{{ item.label }}</div>
+                        </ng-template>
+                        <ng-template #item let-option>
+                          <div class="px-4 py-3">{{ option.label }}</div>
+                        </ng-template>
+                      </app-dropdown>
                     </div>
                   }
-                }
-              }
-            </div>
 
-            <app-input-text
-              [formControl]="descriptionControl()"
-              label="Description"
-              placeholder="Chart description" />
+                  <div class="form-control">
+                    <label class="label cursor-pointer">
+                      <span class="label-text">Is Visible</span>
+                      <input
+                        type="checkbox"
+                        [formControl]="isActiveControl()"
+                        class="checkbox checkbox-primary" />
+                    </label>
+                  </div>
 
-            @if (getPreviewChartType() === 'gauge') {
-              <div class="grid grid-cols-2 gap-4">
-                <app-input-text
-                  [formControl]="gaugeMinControl()"
-                  label="Gauge Min"
-                  type="number"
-                  placeholder="0" />
-                <app-input-text
-                  [formControl]="gaugeMaxControl()"
-                  label="Gauge Max"
-                  type="number"
-                  placeholder="100" />
-              </div>
-              <div>
-                <label class="label" for="aggregation-dropdown">Aggregation Strategy</label>
-                <app-dropdown
-                  id="aggregation-dropdown"
-                  [items]="aggregationOptions"
-                  [filterFn]="filterOptionByLabel"
-                  [trackBy]="trackOptionByValue"
-                  [selectedItem]="getSelectedAggregationStrategy()"
-                  (selectionChange)="onAggregationStrategySelected($event)"
-                  placeholder="Select strategy">
-                  <ng-template #selected let-item>
-                    <div>{{ item.label }}</div>
-                  </ng-template>
-                  <ng-template #item let-option>
-                    <div class="px-4 py-3">{{ option.label }}</div>
-                  </ng-template>
-                </app-dropdown>
-              </div>
-            }
-
-            <div class="form-control">
-              <label class="label cursor-pointer">
-                <span class="label-text">Is Visible</span>
-                <input
-                  type="checkbox"
-                  [formControl]="isActiveControl()"
-                  class="checkbox checkbox-primary" />
-              </label>
-            </div>
-
-            <div>
-              <label class="label" for="section-dropdown">Section (Optional)</label>
-              <app-dropdown
-                id="section-dropdown"
-                [items]="sections()"
-                [filterFn]="filterSections"
-                [trackBy]="trackSection"
-                [selectedItem]="selectedSection()"
-                [clearable]="true"
-                (selectionChange)="onSectionSelected($event)"
-                (cleared)="onClearSection()"
-                placeholder="Select section or leave empty for root level">
-                <ng-template #selected let-item>
                   <div>
-                    {{ item?.title }}
+                    <label class="label" for="section-dropdown">Section (Optional)</label>
+                    <app-dropdown
+                      id="section-dropdown"
+                      [items]="sections()"
+                      [filterFn]="filterSections"
+                      [trackBy]="trackSection"
+                      [selectedItem]="selectedSection()"
+                      [clearable]="true"
+                      (selectionChange)="onSectionSelected($event)"
+                      (cleared)="onClearSection()"
+                      placeholder="Select section or leave empty for root level">
+                      <ng-template #selected let-item>
+                        <div>
+                          {{ item?.title }}
+                        </div>
+                      </ng-template>
+                      <ng-template #item let-section>
+                        <div class="px-4 py-3">
+                          {{ section.title }}
+                        </div>
+                      </ng-template>
+                    </app-dropdown>
                   </div>
-                </ng-template>
-                <ng-template #item let-section>
-                  <div class="px-4 py-3">
-                    {{ section.title }}
+
+                  <div>
+                    <div class="label pt-0!">Column Span</div>
+                    <app-column-span-picker
+                      [value]="getSpanValue()"
+                      [maxColumns]="maxColumns()"
+                      (valueChange)="onColumnSpanSelected($event)" />
                   </div>
-                </ng-template>
-              </app-dropdown>
-            </div>
 
-            <div>
-              <label class="label" for="column-span-dropdown">Column Span</label>
-              <app-dropdown
-                id="column-span-dropdown"
-                [items]="columnSpanOptions()"
-                [filterFn]="filterOptionByLabel"
-                [trackBy]="trackOptionByValue"
-                [selectedItem]="getSelectedColumnSpan()"
-                (selectionChange)="onColumnSpanSelected($event)"
-                placeholder="Select column span">
-                <ng-template #selected let-item>
-                  <div>{{ item.label }}</div>
-                </ng-template>
-                <ng-template #item let-option>
-                  <div class="px-4 py-3">{{ option.label }}</div>
-                </ng-template>
-              </app-dropdown>
-            </div>
+                  <div>
+                    <div class="label pt-0!">Column Offset</div>
+                    <app-column-offset-picker
+                      [value]="getOffsetValue()"
+                      [maxColumns]="maxColumns()"
+                      (valueChange)="onColumnOffsetSelected($event)" />
+                  </div>
+                </div>
+              }
 
-            <div class="mt-6 flex items-center justify-between">
-              <div>
-                @if (isEditing() && chart()) {
+              @if (activeTab() === 'styling') {
+                <div class="space-y-6">
+                  <div
+                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                      <app-icon iconCode="style" class="text-primary" />
+                      <h4 class="text-xs font-bold opacity-60">Chart Styling</h4>
+                    </div>
+                    <div class="space-y-4">
+                      <div>
+                        <div class="label pt-0!">Background</div>
+                        <app-color-picker
+                          [value]="chartForm.controls.backgroundColor.value"
+                          [options]="backgroundColorOptions"
+                          (valueChange)="onBackgroundColorChanged($event || '')" />
+                      </div>
+                      <div>
+                        <div class="label pt-0!">Text Color</div>
+                        <app-color-picker
+                          [value]="chartForm.controls.textColor.value"
+                          [options]="metricColorOptions"
+                          (valueChange)="onTextColorChanged($event || '')" />
+                      </div>
+                      <div>
+                        <div class="label pt-0!">Line/Border Color</div>
+                        <app-color-picker
+                          [value]="chartForm.controls.lineColor.value"
+                          [options]="borderColorOptions"
+                          (valueChange)="onLineColorChanged($event || '')" />
+                      </div>
+
+                      <div class="pt-2">
+                        <div class="form-control">
+                          <label class="label cursor-pointer justify-start! gap-4">
+                            <input
+                              type="checkbox"
+                              [formControl]="showBorderControl()"
+                              class="checkbox checkbox-sm checkbox-primary" />
+                            <span class="label-text font-medium">Show Card Border</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      @if (showBorderControl().value) {
+                        <div>
+                          <div class="label pt-0!">Border Style</div>
+                          <app-border-style-picker
+                            [value]="getBorderStyleValue()"
+                            (valueChange)="onBorderStyleSelected($event)" />
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <div class="mt-6 flex items-center justify-between">
+                <div>
+                  @if (isEditing() && chart()) {
+                    <app-button
+                      text="Delete"
+                      color="Error"
+                      type="button"
+                      icon="delete"
+                      (click)="onDelete()" />
+                  }
+                </div>
+                <div class="flex gap-2">
+                  <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
                   <app-button
-                    text="Delete"
-                    color="Error"
-                    type="button"
-                    icon="delete"
-                    (click)="onDelete()" />
-                }
+                    text="Save"
+                    color="Primary"
+                    type="submit"
+                    [disabled]="chartForm.invalid" />
+                </div>
               </div>
-              <div class="flex gap-2">
-                <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-                <app-button
-                  text="Save"
-                  color="Primary"
-                  type="submit"
-                  [disabled]="chartForm.invalid" />
-              </div>
-            </div>
-          </form>
+            </form>
+          </div>
 
-          @if (isEditing()) {
-            <div class="space-y-2">
-              <app-chart-preview
-                [chartType]="getPreviewChartType()"
-                [title]="getPreviewTitle()"
-                [description]="getPreviewDescription()"
-                [metrics]="metrics()"
-                [metricNames]="metricNames()"
-                [unitOfMeasures]="unitOfMeasures()"
-                [dataPoints]="dataPoints()"
-                [gaugeMin]="getGaugeMinValue()"
-                [gaugeMax]="getGaugeMaxValue()"
-                [gaugeAggregationStrategy]="getGaugeAggregationStrategy()" />
+          @if (metrics().length > 0) {
+            <div class="flex flex-col">
+              <div class="mb-3 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
+                <app-theme-toggle [(isDark)]="previewIsDark" />
+              </div>
+              <div
+                class="space-y-2 rounded-lg p-4 transition-colors"
+                [attr.data-theme]="previewIsDark() ? 'dark' : 'light'">
+                <app-card
+                  [backgroundColor]="getPreviewBackgroundColor()"
+                  [textColor]="getPreviewTextColor()"
+                  [borderColor]="getPreviewLineColor()"
+                  [bordered]="getPreviewShowBorder()"
+                  [borderStyle]="getPreviewBorderStyle()">
+                  <app-chart-preview
+                    [chartType]="getPreviewChartType()"
+                    [title]="getPreviewTitle()"
+                    [description]="getPreviewDescription()"
+                    [metrics]="metrics()"
+                    [metricNames]="metricNames()"
+                    [unitOfMeasures]="unitOfMeasures()"
+                    [dataPoints]="dataPoints()"
+                    [gaugeMin]="getGaugeMinValue()"
+                    [gaugeMax]="getGaugeMaxValue()"
+                    [gaugeAggregationStrategy]="getGaugeAggregationStrategy()"
+                    [backgroundColor]="getPreviewBackgroundColor()"
+                    [textColor]="getPreviewTextColor()"
+                    [lineColor]="getPreviewLineColor()" />
+                </app-card>
+              </div>
             </div>
           }
         </div>
@@ -254,6 +387,11 @@ export type ChartFormValue = Omit<
 export class ChartFormComponent {
   protected readonly filterOptionByLabel = filterOptionByLabel;
   protected readonly trackOptionByValue = trackOptionByValue;
+
+  protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
+  protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;
+  protected readonly borderColorOptions = BORDER_COLOR_OPTIONS;
+  protected readonly borderStyleOptions = BORDER_STYLE_OPTIONS;
 
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -272,6 +410,9 @@ export class ChartFormComponent {
   /** Available sections for associating charts */
   readonly sections = input<SectionViewModel[]>([]);
 
+  readonly activeTab = signal<'settings' | 'styling'>('settings');
+  protected readonly previewIsDark = signal(false);
+
   /** Emitted when Save is clicked with the chart form value */
   readonly save = output<ChartFormValue>();
   /** Emitted when the item is deleted */
@@ -279,13 +420,9 @@ export class ChartFormComponent {
   /** Emitted when the dialog should close */
   readonly closeDialog = output<void>();
 
-  protected readonly columnSpanOptions = computed(() => {
+  protected readonly maxColumns = computed(() => {
     const section = this.selectedSection();
-    const maxCols = section ? section.columnCount : this.dashboardColumnCount() || 2;
-    return Array.from({ length: maxCols }, (_, i) => ({
-      label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
-      value: i + 1,
-    }));
+    return section ? section.columnCount : this.dashboardColumnCount() || 2;
   });
 
   protected readonly aggregationOptions = [
@@ -296,16 +433,22 @@ export class ChartFormComponent {
   ];
 
   protected readonly chartForm = this.fb.group<ChartFormModel>({
-    title: this.fb.control('', Validators.required),
+    title: this.fb.control({ type: 'doc', content: [] } as JSONContent, Validators.required),
     chartTypeId: this.fb.control(0, Validators.required),
-    description: this.fb.control(''),
+    description: this.fb.control({ type: 'doc', content: [] } as JSONContent),
     isActive: this.fb.control(true),
     refreshIntervalSeconds: this.fb.control(0, Validators.min(0)),
     columnSpan: this.fb.control(1),
+    columnOffset: this.fb.control(0),
     sectionId: this.fb.control(null),
     gaugeMin: this.fb.control(0),
     gaugeMax: this.fb.control(100),
     gaugeAggregationStrategy: this.fb.control('latest'),
+    backgroundColor: this.fb.control(''),
+    textColor: this.fb.control(''),
+    lineColor: this.fb.control(''),
+    showBorder: this.fb.control(false),
+    borderStyle: this.fb.control('solid'),
   });
 
   protected readonly chartTypeIdValue = toSignal(this.chartForm.controls.chartTypeId.valueChanges, {
@@ -345,11 +488,17 @@ export class ChartFormComponent {
   protected readonly isActiveControl = () => this.getFormControl('isActive');
   protected readonly refreshIntervalControl = () => this.getFormControl('refreshIntervalSeconds');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
+  protected readonly columnOffsetControl = () => this.getFormControl('columnOffset');
   protected readonly sectionIdControl = () => this.getFormControl('sectionId');
   protected readonly gaugeMinControl = () => this.getFormControl('gaugeMin');
   protected readonly gaugeMaxControl = () => this.getFormControl('gaugeMax');
   protected readonly gaugeAggregationStrategyControl = () =>
     this.getFormControl('gaugeAggregationStrategy');
+  protected readonly backgroundColorControl = () => this.getFormControl('backgroundColor');
+  protected readonly textColorControl = () => this.getFormControl('textColor');
+  protected readonly lineColorControl = () => this.getFormControl('lineColor');
+  protected readonly showBorderControl = () => this.getFormControl('showBorder');
+  protected readonly borderStyleControl = () => this.getFormControl('borderStyle');
 
   protected readonly filterChartTypes = (type: ChartTypeViewModel, filterText: string): boolean => {
     return type.name.toLowerCase().includes(filterText.toLowerCase());
@@ -379,38 +528,80 @@ export class ChartFormComponent {
     (this.sectionIdControl() as FormControl<number | null>).patchValue(null);
   }
 
-  protected getSelectedColumnSpan(): { label: string; value: number } | null {
-    const value = this.columnSpanControl().value;
-    return this.columnSpanOptions().find((o) => o.value === value) ?? null;
+  protected getSpanValue(): number {
+    const val = this.columnSpanControl().value;
+    return typeof val === 'number' ? val : 1;
   }
 
-  protected onColumnSpanSelected(option: { label: string; value: number }): void {
-    (this.columnSpanControl() as FormControl<number>).patchValue(option.value);
+  protected getOffsetValue(): number {
+    const val = this.columnOffsetControl().value;
+    return typeof val === 'number' ? val : 0;
+  }
+
+  protected getBorderStyleValue(): string {
+    const val = this.borderStyleControl().value;
+    return typeof val === 'string' ? val : 'solid';
+  }
+
+  protected onColumnSpanSelected(value: number): void {
+    (this.columnSpanControl() as FormControl<number>).patchValue(value);
+  }
+
+  protected onColumnOffsetSelected(value: number): void {
+    (this.columnOffsetControl() as FormControl<number>).patchValue(value);
   }
 
   protected getSelectedAggregationStrategy(): { label: string; value: string } | null {
     const value = this.gaugeAggregationStrategyControl().value;
-    return this.aggregationOptions.find((o) => o.value === value) ?? null;
+    return this.aggregationOptions.find((o: { value: string }) => o.value === value) ?? null;
   }
 
   protected onAggregationStrategySelected(option: { label: string; value: string }): void {
     (this.gaugeAggregationStrategyControl() as FormControl<string>).patchValue(option.value);
   }
 
+  protected onBorderStyleSelected(value: string): void {
+    (this.borderStyleControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onBackgroundColorChanged(color: string): void {
+    this.chartForm.controls.backgroundColor.patchValue(color);
+  }
+
+  protected onTextColorChanged(color: string): void {
+    this.chartForm.controls.textColor.patchValue(color);
+  }
+
+  protected onLineColorChanged(color: string): void {
+    this.chartForm.controls.lineColor.patchValue(color);
+  }
+
   protected onSubmit(): void {
     if (this.chartForm.invalid) return;
     const rawValue = this.chartForm.getRawValue();
-    let configurationJson: string | null = null;
+    const title =
+      typeof rawValue.title === 'string' ? rawValue.title : JSON.stringify(rawValue.title);
+    const description =
+      typeof rawValue.description === 'string'
+        ? rawValue.description
+        : JSON.stringify(rawValue.description);
+    const config: Record<string, unknown> = {
+      backgroundColor: rawValue.backgroundColor,
+      textColor: rawValue.textColor,
+      lineColor: rawValue.lineColor,
+      showBorder: rawValue.showBorder,
+      borderStyle: rawValue.borderStyle,
+    };
     if (rawValue.chartTypeId && this.getChartTypeCode()(rawValue.chartTypeId) === 'gauge') {
-      configurationJson = JSON.stringify({
-        min: rawValue.gaugeMin ?? 0,
-        max: rawValue.gaugeMax ?? 100,
-        aggregationStrategy: rawValue.gaugeAggregationStrategy ?? 'latest',
-      });
+      config['min'] = rawValue.gaugeMin ?? 0;
+      config['max'] = rawValue.gaugeMax ?? 100;
+      config['aggregationStrategy'] = rawValue.gaugeAggregationStrategy ?? 'latest';
     }
     this.save.emit({
       ...rawValue,
-      configurationJson: configurationJson,
+      title,
+      description,
+      configurationJson: JSON.stringify(config),
     });
   }
 
@@ -434,9 +625,12 @@ export class ChartFormComponent {
     }
   }
 
-  protected getPreviewTitle(): string {
+  protected getPreviewTitle(): string | JSONContent {
     const value = this.titleControl().value;
-    return (value && String(value)) || 'Chart Preview';
+    if (!value || typeof value === 'number' || typeof value === 'boolean') {
+      return 'Chart Preview';
+    }
+    return value;
   }
 
   protected getGaugeMinValue(): number {
@@ -457,23 +651,52 @@ export class ChartFormComponent {
     return 'latest';
   }
 
-  protected getPreviewDescription(): string {
+  protected getPreviewDescription(): string | JSONContent {
     const value = this.descriptionControl().value;
-    return (value && String(value)) || '';
+    if (!value || typeof value === 'number' || typeof value === 'boolean') {
+      return '';
+    }
+    return value;
+  }
+
+  protected getPreviewBackgroundColor(): string | undefined {
+    return this.chartForm.controls.backgroundColor.value || undefined;
+  }
+
+  protected getPreviewTextColor(): string | undefined {
+    return this.chartForm.controls.textColor.value || undefined;
+  }
+
+  protected getPreviewLineColor(): string | undefined {
+    return this.chartForm.controls.lineColor.value || undefined;
+  }
+
+  protected getPreviewShowBorder(): boolean {
+    return this.chartForm.controls.showBorder.value;
+  }
+
+  protected getPreviewBorderStyle(): string {
+    return this.chartForm.controls.borderStyle.value;
   }
 
   private createEmptyForm() {
     this.chartForm.reset({
-      title: '',
+      title: { type: 'doc', content: [] },
       chartTypeId: 0,
-      description: '',
+      description: { type: 'doc', content: [] },
       isActive: true,
       refreshIntervalSeconds: 0,
       columnSpan: 1,
+      columnOffset: 0,
       sectionId: this.sectionId() ?? null,
       gaugeMin: 0,
       gaugeMax: 100,
       gaugeAggregationStrategy: 'latest',
+      backgroundColor: '',
+      textColor: '',
+      lineColor: '',
+      showBorder: false,
+      borderStyle: 'solid',
     });
     return this.chartForm;
   }
@@ -482,6 +705,11 @@ export class ChartFormComponent {
     let gaugeMin = 0;
     let gaugeMax = 100;
     let gaugeAggregationStrategy = 'latest';
+    let backgroundColor = '';
+    let textColor = '';
+    let lineColor = '';
+    let showBorder = false;
+    let borderStyle = 'solid';
 
     if (chart.configurationJson) {
       try {
@@ -501,24 +729,58 @@ export class ChartFormComponent {
         if (config.aggregationStrategy) {
           gaugeAggregationStrategy = config.aggregationStrategy;
         }
+        backgroundColor = config.backgroundColor || '';
+        textColor = config.textColor || '';
+        lineColor = config.lineColor || '';
+        showBorder = config.showBorder || false;
+        borderStyle = config.borderStyle || 'solid';
       } catch {
         // Use defaults if JSON parsing fails
       }
     }
 
     this.chartForm.patchValue({
-      title: chart.title,
+      title: this.parseContent(chart.title),
       chartTypeId: chart.chartTypeId,
-      description: chart.description || '',
+      description: this.parseContent(chart.description || ''),
       isActive: chart.isActive,
       refreshIntervalSeconds: chart.refreshIntervalSeconds,
+      columnOffset: chart.columnOffset || 0,
       columnSpan: chart.columnSpan || 1,
       sectionId: chart.sectionId ?? null,
       gaugeMin: gaugeMin,
       gaugeMax: gaugeMax,
       gaugeAggregationStrategy: gaugeAggregationStrategy,
+      backgroundColor: backgroundColor,
+      textColor: textColor,
+      lineColor: lineColor,
+      showBorder: showBorder,
+      borderStyle: borderStyle,
     });
     return this.chartForm;
+  }
+
+  private parseContent(content: string): JSONContent {
+    if (!content) return { type: 'doc', content: [] };
+
+    try {
+      const parsed = JSON.parse(content);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: content }],
+        },
+      ],
+    };
   }
 
   private getFormControl(name: keyof ChartFormModel) {

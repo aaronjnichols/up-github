@@ -88,6 +88,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 DisplayOrder = item.DisplayOrder,
                 ColumnCount = item.ColumnCount,
                 ColumnSpan = item.ColumnSpan,
+                ColumnOffset = item.ColumnOffset,
                 IsCollapsible = item.IsCollapsible,
                 IsCollapsedByDefault = item.IsCollapsedByDefault,
                 BackgroundColor = item.BackgroundColor,
