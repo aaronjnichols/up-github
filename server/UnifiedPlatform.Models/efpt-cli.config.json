@@ -180,6 +180,34 @@
     {
       "Name": "[PTO].[Requests]",
       "ObjectType": 0
+    },
+    {
+      "Name": "[SoftwareDeployment].[Deployments]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectMembers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[Projects]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[Tags]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[TaskAssignees]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[Tasks]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[TaskTags]",
+      "ObjectType": 0
     }
   ],
   "UiHint": null,
@@ -315,6 +343,14 @@
     },
     {
       "SchemaName": "PTO",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "SoftwareDeployment",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "TaskTracker",
       "UseSchemaName": true
     }
   ]

@@ -19,5 +19,6 @@ namespace UnifiedPlatform.Common.Services
         OpenAIConfig OpenAIConfig { get; }
         PDQConnectConfig PDQConnectConfig { get; }
         NotificationConfig NotificationConfig { get; }
+        EntraUserConfig EntraUserConfig { get; }
     }
 }

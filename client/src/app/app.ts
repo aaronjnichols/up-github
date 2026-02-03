@@ -20,7 +20,7 @@ import { BrowserService } from './services/browser-service';
   imports: [Drawer, RouterOutlet, ToastContainer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="grid min-h-0 grid-cols-[56px_1fr]">
+    <div class="grid h-screen min-h-0 grid-cols-[56px_1fr]">
       <app-drawer
         [navItems]="navItems()"
         (selected)="navigateToRoute($event)"

@@ -41,7 +41,8 @@ namespace UnifiedPlatform.Common.Services
 
             if (graphServiceClientWrapper != null)
             {
-                _graphClientWrapper = graphServiceClientWrapper;
+                this._graphClientWrapper = graphServiceClientWrapper;
+                this._graphClient = graphServiceClientWrapper.Client;
             }
             else
             {
@@ -93,6 +94,38 @@ namespace UnifiedPlatform.Common.Services
             string? userId = matchingUsers?.Value?.FirstOrDefault()?.Id;
             _cache.Set(cacheKey, userId, _cacheDuration);
             return userId;
+        }
+
+        public async Task<(string Email, string DisplayName)?> GetUserDetailsAsync(string username)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("Username cannot be null or empty.", nameof(username));
+
+            var cacheKey = $"entra_user_details_{username}";
+
+            if (_cache.TryGetValue(cacheKey, out (string Email, string DisplayName)? cachedDetails))
+                return cachedDetails;
+
+            UserCollectionResponse? matchingUsers = _graphClientWrapper != null
+                ? await _graphClientWrapper.GetUsersAsync($"onPremisesSamAccountName eq '{username}'")
+                : await _graphClient!.Users.GetAsync(requestConfiguration =>
+                {
+                    requestConfiguration.QueryParameters.Filter = $"onPremisesSamAccountName eq '{username}'";
+                    requestConfiguration.QueryParameters.Select = new[] { "userPrincipalName", "displayName" };
+                    requestConfiguration.QueryParameters.Count = true;
+                    requestConfiguration.Headers.Add("ConsistencyLevel", "eventual");
+                });
+
+            if (matchingUsers == null || matchingUsers.Value == null || matchingUsers.Value.Count == 0)
+                return null;
+
+            var user = matchingUsers.Value.FirstOrDefault();
+            if (user == null || string.IsNullOrEmpty(user.UserPrincipalName) || string.IsNullOrEmpty(user.DisplayName))
+                return null;
+
+            var result = (user.UserPrincipalName, user.DisplayName);
+            _cache.Set(cacheKey, result, _cacheDuration);
+            return result;
         }
 
         public async Task<bool> IsUserInGroupAsync(string userPrincipalName, Guid groupId)

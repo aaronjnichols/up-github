@@ -1,11 +1,14 @@
+using Azure.Identity;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules;
@@ -46,13 +49,28 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>((serviceProvider, opti
     options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
 }, contextLifetime: ServiceLifetime.Scoped, optionsLifetime: ServiceLifetime.Scoped);
 
-builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddScoped<IModuleSecurityService, ModuleSecurityService>();
 builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddSingleton(sp =>
+{
+    var config = sp.GetRequiredService<IConfigurationService>();
+    var scopes = new[] { "https://graph.microsoft.com/.default" };
+    var clientSecretCredential = new ClientSecretCredential(
+        config.MicrosoftGraphTenantId,
+        config.MicrosoftGraphAppId,
+        config.MicrosoftGraphClientSecret
+    );
+    return new GraphServiceClient(clientSecretCredential, scopes);
+});
+builder.Services.AddScoped<IGraphServiceClientWrapper, GraphServiceClientWrapper>();
+builder.Services.AddScoped<IEntraUserService, EntraUserService>();
+
 builder.Services.AddScoped<IUserService, GraphService>();
 builder.Services.AddScoped<IEmailService, GraphService>();
 builder.Services.AddScoped<ICalendarService, GraphService>();
 builder.Services.AddScoped<IClaimsService, ClaimsService>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 // Register ICurrentUserContext adapter - bridges ICurrentUserService to DbContext
 // This avoids having DbContext depend directly on ICurrentUserService
@@ -110,6 +128,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseClaimsMiddleware();
 app.UseAuthorization();
+app.UseClaimsMiddleware();
 
 app.UseMiddleware<UserActivityTrackingMiddleware>();
 

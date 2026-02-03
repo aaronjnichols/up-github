@@ -121,5 +121,9 @@
          }
       ],
       "UseSchemaName": false
+   },
+   {
+      "SchemaName": "TaskTracker",
+      "UseSchemaName": true
    }
 ]

@@ -87,6 +87,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[EntraUsers]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[FeedbackEntries]",
          "ObjectType": 0
       },
@@ -195,6 +199,62 @@
       },
       {
          "Name": "[SoftwareDeployment].[Deployments]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[CustomFieldDefinitions]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[CustomFieldOptions]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[ProjectMembers]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[Projects]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[ProjectTaskListColumnConfig]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[ProjectTemplateMembers]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[ProjectTemplates]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[ProjectTemplateTasks]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[Tags]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[TaskAssignees]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[TaskCustomFieldValues]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[TaskHistory]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[Tasks]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[TaskTracker].[TaskTags]",
          "ObjectType": 0
       }
    ],

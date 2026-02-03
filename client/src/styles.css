@@ -255,3 +255,20 @@ textarea::placeholder {
 .modal-box:has(app-pdf-viewer) .overflow-auto::-webkit-scrollbar {
   display: none;
 }
+.progress-bar-loading {
+  width: 100%;
+  animation: loading-bar 2s linear infinite;
+  transform-origin: left;
+}
+
+@keyframes loading-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}

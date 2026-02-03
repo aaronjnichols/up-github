@@ -31,6 +31,17 @@ public class CurrentUserService : ICurrentUserService
         return identityName;
     }
 
+    public string GetCurrentUserId()
+    {
+        var user = _httpContextAccessor.HttpContext?.User;
+        if (user == null) return UnknownUserName;
+
+        var oidClaim = user.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier")
+                       ?? user.FindFirst("oid");
+
+        return oidClaim?.Value ?? GetCurrentUser();
+    }
+
     public async Task<bool> IsInAnySecurityGroup(IEnumerable<string> securityGroups)
     {
         var user = _httpContextAccessor.HttpContext?.User;

@@ -1,0 +1,17 @@
+{
+  "contextFileName": ["AGENTS.md"],
+  "mcpServers": {
+    "ag-grid": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "ag-mcp"]
+    },
+    "angular-cli": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@angular/cli", "mcp"]
+    },
+    "chrome-devtools": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+    }
+  }
+}

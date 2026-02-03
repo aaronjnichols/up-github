@@ -95,6 +95,11 @@ export const routes: Routes = [
         (m) => m.softwareDeploymentRoutes,
       ),
   },
+  {
+    path: 'task-tracker',
+    loadChildren: () =>
+      import('app/modules/taskTracker/task-tracker.routes').then((m) => m.taskTrackerRoutes),
+  },
   { path: 'pto-dashboard', component: IFrameRenderer },
   { path: 'purchases', component: IFrameRenderer },
   { path: 'review', component: IFrameRenderer },

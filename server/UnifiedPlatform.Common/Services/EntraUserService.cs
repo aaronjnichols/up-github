@@ -1,0 +1,257 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Graph.Models;
+using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.dboSchema;
+
+namespace UnifiedPlatform.Common.Services;
+
+public class EntraUserService : IEntraUserService
+{
+    private readonly UnifiedPlatformDataContext _context;
+    private readonly IGraphServiceClientWrapper _graphClient;
+    private readonly IFileService _fileService;
+    private readonly IConfigurationService _configService;
+    private readonly ILogger<EntraUserService> _logger;
+
+    public EntraUserService(
+        UnifiedPlatformDataContext context,
+        IGraphServiceClientWrapper graphClient,
+        IFileService fileService,
+        IConfigurationService configService,
+        ILogger<EntraUserService> logger)
+    {
+        _context = context;
+        _graphClient = graphClient;
+        _fileService = fileService;
+        _configService = configService;
+        _logger = logger;
+    }
+
+    public async Task<EntraUser> GetOrCreateUserAsync(string entraId, string email, string displayName)
+    {
+        entraId = await ResolveEntraIdAsync(entraId);
+
+        var matches = await _context.EntraUsers
+            .Where(u => u.EntraId == entraId || u.Email == email || u.UserPrincipalName == email)
+            .ToListAsync();
+
+        var matchByEntraId = matches.FirstOrDefault(u => u.EntraId == entraId);
+        var matchByEmail = matches.FirstOrDefault(u => u.Email == email || u.UserPrincipalName == email);
+
+        if (matchByEntraId != null && matchByEmail != null && matchByEntraId.Id != matchByEmail.Id)
+        {
+            _logger.LogWarning("Identity conflict for {Email}. Freeing up EntraId {EntraId} from record {OldId} to assign to record {NewId}.", email, entraId, matchByEntraId.Id, matchByEmail.Id);
+
+            matchByEntraId.EntraId = $"conflict_{matchByEntraId.Id}_{matchByEntraId.EntraId}";
+            matchByEntraId.IsDeleted = true;
+
+            matchByEmail.EntraId = entraId;
+            matchByEmail.Email = email;
+            matchByEmail.DisplayName = displayName;
+            matchByEmail.IsDeleted = false;
+            matchByEmail.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            await _context.SaveChangesAsync();
+            return matchByEmail;
+        }
+
+        var existingUser = matchByEntraId ?? matchByEmail;
+        if (existingUser != null)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var needsUpdate = existingUser.EntraId != entraId || existingUser.Email != email || existingUser.IsDeleted;
+            var needsSync = now - existingUser.LastSyncedUtc > 86400000; // 24 hours
+
+            if (needsUpdate || needsSync)
+            {
+                existingUser.EntraId = entraId;
+                existingUser.Email = email;
+                existingUser.DisplayName = displayName;
+                existingUser.IsDeleted = false;
+                existingUser.ModifiedUtc = now;
+                await _context.SaveChangesAsync();
+
+                if (needsSync)
+                {
+                    await RefreshUserFromGraphAsync(existingUser.Id);
+                    await SyncUserPhotoAsync(existingUser.Id);
+                }
+            }
+
+            return existingUser;
+        }
+
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var newUser = new EntraUser
+        {
+            EntraId = entraId,
+            Email = email,
+            DisplayName = displayName,
+            LastSyncedUtc = 0,
+            CreatedUtc = nowMs,
+            ModifiedUtc = nowMs,
+            IsDeleted = false
+        };
+
+        _context.EntraUsers.Add(newUser);
+        await _context.SaveChangesAsync();
+
+        // Refresh details and photo from Graph for new users
+        await RefreshUserFromGraphAsync(newUser.Id);
+        await SyncUserPhotoAsync(newUser.Id);
+
+        return newUser;
+    }
+
+    public async Task<EntraUser?> GetUserByEntraIdAsync(string entraId)
+    {
+        return await _context.EntraUsers
+            .FirstOrDefaultAsync(u => u.EntraId == entraId && !u.IsDeleted);
+    }
+
+    public async Task<EntraUser?> GetUserByIdAsync(int id)
+    {
+        return await _context.EntraUsers
+            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted);
+    }
+
+    public async Task<EntraUser?> GetUserByEmailAsync(string email)
+    {
+        return await _context.EntraUsers
+            .FirstOrDefaultAsync(u => u.Email == email && !u.IsDeleted);
+    }
+
+    public async Task<IEnumerable<EntraUser>> GetUsersByIdsAsync(IEnumerable<int> ids)
+    {
+        return await _context.EntraUsers
+            .Where(u => ids.Contains(u.Id) && !u.IsDeleted)
+            .ToListAsync();
+    }
+
+    public async Task RefreshUserFromGraphAsync(int userId)
+    {
+        try
+        {
+            var user = await _context.EntraUsers.FindAsync(userId);
+            if (user == null) return;
+
+            User? graphUser = null;
+
+            if (Guid.TryParse(user.EntraId, out _) || user.EntraId.Contains("@"))
+            {
+                graphUser = await _graphClient.Client.Users[user.EntraId]
+                    .GetAsync(config =>
+                    {
+                        config.QueryParameters.Select = new[]
+                        {
+                            "id", "displayName", "mail", "userPrincipalName",
+                            "jobTitle", "department", "officeLocation"
+                        };
+                    });
+            }
+            else
+            {
+                var users = await _graphClient.GetUsersAsync($"onPremisesSamAccountName eq '{user.EntraId}'");
+                graphUser = users?.Value?.FirstOrDefault();
+            }
+
+            if (graphUser != null)
+            {
+                var resolvedEntraId = graphUser.Id ?? user.EntraId;
+
+                // Check if another user already has this EntraId (collision)
+                var duplicate = await _context.EntraUsers
+                    .FirstOrDefaultAsync(u => u.Id != user.Id && u.EntraId == resolvedEntraId);
+
+                if (duplicate != null)
+                {
+                    _logger.LogWarning("Identity collision detected for user {UserId} with resolved GUID {EntraId}. Record {DuplicateId} already has this GUID.", user.Id, resolvedEntraId, duplicate.Id);
+                    // Instead of failing, we'll keep the current EntraId (which is likely a SAM account name)
+                    // and just update other details. Or we could just return and let it be.
+                    // For now, let's just update other fields but NOT the EntraId to avoid the UQ violation.
+                }
+                else
+                {
+                    user.EntraId = resolvedEntraId;
+                }
+
+                user.DisplayName = graphUser.DisplayName ?? user.DisplayName;
+                user.Email = graphUser.Mail ?? graphUser.UserPrincipalName ?? user.Email;
+                user.UserPrincipalName = graphUser.UserPrincipalName;
+                user.JobTitle = graphUser.JobTitle;
+                user.Department = graphUser.Department;
+                user.OfficeLocation = graphUser.OfficeLocation;
+                user.LastSyncedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                user.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+                await _context.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to refresh user {UserId} from Graph", userId);
+        }
+    }
+
+    private async Task<string> ResolveEntraIdAsync(string entraId)
+    {
+        if (string.IsNullOrEmpty(entraId) || Guid.TryParse(entraId, out _) || entraId.Contains("@"))
+        {
+            return entraId;
+        }
+
+        try
+        {
+            var users = await _graphClient.GetUsersAsync($"onPremisesSamAccountName eq '{entraId}'");
+            var resolvedId = users?.Value?.FirstOrDefault()?.Id;
+
+            if (resolvedId != null)
+            {
+                return resolvedId;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to resolve SAM account name {SamAccountName} to Entra ID", entraId);
+        }
+
+        return entraId;
+    }
+
+    public async Task SyncUserPhotoAsync(int userId)
+    {
+        try
+        {
+            var user = await _context.EntraUsers.FindAsync(userId);
+            if (user == null) return;
+
+            var photoStream = await _graphClient.Client.Users[user.EntraId].Photo.Content.GetAsync();
+            if (photoStream == null) return;
+
+            using var memoryStream = new MemoryStream();
+            await photoStream.CopyToAsync(memoryStream);
+            var photoBytes = memoryStream.ToArray();
+
+            var fileContent = new FileContent
+            {
+                FileName = $"{user.EntraId}.jpg",
+                ContentType = "image/jpeg",
+                Bytes = photoBytes
+            };
+
+            var attachment = await _fileService.UploadAttachment(
+                _configService.EntraUserConfig.PhotoContainerName,
+                fileContent);
+
+            user.PhotoBlobUri = attachment.AzureUri;
+            user.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to sync photo for user {UserId}", userId);
+        }
+    }
+}

@@ -26,6 +26,8 @@ namespace UnifiedPlatform.Common.Services
         public PDQConnectConfig PDQConnectConfig { get; init; }
         public NotificationConfig NotificationConfig { get; init; }
 
+        public EntraUserConfig EntraUserConfig { get; init; }
+
         public ConfigurationService(IConfiguration config)
         {
             this.AzureConnectionString = config.GetConnectionString("azureConnectionString")!;
@@ -78,6 +80,12 @@ namespace UnifiedPlatform.Common.Services
             {
                 SystemSenderEmail = config["Notifications:SystemSenderEmail"] ?? "system@atwell-group.com",
                 InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system"
+            };
+
+            this.EntraUserConfig = new EntraUserConfig
+            {
+                PhotoContainerName = config["EntraUser:PhotoContainerName"] ?? "entra-user-photos",
+                StalenessThresholdMs = long.Parse(config["EntraUser:StalenessThresholdMs"] ?? (24 * 60 * 60 * 1000).ToString())
             };
         }
     }

@@ -42,8 +42,10 @@ export type ModalWidth =
   template: `
     <dialog #dialog class="modal">
       <div
-        class="modal-box flex flex-col border border-base-200 bg-base-100"
-        [class]="boxClasses()">
+        class="modal-box flex max-h-[90vh] flex-col border border-base-200 bg-base-100"
+        [class]="boxClasses()"
+        [class.overflow-visible]="overflowVisible()"
+        [class.overflow-hidden]="!overflowVisible()">
         @if (visible()) {
           <div class="flex justify-between">
             <h2 class="px-4">{{ title() }}</h2>
@@ -58,7 +60,10 @@ export type ModalWidth =
               classes="btn-ghost btn-circle btn-sm"
               (click)="visible.set(false)" />
           </div>
-          <div class="overflow-auto px-4 py-4">
+          <div
+            class="min-h-0 flex-1 px-4 py-4"
+            [class.overflow-auto]="!overflowVisible()"
+            [class.overflow-visible]="overflowVisible()">
             <ng-content />
           </div>
           @if (footerTemplate()) {
@@ -89,6 +94,7 @@ export class Modal implements AfterViewInit {
   title = input<string>('');
   height = input<ModalHeight>('Auto');
   width = input<ModalWidth>('Auto');
+  overflowVisible = input<boolean>(false);
 
   closed = output<void>();
   opened = output<void>();

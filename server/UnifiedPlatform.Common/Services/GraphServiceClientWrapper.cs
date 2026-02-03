@@ -7,6 +7,7 @@ namespace UnifiedPlatform.Common.Services;
 
 public interface IGraphServiceClientWrapper
 {
+    GraphServiceClient Client { get; }
     Task<UserCollectionResponse?> GetUsersAsync(string filter);
     Task<EventCollectionResponse?> GetCalendarViewAsync(string userId, DateTime startDateTime, DateTime endDateTime);
     Task<Event?> CreateEventAsync(string userId, Event eventData);
@@ -23,6 +24,8 @@ public interface IGraphServiceClientWrapper
 public class GraphServiceClientWrapper : IGraphServiceClientWrapper
 {
     private readonly GraphServiceClient _graphClient;
+
+    public GraphServiceClient Client => _graphClient;
 
     public GraphServiceClientWrapper(GraphServiceClient graphClient)
     {

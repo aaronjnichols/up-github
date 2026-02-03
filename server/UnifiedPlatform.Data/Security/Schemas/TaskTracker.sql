@@ -1,0 +1,2 @@
+CREATE SCHEMA [TaskTracker]
+    AUTHORIZATION [dbo];
