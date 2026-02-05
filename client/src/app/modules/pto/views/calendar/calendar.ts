@@ -234,6 +234,7 @@ export class Calendar implements OnInit {
   }));
 
   ngOnInit(): void {
+    this.currentDataSet.set('core');
     this.store.loadCalendarData();
   }
 

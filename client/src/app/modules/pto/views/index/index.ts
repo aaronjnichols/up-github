@@ -212,6 +212,7 @@ export class Index implements OnInit {
   );
 
   ngOnInit(): void {
+    this.currentDataSet.set('core');
     this.store.loadCoreData();
   }
 

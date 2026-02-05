@@ -1,6 +1,7 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
@@ -17,6 +18,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         private readonly IEmployeesService _employeesService;
         private readonly IClaimsService _claimsService;
         private readonly UnifiedPlatformDataContext _unifiedPlatformDataContext;
+        private readonly IMemoryCache _memoryCache;
         private readonly string ptoAdmin = "PTO_ADMIN";
 
         public RequestsService(
@@ -24,31 +26,52 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             IEmployeesService employeesService,
             IClaimsService claimsService,
             ICurrentUserService currentUserService,
-            UnifiedPlatformDataContext unifiedPlatformDataContext
+            UnifiedPlatformDataContext unifiedPlatformDataContext,
+            IMemoryCache memoryCache
         )
         {
             biConnectionString = configurationService.BIConnectionString;
             _employeesService = employeesService;
             _claimsService = claimsService;
             _unifiedPlatformDataContext = unifiedPlatformDataContext;
+            _memoryCache = memoryCache;
         }
 
         #region Requests
 
         public async Task<Result<PTORequestViewModel>> GetRequestByIdAsync(int id)
         {
+            string cacheKey = $"PTO_REQUEST_{id}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out PTORequestViewModel? cachedRequest) && cachedRequest is not null)
+            {
+                return Result.Success(cachedRequest);
+            }
+
             var request = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => x.Id == id)
                 .FirstOrDefaultAsync();
 
-            return request is not null
-                ? MapToPTORequestViewModel(request)
-                : Error.NotFound("PTO Request", id);
+            if (request is null)
+                return Error.NotFound("PTO Request", id);
+
+            var requestViewModel = MapToPTORequestViewModel(request);
+            _memoryCache.Set(cacheKey, requestViewModel, TimeSpan.FromMinutes(15));
+
+            return requestViewModel;
         }
 
         /// <inheritdoc/>
         public async Task<Result<IEnumerable<PTORequestViewModel>>> GetAllUpcomingEmployeesRequestsAsync(string[] employees)
         {
+            string employeeKey = string.Join("_", employees.OrderBy(e => e));
+            string cacheKey = $"PTO_ALL_UPCOMING_REQUESTS_{employeeKey}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
+            {
+                return cachedRequests.ToList();
+            }
+
             var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => x.StartDate > nowUtc
@@ -57,7 +80,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 .OrderBy(x => x.StartDate)
                 .ToListAsync();
 
-            return requests.Select(MapToPTORequestViewModel).ToList();
+            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
+            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
+
+            return requestViewModels;
         }
 
         /// <inheritdoc/>
@@ -66,6 +92,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (string.IsNullOrWhiteSpace(empNo))
                 return Error.Validation("Employee number is required.");
 
+            string cacheKey = $"PTO_APPROVED_REQUESTS_{empNo}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
+            {
+                return cachedRequests.ToList();
+            }
+
             var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
@@ -76,7 +109,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 .ThenBy(x => x.LastName)
                 .ToListAsync();
 
-            return requests.Select(MapToPTORequestViewModel).ToList();
+            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
+            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
+
+            return requestViewModels;
         }
 
         /// <inheritdoc/>
@@ -85,6 +121,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (string.IsNullOrWhiteSpace(empNo))
                 return Error.Validation("Employee number is required.");
 
+            string cacheKey = $"PTO_PENDING_REQUESTS_{empNo}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
+            {
+                return cachedRequests.ToList();
+            }
+
             var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
                 .Where(x => !x.IsDeleted
@@ -95,7 +138,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 .ThenBy(x => x.LastName)
                 .ToListAsync();
 
-            return requests.Select(MapToPTORequestViewModel).ToList();
+            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
+            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
+
+            return requestViewModels;
         }
 
         /// <inheritdoc/>
@@ -103,6 +149,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         {
             if (employees is null || employees.Length == 0)
                 return Error.Validation("At least one employee number is required.");
+
+            string employeeKey = string.Join("_", employees.OrderBy(e => e));
+            string cacheKey = $"PTO_APPROVED_REQUESTS_MULTI_{employeeKey}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
+            {
+                return cachedRequests.ToList();
+            }
 
             var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
@@ -114,7 +168,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 .ThenBy(x => x.LastName)
                 .ToListAsync();
 
-            return requests.Select(MapToPTORequestViewModel).ToList();
+            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
+            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
+
+            return requestViewModels;
         }
 
         /// <inheritdoc/>
@@ -122,6 +179,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         {
             if (employees is null || employees.Length == 0)
                 return Error.Validation("At least one employee number is required.");
+
+            string employeeKey = string.Join("_", employees.OrderBy(e => e));
+            string cacheKey = $"PTO_PENDING_REQUESTS_MULTI_{employeeKey}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
+            {
+                return cachedRequests.ToList();
+            }
 
             var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var requests = await _unifiedPlatformDataContext.PtoRequests
@@ -133,13 +198,23 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 .ThenBy(x => x.LastName)
                 .ToListAsync();
 
-            return requests.Select(MapToPTORequestViewModel).ToList();
+            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
+            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
+
+            return requestViewModels;
         }
 
         public async Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDAsync(string empNo)
         {
             if (string.IsNullOrWhiteSpace(empNo))
                 return Error.Validation("Employee number is required.");
+
+            string cacheKey = $"PTO_HISTORY_YTD_{empNo}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOHistory>? cachedHistory) && cachedHistory is not null)
+            {
+                return cachedHistory.ToList();
+            }
 
             string sql = """
                          SELECT [EmployeeNumber]
@@ -165,13 +240,25 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
             var histList = await connection.QueryAsync<PTOHistory>(sql, new { EmployeeNumber = empNo });
-            return histList.ToList();
+            var histListResult = histList.ToList();
+
+            _memoryCache.Set(cacheKey, histListResult, TimeSpan.FromMinutes(30));
+
+            return histListResult;
         }
 
         public async Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDsAsync(string[] employees)
         {
             if (employees is null || employees.Length == 0)
                 return Error.Validation("At least one employee number is required.");
+
+            string employeeKey = string.Join("_", employees.OrderBy(e => e));
+            string cacheKey = $"PTO_HISTORY_YTD_MULTI_{employeeKey}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOHistory>? cachedHistory) && cachedHistory is not null)
+            {
+                return cachedHistory.ToList();
+            }
 
             string sql = """
                          SELECT [EmployeeNumber]
@@ -197,7 +284,11 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
             var histList = await connection.QueryAsync<PTOHistory>(sql, new { Employees = employees.ToList() });
-            return histList.ToList();
+            var histListResult = histList.ToList();
+
+            _memoryCache.Set(cacheKey, histListResult, TimeSpan.FromMinutes(30));
+
+            return histListResult;
         }
 
         public async Task<Result<PtoRequest>> AddRequestAsync(PtoRequest request)
@@ -207,6 +298,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Add(request);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+
+            InvalidateRequestCaches(request.EmployeeNumber);
+
             return request;
         }
 
@@ -238,6 +332,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Update(request);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+
+            InvalidateRequestCaches(request.EmployeeNumber);
+
             return Result.Success();
         }
 
@@ -268,6 +365,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Update(requestToApprove);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+
+            InvalidateRequestCaches(requestToApprove.EmployeeNumber);
+
             return Result.Success();
         }
 
@@ -295,6 +395,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             _unifiedPlatformDataContext.PtoRequests.Update(ptoRequest);
             await _unifiedPlatformDataContext.SaveChangesAsync();
+
+            InvalidateRequestCaches(ptoRequest.EmployeeNumber);
+
             return Result.Success();
         }
 
@@ -469,7 +572,17 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
         public async Task<Result<IEnumerable<PtoHoliday>>> GetHolidaysAsync()
         {
+            string cacheKey = "PTO_HOLIDAYS";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PtoHoliday>? cachedHolidays) && cachedHolidays is not null)
+            {
+                return cachedHolidays.ToList();
+            }
+
             var holidays = await _unifiedPlatformDataContext.PtoHolidays.ToListAsync();
+
+            _memoryCache.Set(cacheKey, holidays, TimeSpan.FromHours(24));
+
             return holidays;
         }
 
@@ -674,6 +787,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 DeletedDate = request.DeletedDate ?? null,
                 DeletedNotes = request.DeletedNotes ?? null
             };
+        }
+
+        private void InvalidateRequestCaches(string employeeNumber)
+        {
+            _memoryCache.Remove($"PTO_HISTORY_YTD_{employeeNumber}");
+            _memoryCache.Remove($"PTO_APPROVED_REQUESTS_{employeeNumber}");
+            _memoryCache.Remove($"PTO_PENDING_REQUESTS_{employeeNumber}");
         }
 
         #endregion Helpers

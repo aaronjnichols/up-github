@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, output } from '@angu
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { TextArea } from 'app/components/textarea/textarea';
+import { ToastService } from 'app/components/toast/toast.service';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { Store } from 'app/modules/pto/services/store';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -48,6 +49,7 @@ export class ManageRequestForm {
   private fb = inject(FormBuilder);
   private requestsService = inject(RequestsService);
   private store = inject(Store);
+  private toastService = inject(ToastService);
 
   dialogClosed = output<void>();
   errorMessage = output<string>();
@@ -72,9 +74,14 @@ export class ManageRequestForm {
           this.ptoManagementForm.reset();
           this.dialogClosed.emit();
           this.store.approveRequest(response as PTORequest);
+          this.toastService.success(
+            'Request Approved',
+            'The PTO request has been successfully approved.',
+          );
         },
         error: (e: unknown) => {
           console.log(e);
+          this.toastService.error('Approval Failed', 'Failed to approve PTO request.');
         },
       });
     } else if (this.selectedRequestToManageAction() === 'deny') {
@@ -87,9 +94,14 @@ export class ManageRequestForm {
           this.ptoManagementForm.reset();
           this.dialogClosed.emit();
           this.store.removeRequest(this.selectedRequestData()!.id!);
+          this.toastService.success(
+            'Request Denied',
+            'The PTO request has been successfully denied.',
+          );
         },
         error: (e: unknown) => {
           console.log(e);
+          this.toastService.error('Denial Failed', 'Failed to deny PTO request.');
         },
       });
     } else if (this.selectedRequestToManageAction() === 'delete') {
@@ -102,9 +114,14 @@ export class ManageRequestForm {
           this.ptoManagementForm.reset();
           this.dialogClosed.emit();
           this.store.removeRequest(this.selectedRequestData()!.id!);
+          this.toastService.success(
+            'Request Deleted',
+            'The PTO request has been successfully deleted.',
+          );
         },
         error: (e: unknown) => {
           console.log(e);
+          this.toastService.error('Deletion Failed', 'Failed to delete PTO request.');
         },
       });
     }

@@ -13,6 +13,7 @@ import { Button } from 'app/components/button/button';
 import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
 import { FileInput } from 'app/components/file-input/file-input';
 import { TextArea } from 'app/components/textarea/textarea';
+import { ToastService } from 'app/components/toast/toast.service';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { Store } from 'app/modules/pto/services/store';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -82,6 +83,7 @@ export class NewEditRequestForm implements OnInit {
   private fb = inject(FormBuilder);
   private requestsService = inject(RequestsService);
   private store = inject(Store);
+  private toastService = inject(ToastService);
 
   selectedRequestData = input<PTORequest | null>(null);
 
@@ -222,9 +224,14 @@ export class NewEditRequestForm implements OnInit {
         .subscribe({
           next: (response) => {
             this.store.updateRequest(response);
+            this.toastService.success(
+              'Request Updated',
+              'Your PTO request has been successfully updated.',
+            );
           },
           error: (e: unknown) => {
             console.log(e);
+            this.toastService.error('Update Failed', 'Failed to update PTO request.');
           },
         });
     } else {
@@ -234,9 +241,14 @@ export class NewEditRequestForm implements OnInit {
       this.requestsService.addPTORequest(request, this.selectedFiles()).subscribe({
         next: (response) => {
           this.store.addNewRequest(response);
+          this.toastService.success(
+            'Request Submitted',
+            'Your PTO request has been successfully submitted.',
+          );
         },
         error: (e: unknown) => {
           console.log(e);
+          this.toastService.error('Submission Failed', 'Failed to submit PTO request.');
         },
       });
     }

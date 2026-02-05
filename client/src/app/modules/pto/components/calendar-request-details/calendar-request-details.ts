@@ -92,8 +92,8 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
         <div class="flex">
           <div class="flex w-1/2 flex-col gap-y-4 py-2">
             <app-detail-item
-              itemTitle="Date (Week of)"
-              itemValue="{{ getDateString(history()?.transactionDate!) }}" />
+              itemTitle="Date"
+              itemValue="{{ getDateOnly(history()?.transactionDate!) }}" />
             <app-detail-item
               itemTitle="Vacation/Sick Hrs"
               itemValue="{{ history()?.ptoStandard }}" />
@@ -165,16 +165,14 @@ export class CalendarRequestDetails implements OnInit {
     if (timeStr.startsWith('00:00:00')) {
       return date.toISOString().split('T')[0];
     }
-    const datePart = date.toLocaleDateString();
-    const timePart = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return `${datePart} ${timePart}`;
+    return date.toLocaleString();
   }
 
   getDateOnly(unixMs: number) {
     if (!unixMs) {
       return '';
     }
-    return new Date(unixMs).toUTCString().split(' 00:00:00 GMT')[0];
+    return new Date(unixMs).toLocaleDateString();
   }
 
   addAttendee() {

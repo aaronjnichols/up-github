@@ -76,6 +76,7 @@ export class Store {
   loadCoreData() {
     this.loading.set(true);
     if (this.coreDataLoaded()) {
+      this.loadCurrentUser();
       this.employeeSummaries.set(this.coreData()!.ptoEmployees);
       this.pendingRequests.set(this.coreData()!.ptoPending);
       this.approvedRequests.set(this.coreData()!.ptoApproved);
@@ -141,11 +142,13 @@ export class Store {
   loadDownstreamData(employeeNumber: string, type: string) {
     this.loading.set(true);
     if (type == 'self' && this.downstreamDataLoaded()) {
+      this.loadCurrentUser();
       this.employeeSummaries.set(this.coreDownstreamData()!.ptoEmployees);
       this.pendingRequests.set(this.coreDownstreamData()!.ptoPending);
       this.approvedRequests.set(this.coreDownstreamData()!.ptoApproved);
       this.historicalRequests.set(this.coreDownstreamData()!.ptoHistory);
     } else if (type == 'impersonate' && this.impDownstreamDataLoaded()) {
+      this.loadEmployeeById(employeeNumber);
       this.employeeSummaries.set(this.impDownstreamData()!.ptoEmployees);
       this.pendingRequests.set(this.impDownstreamData()!.ptoPending);
       this.approvedRequests.set(this.impDownstreamData()!.ptoApproved);
@@ -208,6 +211,7 @@ export class Store {
   impersonateCoreData(newId: string) {
     this.loading.set(true);
     if (this.impCoreDataLoaded()) {
+      this.loadEmployeeById(newId);
       this.employeeSummaries.set(this.impCoreData()!.ptoEmployees);
       this.pendingRequests.set(this.impCoreData()!.ptoPending);
       this.approvedRequests.set(this.impCoreData()!.ptoApproved);
@@ -264,6 +268,7 @@ export class Store {
   loadCalendarData() {
     this.loading.set(true);
     if (this.calendarDataLoaded()) {
+      this.loadCurrentUser();
       this.pendingRequests.set(this.calendarData()!.requests.filter((x) => !x.isApproved));
       this.approvedRequests.set(this.calendarData()!.requests.filter((x) => x.isApproved));
       this.historicalRequests.set(this.calendarData()!.histories);
@@ -299,16 +304,22 @@ export class Store {
                           holidays: this.requestsService.getPTOHolidays(),
                         }).subscribe({
                           next: (result) => {
+                            const adjustedHistories = this.adjustHistoryDatesForTimezone(
+                              result.historical,
+                            );
+                            const adjustedHolidays = this.adjustHolidayDatesForTimezone(
+                              result.holidays,
+                            );
                             this.pendingRequests.set(result.pending);
                             this.approvedRequests.set(result.approved);
-                            this.historicalRequests.set(result.historical);
-                            this.holidays.set(result.holidays);
+                            this.historicalRequests.set(adjustedHistories);
+                            this.holidays.set(adjustedHolidays);
                             this.calendarDataLoaded.set(true);
 
                             this.calendarData.set({
                               requests: result.pending.concat(result.approved),
-                              histories: result.historical,
-                              holidays: result.holidays,
+                              histories: adjustedHistories,
+                              holidays: adjustedHolidays,
                             });
                           },
                         });
@@ -327,6 +338,7 @@ export class Store {
   impersonateCalendarData(newId: string) {
     this.loading.set(true);
     if (this.impCalendarDataLoaded()) {
+      this.loadEmployeeById(newId);
       this.pendingRequests.set(this.impCalendarData()!.requests.filter((x) => !x.isApproved));
       this.approvedRequests.set(this.impCalendarData()!.requests.filter((x) => x.isApproved));
       this.historicalRequests.set(this.impCalendarData()!.histories);
@@ -353,16 +365,20 @@ export class Store {
                     holidays: this.requestsService.getPTOHolidays(),
                   }).subscribe({
                     next: (result) => {
+                      const adjustedHistories = this.adjustHistoryDatesForTimezone(
+                        result.historical,
+                      );
+                      const adjustedHolidays = this.adjustHolidayDatesForTimezone(result.holidays);
                       this.pendingRequests.set(result.pending);
                       this.approvedRequests.set(result.approved);
-                      this.historicalRequests.set(result.historical);
-                      this.holidays.set(result.holidays);
+                      this.historicalRequests.set(adjustedHistories);
+                      this.holidays.set(adjustedHolidays);
                       this.impCalendarDataLoaded.set(true);
 
                       this.impCalendarData.set({
                         requests: result.pending.concat(result.approved),
-                        histories: result.historical,
-                        holidays: result.holidays,
+                        histories: adjustedHistories,
+                        holidays: adjustedHolidays,
                       });
                     },
                   });
@@ -379,6 +395,7 @@ export class Store {
   loadDownstreamDirectorData() {
     this.loading.set(true);
     if (this.directorCalendarDataLoaded()) {
+      this.loadCurrentUser();
       this.pendingRequests.set(this.directorCalendarData()!.requests.filter((x) => !x.isApproved));
       this.approvedRequests.set(this.directorCalendarData()!.requests.filter((x) => x.isApproved));
       this.historicalRequests.set(this.directorCalendarData()!.histories);
@@ -414,16 +431,22 @@ export class Store {
                           holidays: this.requestsService.getPTOHolidays(),
                         }).subscribe({
                           next: (result) => {
+                            const adjustedHistories = this.adjustHistoryDatesForTimezone(
+                              result.historical,
+                            );
+                            const adjustedHolidays = this.adjustHolidayDatesForTimezone(
+                              result.holidays,
+                            );
                             this.pendingRequests.set(result.pending);
                             this.approvedRequests.set(result.approved);
-                            this.historicalRequests.set(result.historical);
-                            this.holidays.set(result.holidays);
+                            this.historicalRequests.set(adjustedHistories);
+                            this.holidays.set(adjustedHolidays);
                             this.directorCalendarDataLoaded.set(true);
 
                             this.directorCalendarData.set({
                               requests: result.pending.concat(result.approved),
-                              histories: result.historical,
-                              holidays: result.holidays,
+                              histories: adjustedHistories,
+                              holidays: adjustedHolidays,
                             });
                           },
                         });
@@ -513,5 +536,43 @@ export class Store {
 
   removeRequest(id: number) {
     this.pendingRequests.update((x) => x.filter((y) => y.id !== id));
+  }
+
+  private loadCurrentUser(): void {
+    this.currentUserService.getUser().subscribe({
+      next: (user) => {
+        this.employeesService.getEmployeeByIdOrUsername(user.name).subscribe({
+          next: (emp) => {
+            this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
+            this.currentEmployee.set(emp);
+          },
+        });
+      },
+    });
+  }
+
+  private loadEmployeeById(id: string): void {
+    this.employeesService.getEmployeeByIdOrUsername(id).subscribe({
+      next: (emp) => {
+        this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
+        this.currentEmployee.set(emp);
+      },
+    });
+  }
+
+  private adjustHistoryDatesForTimezone(histories: PTOHistory[]): PTOHistory[] {
+    const offsetMs = new Date().getTimezoneOffset() * 60000;
+    return histories.map((h) => ({
+      ...h,
+      transactionDate: h.transactionDate + offsetMs,
+    }));
+  }
+
+  private adjustHolidayDatesForTimezone(holidays: PTOHoliday[]): PTOHoliday[] {
+    const offsetMs = new Date().getTimezoneOffset() * 60000;
+    return holidays.map((h) => ({
+      ...h,
+      date: h.date + offsetMs,
+    }));
   }
 }
