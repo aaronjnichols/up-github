@@ -37,7 +37,7 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
             <thead>
               <tr>
                 <th class="w-8"></th>
-                <th>Title</th>
+                <th>Title / Content</th>
                 <th>Type</th>
                 <th>Visible</th>
                 <th>Metrics</th>
@@ -103,7 +103,9 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                             [class.rotate-270]="isSectionCollapsed(item.id)" />
                         </button>
                         <app-icon iconCode="folder" class="text-primary" />
-                        <span class="font-semibold">{{ formatTitle(item.title) }}</span>
+                        <span class="font-semibold">{{
+                          formatTitle(item.title || item.content)
+                        }}</span>
                         @if (draggedOverSection() === item.id) {
                           <span
                             class="absolute left-full ml-4 rounded bg-primary/90 px-3 py-1 text-sm font-semibold whitespace-nowrap text-primary-content backdrop-blur-sm"
@@ -254,7 +256,33 @@ export class DashboardItemsListComponent {
   });
 
   protected formatTitle(title: string | null | undefined): string {
-    return TiptapUtils.getPlainText(title);
+    if (!title) return '';
+
+    // Handle double-encoded JSON strings (e.g., from duplicated cards)
+    let processedTitle: string | object = title;
+    let suffix = '';
+
+    // If it's a string that looks like JSON, try to parse it
+    if (typeof processedTitle === 'string' && processedTitle.trim().startsWith('{')) {
+      // Check if there's a suffix like " (Copy)" after the JSON
+      const copyMatch = processedTitle.match(/^(\{.+\})\s*(\(.+\))$/);
+      if (copyMatch) {
+        processedTitle = copyMatch[1];
+        suffix = ' ' + copyMatch[2];
+      }
+
+      try {
+        const parsed = JSON.parse(processedTitle);
+        // If parsing succeeded and it's an object, use it
+        if (typeof parsed === 'object' && parsed !== null) {
+          processedTitle = parsed;
+        }
+      } catch {
+        // If parsing fails, continue with the original string
+      }
+    }
+
+    return TiptapUtils.getPlainText(processedTitle) + suffix;
   }
 
   protected isChart(item: DashboardItem): item is ChartViewModel {

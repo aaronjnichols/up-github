@@ -30,25 +30,13 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
   host: { class: 'flex flex-col' },
   template: `
     <div [class]="containerClasses()" [style.border-style]="section().borderStyle || 'solid'">
-      @if (section().title || section().isCollapsible) {
+      @if (section().content || section().isCollapsible) {
         <div class="flex items-center justify-between" [class.mb-4]="!isCollapsed()">
           <div class="flex-1 px-4 pr-16">
-            @if (section().title) {
-              <div [class]="titleClass()">
+            @if (section().content) {
+              <div [class]="contentClass()">
                 <app-rich-text-editor
-                  [value]="parsedTitle()"
-                  [readOnly]="true"
-                  [showToolbarInReadonly]="false"
-                  [showFooter]="false"
-                  [noPadding]="true"
-                  [minHeight]="0"
-                  class="block" />
-              </div>
-            }
-            @if (section().description && !isCollapsed()) {
-              <div [class]="descriptionClass()">
-                <app-rich-text-editor
-                  [value]="parsedDescription()"
+                  [value]="parsedContent()"
                   [readOnly]="true"
                   [showToolbarInReadonly]="false"
                   [showFooter]="false"
@@ -87,8 +75,7 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                   [borderStyle]="getChartStyle(item).borderStyle">
                   <app-chart-preview
                     [chartType]="getChartTypeCode(item.chartTypeId)"
-                    [title]="item.title"
-                    [description]="item.description || ''"
+                    [content]="item.content"
                     [metrics]="getChartMetrics(item.id)"
                     [metricNames]="metricNamesMap()"
                     [unitOfMeasures]="unitOfMeasuresMap()"
@@ -117,8 +104,6 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
             } @else {
               <div [class]="getColumnClasses(item)">
                 <app-card-preview
-                  [title]="item.title"
-                  [description]="item.description"
                   [isMetric]="getIsMetric(item.cardTypeId)"
                   [content]="item.content ?? null"
                   [aggregationStrategy]="getCardAggregationStrategy(item.id)"
@@ -129,7 +114,9 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                   [borderColor]="item.borderColor || 'border-base-content'"
                   [showBorder]="item.showBorder ?? true"
                   [prefix]="item.prefix || null"
-                  [suffix]="item.suffix || null" />
+                  [suffix]="item.suffix || null"
+                  [metricTextSize]="item.metricTextSize || 'text-4xl'"
+                  [metricTextColor]="item.metricTextColor || 'text-base-content'" />
               </div>
             }
           }
@@ -154,36 +141,8 @@ export class SectionPreviewComponent {
 
   protected readonly isCollapsed = signal(false);
 
-  protected readonly parsedTitle = computed((): JSONContent => {
-    const raw = this.section().title;
-    if (!raw) return { type: 'doc', content: [] };
-
-    if (typeof raw === 'object') {
-      return raw as JSONContent;
-    }
-
-    try {
-      const parsed = JSON.parse(raw);
-      if (typeof parsed === 'object' && parsed !== null) {
-        return parsed as JSONContent;
-      }
-    } catch {
-      // Not JSON, treat as plain text
-    }
-
-    return {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: raw }],
-        },
-      ],
-    };
-  });
-
-  protected readonly parsedDescription = computed((): JSONContent => {
-    const raw = this.section().description;
+  protected readonly parsedContent = computed((): JSONContent => {
+    const raw = this.section().content;
     if (!raw) return { type: 'doc', content: [] };
 
     if (typeof raw === 'object') {
@@ -225,31 +184,9 @@ export class SectionPreviewComponent {
     return `relative rounded-lg ${bg} ${border} ${padding}`;
   });
 
-  protected readonly titleClass = computed(() => {
+  protected readonly contentClass = computed(() => {
     const section = this.section();
-    return [
-      'font-semibold',
-      section.titleSize || 'text-lg',
-      section.titleJustify || 'text-left',
-      section.textColor || 'text-base-content',
-    ].join(' ');
-  });
-
-  protected readonly descriptionClass = computed(() => {
-    const section = this.section();
-    const size = section.descriptionSize || 'text-base';
-    const justify = section.descriptionJustify || 'text-left';
-    const color = section.textColor || 'text-base-content';
-
-    const classes = ['mt-1', size, justify];
-
-    if (color === 'text-base-content') {
-      classes.push('text-base-content/70');
-    } else {
-      classes.push(color, 'opacity-70');
-    }
-
-    return classes.join(' ');
+    return [section.textColor || 'text-base-content'].join(' ');
   });
 
   protected readonly buttonClass = computed(() => {
@@ -343,7 +280,14 @@ export class SectionPreviewComponent {
     const chartType = this.chartTypes().find((ct) => ct.id === chartTypeId);
     if (!chartType) return 'bar';
     const code = chartType.code.toLowerCase().trim();
-    if (['bar', 'line', 'pie', 'scatter', 'mixed', 'gauge'].includes(code)) return code;
+
+    if (code.includes('bar')) return 'bar';
+    if (code.includes('line')) return 'line';
+    if (code.includes('pie')) return 'pie';
+    if (code.includes('scatter')) return 'scatter';
+    if (code.includes('mixed')) return 'mixed';
+    if (code.includes('gauge')) return 'gauge';
+
     return 'bar';
   }
 

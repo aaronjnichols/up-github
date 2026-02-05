@@ -4,6 +4,7 @@
     [DashboardId] INT NOT NULL,
     [Title] NVARCHAR (255) NULL,
     [Description] NVARCHAR (500) NULL,
+    [Content] NVARCHAR (MAX) NULL,
     [DisplayOrder] INT DEFAULT (0) NOT NULL,
     [ColumnCount] INT DEFAULT (2) NOT NULL,
     [ColumnSpan] INT DEFAULT (1) NOT NULL,

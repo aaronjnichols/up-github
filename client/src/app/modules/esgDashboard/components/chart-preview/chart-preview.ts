@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { JSONContent } from '@tiptap/core';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { ChartMetricViewModel, DataPointViewModel } from 'app/modules/dataDashboards/viewmodels';
 import * as echarts from 'echarts';
 
@@ -27,49 +28,68 @@ type DarkModeColors = {
 @Component({
   selector: 'app-chart-preview',
   template: `
-    <div class="relative w-full" style="height: 400px;">
-      <div
-        #chartContainer
-        class="h-full w-full"
-        [class.bg-base-100]="!backgroundColor()"
-        [ngClass]="containerBgClasses()"
-        [style.background-color]="
-          !backgroundColor()?.startsWith('bg-') ? backgroundColor() : ''
-        "></div>
-
-      @if (chartDataPoints() === 0) {
-        <div
-          class="absolute inset-0 flex items-center justify-center bg-base-200/20 backdrop-blur-[1px]">
-          <div class="rounded-lg border border-base-300 bg-base-100/90 p-6 text-center shadow-xl">
-            <div
-              class="mb-2 flex justify-center"
-              [class.text-base-content/50]="!textColor()"
-              [class]="textColor()?.startsWith('text-') ? textColor() : ''"
-              [style.color]="!textColor()?.startsWith('text-') ? textColor() : ''">
-              <app-icon iconCode="query_stats" class="text-4xl opacity-20" />
-            </div>
-            <p
-              class="text-lg font-medium"
-              [class.text-base-content/70]="!textColor()"
-              [class]="textColor()?.startsWith('text-') ? textColor() : ''"
-              [style.color]="!textColor()?.startsWith('text-') ? textColor() : ''">
-              No Data for Selected Date Range
-            </p>
-            <p class="mt-1 text-sm text-base-content/40">Try adjusting your filters or timeframe</p>
+    <div class="flex h-full w-full flex-col overflow-hidden">
+      <div class="px-4 pb-0">
+        @if (content()) {
+          <div class="mb-2">
+            <app-rich-text-editor
+              [value]="parsedContent()"
+              [readOnly]="true"
+              [showToolbarInReadonly]="false"
+              [showFooter]="false"
+              [noPadding]="true"
+              [disableContrastHighlight]="true"
+              [minHeight]="0"
+              class="block" />
           </div>
-        </div>
-      }
+        }
+      </div>
+
+      <div class="relative w-full flex-1" style="min-height: 300px;">
+        <div
+          #chartContainer
+          class="absolute inset-0 h-full w-full"
+          [class.bg-base-100]="!backgroundColor()"
+          [ngClass]="containerBgClasses()"
+          [style.background-color]="
+            !backgroundColor()?.startsWith('bg-') ? backgroundColor() : ''
+          "></div>
+
+        @if (showNoDataOverlay() && chartDataPoints() === 0 && metrics().length > 0) {
+          <div
+            class="absolute inset-0 z-50 flex items-center justify-center bg-base-200/20 backdrop-blur-[1px]">
+            <div class="rounded-lg border border-base-300 bg-base-100/90 p-6 text-center shadow-xl">
+              <div
+                class="mb-2 flex justify-center"
+                [class.text-base-content/50]="!textColor()"
+                [class]="textColor()?.startsWith('text-') ? textColor() : ''"
+                [style.color]="!textColor()?.startsWith('text-') ? textColor() : ''">
+                <app-icon iconCode="query_stats" class="text-4xl opacity-20" />
+              </div>
+              <p
+                class="text-lg font-medium"
+                [class.text-base-content/70]="!textColor()"
+                [class]="textColor()?.startsWith('text-') ? textColor() : ''"
+                [style.color]="!textColor()?.startsWith('text-') ? textColor() : ''">
+                No Data for Selected Date Range
+              </p>
+              <p class="mt-1 text-sm text-base-content/40">
+                Try adjusting your filters or timeframe
+              </p>
+            </div>
+          </div>
+        }
+      </div>
     </div>
   `,
-  imports: [CommonModule, Icon],
+  imports: [CommonModule, Icon, RichTextEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChartPreviewComponent {
   private readonly themeSwitcher = inject(ThemeSwitcher);
 
   readonly chartType = input<string>('bar');
-  readonly title = input<string | JSONContent>('Chart Preview');
-  readonly description = input<string | JSONContent>('');
+  readonly content = input<string | JSONContent | null>(null);
   readonly metrics = input<ChartMetricViewModel[]>([]);
   readonly metricNames = input<Map<number, string>>(new Map());
   readonly unitOfMeasures = input<Map<number, string>>(new Map());
@@ -84,6 +104,8 @@ export class ChartPreviewComponent {
   readonly textColor = input<string | undefined>();
   readonly lineColor = input<string | undefined>();
 
+  readonly showNoDataOverlay = input<boolean>(true);
+
   readonly chartContainer = viewChild<ElementRef>('chartContainer');
 
   private readonly chartInstance = signal<echarts.ECharts | null>(null);
@@ -91,7 +113,7 @@ export class ChartPreviewComponent {
   protected readonly chartDataPoints = computed(() => {
     const dataPoints = this.dataPoints();
     const metrics = this.metrics();
-    if (metrics.length === 0) return dataPoints.length;
+    if (metrics.length === 0) return 0;
     return dataPoints.filter((dp) => metrics.some((m) => m.metricId === dp.metricId)).length;
   });
 
@@ -100,13 +122,17 @@ export class ChartPreviewComponent {
     return bg?.startsWith('bg-') ? { [bg]: true } : {};
   });
 
+  protected readonly parsedContent = computed((): JSONContent => {
+    const raw = this.content();
+    return this.parseJsonContent(raw);
+  });
+
   private previousTheme = '';
 
   constructor() {
     effect(() => {
       this.chartType();
-      this.title();
-      this.description();
+      this.content();
       this.metrics();
       this.metricNames();
       this.unitOfMeasures();
@@ -115,6 +141,11 @@ export class ChartPreviewComponent {
       this.textColor();
       this.lineColor();
       this.chartContainer();
+      this.gaugeMin();
+      this.gaugeMax();
+      this.gaugeAggregationStrategy();
+      this.showNoDataOverlay();
+
       const currentTheme = this.themeSwitcher.selectedTheme();
       if (this.previousTheme && this.previousTheme !== currentTheme) {
         const chart = this.chartInstance();
@@ -126,6 +157,38 @@ export class ChartPreviewComponent {
       this.previousTheme = currentTheme;
       this.renderChart();
     });
+  }
+
+  private parseJsonContent(raw: string | JSONContent | null | undefined): JSONContent {
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: typeof raw === 'string' ? raw : String(raw),
+            },
+          ],
+        },
+      ],
+    };
   }
 
   private isDarkMode(): boolean {
@@ -140,12 +203,52 @@ export class ChartPreviewComponent {
     const resolvedTextColor = this.resolveColor(textColor, isDark ? '#e4e4e7' : '#000000');
     const resolvedLineColor = this.resolveColor(lineColor, isDark ? '#52525b' : '#9ca3af');
 
+    // Determine if the text color is light or dark to provide a contrasting tooltip background
+    const isLightText = this.isColorLight(resolvedTextColor);
+    const tooltipBg = isLightText
+      ? 'rgba(24, 24, 27, 0.95)' // Dark background for light text
+      : 'rgba(255, 255, 255, 0.95)'; // Light background for dark text
+
     return {
       textColor: resolvedTextColor,
       borderColor: resolvedLineColor,
       axisLineColor: resolvedLineColor,
-      tooltipBackgroundColor: isDark ? 'rgba(24, 24, 27, 0.9)' : 'rgba(255, 255, 255, 0.95)',
+      tooltipBackgroundColor: tooltipBg,
     };
+  }
+
+  private isColorLight(color: string): boolean {
+    // Basic luminance check
+    let r = 0,
+      g = 0,
+      b = 0;
+
+    if (color.startsWith('#')) {
+      if (color.length === 4) {
+        r = parseInt(color[1] + color[1], 16);
+        g = parseInt(color[2] + color[2], 16);
+        b = parseInt(color[3] + color[3], 16);
+      } else {
+        r = parseInt(color.substring(1, 3), 16);
+        g = parseInt(color.substring(3, 5), 16);
+        b = parseInt(color.substring(5, 7), 16);
+      }
+    } else if (color.startsWith('rgb')) {
+      const match = color.match(/\d+/g);
+      if (match) {
+        r = parseInt(match[0]);
+        g = parseInt(match[1]);
+        b = parseInt(match[2]);
+      }
+    } else {
+      // Named colors or other formats, assume light for safety or return based on common dark colors
+      const darkColors = ['black', 'darkblue', 'darkgreen', 'navy', 'purple'];
+      if (darkColors.includes(color.toLowerCase())) return false;
+      return true;
+    }
+
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
   }
 
   private renderChart(): void {
@@ -159,7 +262,7 @@ export class ChartPreviewComponent {
     const clientHeight = container.clientHeight;
 
     if (clientWidth === 0 || clientHeight === 0) {
-      setTimeout(() => this.renderChart(), 50);
+      setTimeout(() => this.renderChart(), 100);
       return;
     }
 
@@ -177,8 +280,7 @@ export class ChartPreviewComponent {
   }
 
   private getChartOption(): echarts.EChartsOption {
-    const chartType = this.chartType();
-    const title = this.extractPlainText(this.title());
+    const chartType = this.chartType()?.toLowerCase() || 'bar';
     const metrics = this.metrics();
     const metricNames = this.metricNames();
     const unitOfMeasures = this.unitOfMeasures();
@@ -195,26 +297,15 @@ export class ChartPreviewComponent {
           ? this.aggregateGaugeData(chartData.filter((dp) => dp.metricId === metrics[0].metricId))
           : 0;
 
-      const metricName = metricNames.get(metrics[0]?.metricId) || 'Gauge';
-      const unitOfMeasure = unitOfMeasures.get(metrics[0]?.metricId);
-      const detailFormatter =
-        unitOfMeasure && typeof unitOfMeasure === 'string' ? `{value} ${unitOfMeasure}` : '{value}';
+      const metricName =
+        metrics.length > 0 ? metricNames.get(metrics[0].metricId) || 'Gauge' : 'Gauge';
+      const unitOfMeasure =
+        metrics.length > 0 ? unitOfMeasures.get(metrics[0].metricId) : undefined;
       const gaugeColor =
-        metrics.length > 0
-          ? this.resolveColor(metrics[0].color, darkMode.textColor)
-          : darkMode.textColor;
+        metrics.length > 0 ? this.resolveColor(metrics[0].color, darkMode.textColor) : '#3B82F6';
 
       return {
         backgroundColor,
-        title: {
-          text: title,
-          left: 'center',
-          textStyle: {
-            fontSize: 14,
-            fontWeight: 'normal' as const,
-            color: darkMode.textColor,
-          },
-        },
         tooltip: {
           trigger: 'item' as const,
           backgroundColor: darkMode.tooltipBackgroundColor,
@@ -228,49 +319,80 @@ export class ChartPreviewComponent {
             type: 'gauge',
             min: this.gaugeMin(),
             max: this.gaugeMax(),
-            startAngle: 225,
-            endAngle: -45,
+            startAngle: 210,
+            endAngle: -30,
+            radius: '80%',
+            center: ['50%', '50%'],
             progress: {
               show: true,
-              width: 10,
+              width: 14,
               itemStyle: {
                 color: gaugeColor,
               },
             },
             axisLine: {
               lineStyle: {
-                width: 10,
-                color: [[1, darkMode.borderColor]],
+                width: 14,
+                color: [[1, darkMode.borderColor + '33']], // 20% opacity for track
               },
             },
             axisTick: {
               show: true,
-              distance: 5,
+              distance: 15,
               splitNumber: 5,
+              lineStyle: {
+                color: darkMode.textColor,
+                opacity: 0.3,
+              },
+            },
+            splitLine: {
+              show: true,
+              distance: 15,
+              length: 10,
+              lineStyle: {
+                color: darkMode.textColor,
+                opacity: 0.5,
+              },
             },
             axisLabel: {
               color: darkMode.textColor,
-              distance: 15,
-              fontSize: 11,
+              distance: 25,
+              fontSize: 10,
             },
             title: {
-              offsetCenter: [0, '95%'],
+              offsetCenter: [0, '100%'],
               color: darkMode.textColor,
-              fontSize: 16,
+              fontSize: 14,
+              show: false,
             },
             detail: {
               show: true,
               valueAnimation: true,
-              formatter: detailFormatter,
-              color: darkMode.textColor,
-              fontSize: 24,
-              fontWeight: 'bold',
-              offsetCenter: [0, '65%'],
+              formatter: (value: number) => {
+                const uomLabel = unitOfMeasure ? `\n{unit|${unitOfMeasure}}` : '';
+                return `{value|${value}}${uomLabel}`;
+              },
+              rich: {
+                value: {
+                  fontSize: 24,
+                  fontWeight: 'bold',
+                  color: darkMode.textColor,
+                  padding: [10, 0, 0, 0],
+                },
+                unit: {
+                  fontSize: 12,
+                  color: darkMode.textColor,
+                  opacity: 0.6,
+                  padding: [5, 0, 0, 0],
+                },
+              },
+              offsetCenter: [0, '60%'],
             },
             pointer: {
               itemStyle: {
                 color: gaugeColor,
               },
+              width: 6,
             },
             data: [
               {
@@ -283,21 +405,28 @@ export class ChartPreviewComponent {
       } as echarts.EChartsOption;
     }
 
-    const metricLabels = metrics.map((m) => {
+    const effectiveMetrics = metrics.length > 0 ? metrics : this.getPlaceholderMetrics();
+
+    const metricLabels = effectiveMetrics.map((m) => {
       const metricName = metricNames.get(m.metricId) || `Metric ${m.metricId}`;
       const unitOfMeasure = unitOfMeasures.get(m.metricId);
       return unitOfMeasure ? `${metricName} (${unitOfMeasure})` : metricName;
     });
     const colors = ['#3B82F6', '#FBBF24', '#34D399', '#F87171', '#A78BFA', '#FB7185'];
 
-    const allDates = [...new Set(chartData.map((dp) => dp.entryDateUtc))].sort((a, b) => a - b);
+    const effectiveDataPoints =
+      this.chartDataPoints() > 0 ? chartData : this.getSampleDataPoints(effectiveMetrics);
+
+    const allDates = [...new Set(effectiveDataPoints.map((dp) => dp.entryDateUtc))].sort(
+      (a, b) => a - b,
+    );
     const xAxisData =
       allDates.length > 0
         ? allDates.map((timestamp) => new Date(timestamp).toLocaleDateString())
         : [];
 
-    const seriesData = metrics.map((metric, index) => {
-      const metricDataPoints = chartData.filter((dp) => dp.metricId === metric.metricId);
+    const seriesData = effectiveMetrics.map((metric, index) => {
+      const metricDataPoints = effectiveDataPoints.filter((dp) => dp.metricId === metric.metricId);
 
       let data: number[];
       if (metricDataPoints.length > 0 && allDates.length > 0) {
@@ -317,7 +446,10 @@ export class ChartPreviewComponent {
       const series: Record<string, unknown> = {
         name: metricLabels[index],
         data: data,
-        type: specificCharType,
+        type:
+          specificCharType === 'pie' || specificCharType === 'scatter'
+            ? specificCharType
+            : specificCharType || 'bar',
         yAxisIndex: yAxisIndex,
         itemStyle: {
           color: resolvedColor,
@@ -346,25 +478,78 @@ export class ChartPreviewComponent {
       return series;
     });
 
-    const leftAxisMetrics = metrics.filter((m) => m.yAxisId !== 'right');
-    const rightAxisMetrics = metrics.filter((m) => m.yAxisId === 'right');
+    if (chartType === 'pie') {
+      const pieData = effectiveMetrics.map((m, index) => {
+        const metricDataPoints = effectiveDataPoints.filter((dp) => dp.metricId === m.metricId);
+        const aggregatedValue = this.aggregatePieData(metricDataPoints);
+        const itemColor = this.resolveColor(m.color, colors[index % colors.length]);
+        return {
+          value: aggregatedValue || 50,
+          name: metricNames.get(m.metricId) || `Metric ${m.metricId}`,
+          itemStyle: {
+            color: itemColor,
+          },
+          emphasis: {
+            itemStyle: {
+              color: itemColor,
+              shadowBlur: 10,
+              shadowOffsetX: 0,
+              shadowColor: 'rgba(0, 0, 0, 0.5)',
+            },
+          },
+        };
+      });
+
+      return {
+        backgroundColor,
+        title: [
+          {
+            text: this.getPieAggregationLabel(),
+            left: 'center',
+            top: 25,
+            textStyle: {
+              fontSize: 12,
+              color: darkMode.textColor,
+              opacity: 0.6,
+            },
+          },
+        ],
+        tooltip: {
+          trigger: 'item' as const,
+          backgroundColor: darkMode.tooltipBackgroundColor,
+          textStyle: {
+            color: darkMode.textColor,
+          },
+          borderColor: darkMode.borderColor,
+        },
+        legend: {
+          orient: 'vertical' as const,
+          left: 'left',
+          textStyle: {
+            color: darkMode.textColor,
+          },
+        },
+        series: [
+          {
+            name: 'Distribution',
+            type: 'pie',
+            radius: '50%',
+            data: pieData,
+          },
+        ],
+      } as echarts.EChartsOption;
+    }
+
+    const leftAxisMetrics = effectiveMetrics.filter((m) => m.yAxisId !== 'right');
+    const rightAxisMetrics = effectiveMetrics.filter((m) => m.yAxisId === 'right');
 
     const leftAxisLabel = this.getAxisLabel(leftAxisMetrics);
     const rightAxisLabel = this.getAxisLabel(rightAxisMetrics);
 
     const commonOption = {
       backgroundColor,
-      title: {
-        text: title,
-        left: 'center',
-        textStyle: {
-          fontSize: 14,
-          fontWeight: 'normal' as const,
-          color: darkMode.textColor,
-        },
-      },
       tooltip: {
-        trigger: 'axis' as const,
+        trigger: (chartType === 'scatter' ? 'item' : 'axis') as 'item' | 'axis',
         backgroundColor: darkMode.tooltipBackgroundColor,
         textStyle: {
           color: darkMode.textColor,
@@ -372,8 +557,8 @@ export class ChartPreviewComponent {
         borderColor: darkMode.borderColor,
       },
       legend: {
-        top: 30,
-        data: metricLabels.length > 0 ? metricLabels : ['Sample Metric'],
+        top: 0,
+        data: metricLabels,
         textStyle: {
           color: darkMode.textColor,
         },
@@ -382,13 +567,13 @@ export class ChartPreviewComponent {
         left: 30,
         right: 30,
         bottom: 40,
-        top: 80,
+        top: 40,
         containLabel: true,
       },
       xAxis: {
-        type: 'category' as const,
-        data: xAxisData,
-        name: 'Entry Date',
+        type: chartType === 'scatter' ? 'value' : ('category' as 'value' | 'category'),
+        data: chartType === 'scatter' ? undefined : xAxisData,
+        name: chartType === 'scatter' ? 'Value' : 'Entry Date',
         nameLocation: 'middle',
         nameGap: 30,
         nameTextStyle: {
@@ -461,227 +646,9 @@ export class ChartPreviewComponent {
             },
           },
         },
-      ] as object[],
-      series: chartData.length > 0 ? seriesData : [],
+      ] as echarts.YAXisComponentOption[],
+      series: seriesData,
     };
-
-    if (chartType === 'pie') {
-      const metrics = this.metrics();
-      const metricNames = this.metricNames();
-
-      const pieData =
-        metrics.length > 0
-          ? metrics.map((m, index) => {
-              const metricDataPoints = chartData.filter((dp) => dp.metricId === m.metricId);
-              const aggregatedValue = this.aggregatePieData(metricDataPoints);
-              const itemColor = this.resolveColor(m.color, colors[index % colors.length]);
-              return {
-                value: aggregatedValue || 50,
-                name: metricNames.get(m.metricId) || `Metric ${m.metricId}`,
-                itemStyle: {
-                  color: itemColor,
-                },
-                emphasis: {
-                  itemStyle: {
-                    color: itemColor,
-                    shadowBlur: 10,
-                    shadowOffsetX: 0,
-                    shadowColor: 'rgba(0, 0, 0, 0.5)',
-                  },
-                },
-              };
-            })
-          : [
-              { value: 120, name: 'Category A' },
-              { value: 200, name: 'Category B' },
-              { value: 150, name: 'Category C' },
-              { value: 80, name: 'Category D' },
-            ];
-
-      return {
-        backgroundColor,
-        title: [
-          {
-            text: title,
-            left: 'center',
-            top: 0,
-            textStyle: {
-              fontSize: 14,
-              fontWeight: 'normal' as const,
-              color: darkMode.textColor,
-            },
-          },
-          {
-            text: this.getPieAggregationLabel(),
-            left: 'center',
-            top: 25,
-            textStyle: {
-              fontSize: 12,
-              color: darkMode.textColor,
-              opacity: 0.6,
-            },
-          },
-        ],
-        tooltip: {
-          trigger: 'item' as const,
-          backgroundColor: darkMode.tooltipBackgroundColor,
-          textStyle: {
-            color: darkMode.textColor,
-          },
-          borderColor: darkMode.borderColor,
-        },
-        legend: {
-          orient: 'vertical' as const,
-          left: 'left',
-          textStyle: {
-            color: darkMode.textColor,
-          },
-        },
-        series: [
-          {
-            name: 'Distribution',
-            type: 'pie',
-            radius: '50%',
-            data: pieData,
-          },
-        ],
-      } as echarts.EChartsOption;
-    }
-
-    if (chartType === 'scatter') {
-      const metrics = this.metrics();
-      const metricNames = this.metricNames();
-      const colors = ['#3B82F6', '#FBBF24', '#34D399', '#F87171', '#A78BFA', '#FB7185'];
-
-      const scatterSeries =
-        metrics.length > 0
-          ? metrics.map((m, i) => {
-              const metricDataPoints = chartData.filter((dp) => dp.metricId === m.metricId);
-              const data =
-                metricDataPoints.length > 0
-                  ? metricDataPoints.map((dp) => [dp.entryDateUtc, dp.numericValue])
-                  : [
-                      [10 + i * 5, 8 + i * 4],
-                      [20 + i * 5, 15 + i * 4],
-                      [30 + i * 5, 22 + i * 4],
-                      [40 + i * 5, 18 + i * 4],
-                      [50 + i * 5, 28 + i * 4],
-                    ];
-
-              return {
-                name: metricNames.get(m.metricId) || `Metric ${m.metricId}`,
-                data: data,
-                type: 'scatter',
-                symbolSize: 8,
-                itemStyle: {
-                  color: this.resolveColor(m.color, colors[i % colors.length]),
-                },
-              };
-            })
-          : [
-              {
-                name: 'Metric 1',
-                data: [
-                  [10, 8],
-                  [20, 15],
-                  [30, 22],
-                  [40, 18],
-                  [50, 28],
-                ],
-                type: 'scatter',
-                symbolSize: 8,
-              },
-              {
-                name: 'Metric 2',
-                data: [
-                  [15, 12],
-                  [25, 20],
-                  [35, 25],
-                  [45, 22],
-                  [55, 32],
-                ],
-                type: 'scatter',
-                symbolSize: 8,
-              },
-            ];
-
-      return {
-        backgroundColor,
-        title: {
-          text: title,
-          left: 'center',
-          textStyle: {
-            fontSize: 14,
-            fontWeight: 'normal' as const,
-            color: darkMode.textColor,
-          },
-        },
-        tooltip: {
-          trigger: 'item' as const,
-          backgroundColor: darkMode.tooltipBackgroundColor,
-          textStyle: {
-            color: darkMode.textColor,
-          },
-          borderColor: darkMode.borderColor,
-        },
-        grid: {
-          left: 30,
-          right: 30,
-          bottom: 40,
-          top: 80,
-          containLabel: true,
-        },
-        xAxis: {
-          type: 'value' as const,
-          scale: true,
-          name: 'Entry Date',
-          nameLocation: 'middle',
-          nameGap: 30,
-          nameTextStyle: {
-            color: darkMode.textColor,
-            fontSize: 12,
-          },
-          axisLabel: {
-            color: darkMode.textColor,
-          },
-          axisLine: {
-            lineStyle: {
-              color: darkMode.axisLineColor,
-            },
-          },
-          splitLine: {
-            lineStyle: {
-              color: darkMode.borderColor,
-            },
-          },
-        },
-        yAxis: {
-          type: 'value' as const,
-          scale: true,
-          name: this.getAxisLabel(metrics),
-          nameLocation: 'middle',
-          nameGap: 40,
-          nameTextStyle: {
-            color: darkMode.textColor,
-            fontSize: 12,
-          },
-          axisLabel: {
-            color: darkMode.textColor,
-          },
-          axisLine: {
-            lineStyle: {
-              color: darkMode.axisLineColor,
-            },
-          },
-          splitLine: {
-            lineStyle: {
-              color: darkMode.borderColor,
-            },
-          },
-        },
-        series: scatterSeries,
-      } as echarts.EChartsOption;
-    }
 
     return commonOption as echarts.EChartsOption;
   }
@@ -808,58 +775,64 @@ export class ChartPreviewComponent {
 
   private getPieAggregationLabel(): string {
     const strategy = this.pieAggregationStrategy();
-    switch (strategy) {
-      case 'average':
-        return 'Average values';
-      case 'latest':
-        return 'Latest values';
-      case 'first':
-        return 'First values';
-      case 'sum':
-      default:
-        return 'Total values';
-    }
+    const labelMap: Record<string, string> = {
+      sum: 'Sum',
+      average: 'Average',
+      latest: 'Latest',
+      first: 'First',
+    };
+    return labelMap[strategy] || 'Average';
   }
 
-  private getAxisLabel(axisMetrics: ChartMetricViewModel[]): string {
-    if (axisMetrics.length === 0) return '';
+  private getAxisLabel(metrics: ChartMetricViewModel[]): string {
+    if (metrics.length === 0) return '';
+    const uomIds = [...new Set(metrics.map((m) => m.metricId))].map((id) =>
+      this.unitOfMeasures().get(id),
+    );
+    const uniqueUoms = [...new Set(uomIds.filter(Boolean))];
+    return uniqueUoms.length === 1 ? (uniqueUoms[0] as string) : 'Value';
+  }
 
-    const unitOfMeasures = this.unitOfMeasures();
-    const units = axisMetrics
-      .map((m) => unitOfMeasures.get(m.metricId))
-      .filter((u): u is string => u !== null && u !== undefined && u !== '');
-
-    const uniqueUnits = [...new Set(units)];
-
-    if (uniqueUnits.length === 0) {
-      return 'Value';
-    } else if (uniqueUnits.length === 1) {
-      return uniqueUnits[0];
-    } else {
-      return uniqueUnits.join(' / ');
-    }
+  private getPlaceholderMetrics(): ChartMetricViewModel[] {
+    return [
+      {
+        id: 0,
+        chartId: 0,
+        metricId: -1,
+        displayOrder: 0,
+        isVisibleByDefault: true,
+        color: '#3B82F6',
+        chartType: 'bar',
+        yAxisId: 'left',
+        createdUtc: Date.now(),
+        createdBy: 'system',
+        modifiedUtc: Date.now(),
+        modifiedBy: 'system',
+      },
+    ];
   }
 
   private getSampleDataPoints(metrics: ChartMetricViewModel[]): DataPointViewModel[] {
+    const points: DataPointViewModel[] = [];
     const now = Date.now();
     const day = 24 * 60 * 60 * 1000;
-    const points: DataPointViewModel[] = [];
 
-    const metricsToUse =
-      metrics.length > 0 ? metrics : ([{ metricId: 1 }, { metricId: 2 }] as ChartMetricViewModel[]);
+    const targetMetrics = metrics.length > 0 ? metrics : this.getPlaceholderMetrics();
 
-    metricsToUse.forEach((m, i) => {
-      for (let j = 6; j >= 0; j--) {
+    targetMetrics.forEach((m) => {
+      for (let i = 5; i >= 0; i--) {
         points.push({
-          id: -1,
+          id: 0,
           metricId: m.metricId,
-          entryDateUtc: now - j * day,
-          numericValue: Math.floor(Math.random() * 50) + 10 + i * 20,
+          valueTypeId: 0,
+          numericValue: 30 + Math.floor(Math.random() * 40),
+          textValue: null,
+          entryDateUtc: now - i * day,
           createdUtc: now,
-          createdBy: 'System',
+          createdBy: 'system',
           modifiedUtc: now,
-          modifiedBy: 'System',
-        } as DataPointViewModel);
+          modifiedBy: 'system',
+        });
       }
     });
 

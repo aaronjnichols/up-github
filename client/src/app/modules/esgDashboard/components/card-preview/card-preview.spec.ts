@@ -33,8 +33,6 @@ describe('CardPreviewComponent', () => {
     fixture = TestBed.createComponent(CardPreviewComponent);
     component = fixture.componentInstance;
 
-    // Set required inputs
-    fixture.componentRef.setInput('title', 'Test Card');
     fixture.componentRef.setInput('dataPoints', []);
 
     fixture.detectChanges();

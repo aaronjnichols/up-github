@@ -15,6 +15,7 @@ export type ChartViewModel = {
   modifiedUtc: number;
   modifiedBy: string;
   configurationJson: string | null;
+  content: string | null;
 };
 
 export type ChartBindingModel = {
@@ -29,6 +30,7 @@ export type ChartBindingModel = {
   columnSpan: number;
   columnOffset: number;
   configurationJson: string | null;
+  content: string | null;
 };
 
 export type ChartTypeViewModel = {

@@ -24,6 +24,7 @@ import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import {
   ChartBindingModel,
   ChartMetricViewModel,
@@ -50,9 +51,9 @@ import {
 import { ThemeToggleComponent } from './theme-toggle';
 
 type ChartFormModel = {
-  title: FormControl<string | JSONContent>;
+  title: FormControl<string>;
   chartTypeId: FormControl<number>;
-  description: FormControl<string | JSONContent>;
+  content: FormControl<string | JSONContent>;
   isActive: FormControl<boolean>;
   refreshIntervalSeconds: FormControl<number>;
   columnSpan: FormControl<number>;
@@ -70,9 +71,10 @@ type ChartFormModel = {
 
 export type ChartFormValue = Omit<
   ChartBindingModel,
-  'dashboardId' | 'displayOrder' | 'sectionId'
+  'dashboardId' | 'displayOrder' | 'sectionId' | 'description'
 > & {
   sectionId: number | null;
+  description: null;
   columnOffset: number;
   gaugeMin: number;
   gaugeMax: number;
@@ -107,7 +109,7 @@ export type ChartFormValue = Omit<
       [visible]="isOpen()"
       (visibleChange)="closeDialog.emit()"
       title="{{ isEditing() ? 'Edit' : 'Add' }} Chart"
-      [width]="isEditing() ? 'Large' : 'Medium'">
+      [width]="isEditing() ? 'Full' : 'Medium'">
       @if (isOpen()) {
         <div [class]="metrics().length > 0 ? 'grid grid-cols-2 gap-6' : ''">
           <div class="flex flex-col">
@@ -130,14 +132,17 @@ export type ChartFormValue = Omit<
               </button>
             </div>
 
-            <form [formGroup]="chartForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
+            <form
+              id="chartForm"
+              [formGroup]="chartForm"
+              (ngSubmit)="onSubmit()"
+              class="flex flex-col space-y-4">
               @if (activeTab() === 'settings') {
-                <div class="space-y-4">
-                  <app-rich-text-editor
+                <div class="flex flex-col gap-4">
+                  <app-input-text
                     [formControl]="titleControl()"
                     label="Title"
-                    placeholder="Chart title"
-                    [minHeight]="100" />
+                    placeholder="Chart title" />
 
                   <div>
                     <label class="label" for="chart-type-dropdown">Chart Type</label>
@@ -176,10 +181,10 @@ export type ChartFormValue = Omit<
                   </div>
 
                   <app-rich-text-editor
-                    [formControl]="descriptionControl()"
-                    label="Description"
-                    placeholder="Chart description"
-                    [minHeight]="100" />
+                    [formControl]="contentControl()"
+                    label="Content"
+                    placeholder="Chart content"
+                    [minHeight]="150" />
 
                   @if (getPreviewChartType() === 'gauge') {
                     <div class="grid grid-cols-2 gap-4">
@@ -238,12 +243,12 @@ export type ChartFormValue = Omit<
                       placeholder="Select section or leave empty for root level">
                       <ng-template #selected let-item>
                         <div>
-                          {{ item?.title }}
+                          {{ formatTitle(item?.title || item?.content) }}
                         </div>
                       </ng-template>
                       <ng-template #item let-section>
                         <div class="px-4 py-3">
-                          {{ section.title }}
+                          {{ formatTitle(section.title || section.content) }}
                         </div>
                       </ng-template>
                     </app-dropdown>
@@ -323,26 +328,33 @@ export type ChartFormValue = Omit<
                 </div>
               }
 
-              <div class="mt-6 flex items-center justify-between">
-                <div>
-                  @if (isEditing() && chart()) {
+              <ng-template #footer>
+                <div class="mt-6 flex w-full items-center justify-between">
+                  <div>
+                    @if (isEditing() && chart()) {
+                      <app-button
+                        text="Delete"
+                        color="Error"
+                        type="button"
+                        icon="delete"
+                        (click)="onDelete()" />
+                    }
+                  </div>
+                  <div class="flex gap-2">
                     <app-button
-                      text="Delete"
-                      color="Error"
+                      text="Cancel"
+                      color="Secondary"
                       type="button"
-                      icon="delete"
-                      (click)="onDelete()" />
-                  }
+                      (click)="onCancel()" />
+                    <app-button
+                      text="Save"
+                      color="Primary"
+                      type="submit"
+                      form="chartForm"
+                      [disabled]="chartForm.invalid" />
+                  </div>
                 </div>
-                <div class="flex gap-2">
-                  <app-button text="Cancel" color="Secondary" type="button" (click)="onCancel()" />
-                  <app-button
-                    text="Save"
-                    color="Primary"
-                    type="submit"
-                    [disabled]="chartForm.invalid" />
-                </div>
-              </div>
+              </ng-template>
             </form>
           </div>
 
@@ -363,8 +375,7 @@ export type ChartFormValue = Omit<
                   [borderStyle]="getPreviewBorderStyle()">
                   <app-chart-preview
                     [chartType]="getPreviewChartType()"
-                    [title]="getPreviewTitle()"
-                    [description]="getPreviewDescription()"
+                    [content]="getPreviewContent()"
                     [metrics]="metrics()"
                     [metricNames]="metricNames()"
                     [unitOfMeasures]="unitOfMeasures()"
@@ -374,7 +385,8 @@ export type ChartFormValue = Omit<
                     [gaugeAggregationStrategy]="getGaugeAggregationStrategy()"
                     [backgroundColor]="getPreviewBackgroundColor()"
                     [textColor]="getPreviewTextColor()"
-                    [lineColor]="getPreviewLineColor()" />
+                    [lineColor]="getPreviewLineColor()"
+                    [showNoDataOverlay]="false" />
                 </app-card>
               </div>
             </div>
@@ -433,9 +445,9 @@ export class ChartFormComponent {
   ];
 
   protected readonly chartForm = this.fb.group<ChartFormModel>({
-    title: this.fb.control({ type: 'doc', content: [] } as JSONContent, Validators.required),
+    title: this.fb.control('', Validators.required),
     chartTypeId: this.fb.control(0, Validators.required),
-    description: this.fb.control({ type: 'doc', content: [] } as JSONContent),
+    content: this.fb.control({ type: 'doc', content: [] } as JSONContent),
     isActive: this.fb.control(true),
     refreshIntervalSeconds: this.fb.control(0, Validators.min(0)),
     columnSpan: this.fb.control(1),
@@ -482,9 +494,9 @@ export class ChartFormComponent {
     });
   }
 
-  protected readonly titleControl = () => this.getFormControl('title');
+  protected readonly titleControl = () => this.getFormControl('title') as FormControl<string>;
   protected readonly chartTypeIdControl = () => this.getFormControl('chartTypeId');
-  protected readonly descriptionControl = () => this.getFormControl('description');
+  protected readonly contentControl = () => this.getFormControl('content');
   protected readonly isActiveControl = () => this.getFormControl('isActive');
   protected readonly refreshIntervalControl = () => this.getFormControl('refreshIntervalSeconds');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
@@ -513,7 +525,9 @@ export class ChartFormComponent {
   }
 
   protected readonly filterSections = (section: SectionViewModel, filterText: string): boolean => {
-    return section?.title?.toLowerCase().includes(filterText.toLowerCase()) ?? false;
+    return this.formatTitle(section?.title || section?.content)
+      .toLowerCase()
+      .includes(filterText.toLowerCase());
   };
 
   protected readonly trackSection = (index: number, item: SectionViewModel): number => {
@@ -579,12 +593,9 @@ export class ChartFormComponent {
   protected onSubmit(): void {
     if (this.chartForm.invalid) return;
     const rawValue = this.chartForm.getRawValue();
-    const title =
-      typeof rawValue.title === 'string' ? rawValue.title : JSON.stringify(rawValue.title);
-    const description =
-      typeof rawValue.description === 'string'
-        ? rawValue.description
-        : JSON.stringify(rawValue.description);
+    const title = rawValue.title;
+    const content =
+      typeof rawValue.content === 'string' ? rawValue.content : JSON.stringify(rawValue.content);
     const config: Record<string, unknown> = {
       backgroundColor: rawValue.backgroundColor,
       textColor: rawValue.textColor,
@@ -600,9 +611,10 @@ export class ChartFormComponent {
     this.save.emit({
       ...rawValue,
       title,
-      description,
+      description: null,
+      content,
       configurationJson: JSON.stringify(config),
-    });
+    } as ChartFormValue);
   }
 
   protected onCancel(): void {
@@ -616,6 +628,10 @@ export class ChartFormComponent {
     }
   }
 
+  protected formatTitle(title: string | null | undefined): string {
+    return TiptapUtils.getPlainText(title);
+  }
+
   protected getPreviewChartType(): string {
     try {
       const chartTypeId = this.chartTypeIdControl()?.value;
@@ -625,12 +641,9 @@ export class ChartFormComponent {
     }
   }
 
-  protected getPreviewTitle(): string | JSONContent {
+  protected getPreviewTitle(): string {
     const value = this.titleControl().value;
-    if (!value || typeof value === 'number' || typeof value === 'boolean') {
-      return 'Chart Preview';
-    }
-    return value;
+    return value || 'Chart Preview';
   }
 
   protected getGaugeMinValue(): number {
@@ -651,8 +664,8 @@ export class ChartFormComponent {
     return 'latest';
   }
 
-  protected getPreviewDescription(): string | JSONContent {
-    const value = this.descriptionControl().value;
+  protected getPreviewContent(): string | JSONContent {
+    const value = this.contentControl().value;
     if (!value || typeof value === 'number' || typeof value === 'boolean') {
       return '';
     }
@@ -681,9 +694,9 @@ export class ChartFormComponent {
 
   private createEmptyForm() {
     this.chartForm.reset({
-      title: { type: 'doc', content: [] },
+      title: '',
       chartTypeId: 0,
-      description: { type: 'doc', content: [] },
+      content: { type: 'doc', content: [] },
       isActive: true,
       refreshIntervalSeconds: 0,
       columnSpan: 1,
@@ -740,9 +753,9 @@ export class ChartFormComponent {
     }
 
     this.chartForm.patchValue({
-      title: this.parseContent(chart.title),
+      title: chart.title || '',
       chartTypeId: chart.chartTypeId,
-      description: this.parseContent(chart.description || ''),
+      content: this.parseContent(chart.content || ''),
       isActive: chart.isActive,
       refreshIntervalSeconds: chart.refreshIntervalSeconds,
       columnOffset: chart.columnOffset || 0,
@@ -763,10 +776,42 @@ export class ChartFormComponent {
   private parseContent(content: string): JSONContent {
     if (!content) return { type: 'doc', content: [] };
 
+    let processedContent = content;
+    let suffix = '';
+
+    // Check if there's a suffix like " (Copy)" after the JSON
+    if (content.trim().startsWith('{')) {
+      const copyMatch = content.match(/^(\{.+\})\s*(\(.+\))$/);
+      if (copyMatch) {
+        processedContent = copyMatch[1];
+        suffix = ' ' + copyMatch[2];
+      }
+    }
+
     try {
-      const parsed = JSON.parse(content);
+      const parsed = JSON.parse(processedContent);
       if (typeof parsed === 'object' && parsed !== null) {
-        return parsed as JSONContent;
+        const jsonContent = parsed as JSONContent;
+
+        // If there's a suffix, append it to the last text node or create a new one
+        if (suffix && jsonContent.content && jsonContent.content.length > 0) {
+          const lastNode = jsonContent.content[jsonContent.content.length - 1];
+          if (lastNode.type === 'paragraph' && lastNode.content) {
+            const lastTextNode = lastNode.content[lastNode.content.length - 1];
+            if (lastTextNode && lastTextNode.type === 'text') {
+              lastTextNode.text += suffix;
+            } else {
+              lastNode.content.push({ type: 'text', text: suffix });
+            }
+          } else {
+            jsonContent.content.push({
+              type: 'paragraph',
+              content: [{ type: 'text', text: suffix }],
+            });
+          }
+        }
+
+        return jsonContent;
       }
     } catch {
       // Not JSON, treat as plain text

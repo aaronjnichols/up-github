@@ -23,6 +23,8 @@ CREATE TABLE [DataDashboard].[Cards]
     [ColumnSpan] INT DEFAULT (1) NOT NULL,
     [ColumnOffset] INT DEFAULT (0) NOT NULL,
     [Content] NVARCHAR (MAX) NULL,
+    [MetricTextSize] NVARCHAR (50) NULL,
+    [MetricTextColor] NVARCHAR (50) NULL,
     [SectionId] INT NULL,
     CONSTRAINT [PK_Cards] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_Cards_Dashboards] FOREIGN KEY ([DashboardId]) REFERENCES [DataDashboard].[Dashboards] ([Id]),

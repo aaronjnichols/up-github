@@ -73,6 +73,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 ColumnSpan = card.ColumnSpan > 0 ? card.ColumnSpan : 1,
                 ColumnOffset = card.ColumnOffset,
                 Content = card.Content,
+                MetricTextSize = card.MetricTextSize,
+                MetricTextColor = card.MetricTextColor,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -109,6 +111,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.ColumnSpan = card.ColumnSpan > 0 ? card.ColumnSpan : entity.ColumnSpan;
             entity.ColumnOffset = card.ColumnOffset;
             entity.Content = card.Content;
+            entity.MetricTextSize = card.MetricTextSize;
+            entity.MetricTextColor = card.MetricTextColor;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 
@@ -171,6 +175,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 Suffix = originalCard.Suffix,
                 ColumnSpan = originalCard.ColumnSpan,
                 Content = originalCard.Content,
+                MetricTextSize = originalCard.MetricTextSize,
+                MetricTextColor = originalCard.MetricTextColor,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,

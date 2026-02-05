@@ -18,6 +18,8 @@ export type CardViewModel = {
   columnSpan: number;
   columnOffset: number;
   content?: string;
+  metricTextSize?: string;
+  metricTextColor?: string;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -43,6 +45,8 @@ export type CardBindingModel = {
   columnSpan: number;
   columnOffset: number;
   content?: string;
+  metricTextSize?: string;
+  metricTextColor?: string;
 };
 
 export type CardTypeViewModel = {

@@ -90,13 +90,15 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
             (metrics)="openMetricsDialog($event)"
             (duplicate)="duplicateItem($event)"
             (reorder)="reorderItems($event)" />
-          <div class="mt-4 flex justify-end">
-            <app-button
-              text="Close"
-              classes="btn-soft"
-              color="Secondary"
-              (click)="closeChartsDialog()" />
-          </div>
+          <ng-template #footer>
+            <div class="mt-4 flex w-full justify-end">
+              <app-button
+                text="Close"
+                classes="btn-soft"
+                color="Secondary"
+                (click)="closeChartsDialog()" />
+            </div>
+          </ng-template>
         </div>
       </app-modal>
 
@@ -343,6 +345,8 @@ export class EsgDashboardManagementComponent {
       showAggregationStrategy: formValue.showAggregationStrategy,
       prefix: formValue.prefix,
       suffix: formValue.suffix,
+      metricTextSize: formValue.metricTextSize,
+      metricTextColor: formValue.metricTextColor,
       columnSpan: formValue.columnSpan || 1,
       columnOffset: formValue.columnOffset || 0,
       content: formValue.content,
@@ -450,16 +454,14 @@ export class EsgDashboardManagementComponent {
     const chartType = this.chartTypes().find((ct) => ct.id === chartTypeId);
     if (!chartType) return 'bar';
     const code = chartType.code.toLowerCase().trim();
-    if (
-      code === 'bar' ||
-      code === 'pie' ||
-      code === 'scatter' ||
-      code === 'line' ||
-      code === 'mixed' ||
-      code === 'gauge'
-    ) {
-      return code;
-    }
+
+    if (code.includes('bar')) return 'bar';
+    if (code.includes('line')) return 'line';
+    if (code.includes('pie')) return 'pie';
+    if (code.includes('scatter')) return 'scatter';
+    if (code.includes('mixed')) return 'mixed';
+    if (code.includes('gauge')) return 'gauge';
+
     return 'bar';
   };
 
@@ -533,6 +535,7 @@ export class EsgDashboardManagementComponent {
       columnSpan: formValue.columnSpan || 1,
       columnOffset: formValue.columnOffset || 0,
       configurationJson: formValue.configurationJson,
+      content: formValue.content,
     };
 
     if (this.isEditingChart() && current) {
@@ -724,6 +727,7 @@ export class EsgDashboardManagementComponent {
           columnSpan: chart.columnSpan,
           columnOffset: chart.columnOffset,
           configurationJson: chart.configurationJson,
+          content: chart.content,
         };
         return this.dataDashboardService.updateChart(chart.id, chartData);
       } else if ('cardTypeId' in item) {
@@ -744,6 +748,8 @@ export class EsgDashboardManagementComponent {
           showAggregationStrategy: card.showAggregationStrategy,
           prefix: card.prefix || null,
           suffix: card.suffix || null,
+          metricTextSize: card.metricTextSize,
+          metricTextColor: card.metricTextColor,
           columnSpan: card.columnSpan,
           columnOffset: card.columnOffset,
           content: card.content,
@@ -772,6 +778,7 @@ export class EsgDashboardManagementComponent {
           textColor: section.textColor,
           padding: section.padding,
           isActive: section.isActive,
+          content: section.content,
         };
         return this.dataDashboardService.updateSection(section.id, sectionData);
       }
@@ -862,26 +869,10 @@ export class EsgDashboardManagementComponent {
       : Math.max(0, ...this.dashboardSections().map((s) => s.displayOrder), -1) + 1;
 
     const sectionData: SectionBindingModel = {
+      ...formValue,
       dashboardId: dashboard.id,
-      title: formValue.title,
-      description: formValue.description,
       displayOrder: displayOrder,
-      columnCount: formValue.columnCount,
-      columnSpan: formValue.columnSpan,
       columnOffset: formValue.columnOffset || 0,
-      isCollapsible: formValue.isCollapsible,
-      isCollapsedByDefault: formValue.isCollapsedByDefault,
-      backgroundColor: formValue.backgroundColor,
-      borderStyle: formValue.borderStyle,
-      borderColor: formValue.borderColor,
-      showBorder: formValue.showBorder,
-      titleJustify: formValue.titleJustify,
-      titleSize: formValue.titleSize,
-      descriptionJustify: formValue.descriptionJustify,
-      descriptionSize: formValue.descriptionSize,
-      textColor: formValue.textColor,
-      padding: formValue.padding,
-      isActive: formValue.isActive,
     };
 
     if (this.isEditingSection() && current) {

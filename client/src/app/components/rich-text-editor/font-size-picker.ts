@@ -27,7 +27,7 @@ import { Icon } from '../icon/icon';
         (click)="toggleDropdown($event)">
         <div class="flex items-center gap-1">
           <span class="text-xs font-semibold">{{ currentSizeDisplay() }}</span>
-          <app-icon iconCode="arrow_drop_down" class="text-xs" />
+          <app-icon iconCode="arrow_drop_down" [size]="18" />
         </div>
       </button>
 
@@ -53,7 +53,7 @@ import { Icon } from '../icon/icon';
                 (click)="selectFontSize(size)">
                 <span>{{ size }}</span>
                 @if (currentSize() === size) {
-                  <app-icon iconCode="check" class="text-xs" />
+                  <app-icon iconCode="check" [size]="14" />
                 }
               </button>
             }

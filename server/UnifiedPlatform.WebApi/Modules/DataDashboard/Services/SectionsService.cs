@@ -44,6 +44,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 DashboardId = section.DashboardId,
                 Title = section.Title,
                 Description = section.Description,
+                Content = section.Content,
                 DisplayOrder = section.DisplayOrder,
                 ColumnCount = section.ColumnCount > 0 ? section.ColumnCount : 2,
                 ColumnSpan = section.ColumnSpan > 0 ? section.ColumnSpan : 1,
@@ -82,6 +83,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.DashboardId = section.DashboardId;
             entity.Title = section.Title;
             entity.Description = section.Description;
+            entity.Content = section.Content;
             entity.DisplayOrder = section.DisplayOrder;
             entity.ColumnCount = section.ColumnCount > 0 ? section.ColumnCount : entity.ColumnCount;
             entity.ColumnSpan = section.ColumnSpan > 0 ? section.ColumnSpan : entity.ColumnSpan;
@@ -102,6 +104,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 
+            _dbContext.DataDashboardSections.Update(entity);
             await _dbContext.SaveChangesAsync();
             return entity;
         }

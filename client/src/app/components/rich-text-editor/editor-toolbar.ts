@@ -3,12 +3,13 @@ import { Editor } from '@tiptap/core';
 import { Icon, type IconCode } from '../icon/icon';
 import { ColorPickerButton } from './color-picker-button';
 import { FontSizePicker } from './font-size-picker';
+import { OpacityPicker } from './opacity-picker';
 import { RichTextToolbarConfig, ToolbarFeature } from './rich-text-editor.types';
 import { ToolbarButton } from './toolbar-button';
 
 @Component({
   selector: 'app-editor-toolbar',
-  imports: [ColorPickerButton, FontSizePicker, Icon, ToolbarButton],
+  imports: [ColorPickerButton, FontSizePicker, Icon, OpacityPicker, ToolbarButton],
   template: `
     <div
       class="flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-base-300 bg-base-100 p-1"
@@ -88,10 +89,7 @@ import { ToolbarButton } from './toolbar-button';
               [title]="'Heading ' + level + ' (Ctrl+Alt+' + level + ')'"
               (buttonClick)="editor()?.chain()?.focus()?.toggleHeading({ level })?.run()">
               <div class="flex items-center gap-0.5">
-                <app-icon
-                  [iconCode]="'title'"
-                  class="size-3! max-h-3! min-h-3! max-w-3! min-w-3!"
-                  [class]="'text-[12px]! leading-none!'" />
+                <app-icon [iconCode]="'title'" [size]="14" />
                 <span class="text-[10px] leading-none">{{ level }}</span>
               </div>
             </app-toolbar-button>
@@ -205,6 +203,18 @@ import { ToolbarButton } from './toolbar-button';
           [stateToken]="stateToken()" />
       }
 
+      <!-- Text Opacity Group -->
+      @if (hasDividerBefore(['textOpacity'])) {
+        <div class="mx-1 h-6 w-px bg-base-300"></div>
+      }
+      @if (config().textOpacity !== false) {
+        <app-opacity-picker
+          [editor]="editor()"
+          [opacityOptions]="config().textOpacityOptions ?? []"
+          [isDisabled]="isDisabled()"
+          [stateToken]="stateToken()" />
+      }
+
       <!-- Link Group -->
       @if (hasDividerBefore(['link'])) {
         <div class="mx-1 h-6 w-px bg-base-300"></div>
@@ -248,6 +258,7 @@ export class EditorToolbar {
       ['textAlign'],
       ['textColor'],
       ['fontSize'],
+      ['textOpacity'],
       ['link'],
     ];
 

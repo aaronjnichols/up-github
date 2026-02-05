@@ -46,7 +46,11 @@ export type DashboardFormValue = {
       title="{{ isEditing() ? 'Edit' : 'Add' }} Dashboard"
       width="Medium">
       @if (isOpen()) {
-        <form [formGroup]="dashboardForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
+        <form
+          id="dashboardForm"
+          [formGroup]="dashboardForm"
+          (ngSubmit)="onSubmit()"
+          class="flex flex-col space-y-4">
           <app-input-text [formControl]="nameControl()" label="Name" placeholder="Dashboard name" />
 
           <app-input-text
@@ -93,32 +97,35 @@ export type DashboardFormValue = {
             </app-dropdown>
           </div>
 
-          <div class="mt-6 flex items-center justify-between">
-            <div>
-              @if (isEditing() && dashboard()) {
+          <ng-template #footer>
+            <div class="mt-6 flex w-full items-center justify-between">
+              <div>
+                @if (isEditing() && dashboard()) {
+                  <app-button
+                    text="Delete"
+                    classes="btn-ghost"
+                    color="Error"
+                    type="button"
+                    icon="delete"
+                    (click)="onDelete()" />
+                }
+              </div>
+              <div class="flex gap-2">
                 <app-button
-                  text="Delete"
-                  classes="btn-ghost"
-                  color="Error"
+                  text="Cancel"
+                  classes="btn-soft"
+                  color="Secondary"
                   type="button"
-                  icon="delete"
-                  (click)="onDelete()" />
-              }
+                  (click)="onCancel()" />
+                <app-button
+                  text="Save"
+                  color="Primary"
+                  type="submit"
+                  form="dashboardForm"
+                  [disabled]="dashboardForm.invalid" />
+              </div>
             </div>
-            <div class="flex gap-2">
-              <app-button
-                text="Cancel"
-                classes="btn-soft"
-                color="Secondary"
-                type="button"
-                (click)="onCancel()" />
-              <app-button
-                text="Save"
-                color="Primary"
-                type="submit"
-                [disabled]="dashboardForm.invalid" />
-            </div>
-          </div>
+          </ng-template>
         </form>
       }
     </app-modal>

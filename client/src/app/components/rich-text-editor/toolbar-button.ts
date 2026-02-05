@@ -15,10 +15,7 @@ import { Icon, type IconCode } from '../icon/icon';
       [title]="title()"
       (click)="buttonClick.emit()">
       <ng-content>
-        <app-icon
-          [iconCode]="iconCode()!"
-          class="size-4! max-h-4! min-h-4! max-w-4! min-w-4!"
-          [class]="'text-[16px]! leading-none!'" />
+        <app-icon [iconCode]="iconCode()!" [size]="18" />
       </ng-content>
     </button>
   `,

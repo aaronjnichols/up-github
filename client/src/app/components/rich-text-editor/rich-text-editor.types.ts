@@ -12,10 +12,16 @@ export type ToolbarFeature =
   | 'textAlign'
   | 'textColor'
   | 'fontSize'
+  | 'textOpacity'
   | 'undo'
   | 'redo';
 
 export type ColorOption = {
+  label: string;
+  value: string;
+};
+
+export type OpacityOption = {
   label: string;
   value: string;
 };
@@ -29,4 +35,5 @@ export type RichTextToolbarConfig = Partial<Record<ToolbarFeature, boolean>> & {
   textAlignOptions?: ('left' | 'center' | 'right' | 'justify')[];
   textColorOptions?: ColorOption[];
   fontSizeOptions?: string[];
+  textOpacityOptions?: OpacityOption[];
 };

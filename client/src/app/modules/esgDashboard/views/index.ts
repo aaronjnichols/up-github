@@ -154,8 +154,7 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                           [borderStyle]="getChartStyle(item).borderStyle">
                           <app-chart-preview
                             [chartType]="getChartTypeCode(item.chartTypeId)"
-                            [title]="item.title"
-                            [description]="item.description || ''"
+                            [content]="item.content"
                             [metrics]="getChartMetrics(item.id)"
                             [metricNames]="metricNamesMap()"
                             [unitOfMeasures]="unitOfMeasuresMap()"
@@ -213,8 +212,6 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                     } @else if (isCard(item)) {
                       <div [class]="getColumnClasses(item)">
                         <app-card-preview
-                          [title]="item.title"
-                          [description]="item.description"
                           [isMetric]="getIsMetric(item.cardTypeId)"
                           [content]="item.content ?? null"
                           [aggregationStrategy]="getCardAggregationStrategy(item.id)"
@@ -226,6 +223,8 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                           [showBorder]="item.showBorder ?? true"
                           [prefix]="item.prefix || null"
                           [suffix]="item.suffix || null"
+                          [metricTextSize]="item.metricTextSize || 'text-4xl'"
+                          [metricTextColor]="item.metricTextColor || 'text-base-content'"
                           [showDownload]="getIsMetric(item.cardTypeId)"
                           (download)="downloadCardCsv(item)" />
                       </div>

@@ -165,6 +165,8 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.MetricTextColor).HasMaxLength(50);
+            entity.Property(e => e.MetricTextSize).HasMaxLength(50);
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.Prefix).HasMaxLength(10);
             entity.Property(e => e.ShowAggregationStrategy).HasDefaultValue(true);
@@ -469,6 +471,8 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.TitleSize)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-lg");
+
+            entity.Property(e => e.Content);
 
             entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardSections)
                 .HasForeignKey(d => d.DashboardId)

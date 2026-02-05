@@ -52,6 +52,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 IsActive = chart.IsActive,
                 ColumnSpan = chart.ColumnSpan > 0 ? chart.ColumnSpan : 1,
                 ColumnOffset = chart.ColumnOffset,
+                Content = chart.Content,
                 ConfigurationJson = chart.ConfigurationJson,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
@@ -81,6 +82,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.IsActive = chart.IsActive;
             entity.ColumnSpan = chart.ColumnSpan > 0 ? chart.ColumnSpan : entity.ColumnSpan;
             entity.ColumnOffset = chart.ColumnOffset;
+            entity.Content = chart.Content;
             entity.ConfigurationJson = chart.ConfigurationJson;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();

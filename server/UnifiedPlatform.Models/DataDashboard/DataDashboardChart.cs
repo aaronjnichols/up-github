@@ -26,6 +26,8 @@ public partial class DataDashboardChart
 
     public string? Description { get; set; }
 
+    public string? Content { get; set; }
+
     public int DisplayOrder { get; set; }
 
     public int RefreshIntervalSeconds { get; set; }

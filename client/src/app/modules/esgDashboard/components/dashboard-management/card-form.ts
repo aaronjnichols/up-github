@@ -37,24 +37,28 @@ import {
   SectionViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { CardPreviewComponent } from '../card-preview/card-preview';
-import { BACKGROUND_COLOR_OPTIONS, BORDER_COLOR_OPTIONS } from './color-options';
+import {
+  BACKGROUND_COLOR_OPTIONS,
+  BORDER_COLOR_OPTIONS,
+  METRIC_COLOR_OPTIONS,
+} from './color-options';
 import { ColorPickerComponent } from './color-picker';
 import {
   BorderStylePickerComponent,
   ColumnOffsetPickerComponent,
   ColumnSpanPickerComponent,
+  TextSizePickerComponent,
 } from './style-options';
 import { ThemeToggleComponent } from './theme-toggle';
 
 type StyleOption = { label: string; value: string };
 
 type CardFormModel = {
-  title: FormControl<string | JSONContent | null>;
+  title: FormControl<string>;
   cardTypeId: FormControl<number>;
   metricId: FormControl<number | null>;
   sectionId: FormControl<number | null>;
   content: FormControl<string | JSONContent>;
-  description: FormControl<string | JSONContent>;
   isActive: FormControl<boolean>;
   aggregationStrategy: FormControl<string>;
   backgroundColor: FormControl<string>;
@@ -64,6 +68,8 @@ type CardFormModel = {
   showAggregationStrategy: FormControl<boolean>;
   prefix: FormControl<string | null>;
   suffix: FormControl<string | null>;
+  metricTextSize: FormControl<string>;
+  metricTextColor: FormControl<string>;
   columnSpan: FormControl<number>;
   columnOffset: FormControl<number>;
 };
@@ -97,6 +103,7 @@ export type CardFormValue = Omit<
     ReactiveFormsModule,
     RichTextEditor,
     ThemeToggleComponent,
+    TextSizePickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -134,7 +141,7 @@ export type CardFormValue = Omit<
               (ngSubmit)="onSubmit()"
               class="flex flex-auto flex-col">
               @if (activeTab() === 'settings') {
-                <div class="space-y-4">
+                <div class="flex flex-col gap-4">
                   <div>
                     <label class="label" for="card-type-dropdown">Card Type</label>
                     <app-dropdown
@@ -158,22 +165,20 @@ export type CardFormValue = Omit<
                     </app-dropdown>
                   </div>
 
-                  <app-rich-text-editor
+                  <app-input-text
                     [formControl]="titleControl()"
-                    [toolbarConfig]="toolbarConfig"
                     label="Title"
-                    placeholder="Card title"
-                    [minHeight]="100" />
+                    placeholder="Card title" />
 
                   <app-rich-text-editor
-                    [formControl]="descriptionControl()"
+                    [formControl]="contentControl()"
                     [toolbarConfig]="toolbarConfig"
-                    label="Description"
-                    placeholder="Card description"
-                    [minHeight]="100" />
+                    label="Content"
+                    placeholder="Card content"
+                    [minHeight]="150" />
 
-                  <div>
-                    @if (selectedCardType()?.isMetric) {
+                  @if (selectedCardType()?.isMetric) {
+                    <div>
                       <label class="label" for="metric-dropdown">Metric</label>
                       <app-dropdown
                         id="metric-dropdown"
@@ -194,14 +199,8 @@ export type CardFormValue = Omit<
                           </div>
                         </ng-template>
                       </app-dropdown>
-                    } @else {
-                      <app-rich-text-editor
-                        [formControl]="contentControl()"
-                        [toolbarConfig]="toolbarConfig"
-                        label="Content"
-                        placeholder="Card content text" />
-                    }
-                  </div>
+                    </div>
+                  }
 
                   @if (selectedCardType()?.isMetric) {
                     <div class="grid grid-cols-2 gap-4">
@@ -236,12 +235,12 @@ export type CardFormValue = Omit<
                       placeholder="Select section or leave empty for root level">
                       <ng-template #selected let-item>
                         <div>
-                          {{ formatTitle(item?.title) }}
+                          {{ formatTitle(item?.content || item?.title) }}
                         </div>
                       </ng-template>
                       <ng-template #item let-section>
                         <div class="px-4 py-3">
-                          {{ formatTitle(section.title) }}
+                          {{ formatTitle(section.content || section.title) }}
                         </div>
                       </ng-template>
                     </app-dropdown>
@@ -331,6 +330,29 @@ export type CardFormValue = Omit<
                       [checked]="!!showBorderControl().value"
                       label="Show Border" />
                   </div>
+
+                  @if (selectedCardType()?.isMetric) {
+                    <!-- Metric Styling -->
+                    <div
+                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                      <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                        <app-icon iconCode="auto_graph" class="text-primary" />
+                        <h4 class="text-xs font-bold opacity-60">Metric Styling</h4>
+                      </div>
+
+                      <div>
+                        <div class="label pt-0!">Value Text Color</div>
+                        <app-color-picker
+                          [value]="metricTextColorValue()"
+                          [options]="metricColorOptions"
+                          (valueChange)="onMetricTextColorChanged($event || '')" />
+                      </div>
+
+                      <app-text-size-picker
+                        [value]="metricTextSizeValue()"
+                        (valueChange)="onMetricTextSizeChanged($event)" />
+                    </div>
+                  }
                 </div>
               }
 
@@ -374,8 +396,6 @@ export type CardFormValue = Omit<
               class="rounded-lg p-4 transition-colors">
               @if (selectedCardType()) {
                 <app-card-preview
-                  [title]="previewTitle()"
-                  [description]="previewDescription()"
                   [isMetric]="selectedCardType()?.isMetric ?? true"
                   [content]="contentValue() || ''"
                   [dataPoints]="previewDataPoints()"
@@ -386,7 +406,9 @@ export type CardFormValue = Omit<
                   [showBorder]="!!showBorderValue()"
                   [showAggregationStrategy]="!!showAggregationStrategyValue()"
                   [prefix]="prefixValue()"
-                  [suffix]="suffixValue()" />
+                  [suffix]="suffixValue()"
+                  [metricTextSize]="metricTextSizeValue()"
+                  [metricTextColor]="metricTextColorValue()" />
               } @else {
                 <div
                   class="flex items-center justify-center rounded-lg border border-dashed border-base-content/20 py-12 text-center">
@@ -433,6 +455,7 @@ export class CardFormComponent {
 
   protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;
   protected readonly borderColorOptions = BORDER_COLOR_OPTIONS;
+  protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
 
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
@@ -458,7 +481,6 @@ export class CardFormComponent {
     metricId: this.fb.control(null),
     sectionId: this.fb.control(null),
     content: this.fb.control(''),
-    description: this.fb.control(''),
     isActive: this.fb.control(true),
     aggregationStrategy: this.fb.control('average'),
     backgroundColor: this.fb.control('bg-base-100'),
@@ -468,6 +490,8 @@ export class CardFormComponent {
     showAggregationStrategy: this.fb.control(true),
     prefix: this.fb.control(''),
     suffix: this.fb.control(''),
+    metricTextSize: this.fb.control('text-4xl'),
+    metricTextColor: this.fb.control('text-base-content'),
     columnSpan: this.fb.control(1),
     columnOffset: this.fb.control(0),
   });
@@ -485,9 +509,6 @@ export class CardFormComponent {
   });
   protected readonly contentValue = toSignal(this.cardForm.controls.content.valueChanges, {
     initialValue: this.cardForm.controls.content.value,
-  });
-  protected readonly descriptionValue = toSignal(this.cardForm.controls.description.valueChanges, {
-    initialValue: this.cardForm.controls.description.value,
   });
   protected readonly aggregationStrategyValue = toSignal(
     this.cardForm.controls.aggregationStrategy.valueChanges,
@@ -522,6 +543,18 @@ export class CardFormComponent {
   protected readonly suffixValue = toSignal(this.cardForm.controls.suffix.valueChanges, {
     initialValue: this.cardForm.controls.suffix.value,
   });
+  protected readonly metricTextSizeValue = toSignal(
+    this.cardForm.controls.metricTextSize.valueChanges,
+    {
+      initialValue: this.cardForm.controls.metricTextSize.value,
+    },
+  );
+  protected readonly metricTextColorValue = toSignal(
+    this.cardForm.controls.metricTextColor.valueChanges,
+    {
+      initialValue: this.cardForm.controls.metricTextColor.value,
+    },
+  );
   protected readonly toolbarConfig: RichTextToolbarConfig = {
     undo: false,
     redo: false,
@@ -563,18 +596,6 @@ export class CardFormComponent {
   protected readonly previewBorderColor = computed(() => {
     const value = this.borderColorValue();
     return typeof value === 'string' ? value : 'border-base-content';
-  });
-
-  protected readonly previewTitle = computed(() => {
-    const title = this.titleValue();
-    if (!title) return null;
-    return title;
-  });
-
-  protected readonly previewDescription = computed(() => {
-    const desc = this.descriptionValue();
-    if (!desc) return null;
-    return desc;
   });
 
   protected readonly previewAggregationStrategy = computed<
@@ -672,12 +693,11 @@ export class CardFormComponent {
       const aggregationStrategy = this.cardAggregationStrategy();
       if (this.isEditing() && card) {
         this.cardForm.patchValue({
-          title: this.parseContent(card.title || ''),
+          title: TiptapUtils.getPlainText(card.title || ''),
           cardTypeId: card.cardTypeId,
           metricId: card.metricId,
           sectionId: card.sectionId ?? null,
           content: this.parseContent(card.content || ''),
-          description: this.parseContent(card.description || ''),
           isActive: card.isActive,
           aggregationStrategy: aggregationStrategy || 'average',
           backgroundColor: card.backgroundColor || 'bg-base-100',
@@ -687,16 +707,17 @@ export class CardFormComponent {
           showAggregationStrategy: card.showAggregationStrategy !== false,
           prefix: card.prefix || '',
           suffix: card.suffix || '',
+          metricTextSize: card.metricTextSize || 'text-4xl',
+          metricTextColor: card.metricTextColor || 'text-base-content',
           columnSpan: card.columnSpan || 1,
           columnOffset: card.columnOffset || 0,
         });
       } else {
         this.cardForm.reset({
-          title: { type: 'doc', content: [] },
+          title: '',
           cardTypeId: 0,
           metricId: null,
           content: { type: 'doc', content: [] },
-          description: { type: 'doc', content: [] },
           isActive: true,
           backgroundColor: 'bg-base-100',
           borderStyle: 'solid',
@@ -705,6 +726,8 @@ export class CardFormComponent {
           showAggregationStrategy: true,
           prefix: '',
           suffix: '',
+          metricTextSize: 'text-4xl',
+          metricTextColor: 'text-base-content',
           columnSpan: 1,
           columnOffset: 0,
           sectionId: this.sectionId() ?? null,
@@ -717,7 +740,6 @@ export class CardFormComponent {
   protected readonly cardTypeIdControl = () => this.getFormControl('cardTypeId');
   protected readonly metricIdControl = () => this.getFormControl('metricId');
   protected readonly contentControl = () => this.getFormControl('content');
-  protected readonly descriptionControl = () => this.getFormControl('description');
   protected readonly isActiveControl = () => this.getFormControl('isActive');
   protected readonly aggregationStrategyControl = () => this.getFormControl('aggregationStrategy');
   protected readonly backgroundColorControl = () => this.getFormControl('backgroundColor');
@@ -728,6 +750,8 @@ export class CardFormComponent {
     this.getFormControl('showAggregationStrategy');
   protected readonly prefixControl = () => this.getFormControl('prefix');
   protected readonly suffixControl = () => this.getFormControl('suffix');
+  protected readonly metricTextSizeControl = () => this.getFormControl('metricTextSize');
+  protected readonly metricTextColorControl = () => this.getFormControl('metricTextColor');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
   protected readonly columnOffsetControl = () => this.getFormControl('columnOffset');
 
@@ -756,7 +780,9 @@ export class CardFormComponent {
   }
 
   protected readonly filterSections = (section: SectionViewModel, filterText: string): boolean => {
-    return this.formatTitle(section?.title).toLowerCase().includes(filterText.toLowerCase());
+    return this.formatTitle(section?.content || section?.title)
+      .toLowerCase()
+      .includes(filterText.toLowerCase());
   };
 
   protected readonly trackSection = (index: number, item: SectionViewModel): number => {
@@ -825,19 +851,12 @@ export class CardFormComponent {
     const rawValue = this.cardForm.getRawValue();
     const content =
       typeof rawValue.content === 'string' ? rawValue.content : JSON.stringify(rawValue.content);
-    const title =
-      typeof rawValue.title === 'string' || rawValue.title === null
-        ? rawValue.title
-        : JSON.stringify(rawValue.title);
-    const description =
-      typeof rawValue.description === 'string'
-        ? rawValue.description
-        : JSON.stringify(rawValue.description);
+    const title = rawValue.title;
 
     this.save.emit({
       ...rawValue,
       title,
-      description,
+      description: null,
       content,
     } as CardFormValue);
   }
@@ -869,6 +888,14 @@ export class CardFormComponent {
     (this.borderColorControl() as FormControl<string>).patchValue(value);
   }
 
+  protected onMetricTextSizeChanged(value: string): void {
+    (this.metricTextSizeControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onMetricTextColorChanged(value: string): void {
+    (this.metricTextColorControl() as FormControl<string>).patchValue(value);
+  }
+
   private getFormControl(name: keyof CardFormModel) {
     return this.cardForm.controls[name];
   }
@@ -876,10 +903,42 @@ export class CardFormComponent {
   private parseContent(content: string): JSONContent {
     if (!content) return { type: 'doc', content: [] };
 
+    let processedContent = content;
+    let suffix = '';
+
+    // Check if there's a suffix like " (Copy)" after the JSON
+    if (content.trim().startsWith('{')) {
+      const copyMatch = content.match(/^(\{.+\})\s*(\(.+\))$/);
+      if (copyMatch) {
+        processedContent = copyMatch[1];
+        suffix = ' ' + copyMatch[2];
+      }
+    }
+
     try {
-      const parsed = JSON.parse(content);
+      const parsed = JSON.parse(processedContent);
       if (typeof parsed === 'object' && parsed !== null) {
-        return parsed as JSONContent;
+        const jsonContent = parsed as JSONContent;
+
+        // If there's a suffix, append it to the last text node or create a new one
+        if (suffix && jsonContent.content && jsonContent.content.length > 0) {
+          const lastNode = jsonContent.content[jsonContent.content.length - 1];
+          if (lastNode.type === 'paragraph' && lastNode.content) {
+            const lastTextNode = lastNode.content[lastNode.content.length - 1];
+            if (lastTextNode && lastTextNode.type === 'text') {
+              lastTextNode.text += suffix;
+            } else {
+              lastNode.content.push({ type: 'text', text: suffix });
+            }
+          } else {
+            jsonContent.content.push({
+              type: 'paragraph',
+              content: [{ type: 'text', text: suffix }],
+            });
+          }
+        }
+
+        return jsonContent;
       }
     } catch {
       // Not JSON, treat as plain text

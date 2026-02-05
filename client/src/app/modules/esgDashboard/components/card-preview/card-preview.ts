@@ -3,6 +3,7 @@ import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
 @Component({
@@ -12,27 +13,16 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
   template: `
     <app-card [classes]="containerClass() + ' flex h-full flex-col'" [bordered]="false">
       <div class="flex flex-1 flex-col justify-center">
-        <div>
-          @if (title()) {
-            <div [class]="titleClass()" class="mb-2 font-semibold">
+        <div class="flex flex-col gap-1">
+          @if (isMetric() && hasContent()) {
+            <div [class]="contentSummaryClass()">
               <app-rich-text-editor
-                [value]="parsedTitle()"
+                [value]="parsedContent()"
                 [readOnly]="true"
                 [showToolbarInReadonly]="false"
                 [showFooter]="false"
                 [noPadding]="true"
-                [minHeight]="0"
-                class="block" />
-            </div>
-          }
-          @if (description()) {
-            <div [class]="descriptionClass()" class="mb-4 text-sm">
-              <app-rich-text-editor
-                [value]="parsedDescription()"
-                [readOnly]="true"
-                [showToolbarInReadonly]="false"
-                [showFooter]="false"
-                [noPadding]="true"
+                [disableContrastHighlight]="true"
                 [minHeight]="0"
                 class="block" />
             </div>
@@ -40,7 +30,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
         </div>
 
         @if (isMetric()) {
-          <div class="text-left">
+          <div class="mt-4 text-left">
             <span [class]="valueClass()" class="font-bold">
               {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
             </span>
@@ -50,14 +40,15 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
               </div>
             }
           </div>
-        } @else {
-          <div class="h-full w-full overflow-hidden">
+        } @else if (hasContent()) {
+          <div class="mt-4 h-full w-full overflow-hidden">
             <app-rich-text-editor
               [value]="parsedContent()"
               [readOnly]="true"
               [showToolbarInReadonly]="false"
               [showFooter]="false"
               [noPadding]="true"
+              [disableContrastHighlight]="true"
               [minHeight]="0"
               class="block h-full w-full" />
           </div>
@@ -81,10 +72,6 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 })
 export class CardPreviewComponent {
   /** The title displayed at the top of the card */
-  readonly title = input<string | JSONContent | null>(null);
-
-  /** The description text displayed below the title */
-  readonly description = input<string | JSONContent | null>(null);
 
   /** Whether the card displays a metric (numeric value) or custom content */
   readonly isMetric = input<boolean>(true);
@@ -121,11 +108,22 @@ export class CardPreviewComponent {
   /** The text to display after the metric value */
   readonly suffix = input<string | null>(null);
 
+  /** The text size class for the metric value */
+  readonly metricTextSize = input<string>('text-4xl');
+
+  /** The text color class for the metric value */
+  readonly metricTextColor = input<string>('text-base-content');
+
   /** Whether to show the download button */
   readonly showDownload = input<boolean>(false);
 
   /** Emitted when the download button is clicked */
   readonly download = output<void>();
+
+  protected readonly hasContent = computed(() => {
+    const raw = this.content();
+    return !!TiptapUtils.getPlainText(raw);
+  });
 
   protected readonly value = computed(() => {
     const points = this.dataPoints();
@@ -196,72 +194,12 @@ export class CardPreviewComponent {
     return [bgClass, borderClass].filter(Boolean).join(' ');
   });
 
-  protected readonly titleClass = computed(() => {
-    return 'text-lg text-left text-base-content';
-  });
-
-  protected readonly descriptionClass = computed(() => {
+  protected readonly contentSummaryClass = computed(() => {
     return 'text-sm text-left text-base-content/70';
   });
 
   protected readonly valueClass = computed(() => {
-    return 'text-4xl text-base-content';
-  });
-
-  protected readonly parsedTitle = computed((): JSONContent => {
-    const raw = this.title();
-    if (!raw) return { type: 'doc', content: [] };
-
-    if (typeof raw === 'object') {
-      return raw as JSONContent;
-    }
-
-    try {
-      const parsed = JSON.parse(raw);
-      if (typeof parsed === 'object' && parsed !== null) {
-        return parsed as JSONContent;
-      }
-    } catch {
-      // Not JSON, treat as plain text
-    }
-
-    return {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: raw }],
-        },
-      ],
-    };
-  });
-
-  protected readonly parsedDescription = computed((): JSONContent => {
-    const raw = this.description();
-    if (!raw) return { type: 'doc', content: [] };
-
-    if (typeof raw === 'object') {
-      return raw as JSONContent;
-    }
-
-    try {
-      const parsed = JSON.parse(raw);
-      if (typeof parsed === 'object' && parsed !== null) {
-        return parsed as JSONContent;
-      }
-    } catch {
-      // Not JSON, treat as plain text
-    }
-
-    return {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: raw }],
-        },
-      ],
-    };
+    return `${this.metricTextSize()} ${this.metricTextColor()}`;
   });
 
   protected readonly parsedContent = computed((): JSONContent => {

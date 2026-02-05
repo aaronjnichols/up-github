@@ -12,6 +12,7 @@ import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angul
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import {
   ChartMetricBindingModel,
   ChartMetricViewModel,
@@ -48,7 +49,7 @@ const COLORS: ColorPickerOption[] = [
     <app-modal
       [visible]="isOpen()"
       (visibleChange)="closeDialog.emit()"
-      title="Chart Metrics: {{ chart()?.title }}"
+      title="Chart Metrics: {{ formatTitle(chart()?.title) }}"
       width="Large">
       <div class="space-y-4">
         <div class="mb-4 flex justify-end">
@@ -136,9 +137,11 @@ const COLORS: ColorPickerOption[] = [
           </div>
         }
 
-        <div class="mt-4 flex justify-end">
-          <app-button text="Close" color="Secondary" (click)="closeDialog.emit()" />
-        </div>
+        <ng-template #footer>
+          <div class="mt-4 flex w-full justify-end">
+            <app-button text="Close" color="Secondary" (click)="closeDialog.emit()" />
+          </div>
+        </ng-template>
       </div>
     </app-modal>
 
@@ -196,21 +199,26 @@ const COLORS: ColorPickerOption[] = [
             (valueChange)="onColorSelected($event || '')" />
         </div>
 
-        <div class="mt-4 flex items-center justify-between">
-          <div>
-            @if (editingId()) {
+        <ng-template #footer>
+          <div class="mt-4 flex w-full items-center justify-between">
+            <div>
+              @if (editingId()) {
+                <app-button
+                  text="Delete"
+                  classes="btn-soft"
+                  color="Error"
+                  (click)="onDeleteClick()" />
+              }
+            </div>
+            <div class="flex gap-2">
+              <app-button text="Cancel" color="Ghost" (click)="closeForm()" />
               <app-button
-                text="Delete"
-                classes="btn-soft"
-                color="Error"
-                (click)="onDeleteClick()" />
-            }
+                [text]="editingId() ? 'Save' : 'Add'"
+                color="Primary"
+                (click)="onSave()" />
+            </div>
           </div>
-          <div class="flex gap-2">
-            <app-button text="Cancel" color="Ghost" (click)="closeForm()" />
-            <app-button [text]="editingId() ? 'Save' : 'Add'" color="Primary" (click)="onSave()" />
-          </div>
-        </div>
+        </ng-template>
       </div>
     </app-modal>
   `,
@@ -393,5 +401,9 @@ export class ChartMetricsComponent {
 
     this.reorderMetrics.emit({ metrics: metricsWithUpdatedOrder });
     this.draggedIndex.set(null);
+  }
+
+  protected formatTitle(title: string | null | undefined): string {
+    return TiptapUtils.getPlainText(title);
   }
 }

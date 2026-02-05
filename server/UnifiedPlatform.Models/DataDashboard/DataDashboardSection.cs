@@ -24,6 +24,8 @@ public partial class DataDashboardSection
 
     public string? Description { get; set; }
 
+    public string? Content { get; set; }
+
     public int DisplayOrder { get; set; }
 
     public int ColumnCount { get; set; }

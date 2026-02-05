@@ -106,6 +106,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,
                 ModifiedBy = item.ModifiedBy,
+                Content = item.Content,
                 ConfigurationJson = item.ConfigurationJson
             };
     }

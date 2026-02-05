@@ -123,6 +123,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 ColumnSpan = item.ColumnSpan,
                 ColumnOffset = item.ColumnOffset,
                 Content = item.Content,
+                MetricTextSize = item.MetricTextSize,
+                MetricTextColor = item.MetricTextColor,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,

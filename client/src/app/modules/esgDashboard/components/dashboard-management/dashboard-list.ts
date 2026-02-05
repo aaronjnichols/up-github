@@ -24,7 +24,7 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
               <th class="w-8"></th>
               <th>Name</th>
               <th>Description</th>
-              <th>Visible</th>
+              <th class="text-center">Visible</th>
               <th></th>
             </tr>
           </thead>
@@ -45,10 +45,12 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
                 <td>{{ dashboard.description || '-' }}</td>
                 <td>
                   @if (dashboard.isPublic) {
-                    <app-icon iconCode="check" />
+                    <div class="flex justify-center">
+                      <app-icon iconCode="check" />
+                    </div>
                   }
                 </td>
-                <td class="flex gap-2">
+                <td class="flex justify-end gap-2">
                   <app-button
                     text=""
                     classes="btn-soft"

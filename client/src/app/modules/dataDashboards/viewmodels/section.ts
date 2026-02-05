@@ -3,6 +3,7 @@ export type SectionViewModel = {
   dashboardId: number;
   title: string | null;
   description: string | null;
+  content: string | null;
   displayOrder: number;
   columnCount: number;
   columnSpan: number;
@@ -30,6 +31,7 @@ export type SectionBindingModel = {
   dashboardId: number;
   title: string | null;
   description: string | null;
+  content: string | null;
   displayOrder: number;
   columnCount: number;
   columnSpan: number;

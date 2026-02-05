@@ -296,6 +296,7 @@ export class EsgChartManagementComponent {
       columnSpan: 1,
       columnOffset: 0,
       configurationJson: configurationJson,
+      content: null,
     };
 
     if (this.isEditingChart() && this.currentChart()) {

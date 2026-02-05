@@ -6,6 +6,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public int DashboardId { get; set; }
         public string? Title { get; set; }
         public string? Description { get; set; }
+        public string? Content { get; set; }
         public int DisplayOrder { get; set; }
         public int ColumnCount { get; set; }
         public int ColumnSpan { get; set; }

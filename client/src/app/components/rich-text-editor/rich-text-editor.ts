@@ -35,6 +35,7 @@ import { ElementIdService } from 'app/services/element-id-service';
 import { EditorToolbar } from './editor-toolbar';
 import { FontSize } from './font-size-extension';
 import { LinkPopover } from './link-popover';
+import { Opacity } from './opacity-extension';
 import { RichTextToolbarConfig, ToolbarFeature } from './rich-text-editor.types';
 
 export type { RichTextToolbarConfig, ToolbarFeature };
@@ -88,6 +89,15 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
     '96px',
     '128px',
   ],
+  textOpacity: true,
+  textOpacityOptions: [
+    { label: '100%', value: '1' },
+    { label: '90%', value: '0.9' },
+    { label: '75%', value: '0.75' },
+    { label: '50%', value: '0.5' },
+    { label: '25%', value: '0.25' },
+    { label: '10%', value: '0.1' },
+  ],
   undo: true,
   redo: true,
 };
@@ -103,6 +113,7 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
     '[attr.placeholder]': 'null',
     '[attr.title]': 'null',
     '[class.no-padding]': 'noPadding()',
+    '[class.disable-contrast-highlight]': 'disableContrastHighlight()',
   },
   template: `
     <div class="w-full">
@@ -190,6 +201,22 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
       :host.no-padding ::ng-deep .tiptap {
         padding: 0 !important;
       }
+      :host:not(.disable-contrast-highlight) ::ng-deep .tiptap span[style*='color: #ffffff'],
+      :host:not(.disable-contrast-highlight) ::ng-deep .tiptap span[style*='color: #FFFFFF'],
+      :host:not(.disable-contrast-highlight)
+        ::ng-deep
+        .tiptap
+        span[style*='color: rgb(255, 255, 255)'] {
+        background-color: color-mix(in srgb, var(--color-base-content) 15%, transparent);
+        border-radius: 2px;
+        padding: 0 2px;
+      }
+      :host:not(.disable-contrast-highlight) ::ng-deep .tiptap span[style*='color: #000000'],
+      :host:not(.disable-contrast-highlight) ::ng-deep .tiptap span[style*='color: rgb(0, 0, 0)'] {
+        background-color: color-mix(in srgb, var(--color-base-content) 15%, transparent);
+        border-radius: 2px;
+        padding: 0 2px;
+      }
     `,
   ],
   providers: [
@@ -247,6 +274,9 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
 
   /** Whether to remove internal padding from the editor content */
   readonly noPadding = input<boolean>(false);
+
+  /** Whether to disable the automatic contrast highlight for white/black text */
+  readonly disableContrastHighlight = input<boolean>(false);
 
   /** Emits when the editor content changes */
   readonly valueChange = output<JSONContent | null>();
@@ -381,6 +411,9 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
         types: ['textStyle'],
       }),
       FontSize.configure({}),
+      Opacity.configure({
+        types: ['textStyle'],
+      }),
     ];
 
     if (config.textAlign !== false) {

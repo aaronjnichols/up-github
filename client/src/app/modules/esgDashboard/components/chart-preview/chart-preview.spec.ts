@@ -331,8 +331,8 @@ describe('ChartPreviewComponent', () => {
         title: { text: string }[];
       };
       expect(option.title).toBeDefined();
-      expect(option.title.length).toBe(2);
-      expect(option.title[1].text).toBe('Average values');
+      expect(option.title.length).toBe(1);
+      expect(option.title[0].text).toBe('Average');
     });
   });
 
@@ -482,9 +482,11 @@ describe('ChartPreviewComponent', () => {
       fixture.detectChanges();
 
       const option = component['getChartOption']() as {
-        series: { detail: { formatter: string } }[];
+        series: { detail: { formatter: (value: number) => string } }[];
       };
-      expect(option.series[0].detail.formatter).toBe('{value} kg');
+      const formatter = option.series[0].detail.formatter;
+      expect(typeof formatter).toBe('function');
+      expect(formatter(100)).toBe('{value|100}\n{unit|kg}');
     });
   });
 });

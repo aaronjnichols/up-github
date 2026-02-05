@@ -27,7 +27,7 @@ import { ColorOption } from './rich-text-editor.types';
         [title]="'Text Color'"
         (click)="toggleDropdown($event)">
         <div class="relative">
-          <app-icon iconCode="format_color_text" class="text-base" />
+          <app-icon iconCode="format_color_text" [size]="20" />
           <div
             class="absolute right-0 bottom-0 left-0 h-0.5"
             [style.background-color]="currentColor()"></div>
@@ -53,7 +53,8 @@ import { ColorOption } from './rich-text-editor.types';
                   <div class="flex h-full w-full items-center justify-center">
                     <app-icon
                       iconCode="check"
-                      class="text-xs drop-shadow"
+                      [size]="14"
+                      class="drop-shadow"
                       [class.text-white]="color.value.toLowerCase() !== '#ffffff'"
                       [class.text-black]="color.value.toLowerCase() === '#ffffff'" />
                   </div>

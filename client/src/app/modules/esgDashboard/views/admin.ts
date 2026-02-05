@@ -85,6 +85,7 @@ type AdminTab = 'dataPoints' | 'categories' | 'metrics' | 'valueTypes' | 'dashbo
               <app-esg-dashboard-management
                 [dashboards]="dashboards()"
                 [metrics]="metrics()"
+                [unitOfMeasures]="unitOfMeasures()"
                 [dataPoints]="dataPoints()"
                 [chartTypes]="chartTypes()"
                 (refresh)="loadData()" />
