@@ -71,6 +71,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 .Produces<IEnumerable<string>>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
                 .RequireAuthorization(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorUserVerification);
+
+            app.MapPost("/projectfoldercreator/servers/validate-script", ValidateScriptPathAsync)
+                .WithName("ValidateScriptPath")
+                .WithSummary("Validate if a script exists at the given path")
+                .Produces<bool>(StatusCodes.Status200OK)
+                .Accepts<ValidateScriptRequest>("application/json")
+                .RequireAuthorization(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorAdminVerification);
         }
 
         private static async Task<IResult> GetAllServersAsync(IServerService serverService)
@@ -84,6 +91,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 BaseDirectory = s.BaseDirectory,
                 OfficeId = s.OfficeId,
                 IsParentFolderRequired = s.IsParentFolderRequired,
+                ScriptPath = s.ScriptPath,
                 Office = new OfficeViewModel
                 {
                     Id = s.Office.Id,
@@ -109,6 +117,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 BaseDirectory = server.BaseDirectory,
                 OfficeId = server.OfficeId,
                 IsParentFolderRequired = server.IsParentFolderRequired,
+                ScriptPath = server.ScriptPath,
                 OfficeName = server.Office.Name,
                 Standards = server.Standards.Select(st => new StandardViewModel
                 {
@@ -133,6 +142,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 BaseDirectory = s.BaseDirectory,
                 OfficeId = s.OfficeId,
                 IsParentFolderRequired = s.IsParentFolderRequired,
+                ScriptPath = s.ScriptPath,
                 Office = new OfficeViewModel
                 {
                     Id = s.Office.Id,
@@ -153,7 +163,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = request.Alias,
                 BaseDirectory = request.BaseDirectory,
                 OfficeId = request.OfficeId,
-                IsParentFolderRequired = request.IsParentFolderRequired
+                IsParentFolderRequired = request.IsParentFolderRequired,
+                ScriptPath = request.ScriptPath
             };
 
             var created = await serverService.CreateAsync(server);
@@ -167,6 +178,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 BaseDirectory = created.BaseDirectory,
                 OfficeId = created.OfficeId,
                 IsParentFolderRequired = created.IsParentFolderRequired,
+                ScriptPath = created.ScriptPath,
                 Office = new OfficeViewModel
                 {
                     Id = office!.Id,
@@ -188,7 +200,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 Alias = request.Alias,
                 BaseDirectory = request.BaseDirectory,
                 OfficeId = request.OfficeId,
-                IsParentFolderRequired = request.IsParentFolderRequired
+                IsParentFolderRequired = request.IsParentFolderRequired,
+                ScriptPath = request.ScriptPath
             };
 
             var updated = await serverService.UpdateAsync(id, server);
@@ -203,6 +216,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 BaseDirectory = updated.BaseDirectory,
                 OfficeId = updated.OfficeId,
                 IsParentFolderRequired = updated.IsParentFolderRequired,
+                ScriptPath = updated.ScriptPath,
                 Office = new OfficeViewModel
                 {
                     Id = updated.Office.Id,
@@ -245,6 +259,14 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
         {
             var directories = await serverService.GetDirectoriesAsync(id);
             return Results.Ok(directories);
+        }
+
+        private static async Task<IResult> ValidateScriptPathAsync(
+            ValidateScriptRequest request,
+            IServerService serverService)
+        {
+            var isValid = await serverService.ValidateScriptPathAsync(request.ScriptPath);
+            return Results.Ok(isValid);
         }
     }
 }

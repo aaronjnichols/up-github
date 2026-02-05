@@ -5,6 +5,7 @@
     [BaseDirectory]          NVARCHAR (4000) NOT NULL,
     [OfficeId]               INT             NOT NULL,
     [IsParentFolderRequired] BIT             DEFAULT (0) NOT NULL,
+    [ScriptPath]             NVARCHAR (4000) NULL,
     [CreatedUTC]             BIGINT          NOT NULL,
     [CreatedBy]              NVARCHAR (50)   NOT NULL,
     [ModifiedUTC]            BIGINT          NOT NULL,

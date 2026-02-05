@@ -49,6 +49,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                     ProjectNumber = x.ProjectNumber,
                     ProjectName = x.ProjectName,
                     ParentFolderName = x.ParentFolderName,
+                    ScriptPath = x.ScriptPath,
                     IsCompleted = x.IsCompleted,
                     IsErrored = x.IsErrored,
                     CreatedUtc = x.CreatedUtc,

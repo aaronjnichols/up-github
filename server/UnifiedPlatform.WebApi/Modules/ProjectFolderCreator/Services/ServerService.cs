@@ -61,6 +61,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             existing.BaseDirectory = server.BaseDirectory;
             existing.OfficeId = server.OfficeId;
             existing.IsParentFolderRequired = server.IsParentFolderRequired;
+            existing.ScriptPath = server.ScriptPath;
 
             await _dbContext.SaveChangesAsync();
             return existing;
@@ -136,6 +137,14 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
                 .Where(name => !string.IsNullOrEmpty(name))
                 .Cast<string>()
                 .OrderBy(name => name);
+        }
+
+        public async Task<bool> ValidateScriptPathAsync(string scriptPath)
+        {
+            if (string.IsNullOrWhiteSpace(scriptPath))
+                return false;
+
+            return await Task.Run(() => File.Exists(scriptPath));
         }
     }
 }

@@ -40,6 +40,7 @@ import { ElementIdService } from 'app/services/element-id-service';
         [value]="value()"
         [placeholder]="placeholder()"
         [class.input-error]="formControl()?.invalid && formControl()?.touched"
+        [autocomplete]="autocomplete()"
         (input)="handleInput($event)"
         (blur)="handleTouch()"
         class="input-bordered input w-full" />
@@ -68,6 +69,7 @@ export class InputText implements ControlValueAccessor {
   placeholder = input('');
   type = input<'text' | 'email' | 'number'>('text');
   containerClasses = input<string>('');
+  autocomplete = input<string>('off');
 
   generatedId = output<string>();
 

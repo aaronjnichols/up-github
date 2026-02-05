@@ -8,6 +8,7 @@ export type ServerViewModel = {
   baseDirectory: string;
   officeId: number;
   isParentFolderRequired: boolean;
+  scriptPath?: string | null;
   office: OfficeViewModel;
 };
 
@@ -18,6 +19,7 @@ export type ServerDetailViewModel = {
   baseDirectory: string;
   officeId: number;
   isParentFolderRequired: boolean;
+  scriptPath?: string | null;
   officeName: string;
   standards: StandardViewModel[];
 };
@@ -28,6 +30,7 @@ export type CreateServerRequest = {
   baseDirectory: string;
   officeId: number;
   isParentFolderRequired: boolean;
+  scriptPath?: string | null;
 };
 
 export type UpdateServerRequest = {
@@ -36,8 +39,13 @@ export type UpdateServerRequest = {
   baseDirectory: string;
   officeId: number;
   isParentFolderRequired: boolean;
+  scriptPath?: string | null;
 };
 
 export type ServerStandardRequest = {
   standardId: number;
+};
+
+export type ValidateScriptRequest = {
+  scriptPath: string;
 };

@@ -30,6 +30,8 @@ public partial class ProjectFolderCreatorProjectFolderQueueEntry
 
     public string? ParentFolderName { get; set; }
 
+    public string? ScriptPath { get; set; }
+
     public bool IsCompleted { get; set; }
 
     public bool IsErrored { get; set; }

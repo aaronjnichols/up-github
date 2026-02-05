@@ -28,6 +28,8 @@ public partial class ProjectFolderCreatorServer
 
     public bool IsParentFolderRequired { get; set; }
 
+    public string? ScriptPath { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;

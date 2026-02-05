@@ -220,6 +220,7 @@ describe('ServerFormComponent', () => {
         baseDirectory: '/new/path',
         officeId: 1,
         isParentFolderRequired: false,
+        scriptPath: '',
       });
     });
   });

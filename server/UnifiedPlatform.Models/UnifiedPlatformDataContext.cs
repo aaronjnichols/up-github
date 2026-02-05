@@ -820,8 +820,10 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.ParentFolderName).HasMaxLength(255);
             entity.Property(e => e.ProjectName).HasMaxLength(255);
             entity.Property(e => e.ProjectNumber).HasMaxLength(50);
+            entity.Property(e => e.ScriptPath).HasMaxLength(4000);
             entity.Property(e => e.ServerName).HasMaxLength(50);
         });
 
@@ -836,6 +838,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(50);
+            entity.Property(e => e.ScriptPath).HasMaxLength(4000);
 
             entity.HasOne(d => d.Office).WithMany(p => p.ProjectFolderCreatorServers)
                 .HasForeignKey(d => d.OfficeId)
@@ -1238,11 +1241,11 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => new { e.ProjectId, e.Name }, "UQ_Tags_ProjectName")
                 .IsUnique()
-                .HasFilter("[IsDeleted] = 0 AND [ProjectId] IS NOT NULL");
+                .HasFilter("[ProjectId] IS NOT NULL AND [IsDeleted] = 0");
 
             entity.HasIndex(e => new { e.OwnerEntraUserId, e.Name }, "UQ_Tags_UserName")
                 .IsUnique()
-                .HasFilter("[IsDeleted] = 0 AND [OwnerEntraUserId] IS NOT NULL");
+                .HasFilter("[OwnerEntraUserId] IS NOT NULL AND [IsDeleted] = 0");
 
             entity.Property(e => e.Color).HasMaxLength(20);
             entity.Property(e => e.CreatedBy).HasMaxLength(100);

@@ -13,6 +13,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
         [JsonPropertyName("isParentFolderRequired")]
         public bool IsParentFolderRequired { get; set; }
 
+        public string? ScriptPath { get; set; }
+
         public required OfficeViewModel Office { get; set; }
     }
 
@@ -27,6 +29,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
         [JsonPropertyName("isParentFolderRequired")]
         public bool IsParentFolderRequired { get; set; }
 
+        public string? ScriptPath { get; set; }
+
         public required string OfficeName { get; set; }
         public List<StandardViewModel> Standards { get; set; } = new();
     }
@@ -40,6 +44,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
 
         [JsonPropertyName("isParentFolderRequired")]
         public bool IsParentFolderRequired { get; set; }
+
+        public string? ScriptPath { get; set; }
     }
 
     public class UpdateServerRequest
@@ -51,10 +57,17 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels
 
         [JsonPropertyName("isParentFolderRequired")]
         public bool IsParentFolderRequired { get; set; }
+
+        public string? ScriptPath { get; set; }
     }
 
     public class ServerStandardRequest
     {
         public int StandardId { get; set; }
+    }
+
+    public class ValidateScriptRequest
+    {
+        public required string ScriptPath { get; set; }
     }
 }

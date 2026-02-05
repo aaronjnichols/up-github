@@ -6,6 +6,7 @@ import {
   ServerStandardRequest,
   ServerViewModel,
   UpdateServerRequest,
+  ValidateScriptRequest,
 } from 'app/modules/projectFolderCreator/viewmodels/server.view-model';
 import { environment } from 'environments/environment';
 
@@ -65,6 +66,14 @@ export class ServerService {
   getDirectories(serverId: number) {
     return this.http.get<string[]>(
       `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
+    );
+  }
+
+  validateScriptPath(scriptPath: string) {
+    const request: ValidateScriptRequest = { scriptPath };
+    return this.http.post<boolean>(
+      `${environment.apiUrl}/projectfoldercreator/servers/validate-script`,
+      request,
     );
   }
 }
