@@ -38,7 +38,7 @@ import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
       [enableCellTextSelection]="enableCellTextSelection()"
       [pagination]="false"
       [tooltipInteraction]="true"
-      tooltipShowMode="whenTruncated"
+      [tooltipShowMode]="tooltipShowMode()"
       [tooltipShowDelay]="500"
       [pinnedBottomRowData]="pinnedData()"
       (gridReady)="gridReady($event)"
@@ -62,6 +62,7 @@ export class Table<T> {
   gridOptions = input<GridOptions>();
   rowData = input.required<T[]>();
   pinnedData = input<T[]>([]);
+  tooltipShowMode = input<'standard' | 'whenTruncated'>('standard');
 
   displayedRowsChanged = output<T[]>();
   gridReadyEvent = output<GridReadyEvent>();

@@ -61,17 +61,17 @@ export class CalendarTourDriver {
         {
           element: '#header',
           popover: {
-            title: 'Menu',
-            description: 'Here, you can select from the available page views.',
+            title: 'Navigation Menu',
+            description: 'Here, you can move between the dashboard and calendar views.',
             side: 'bottom',
           },
         },
         {
           element: '#status-legend',
           popover: {
-            title: 'Status Colors',
+            title: 'Event Status Colors',
             description:
-              'These colors indicate the event type. Historical events are verified by Vision timesheet data.',
+              'These colors indicate the PTO event type. Historical events are verified by Vision timesheet data.',
             side: 'right',
           },
         },
@@ -83,8 +83,18 @@ export class CalendarTourDriver {
               'This calendar shows all your PTO events. At the top, there are two sets of controls. ' +
               'On the left, you can toggle between weekly and month views. On the right, you can navigate your timeline. ' +
               '</br></br>' +
-              'Click on an event to view its details! Attached files can be downloaded from this window for any future events.',
+              'Click on an event to view its details! Attached files can be downloaded from this window (future events only). ' +
+              'You can also add events directly to your outlook calendar from this window.',
             side: 'top',
+          },
+        },
+        {
+          element: '#team-events-toggle',
+          popover: {
+            title: 'Team Events toggle',
+            description:
+              'Toggle between viewing data for your direct reports, or your manager and lateral team.',
+            side: 'left',
           },
         },
       ],
@@ -100,16 +110,6 @@ export class CalendarTourDriver {
       visibilitySignalSetter: (visible: boolean) => void;
     };
   }[] {
-    return [
-      {
-        element: '#downstream-toggle',
-        popover: {
-          title: 'Downstream data toggle',
-          description:
-            'Toggle between viewing data for only direct reports or including all downstream team members.',
-          side: 'left',
-        },
-      },
-    ];
+    return [];
   }
 }

@@ -48,7 +48,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
           </div>
 
           <div class="flex gap-4">
-            <div id="downstream-toggle" class="flex flex-col items-center">
+            <div id="team-events-toggle" class="flex flex-col items-center">
               <span>View Team Events</span>
               <div class="flex items-center">
                 <div class="tabs rounded-md border">
