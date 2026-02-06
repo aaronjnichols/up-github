@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  CreateDirectoryRequest,
   CreateServerRequest,
   ServerDetailViewModel,
   ServerStandardRequest,
@@ -66,6 +67,13 @@ export class ServerService {
   getDirectories(serverId: number) {
     return this.http.get<string[]>(
       `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
+    );
+  }
+
+  createDirectory(serverId: number, request: CreateDirectoryRequest) {
+    return this.http.post<void>(
+      `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
+      request,
     );
   }
 
