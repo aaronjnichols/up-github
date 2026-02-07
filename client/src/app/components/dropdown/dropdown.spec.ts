@@ -49,7 +49,7 @@ describe('DropDown', () => {
   it('should display placeholder when no item is selected', () => {
     hostComponent.placeholder.set('Choose an option');
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const input = fixture.nativeElement.querySelector('input[type="text"]') as HTMLInputElement;
     expect(input.placeholder).toBe('Choose an option');
   });
 

@@ -25,6 +25,7 @@ import { ElementIdService } from 'app/services/element-id-service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'flex flex-col items-center',
+    '[attr.id]': 'null',
   },
   styles: `
     .dropdown-enter {
@@ -59,6 +60,14 @@ import { ElementIdService } from 'app/services/element-id-service';
   `,
   template: `
     <div class="relative inline-block w-full">
+      <input
+        class="sr-only"
+        [id]="inputId()"
+        [name]="name() || inputId()"
+        [value]="hiddenInputValue()"
+        tabindex="-1"
+        aria-hidden="true"
+        readonly />
       <div class="relative">
         <button
           #trigger
@@ -96,7 +105,7 @@ import { ElementIdService } from 'app/services/element-id-service';
               class="flex-1 truncate overflow-hidden bg-transparent outline-none"
               [class.cursor-pointer]="!disabled()"
               [class.cursor-not-allowed]="disabled()"
-              [id]="inputId()"
+              [name]="name() || inputId()"
               [placeholder]="placeholder()"
               [title]="placeholder()"
               [disabled]="disabled()"
@@ -232,6 +241,21 @@ export class DropDown<T = unknown> {
       return selected;
     }
     return this.internalSelectedItem();
+  });
+
+  protected readonly hiddenInputValue = computed(() => {
+    const selected = this.effectiveSelectedItem();
+    if (selected === null || selected === undefined) {
+      return '';
+    }
+    if (typeof selected === 'string' || typeof selected === 'number') {
+      return String(selected);
+    }
+    try {
+      return JSON.stringify(selected);
+    } catch {
+      return String(selected);
+    }
   });
 
   protected readonly showClear = computed(() =>

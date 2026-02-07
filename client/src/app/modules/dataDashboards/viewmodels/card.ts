@@ -20,6 +20,7 @@ export type CardViewModel = {
   content?: string;
   metricTextSize?: string;
   metricTextColor?: string;
+  metricContentJustify?: string;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -47,6 +48,7 @@ export type CardBindingModel = {
   content?: string;
   metricTextSize?: string;
   metricTextColor?: string;
+  metricContentJustify?: string;
 };
 
 export type CardTypeViewModel = {

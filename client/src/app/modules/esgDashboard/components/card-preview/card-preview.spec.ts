@@ -90,4 +90,27 @@ describe('CardPreviewComponent', () => {
     const button = fixture.nativeElement.querySelector('app-button');
     expect(button).toBeFalsy();
   });
+
+  it('should center metric layout when alignment is centered', () => {
+    fixture.componentRef.setInput('metricContentJustify', 'text-center');
+    fixture.detectChanges();
+
+    expect(component['metricContentJustifyClass']()).toContain('items-center');
+    expect(component['metricContentJustifyClass']()).toContain('text-center');
+  });
+
+  it('should use content text alignment when metric alignment is not provided', () => {
+    fixture.componentRef.setInput('metricContentJustify', null);
+    fixture.componentRef.setInput(
+      'content',
+      JSON.stringify({
+        type: 'doc',
+        content: [{ type: 'paragraph', attrs: { textAlign: 'center' }, content: [] }],
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(component['metricContentJustifyClass']()).toContain('items-center');
+    expect(component['metricContentJustifyClass']()).toContain('text-center');
+  });
 });

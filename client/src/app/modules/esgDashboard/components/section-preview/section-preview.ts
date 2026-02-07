@@ -29,9 +29,12 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col' },
   template: `
-    <div [class]="containerClasses()" [style.border-style]="section().borderStyle || 'solid'">
+    <div
+      class="min-h-16"
+      [class]="containerClasses()"
+      [style.border-style]="section().borderStyle || 'solid'">
       @if (section().content || section().isCollapsible) {
-        <div class="flex items-center justify-between" [class.mb-4]="!isCollapsed()">
+        <div class="flex items-center justify-between">
           <div class="flex-1 px-4 pr-16">
             @if (section().content) {
               <div [class]="contentClass()">
@@ -41,6 +44,7 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                   [showToolbarInReadonly]="false"
                   [showFooter]="false"
                   [noPadding]="true"
+                  [disableContrastHighlight]="true"
                   [minHeight]="0"
                   class="block" />
               </div>
@@ -68,6 +72,8 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
               <div [class]="getColumnClasses(item)">
                 <app-card
                   classes="h-full"
+                  [hoverable]="false"
+                  [shadowed]="false"
                   [backgroundColor]="getChartStyle(item).backgroundColor"
                   [textColor]="getChartStyle(item).textColor"
                   [borderColor]="getChartStyle(item).lineColor"
@@ -116,7 +122,8 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                   [prefix]="item.prefix || null"
                   [suffix]="item.suffix || null"
                   [metricTextSize]="item.metricTextSize || 'text-4xl'"
-                  [metricTextColor]="item.metricTextColor || 'text-base-content'" />
+                  [metricTextColor]="item.metricTextColor || 'text-base-content'"
+                  [metricContentJustify]="item.metricContentJustify" />
               </div>
             }
           }

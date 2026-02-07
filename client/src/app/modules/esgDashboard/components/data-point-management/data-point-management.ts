@@ -510,6 +510,11 @@ export class EsgDataPointManagementComponent {
         cellRendererParams: {
           onEdit: (data: DataPointViewModel) => this.openModal(data),
         },
+        cellStyle: {
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
       },
     ];
   });

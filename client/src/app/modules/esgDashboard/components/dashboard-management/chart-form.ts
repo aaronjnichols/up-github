@@ -40,6 +40,7 @@ import {
   METRIC_COLOR_OPTIONS,
 } from './color-options';
 import { ColorPickerComponent } from './color-picker';
+import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
 import {
   BORDER_STYLE_OPTIONS,
   BorderStylePickerComponent,
@@ -182,6 +183,7 @@ export type ChartFormValue = Omit<
 
                   <app-rich-text-editor
                     [formControl]="contentControl()"
+                    [toolbarConfig]="toolbarConfig"
                     label="Content"
                     placeholder="Chart content"
                     [minHeight]="150" />
@@ -225,6 +227,8 @@ export type ChartFormValue = Omit<
                       <input
                         type="checkbox"
                         [formControl]="isActiveControl()"
+                        id="chart-is-visible"
+                        name="chart-is-visible"
                         class="checkbox checkbox-primary" />
                     </label>
                   </div>
@@ -443,6 +447,7 @@ export class ChartFormComponent {
     { label: 'First', value: 'first' },
     { label: 'Sum', value: 'sum' },
   ];
+  protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
   protected readonly chartForm = this.fb.group<ChartFormModel>({
     title: this.fb.control('', Validators.required),

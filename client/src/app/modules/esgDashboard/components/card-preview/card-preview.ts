@@ -11,7 +11,11 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
   imports: [Button, Card, RichTextEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-card [classes]="containerClass() + ' flex h-full flex-col'" [bordered]="false">
+    <app-card
+      [classes]="containerClass() + ' flex h-full flex-col'"
+      [bordered]="false"
+      [shadowed]="false"
+      [hoverable]="false">
       <div class="flex flex-1 flex-col justify-center">
         <div class="flex flex-col gap-1">
           @if (isMetric() && hasContent()) {
@@ -30,7 +34,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
         </div>
 
         @if (isMetric()) {
-          <div class="mt-4 text-left">
+          <div [class]="metricContentJustifyClass()">
             <span [class]="valueClass()" class="font-bold">
               {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
             </span>
@@ -41,17 +45,15 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
             }
           </div>
         } @else if (hasContent()) {
-          <div class="mt-4 h-full w-full overflow-hidden">
-            <app-rich-text-editor
-              [value]="parsedContent()"
-              [readOnly]="true"
-              [showToolbarInReadonly]="false"
-              [showFooter]="false"
-              [noPadding]="true"
-              [disableContrastHighlight]="true"
-              [minHeight]="0"
-              class="block h-full w-full" />
-          </div>
+          <app-rich-text-editor
+            [value]="parsedContent()"
+            [readOnly]="true"
+            [showToolbarInReadonly]="false"
+            [showFooter]="false"
+            [noPadding]="true"
+            [disableContrastHighlight]="true"
+            [minHeight]="0"
+            class="block h-full w-full" />
         }
       </div>
 
@@ -113,6 +115,9 @@ export class CardPreviewComponent {
 
   /** The text color class for the metric value */
   readonly metricTextColor = input<string>('text-base-content');
+
+  /** The text alignment class for metric content/value */
+  readonly metricContentJustify = input<string | null | undefined>(undefined);
 
   /** Whether to show the download button */
   readonly showDownload = input<boolean>(false);
@@ -195,11 +200,29 @@ export class CardPreviewComponent {
   });
 
   protected readonly contentSummaryClass = computed(() => {
-    return 'text-sm text-left text-base-content/70';
+    return `text-sm ${this.metricTextAlignClass()} text-base-content/70`;
   });
 
   protected readonly valueClass = computed(() => {
     return `${this.metricTextSize()} ${this.metricTextColor()}`;
+  });
+
+  protected readonly metricContentJustifyClass = computed(() => {
+    const value = this.resolvedMetricAlignment();
+    switch (value) {
+      case 'text-center':
+        return 'flex flex-col items-center text-center';
+      case 'text-right':
+        return 'flex flex-col items-end text-right';
+      case 'text-left':
+      default:
+        return 'flex flex-col items-start text-left';
+    }
+  });
+
+  protected readonly metricTextAlignClass = computed(() => {
+    const value = this.resolvedMetricAlignment();
+    return value || 'text-left';
   });
 
   protected readonly parsedContent = computed((): JSONContent => {
@@ -229,4 +252,25 @@ export class CardPreviewComponent {
       ],
     };
   });
+
+  protected readonly resolvedMetricAlignment = computed(() => {
+    const explicit = this.normalizeAlignment(this.metricContentJustify());
+    if (explicit) return explicit;
+
+    const content = this.parsedContent();
+    const paragraph = content.content?.find((node) => node.type === 'paragraph');
+    const contentAlign = this.normalizeAlignment(paragraph?.attrs?.['textAlign'] as string);
+    return contentAlign || 'text-left';
+  });
+
+  private normalizeAlignment(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'left' || normalized === 'text-left') return 'text-left';
+    if (normalized === 'center' || normalized === 'centered' || normalized === 'text-center') {
+      return 'text-center';
+    }
+    if (normalized === 'right' || normalized === 'text-right') return 'text-right';
+    return null;
+  }
 }

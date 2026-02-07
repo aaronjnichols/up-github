@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Editor } from '@tiptap/core';
 import { Icon } from '../icon/icon';
@@ -20,6 +21,7 @@ import { ColorOption } from './rich-text-editor.types';
   template: `
     <div class="relative">
       <button
+        #triggerButton
         type="button"
         [disabled]="isDisabled()"
         [class]="buttonClass()"
@@ -36,7 +38,10 @@ import { ColorOption } from './rich-text-editor.types';
 
       @if (isOpen()) {
         <div
-          class="absolute top-full left-0 z-50 mt-1 w-max rounded-lg border border-base-300 bg-base-100 p-2 shadow-lg"
+          #dropdownPanel
+          class="fixed z-[80] w-max rounded-lg border border-base-300 bg-base-100 p-2 shadow-lg"
+          [style.top.px]="dropdownPosition().top"
+          [style.left.px]="dropdownPosition().left"
           role="presentation"
           tabindex="-1"
           (click)="$event.stopPropagation()">
@@ -74,10 +79,15 @@ import { ColorOption } from './rich-text-editor.types';
   `,
   host: {
     '(document:click)': 'onDocumentClick($event)',
+    '(window:resize)': 'onViewportChanged()',
+    '(window:scroll)': 'onViewportChanged()',
   },
 })
 export class ColorPickerButton {
-  private readonly elementRef = inject(ElementRef);
+  private readonly hostRef = inject(ElementRef<HTMLElement>);
+  private readonly triggerButtonRef = viewChild<ElementRef<HTMLElement>>('triggerButton');
+  private readonly dropdownPanelRef = viewChild<ElementRef<HTMLElement>>('dropdownPanel');
+  private triggerElement: HTMLElement | null = null;
 
   readonly editor = input<Editor | null>(null);
   readonly colors = input<ColorOption[]>([]);
@@ -87,6 +97,7 @@ export class ColorPickerButton {
   readonly colorChanged = output<string>();
 
   protected readonly isOpen = signal(false);
+  protected readonly dropdownPosition = signal({ top: 0, left: 0 });
 
   protected readonly currentColor = computed(() => {
     this.stateToken();
@@ -111,11 +122,19 @@ export class ColorPickerButton {
   protected toggleDropdown(event: Event): void {
     if (this.isDisabled()) return;
     event.stopPropagation();
-    this.isOpen.update((v) => !v);
+    const nextState = !this.isOpen();
+    this.isOpen.set(nextState);
+    if (nextState) {
+      this.triggerElement = event.currentTarget as HTMLElement | null;
+      this.updateDropdownPosition(this.triggerElement);
+      requestAnimationFrame(() => this.updateDropdownPosition(this.triggerElement));
+    } else {
+      this.triggerElement = null;
+    }
   }
 
   protected onDocumentClick(event: Event): void {
-    const clickedInside = this.elementRef.nativeElement.contains(event.target);
+    const clickedInside = this.hostRef.nativeElement.contains(event.target as Node);
     if (!clickedInside) {
       this.isOpen.set(false);
     }
@@ -123,6 +142,12 @@ export class ColorPickerButton {
 
   protected closeDropdown(): void {
     this.isOpen.set(false);
+    this.triggerElement = null;
+  }
+
+  protected onViewportChanged(): void {
+    if (!this.isOpen()) return;
+    this.updateDropdownPosition(this.triggerElement);
   }
 
   protected selectColor(color: string): void {
@@ -139,5 +164,40 @@ export class ColorPickerButton {
     editor.chain().focus().unsetColor().run();
     this.colorChanged.emit('');
     this.closeDropdown();
+  }
+
+  private updateDropdownPosition(anchor: HTMLElement | null): void {
+    const button = anchor ?? this.triggerButtonRef()?.nativeElement ?? null;
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const popup = this.dropdownPanelRef()?.nativeElement ?? null;
+    const popupWidth = popup?.getBoundingClientRect().width || 248;
+    const popupHeight = popup?.getBoundingClientRect().height || 190;
+    const margin = 8;
+    const boundsRect = this.getBoundsRect();
+    const minLeft = boundsRect.left + margin;
+    const maxLeft = boundsRect.right - popupWidth - margin;
+    const maxTop = boundsRect.bottom - popupHeight - margin;
+    const viewportLeft = Math.min(
+      Math.max(rect.left + rect.width / 2 - popupWidth / 2, minLeft),
+      Math.max(minLeft, maxLeft),
+    );
+    const viewportTop = Math.min(rect.bottom + 4, Math.max(boundsRect.top + margin, maxTop));
+    const popupRect = popup?.getBoundingClientRect() ?? null;
+    const currentStyleTop = popup ? Number.parseFloat(popup.style.top || '0') : 0;
+    const currentStyleLeft = popup ? Number.parseFloat(popup.style.left || '0') : 0;
+    const renderOffsetTop = popupRect ? popupRect.top - currentStyleTop : 0;
+    const renderOffsetLeft = popupRect ? popupRect.left - currentStyleLeft : 0;
+    const left = Math.max(viewportLeft - renderOffsetLeft, margin + 4);
+    const top = viewportTop - renderOffsetTop;
+    this.dropdownPosition.set({ top, left });
+  }
+
+  private getBoundsRect(): DOMRect {
+    const modal = this.hostRef.nativeElement.closest('.modal-box');
+    if (modal instanceof HTMLElement) {
+      return modal.getBoundingClientRect();
+    }
+    return new DOMRect(0, 0, window.innerWidth, window.innerHeight);
   }
 }

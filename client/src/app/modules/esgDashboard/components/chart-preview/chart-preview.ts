@@ -28,7 +28,7 @@ type DarkModeColors = {
 @Component({
   selector: 'app-chart-preview',
   template: `
-    <div class="flex h-full w-full flex-col overflow-hidden">
+    <div class="flex h-full w-full flex-col overflow-visible">
       <div class="px-4 pb-0">
         @if (content()) {
           <div class="mb-2">
@@ -308,6 +308,8 @@ export class ChartPreviewComponent {
         backgroundColor,
         tooltip: {
           trigger: 'item' as const,
+          confine: false,
+          appendToBody: true,
           backgroundColor: darkMode.tooltipBackgroundColor,
           textStyle: {
             color: darkMode.textColor,
@@ -516,6 +518,8 @@ export class ChartPreviewComponent {
         ],
         tooltip: {
           trigger: 'item' as const,
+          confine: false,
+          appendToBody: true,
           backgroundColor: darkMode.tooltipBackgroundColor,
           textStyle: {
             color: darkMode.textColor,
@@ -550,6 +554,8 @@ export class ChartPreviewComponent {
       backgroundColor,
       tooltip: {
         trigger: (chartType === 'scatter' ? 'item' : 'axis') as 'item' | 'axis',
+        confine: false,
+        appendToBody: true,
         backgroundColor: darkMode.tooltipBackgroundColor,
         textStyle: {
           color: darkMode.textColor,

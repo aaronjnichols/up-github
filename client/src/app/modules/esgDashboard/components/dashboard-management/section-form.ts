@@ -14,7 +14,6 @@ import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angul
 import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
-import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
@@ -27,7 +26,13 @@ import {
   METRIC_COLOR_OPTIONS,
 } from './color-options';
 import { ColorPickerComponent } from './color-picker';
-import { BorderStylePickerComponent, PaddingPickerComponent } from './style-options';
+import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
+import {
+  BorderStylePickerComponent,
+  ColumnOffsetPickerComponent,
+  ColumnSpanPickerComponent,
+  PaddingPickerComponent,
+} from './style-options';
 
 type SectionFormModel = {
   title: FormControl<string>;
@@ -57,8 +62,9 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
     Button,
     Checkbox,
     ColorPickerComponent,
+    ColumnOffsetPickerComponent,
+    ColumnSpanPickerComponent,
     CommonModule,
-    DropDown,
     Icon,
     InputText,
     Modal,
@@ -111,86 +117,69 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
 
                   <app-rich-text-editor
                     [formControl]="contentControl()"
+                    [toolbarConfig]="toolbarConfig"
                     label="Content"
                     placeholder="Section content"
                     [minHeight]="200" />
 
                   <div>
-                    <label class="label" for="column-count-dropdown">Section Columns</label>
-                    <app-dropdown
-                      id="column-count-dropdown"
-                      [items]="columnCountOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedColumnCount()"
-                      (selectionChange)="onColumnCountSelected($event)"
-                      placeholder="Select column count">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                    <div class="label">Section Columns</div>
+                    <app-column-span-picker
+                      [value]="sectionForm.controls.columnCount.value"
+                      [maxColumns]="6"
+                      (valueChange)="sectionForm.controls.columnCount.patchValue($event)" />
                   </div>
 
                   <div>
-                    <label class="label" for="column-span-dropdown">Column Span</label>
-                    <app-dropdown
-                      id="column-span-dropdown"
-                      [items]="columnSpanOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedColumnSpan()"
-                      (selectionChange)="onColumnSpanSelected($event)"
-                      placeholder="Select column span">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                    <div class="label">Column Span</div>
+                    <app-column-span-picker
+                      [value]="sectionForm.controls.columnSpan.value"
+                      [maxColumns]="dashboardColumnCount() || 2"
+                      (valueChange)="sectionForm.controls.columnSpan.patchValue($event)" />
                   </div>
 
                   <div>
-                    <label class="label" for="column-offset-dropdown">Column Offset</label>
-                    <app-dropdown
-                      id="column-offset-dropdown"
-                      [items]="columnOffsetOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedColumnOffset()"
-                      (selectionChange)="onColumnOffsetSelected($event)"
-                      placeholder="Select column offset">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                    <div class="label">Column Offset</div>
+                    <app-column-offset-picker
+                      [value]="sectionForm.controls.columnOffset.value"
+                      [maxColumns]="dashboardColumnCount() || 2"
+                      (valueChange)="sectionForm.controls.columnOffset.patchValue($event)" />
                   </div>
 
-                  <app-checkbox
-                    [formControl]="isCollapsibleControl()"
-                    [checked]="!!isCollapsibleControl().value"
-                    label="Is Collapsible"
-                    class="block" />
+                  <label class="label cursor-pointer justify-start gap-3">
+                    <input
+                      id="is-collapsible-toggle"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                      [formControl]="sectionForm.controls.isCollapsible" />
+                    <span class="label-text">Is Collapsible</span>
+                  </label>
 
-                  @if (isCollapsibleValue()) {
-                    <app-checkbox
-                      [formControl]="isCollapsedByDefaultControl()"
-                      [checked]="!!isCollapsedByDefaultControl().value"
-                      label="Collapsed by Default"
-                      class="block" />
-                  }
+                  <div
+                    class="overflow-hidden transition-all duration-200 ease-out"
+                    [class.max-h-0]="!isCollapsibleValue()"
+                    [class.opacity-0]="!isCollapsibleValue()"
+                    [class.pointer-events-none]="!isCollapsibleValue()"
+                    [class.max-h-16]="isCollapsibleValue()"
+                    [class.opacity-100]="isCollapsibleValue()">
+                    <label class="label cursor-pointer justify-start gap-3">
+                      <input
+                        id="is-collapsed-by-default-toggle"
+                        type="checkbox"
+                        class="toggle toggle-primary toggle-sm"
+                        [formControl]="sectionForm.controls.isCollapsedByDefault" />
+                      <span class="label-text">Collapsed by Default</span>
+                    </label>
+                  </div>
 
-                  <app-checkbox
-                    [formControl]="isActiveControl()"
-                    [checked]="!!isActiveControl().value"
-                    label="Is Visible"
-                    class="block" />
+                  <label class="label cursor-pointer justify-start gap-3">
+                    <input
+                      id="is-visible-toggle"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                      [formControl]="sectionForm.controls.isActive" />
+                    <span class="label-text">Is Visible</span>
+                  </label>
                 </div>
               }
 
@@ -331,31 +320,6 @@ export class SectionFormComponent {
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
 
-  protected readonly columnCountOptions = computed(() => [
-    { label: '1 Column', value: 1 },
-    { label: '2 Columns', value: 2 },
-    { label: '3 Columns', value: 3 },
-    { label: '4 Columns', value: 4 },
-    { label: '5 Columns', value: 5 },
-    { label: '6 Columns', value: 6 },
-  ]);
-
-  protected readonly columnSpanOptions = computed(() => {
-    const maxCols = this.dashboardColumnCount() || 2;
-    return Array.from({ length: maxCols }, (_, i) => ({
-      label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
-      value: i + 1,
-    }));
-  });
-
-  protected readonly columnOffsetOptions = computed(() => {
-    const maxCols = this.dashboardColumnCount() || 2;
-    return Array.from({ length: maxCols }, (_, i) => ({
-      label: i === 0 ? 'No Offset' : `${i} Column${i > 1 ? 's' : ''} Offset`,
-      value: i,
-    }));
-  });
-
   protected readonly sectionForm = this.fb.group<SectionFormModel>({
     title: this.fb.control(''),
     content: this.fb.control({ type: 'doc', content: [] } as JSONContent),
@@ -407,6 +371,7 @@ export class SectionFormComponent {
   protected readonly contentValue = toSignal(this.sectionForm.controls.content.valueChanges, {
     initialValue: this.sectionForm.controls.content.value,
   });
+  protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
   constructor() {
     effect(() => {
@@ -453,49 +418,10 @@ export class SectionFormComponent {
 
   protected readonly titleControl = () => this.sectionForm.controls.title;
   protected readonly contentControl = () => this.sectionForm.controls.content;
-  protected readonly isCollapsibleControl = () => this.sectionForm.controls.isCollapsible;
-  protected readonly isCollapsedByDefaultControl = () =>
-    this.sectionForm.controls.isCollapsedByDefault;
-  protected readonly isActiveControl = () => this.sectionForm.controls.isActive;
   protected readonly showBorderControl = () => this.sectionForm.controls.showBorder;
-
-  protected readonly filterOptions = (option: { label: string }, filterText: string): boolean => {
-    return option.label.toLowerCase().includes(filterText.toLowerCase());
-  };
-
-  protected readonly trackOption = (index: number, option: { value: unknown }): unknown => {
-    return option.value;
-  };
-
-  protected getSelectedColumnCount() {
-    const value = this.sectionForm.controls.columnCount.value;
-    return this.columnCountOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedColumnSpan() {
-    const value = this.sectionForm.controls.columnSpan.value;
-    return this.columnSpanOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedColumnOffset() {
-    const value = this.sectionForm.controls.columnOffset.value;
-    return this.columnOffsetOptions().find((o) => o.value === value) ?? null;
-  }
 
   protected togglePreviewTheme(): void {
     this.previewIsDark.update((v) => !v);
-  }
-
-  protected onColumnCountSelected(option: { value: number }): void {
-    this.sectionForm.controls.columnCount.patchValue(option.value);
-  }
-
-  protected onColumnSpanSelected(option: { value: number }): void {
-    this.sectionForm.controls.columnSpan.patchValue(option.value);
-  }
-
-  protected onColumnOffsetSelected(option: { value: number }): void {
-    this.sectionForm.controls.columnOffset.patchValue(option.value);
   }
 
   protected onBackgroundColorChanged(value: string): void {

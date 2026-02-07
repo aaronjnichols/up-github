@@ -118,13 +118,20 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
   template: `
     <div class="w-full">
       @if (label()) {
-        <label class="label" [for]="editorId()">
+        <label class="label" [for]="editorId() + '-input'">
           <span [id]="editorId() + '-label'">{{ label() }}</span>
           @if (required()) {
             <span class="text-error" title="This field is required">*</span>
           }
         </label>
       }
+
+      <textarea
+        [id]="editorId() + '-input'"
+        [name]="name() || editorId()"
+        tabindex="-1"
+        aria-hidden="true"
+        class="sr-only"></textarea>
 
       <div
         [id]="id() || editorId()"

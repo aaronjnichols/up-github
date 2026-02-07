@@ -147,6 +147,8 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                       <div [class]="getColumnClasses(item)">
                         <app-card
                           classes="h-full"
+                          [hoverable]="false"
+                          [shadowed]="false"
                           [backgroundColor]="getChartStyle(item).backgroundColor"
                           [textColor]="getChartStyle(item).textColor"
                           [borderColor]="getChartStyle(item).lineColor"
@@ -225,6 +227,7 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                           [suffix]="item.suffix || null"
                           [metricTextSize]="item.metricTextSize || 'text-4xl'"
                           [metricTextColor]="item.metricTextColor || 'text-base-content'"
+                          [metricContentJustify]="item.metricContentJustify"
                           [showDownload]="getIsMetric(item.cardTypeId)"
                           (download)="downloadCardCsv(item)" />
                       </div>

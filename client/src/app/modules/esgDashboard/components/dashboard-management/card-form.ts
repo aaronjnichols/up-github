@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -23,10 +24,7 @@ import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
-import {
-  RichTextEditor,
-  RichTextToolbarConfig,
-} from 'app/components/rich-text-editor/rich-text-editor';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import {
   CardBindingModel,
@@ -43,7 +41,9 @@ import {
   METRIC_COLOR_OPTIONS,
 } from './color-options';
 import { ColorPickerComponent } from './color-picker';
+import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
 import {
+  AlignmentPickerComponent,
   BorderStylePickerComponent,
   ColumnOffsetPickerComponent,
   ColumnSpanPickerComponent,
@@ -70,6 +70,7 @@ type CardFormModel = {
   suffix: FormControl<string | null>;
   metricTextSize: FormControl<string>;
   metricTextColor: FormControl<string>;
+  metricContentJustify: FormControl<string>;
   columnSpan: FormControl<number>;
   columnOffset: FormControl<number>;
 };
@@ -88,6 +89,7 @@ export type CardFormValue = Omit<
 @Component({
   selector: 'app-card-form',
   imports: [
+    AlignmentPickerComponent,
     BorderStylePickerComponent,
     Button,
     CardPreviewComponent,
@@ -111,10 +113,10 @@ export type CardFormValue = Omit<
       [visible]="isOpen()"
       (visibleChange)="closeDialog.emit()"
       [title]="isEditing() ? 'Edit Card' : 'Add Card'"
-      width="ExtraLarge">
+      width="Full">
       @if (isOpen()) {
-        <div class="my-4 grid grid-cols-2 gap-6">
-          <div class="flex flex-col">
+        <div class="my-4 grid h-[75vh] min-h-[700px] grid-cols-2 gap-6">
+          <div class="flex min-h-0 flex-col">
             <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
               <button
                 role="tab"
@@ -140,221 +142,236 @@ export type CardFormValue = Omit<
               [formGroup]="cardForm"
               (ngSubmit)="onSubmit()"
               class="flex flex-auto flex-col">
-              @if (activeTab() === 'settings') {
-                <div class="flex flex-col gap-4">
-                  <div>
-                    <label class="label" for="card-type-dropdown">Card Type</label>
-                    <app-dropdown
-                      id="card-type-dropdown"
-                      [items]="cardTypes()"
-                      [filterFn]="filterCardTypes"
-                      [trackBy]="trackCardType"
-                      [selectedItem]="selectedCardType()"
-                      (selectionChange)="onCardTypeSelected($event)"
-                      placeholder="Select card type">
-                      <ng-template #selected let-item>
-                        <div>
-                          {{ item.name }}
-                        </div>
-                      </ng-template>
-                      <ng-template #item let-type>
-                        <div class="px-4 py-3">
-                          {{ type.name }}
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
-
-                  <app-input-text
-                    [formControl]="titleControl()"
-                    label="Title"
-                    placeholder="Card title" />
-
-                  <app-rich-text-editor
-                    [formControl]="contentControl()"
-                    [toolbarConfig]="toolbarConfig"
-                    label="Content"
-                    placeholder="Card content"
-                    [minHeight]="150" />
-
-                  @if (selectedCardType()?.isMetric) {
+              <div class="min-h-0 flex-auto overflow-y-auto pr-1">
+                @if (activeTab() === 'settings') {
+                  <div class="flex flex-col gap-4">
                     <div>
-                      <label class="label" for="metric-dropdown">Metric</label>
+                      <label class="label" for="card-type-dropdown">Card Type</label>
                       <app-dropdown
-                        id="metric-dropdown"
-                        [items]="metrics()"
-                        [filterFn]="filterMetrics"
-                        [trackBy]="trackMetric"
-                        [selectedItem]="selectedMetric()"
-                        (selectionChange)="onMetricSelected($event)"
-                        placeholder="Select metric">
+                        id="card-type-dropdown"
+                        [items]="cardTypes()"
+                        [filterFn]="filterCardTypes"
+                        [trackBy]="trackCardType"
+                        [selectedItem]="selectedCardType()"
+                        (selectionChange)="onCardTypeSelected($event)"
+                        placeholder="Select card type">
                         <ng-template #selected let-item>
                           <div>
                             {{ item.name }}
                           </div>
                         </ng-template>
-                        <ng-template #item let-metric>
+                        <ng-template #item let-type>
                           <div class="px-4 py-3">
-                            {{ metric.name }}
+                            {{ type.name }}
                           </div>
                         </ng-template>
                       </app-dropdown>
                     </div>
-                  }
 
-                  @if (selectedCardType()?.isMetric) {
-                    <div class="grid grid-cols-2 gap-4">
-                      <app-input-text
-                        [formControl]="prefixControl()"
-                        label="Prefix"
-                        placeholder="e.g. $" />
-                      <app-input-text
-                        [formControl]="suffixControl()"
-                        label="Suffix"
-                        placeholder="e.g. kg" />
-                    </div>
-                  }
+                    <app-input-text
+                      [formControl]="titleControl()"
+                      label="Title"
+                      placeholder="Card title" />
 
-                  <app-checkbox
-                    [formControl]="isActiveControl()"
-                    [checked]="!!isActiveControl().value"
-                    label="Is Visible"
-                    class="block" />
+                    <app-rich-text-editor
+                      [formControl]="contentControl()"
+                      [toolbarConfig]="toolbarConfig"
+                      label="Content"
+                      placeholder="Card content"
+                      [minHeight]="150" />
 
-                  <div>
-                    <label class="label" for="section-dropdown">Section (Optional)</label>
-                    <app-dropdown
-                      id="section-dropdown"
-                      [items]="sections()"
-                      [filterFn]="filterSections"
-                      [trackBy]="trackSection"
-                      [selectedItem]="selectedSection()"
-                      [clearable]="true"
-                      (selectionChange)="onSectionSelected($event)"
-                      (cleared)="onClearSection()"
-                      placeholder="Select section or leave empty for root level">
-                      <ng-template #selected let-item>
-                        <div>
-                          {{ formatTitle(item?.content || item?.title) }}
-                        </div>
-                      </ng-template>
-                      <ng-template #item let-section>
-                        <div class="px-4 py-3">
-                          {{ formatTitle(section.content || section.title) }}
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
+                    @if (selectedCardType()?.isMetric) {
+                      <div>
+                        <label class="label" for="metric-dropdown">Metric</label>
+                        <app-dropdown
+                          id="metric-dropdown"
+                          [items]="metrics()"
+                          [filterFn]="filterMetrics"
+                          [trackBy]="trackMetric"
+                          [selectedItem]="selectedMetric()"
+                          (selectionChange)="onMetricSelected($event)"
+                          placeholder="Select metric">
+                          <ng-template #selected let-item>
+                            <div>
+                              {{ item.name }}
+                            </div>
+                          </ng-template>
+                          <ng-template #item let-metric>
+                            <div class="px-4 py-3">
+                              {{ metric.name }}
+                            </div>
+                          </ng-template>
+                        </app-dropdown>
+                      </div>
+                    }
 
-                  @if (selectedCardType()?.isMetric) {
+                    @if (selectedCardType()?.isMetric) {
+                      <div class="grid grid-cols-2 gap-4">
+                        <app-input-text
+                          [formControl]="prefixControl()"
+                          label="Prefix"
+                          placeholder="e.g. $" />
+                        <app-input-text
+                          [formControl]="suffixControl()"
+                          label="Suffix"
+                          placeholder="e.g. kg" />
+                      </div>
+                    }
+
+                    <label class="label cursor-pointer justify-start gap-3">
+                      <input
+                        id="card-is-visible-toggle"
+                        type="checkbox"
+                        class="toggle toggle-primary toggle-sm"
+                        [formControl]="cardForm.controls.isActive" />
+                      <span class="label-text">Is Visible</span>
+                    </label>
+
                     <div>
-                      <label class="label" for="aggregation-strategy-dropdown">
-                        Aggregation Strategy
-                      </label>
+                      <label class="label" for="section-dropdown">Section (Optional)</label>
                       <app-dropdown
-                        id="aggregation-strategy-dropdown"
-                        [items]="aggregationStrategyOptions()"
-                        [filterFn]="filterAggregationStrategies"
-                        [trackBy]="trackAggregationStrategy"
-                        [selectedItem]="getSelectedAggregationStrategy()"
-                        (selectionChange)="onAggregationStrategySelected($event)"
-                        placeholder="Select aggregation strategy">
+                        id="section-dropdown"
+                        [items]="sections()"
+                        [filterFn]="filterSections"
+                        [trackBy]="trackSection"
+                        [selectedItem]="selectedSection()"
+                        [clearable]="true"
+                        (selectionChange)="onSectionSelected($event)"
+                        (cleared)="onClearSection()"
+                        placeholder="Select section or leave empty for root level">
                         <ng-template #selected let-item>
-                          <div>{{ item.label }}</div>
+                          <div>
+                            {{ formatTitle(item?.content || item?.title) }}
+                          </div>
                         </ng-template>
-                        <ng-template #item let-option>
-                          <div class="px-4 py-3">{{ option.label }}</div>
+                        <ng-template #item let-section>
+                          <div class="px-4 py-3">
+                            {{ formatTitle(section.content || section.title) }}
+                          </div>
                         </ng-template>
                       </app-dropdown>
                     </div>
-                    <app-checkbox
-                      [formControl]="showAggregationStrategyControl()"
-                      [checked]="!!showAggregationStrategyControl().value"
-                      label="Show Aggregation Strategy"
-                      class="mt-4 block" />
-                  }
 
-                  <div>
-                    <div class="label pt-0!">Column Span</div>
-                    <app-column-span-picker
-                      [value]="getSpanValue()"
-                      [maxColumns]="maxColumns()"
-                      (valueChange)="onColumnSpanSelected($event)" />
-                  </div>
-
-                  <div>
-                    <div class="label pt-0!">Column Offset</div>
-                    <app-column-offset-picker
-                      [value]="getOffsetValue()"
-                      [maxColumns]="maxColumns()"
-                      (valueChange)="onColumnOffsetSelected($event)" />
-                  </div>
-                </div>
-              }
-
-              @if (activeTab() === 'styling') {
-                <div class="space-y-6">
-                  <!-- Card Styling (Background, Border) -->
-                  <div
-                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
-                      <app-icon iconCode="style" class="text-primary" />
-                      <h4 class="text-xs font-bold opacity-60">Card Styling</h4>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    @if (selectedCardType()?.isMetric) {
                       <div>
-                        <div class="label pt-0!">Background</div>
-                        <app-color-picker
-                          [value]="backgroundColorValue()"
-                          [options]="backgroundColorOptions"
-                          (valueChange)="onBackgroundColorChanged($event || '')" />
+                        <label class="label" for="aggregation-strategy-dropdown">
+                          Aggregation Strategy
+                        </label>
+                        <app-dropdown
+                          id="aggregation-strategy-dropdown"
+                          [items]="aggregationStrategyOptions()"
+                          [filterFn]="filterAggregationStrategies"
+                          [trackBy]="trackAggregationStrategy"
+                          [selectedItem]="getSelectedAggregationStrategy()"
+                          (selectionChange)="onAggregationStrategySelected($event)"
+                          placeholder="Select aggregation strategy">
+                          <ng-template #selected let-item>
+                            <div>{{ item.label }}</div>
+                          </ng-template>
+                          <ng-template #item let-option>
+                            <div class="px-4 py-3">{{ option.label }}</div>
+                          </ng-template>
+                        </app-dropdown>
                       </div>
-                      <div>
-                        <div class="label pt-0!">Border</div>
-                        <app-color-picker
-                          [value]="borderColorValue()"
-                          [options]="borderColorOptions"
-                          (valueChange)="onBorderColorChanged($event || '')" />
-                      </div>
+                      <label class="label mt-4 cursor-pointer justify-start gap-3">
+                        <input
+                          id="show-aggregation-strategy-toggle"
+                          type="checkbox"
+                          class="toggle toggle-primary toggle-sm"
+                          [formControl]="cardForm.controls.showAggregationStrategy" />
+                        <span class="label-text">Show Aggregation Strategy</span>
+                      </label>
+                    }
+
+                    <div>
+                      <div class="label pt-0!">Column Span</div>
+                      <app-column-span-picker
+                        [value]="getSpanValue()"
+                        [maxColumns]="maxColumns()"
+                        (valueChange)="onColumnSpanSelected($event)" />
                     </div>
 
-                    <div class="flex flex-col gap-2">
-                      <div class="label pt-0!">Border Style</div>
-                      <app-border-style-picker
-                        [value]="borderStyleValue() || 'solid'"
-                        (valueChange)="onBorderStyleSelected($event)" />
+                    <div>
+                      <div class="label pt-0!">Column Offset</div>
+                      <app-column-offset-picker
+                        [value]="getOffsetValue()"
+                        [maxColumns]="maxColumns()"
+                        (valueChange)="onColumnOffsetSelected($event)" />
                     </div>
-
-                    <app-checkbox
-                      [formControl]="showBorderControl()"
-                      [checked]="!!showBorderControl().value"
-                      label="Show Border" />
                   </div>
+                }
 
-                  @if (selectedCardType()?.isMetric) {
-                    <!-- Metric Styling -->
+                @if (activeTab() === 'styling') {
+                  <div class="space-y-6">
+                    <!-- Card Styling (Background, Border) -->
                     <div
                       class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
                       <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
-                        <app-icon iconCode="auto_graph" class="text-primary" />
-                        <h4 class="text-xs font-bold opacity-60">Metric Styling</h4>
+                        <app-icon iconCode="style" class="text-primary" />
+                        <h4 class="text-xs font-bold opacity-60">Card Styling</h4>
+                      </div>
+                      <div class="grid grid-cols-2 gap-4">
+                        <div>
+                          <div class="label pt-0!">Background</div>
+                          <app-color-picker
+                            [value]="backgroundColorValue()"
+                            [options]="backgroundColorOptions"
+                            (valueChange)="onBackgroundColorChanged($event || '')" />
+                        </div>
+                        <div>
+                          <div class="label pt-0!">Border</div>
+                          <app-color-picker
+                            [value]="borderColorValue()"
+                            [options]="borderColorOptions"
+                            (valueChange)="onBorderColorChanged($event || '')" />
+                        </div>
                       </div>
 
-                      <div>
-                        <div class="label pt-0!">Value Text Color</div>
-                        <app-color-picker
-                          [value]="metricTextColorValue()"
-                          [options]="metricColorOptions"
-                          (valueChange)="onMetricTextColorChanged($event || '')" />
+                      <div class="flex flex-col gap-2">
+                        <div class="label pt-0!">Border Style</div>
+                        <app-border-style-picker
+                          [value]="borderStyleValue() || 'solid'"
+                          (valueChange)="onBorderStyleSelected($event)" />
                       </div>
 
-                      <app-text-size-picker
-                        [value]="metricTextSizeValue()"
-                        (valueChange)="onMetricTextSizeChanged($event)" />
+                      <app-checkbox
+                        [formControl]="showBorderControl()"
+                        [checked]="!!showBorderControl().value"
+                        label="Show Border" />
                     </div>
-                  }
-                </div>
-              }
+
+                    @if (selectedCardType()?.isMetric) {
+                      <!-- Metric Styling -->
+                      <div
+                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                          <app-icon iconCode="auto_graph" class="text-primary" />
+                          <h4 class="text-xs font-bold opacity-60">Metric Styling</h4>
+                        </div>
+
+                        <div>
+                          <div class="label pt-0!">Value Text Color</div>
+                          <app-color-picker
+                            [value]="metricTextColorValue()"
+                            [options]="metricColorOptions"
+                            (valueChange)="onMetricTextColorChanged($event || '')" />
+                        </div>
+
+                        <app-text-size-picker
+                          [value]="metricTextSizeValue()"
+                          (valueChange)="onMetricTextSizeChanged($event)" />
+
+                        <div class="flex flex-col">
+                          <div class="label pt-0!">Metric Alignment</div>
+                          <app-alignment-picker
+                            [value]="metricContentJustifyValue()"
+                            (valueChange)="onMetricContentJustifyChanged($event)" />
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
 
               <ng-template #footer>
                 <div class="mt-6 flex items-center justify-between">
@@ -386,14 +403,14 @@ export type CardFormValue = Omit<
             </form>
           </div>
 
-          <div class="flex flex-col">
+          <div class="flex min-h-0 flex-col">
             <div class="mb-3 flex items-center justify-between">
               <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
               <app-theme-toggle [(isDark)]="previewIsDark" />
             </div>
             <div
               [attr.data-theme]="previewIsDark() ? 'dark' : 'light'"
-              class="rounded-lg p-4 transition-colors">
+              class="w-full max-w-[520px] overflow-auto rounded-lg p-4 transition-colors">
               @if (selectedCardType()) {
                 <app-card-preview
                   [isMetric]="selectedCardType()?.isMetric ?? true"
@@ -408,7 +425,8 @@ export type CardFormValue = Omit<
                   [prefix]="prefixValue()"
                   [suffix]="suffixValue()"
                   [metricTextSize]="metricTextSizeValue()"
-                  [metricTextColor]="metricTextColorValue()" />
+                  [metricTextColor]="metricTextColorValue()"
+                  [metricContentJustify]="metricContentJustifyValue()" />
               } @else {
                 <div
                   class="flex items-center justify-center rounded-lg border border-dashed border-base-content/20 py-12 text-center">
@@ -492,6 +510,7 @@ export class CardFormComponent {
     suffix: this.fb.control(''),
     metricTextSize: this.fb.control('text-4xl'),
     metricTextColor: this.fb.control('text-base-content'),
+    metricContentJustify: this.fb.control('text-left'),
     columnSpan: this.fb.control(1),
     columnOffset: this.fb.control(0),
   });
@@ -555,10 +574,13 @@ export class CardFormComponent {
       initialValue: this.cardForm.controls.metricTextColor.value,
     },
   );
-  protected readonly toolbarConfig: RichTextToolbarConfig = {
-    undo: false,
-    redo: false,
-  };
+  protected readonly metricContentJustifyValue = toSignal(
+    this.cardForm.controls.metricContentJustify.valueChanges,
+    {
+      initialValue: this.cardForm.controls.metricContentJustify.value,
+    },
+  );
+  protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
   protected readonly selectedCardType = computed(() => {
     const id = this.cardTypeIdValue();
@@ -690,7 +712,7 @@ export class CardFormComponent {
       if (!this.isOpen()) return;
 
       const card = this.card();
-      const aggregationStrategy = this.cardAggregationStrategy();
+      const aggregationStrategy = untracked(() => this.cardAggregationStrategy());
       if (this.isEditing() && card) {
         this.cardForm.patchValue({
           title: TiptapUtils.getPlainText(card.title || ''),
@@ -709,6 +731,7 @@ export class CardFormComponent {
           suffix: card.suffix || '',
           metricTextSize: card.metricTextSize || 'text-4xl',
           metricTextColor: card.metricTextColor || 'text-base-content',
+          metricContentJustify: card.metricContentJustify || 'text-left',
           columnSpan: card.columnSpan || 1,
           columnOffset: card.columnOffset || 0,
         });
@@ -728,10 +751,21 @@ export class CardFormComponent {
           suffix: '',
           metricTextSize: 'text-4xl',
           metricTextColor: 'text-base-content',
+          metricContentJustify: 'text-left',
           columnSpan: 1,
           columnOffset: 0,
           sectionId: this.sectionId() ?? null,
         });
+      }
+    });
+
+    effect(() => {
+      if (!this.isOpen() || !this.isEditing() || !this.card()) return;
+      const aggregationStrategy = this.cardAggregationStrategy();
+      if (!aggregationStrategy) return;
+      const control = this.aggregationStrategyControl() as FormControl<string>;
+      if (!control.dirty) {
+        control.patchValue(aggregationStrategy);
       }
     });
   }
@@ -740,7 +774,6 @@ export class CardFormComponent {
   protected readonly cardTypeIdControl = () => this.getFormControl('cardTypeId');
   protected readonly metricIdControl = () => this.getFormControl('metricId');
   protected readonly contentControl = () => this.getFormControl('content');
-  protected readonly isActiveControl = () => this.getFormControl('isActive');
   protected readonly aggregationStrategyControl = () => this.getFormControl('aggregationStrategy');
   protected readonly backgroundColorControl = () => this.getFormControl('backgroundColor');
   protected readonly borderStyleControl = () => this.getFormControl('borderStyle');
@@ -752,6 +785,8 @@ export class CardFormComponent {
   protected readonly suffixControl = () => this.getFormControl('suffix');
   protected readonly metricTextSizeControl = () => this.getFormControl('metricTextSize');
   protected readonly metricTextColorControl = () => this.getFormControl('metricTextColor');
+  protected readonly metricContentJustifyControl = () =>
+    this.getFormControl('metricContentJustify');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
   protected readonly columnOffsetControl = () => this.getFormControl('columnOffset');
 
@@ -894,6 +929,10 @@ export class CardFormComponent {
 
   protected onMetricTextColorChanged(value: string): void {
     (this.metricTextColorControl() as FormControl<string>).patchValue(value);
+  }
+
+  protected onMetricContentJustifyChanged(value: string): void {
+    (this.metricContentJustifyControl() as FormControl<string>).patchValue(value);
   }
 
   private getFormControl(name: keyof CardFormModel) {
