@@ -26,5 +26,6 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
 export class EsgDashboardNavBar {
   isAdmin = input.required<boolean>();
 
+  /** Emitted when the user selects the Help action from the dashboard navigation bar. */
   helpRequested = output<void>();
 }

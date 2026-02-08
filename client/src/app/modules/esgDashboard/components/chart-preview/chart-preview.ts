@@ -88,22 +88,36 @@ type DarkModeColors = {
 export class ChartPreviewComponent {
   private readonly themeSwitcher = inject(ThemeSwitcher);
 
+  /** Chart visualization type used to build the ECharts series configuration. */
   readonly chartType = input<string>('bar');
+  /** Optional rich text content rendered above the chart area. */
   readonly content = input<string | JSONContent | null>(null);
+  /** Metric bindings used to map data points and chart series. */
   readonly metrics = input<ChartMetricViewModel[]>([]);
+  /** Lookup of metric id to display name. */
   readonly metricNames = input<Map<number, string>>(new Map());
+  /** Lookup of metric id to unit-of-measure label. */
   readonly unitOfMeasures = input<Map<number, string>>(new Map());
+  /** Raw data points used for chart rendering and aggregation. */
   readonly dataPoints = input<DataPointViewModel[]>([]);
+  /** Aggregation strategy used when rendering pie charts. */
   readonly pieAggregationStrategy = input<'sum' | 'average' | 'latest' | 'first'>('average');
 
+  /** Lower bound of the gauge axis range. */
   readonly gaugeMin = input<number>(0);
+  /** Upper bound of the gauge axis range. */
   readonly gaugeMax = input<number>(100);
+  /** Aggregation strategy used when rendering gauge charts. */
   readonly gaugeAggregationStrategy = input<'sum' | 'average' | 'latest' | 'first'>('latest');
 
+  /** Background color token or raw CSS color for the chart container. */
   readonly backgroundColor = input<string | undefined>();
+  /** Text/label color token or raw CSS color used by chart typography. */
   readonly textColor = input<string | undefined>();
+  /** Line/border color token or raw CSS color used by chart strokes. */
   readonly lineColor = input<string | undefined>();
 
+  /** Controls whether the no-data overlay is shown when no chart points exist. */
   readonly showNoDataOverlay = input<boolean>(true);
 
   readonly chartContainer = viewChild<ElementRef>('chartContainer');
@@ -700,7 +714,21 @@ export class ChartPreviewComponent {
           const resolved = getComputedStyle(container).getPropertyValue(varName).trim();
           if (resolved) return resolved;
         } else {
-          if (color.startsWith('border-')) {
+          const isBorderClass = color.startsWith('border-');
+          if (isBorderClass) {
+            temp.className = color.replace('border-', 'bg-');
+            container.appendChild(temp);
+            const resolvedFromBg = getComputedStyle(temp).backgroundColor;
+            if (
+              resolvedFromBg &&
+              resolvedFromBg !== 'rgba(0, 0, 0, 0)' &&
+              resolvedFromBg !== 'transparent'
+            ) {
+              container.removeChild(temp);
+              return resolvedFromBg;
+            }
+            container.removeChild(temp);
+            temp.className = '';
             temp.style.borderStyle = 'solid';
             temp.style.borderWidth = '1px';
           }
@@ -712,7 +740,7 @@ export class ChartPreviewComponent {
           let resolved = '';
           if (color.startsWith('text-')) {
             resolved = computed.color;
-          } else if (color.startsWith('border-')) {
+          } else if (isBorderClass) {
             resolved = computed.borderTopColor;
           } else {
             resolved = computed.backgroundColor;

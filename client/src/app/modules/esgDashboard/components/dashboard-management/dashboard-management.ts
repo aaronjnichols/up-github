@@ -11,7 +11,7 @@ import {
 import { Button } from 'app/components/button/button';
 import { Modal } from 'app/components/modal/modal';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
-import { forkJoin, lastValueFrom } from 'rxjs';
+import { catchError, forkJoin, lastValueFrom, of } from 'rxjs';
 import {
   CardBindingModel,
   CardTypeViewModel,
@@ -161,10 +161,14 @@ export class EsgDashboardManagementComponent {
   private readonly dataDashboardService = inject(DataDashboardService);
 
   readonly dashboards = input.required<DashboardViewModel[]>();
+  /** Metric definitions available for chart and card configuration. */
   readonly metrics = input<MetricViewModel[]>([]);
+  /** Unit-of-measure lookup used when labeling metric values. */
   readonly unitOfMeasures = input<UnitOfMeasureViewModel[]>([]);
   readonly dataPoints = input.required<DataPointViewModel[]>();
+  /** Chart type lookup used across dashboard editing flows. */
   readonly chartTypes = input<ChartTypeViewModel[]>([]);
+  /** Emitted when dashboard-related entities change and parent data should be reloaded. */
   readonly refresh = output<void>();
 
   protected readonly isDashboardDialogOpen = signal(false);
@@ -301,16 +305,23 @@ export class EsgDashboardManagementComponent {
 
   protected openEditCardDialog(card: CardViewModel): void {
     this.isEditingCard.set(true);
-    this.currentCard.set(card);
-    this.dataDashboardService.getCardAggregation(card.id).subscribe({
-      next: (aggregation) => {
+    forkJoin({
+      card: this.dataDashboardService.getCardById(card.id).pipe(catchError(() => of(card))),
+      aggregation: this.dataDashboardService
+        .getCardAggregation(card.id)
+        .pipe(catchError(() => of(null))),
+    }).subscribe({
+      next: ({ card: detailedCard, aggregation }) => {
+        this.currentCard.set(detailedCard);
         this.currentCardAggregationStrategy.set(aggregation?.aggregationType || 'average');
+        this.isCardDialogOpen.set(true);
       },
       error: () => {
+        this.currentCard.set(card);
         this.currentCardAggregationStrategy.set('average');
+        this.isCardDialogOpen.set(true);
       },
     });
-    this.isCardDialogOpen.set(true);
   }
 
   protected closeCardDialog(): void {

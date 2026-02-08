@@ -412,14 +412,18 @@ export class ChartFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly isOpen = input.required<boolean>();
+  /** Indicates whether the form is editing an existing chart or creating a new one. */
   readonly isEditing = input<boolean>(false);
+  /** Chart being edited; null when creating a new chart. */
   readonly chart = input<ChartViewModel | null>(null);
+  /** Available chart types the user can choose from. */
   readonly chartTypes = input<ChartTypeViewModel[]>([]);
   readonly metrics = input.required<ChartMetricViewModel[]>();
   readonly metricNames = input.required<Map<number, string>>();
   readonly unitOfMeasures = input.required<Map<number, string>>();
   readonly dataPoints = input.required<DataPointViewModel[]>();
   readonly getChartTypeCode = input.required<(id: number) => string>();
+  /** Maximum number of columns available in the dashboard layout grid. */
   readonly dashboardColumnCount = input<number>(2);
   /** Section ID for new items added to a section */
   readonly sectionId = input<number | null>(null);

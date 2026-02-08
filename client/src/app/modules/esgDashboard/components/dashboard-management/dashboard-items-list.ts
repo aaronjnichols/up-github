@@ -202,18 +202,27 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
 })
 export class DashboardItemsListComponent {
   readonly items = input.required<DashboardItem[]>();
+  /** Dashboard sections used to group and position child items in the list. */
   readonly sections = input<SectionViewModel[]>([]);
   readonly metricsCount = input<Map<number, number>>(new Map());
   readonly getChartTypeName = input.required<(id: number) => string>();
   readonly getCardTypeName = input.required<(id: number) => string>();
 
+  /** Emitted when the user requests creating a new section. */
   readonly addSectionClick = output<void>();
+  /** Emitted when the user requests creating a new chart. */
   readonly addChartClick = output<void>();
+  /** Emitted when the user requests creating a new card. */
   readonly addCardClick = output<void>();
+  /** Emitted when an item should be opened for editing. */
   readonly edit = output<DashboardItem>();
+  /** Emitted when a section should be edited directly. */
   readonly editSection = output<SectionViewModel>();
+  /** Emitted when chart metric configuration should be opened for a chart item. */
   readonly metrics = output<ChartViewModel>();
+  /** Emitted when an item should be duplicated. */
   readonly duplicate = output<DashboardItem>();
+  /** Emitted with the new ordered item list after drag-and-drop reordering. */
   readonly reorder = output<{ items: DashboardItem[] }>();
 
   private readonly draggedIndex = signal<number | null>(null);

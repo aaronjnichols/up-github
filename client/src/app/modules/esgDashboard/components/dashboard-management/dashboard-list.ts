@@ -81,9 +81,13 @@ import { DashboardViewModel } from '../../../dataDashboards/viewmodels';
 export class DashboardListComponent {
   readonly dashboards = input.required<DashboardViewModel[]>();
 
+  /** Emitted when the user requests creating a new dashboard. */
   readonly addClick = output<void>();
+  /** Emitted when a dashboard should be opened for editing. */
   readonly edit = output<DashboardViewModel>();
+  /** Emitted when chart management should be opened for a dashboard. */
   readonly charts = output<DashboardViewModel>();
+  /** Emitted with dashboards in their updated order after drag-and-drop reordering. */
   readonly reorder = output<{ dashboards: DashboardViewModel[] }>();
 
   private readonly draggedIndex = signal<number | null>(null);

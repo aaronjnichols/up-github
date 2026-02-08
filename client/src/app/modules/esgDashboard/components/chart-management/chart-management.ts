@@ -188,10 +188,15 @@ export class EsgChartManagementComponent {
   private readonly fb = inject(FormBuilder);
   private readonly dataDashboardService = inject(DataDashboardService);
 
+  /** Identifier of the dashboard whose charts are being managed. */
   readonly dashboardId = input<number | null>(null);
+  /** Display name of the active dashboard shown in the header. */
   readonly dashboardName = input('');
+  /** Existing charts configured for the active dashboard. */
   readonly charts = input<ChartViewModel[]>([]);
+  /** Metrics available to bind when configuring chart series. */
   readonly availableMetrics = input<MetricViewModel[]>([]);
+  /** Emitted after chart or chart-metric changes so the parent can refresh dashboard data. */
   readonly refresh = output<void>();
 
   protected readonly isChartDialogOpen = signal(false);

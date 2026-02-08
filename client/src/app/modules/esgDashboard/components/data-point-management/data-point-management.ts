@@ -333,6 +333,7 @@ export class EsgDataPointManagementComponent {
   readonly valueTypes = input.required<ValueTypeViewModel[]>();
   readonly unitOfMeasures = input.required<UnitOfMeasureViewModel[]>();
   readonly dataPoints = input.required<DataPointViewModel[]>();
+  /** Emitted after data point changes so the parent can reload related ESG data. */
   readonly refresh = output<void>();
 
   protected readonly isModalOpen = signal(false);

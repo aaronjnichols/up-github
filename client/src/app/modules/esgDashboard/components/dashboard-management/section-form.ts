@@ -305,12 +305,18 @@ export class SectionFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly isOpen = input.required<boolean>();
+  /** Indicates whether the form is editing an existing section or creating a new one. */
   readonly isEditing = input<boolean>(false);
+  /** Section being edited; null when creating a new section. */
   readonly section = input<SectionViewModel | null>(null);
+  /** Maximum number of columns available in the dashboard layout grid. */
   readonly dashboardColumnCount = input<number>(2);
 
+  /** Emitted when the user saves the section form. */
   readonly save = output<SectionFormValue>();
+  /** Emitted when the current section is deleted. */
   readonly delete = output<SectionViewModel>();
+  /** Emitted when the section dialog should close. */
   readonly closeDialog = output<void>();
 
   protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;

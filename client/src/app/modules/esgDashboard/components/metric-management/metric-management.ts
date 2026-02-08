@@ -166,7 +166,9 @@ export class EsgMetricManagementComponent {
 
   readonly metrics = input.required<MetricViewModel[]>();
   readonly categories = input.required<CategoryViewModel[]>();
+  /** Unit-of-measure options used when creating or editing metric definitions. */
   readonly unitOfMeasures = input<UnitOfMeasureViewModel[]>([]);
+  /** Emitted after metric changes so the parent can reload metrics and related views. */
   readonly refresh = output<void>();
 
   protected readonly isModalOpen = signal(false);

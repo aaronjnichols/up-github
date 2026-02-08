@@ -16,7 +16,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
       [bordered]="false"
       [shadowed]="false"
       [hoverable]="false">
-      <div class="flex flex-1 flex-col justify-center">
+      <div [class]="contentContainerClass()">
         <div class="flex flex-col gap-1">
           @if (isMetric() && hasContent()) {
             <div [class]="contentSummaryClass()">
@@ -118,6 +118,9 @@ export class CardPreviewComponent {
 
   /** The text alignment class for metric content/value */
   readonly metricContentJustify = input<string | null | undefined>(undefined);
+
+  /** The vertical alignment class for metric content/value */
+  readonly contentVerticalAlign = input<string | null | undefined>(undefined);
 
   /** Whether to show the download button */
   readonly showDownload = input<boolean>(false);
@@ -225,6 +228,25 @@ export class CardPreviewComponent {
     return value || 'text-left';
   });
 
+  protected readonly contentContainerClass = computed(() => {
+    if (this.isMetric()) {
+      return 'flex flex-1 flex-col justify-center';
+    }
+    return `flex flex-1 flex-col ${this.contentVerticalAlignClass()}`;
+  });
+
+  protected readonly contentVerticalAlignClass = computed(() => {
+    switch (this.resolvedContentVerticalAlignment()) {
+      case 'vertical-top':
+        return 'justify-start';
+      case 'vertical-bottom':
+        return 'justify-end';
+      case 'vertical-center':
+      default:
+        return 'justify-center';
+    }
+  });
+
   protected readonly parsedContent = computed((): JSONContent => {
     const raw = this.content();
     if (!raw) return { type: 'doc', content: [] };
@@ -263,6 +285,12 @@ export class CardPreviewComponent {
     return contentAlign || 'text-left';
   });
 
+  protected readonly resolvedContentVerticalAlignment = computed(() => {
+    return this.normalizeVerticalAlignment(
+      this.contentVerticalAlign() || this.metricContentJustify(),
+    );
+  });
+
   private normalizeAlignment(value: string | null | undefined): string | null {
     if (!value) return null;
     const normalized = value.trim().toLowerCase();
@@ -272,5 +300,16 @@ export class CardPreviewComponent {
     }
     if (normalized === 'right' || normalized === 'text-right') return 'text-right';
     return null;
+  }
+
+  private normalizeVerticalAlignment(value: string | null | undefined): string {
+    if (!value) return 'vertical-center';
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'top' || normalized === 'vertical-top') return 'vertical-top';
+    if (normalized === 'bottom' || normalized === 'vertical-bottom') return 'vertical-bottom';
+    if (normalized === 'center' || normalized === 'middle' || normalized === 'vertical-center') {
+      return 'vertical-center';
+    }
+    return 'vertical-center';
   }
 }

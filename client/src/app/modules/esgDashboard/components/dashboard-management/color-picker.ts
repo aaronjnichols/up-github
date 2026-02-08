@@ -23,8 +23,10 @@ import { ColorPickerOption } from './color-options';
 })
 export class ColorPickerComponent {
   readonly options = input.required<ColorPickerOption[]>();
+  /** Currently selected color token; null indicates no explicit selection. */
   readonly value = input<string | null>(null);
 
+  /** Emitted when the user selects or clears a color option. */
   readonly valueChange = output<string | null>();
 
   protected onColorSelected(colorValue: string): void {

@@ -134,16 +134,23 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
 })
 export class SectionPreviewComponent {
   readonly section = input.required<SectionViewModel>();
+  /** Cards assigned to this section for preview rendering. */
   readonly cards = input<CardViewModel[]>([]);
+  /** Charts assigned to this section for preview rendering. */
   readonly charts = input<ChartViewModel[]>([]);
+  /** Chart type metadata used to resolve chart labels and behavior. */
   readonly chartTypes = input<ChartTypeViewModel[]>([]);
+  /** Card type metadata used to determine card rendering mode. */
   readonly cardTypes = input<{ id: number; isMetric: boolean }[]>([]);
+  /** Metric bindings for charts in this section preview. */
   readonly chartMetrics = input<ChartMetricViewModel[]>([]);
   readonly cardAggregations = input<Map<number, string>>(new Map());
+  /** Raw data points used by cards and charts in this section preview. */
   readonly dataPoints = input<DataPointViewModel[]>([]);
   readonly metricNamesMap = input<Map<number, string>>(new Map());
   readonly unitOfMeasuresMap = input<Map<number, string>>(new Map());
 
+  /** Emitted when the section collapsed/expanded state changes. */
   readonly collapseChange = output<boolean>();
 
   protected readonly isCollapsed = signal(false);

@@ -113,4 +113,20 @@ describe('CardPreviewComponent', () => {
     expect(component['metricContentJustifyClass']()).toContain('items-center');
     expect(component['metricContentJustifyClass']()).toContain('text-center');
   });
+
+  it('should align text card content to top', () => {
+    fixture.componentRef.setInput('isMetric', false);
+    fixture.componentRef.setInput('contentVerticalAlign', 'vertical-top');
+    fixture.detectChanges();
+
+    expect(component['contentContainerClass']()).toContain('justify-start');
+  });
+
+  it('should align text card content to bottom', () => {
+    fixture.componentRef.setInput('isMetric', false);
+    fixture.componentRef.setInput('contentVerticalAlign', 'vertical-bottom');
+    fixture.detectChanges();
+
+    expect(component['contentContainerClass']()).toContain('justify-end');
+  });
 });

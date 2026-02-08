@@ -90,6 +90,7 @@ export class EsgValueTypeManagementComponent {
   private readonly fb = inject(FormBuilder);
 
   readonly valueTypes = input.required<ValueTypeViewModel[]>();
+  /** Emitted after value type changes so the parent can refresh lookup data. */
   readonly refresh = output<void>();
 
   protected readonly isModalOpen = signal(false);
