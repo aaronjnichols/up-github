@@ -40,7 +40,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             {
                 recipients.Add(requestor.Email);
                 recipients.Add(supervisor.Email);
-                recipients.Add(adminAddress);
             }
             else { recipients.Add(requestor.Email); }
 
@@ -101,7 +100,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             {
                 recipients.Add(requestor.Email);
                 recipients.Add(approver.Email);
-                recipients.Add(adminAddress);
             }
             else { recipients.Add(requestor.Email); }
 
@@ -173,7 +171,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             {
                 recipients.Add(requestor.Email);
                 recipients.Add(denier.Email);
-                recipients.Add(adminAddress);
             }
             else
             { recipients.Add(requestor.Email); }
@@ -245,7 +242,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (!environment.IsDevelopment())
             {
                 recipients.Add(requestor.Email);
-                recipients.Add(adminAddress);
 
                 if (deleter.EmployeeNumber != requestor.EmployeeNumber)
                 {
