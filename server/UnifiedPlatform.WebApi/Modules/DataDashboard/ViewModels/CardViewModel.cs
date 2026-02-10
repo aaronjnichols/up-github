@@ -23,6 +23,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public string? Content { get; set; }
         public string? MetricTextSize { get; set; }
         public string? MetricTextColor { get; set; }
+        public string? MetricContentJustify { get; set; }
+        public string? ContentVerticalAlign { get; set; }
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = null!;
         public long ModifiedUtc { get; set; }

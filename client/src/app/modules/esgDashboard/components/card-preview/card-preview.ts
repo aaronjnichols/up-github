@@ -165,9 +165,32 @@ export class CardPreviewComponent {
     }
   });
 
+  protected readonly textMetricValue = computed(() => {
+    const points = this.dataPoints();
+    if (points.length === 0) return null;
+    const hasNumericValue = points.some((point) => point.numericValue != null);
+    if (hasNumericValue) return null;
+    const textPoints = points.filter(
+      (point): point is DataPointViewModel & { textValue: string } =>
+        typeof point.textValue === 'string' && point.textValue.trim().length > 0,
+    );
+    if (textPoints.length === 0) return null;
+    const strategy = this.aggregationStrategy();
+    if (strategy === 'first') {
+      const sorted = [...textPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+      return sorted[0]?.textValue ?? null;
+    }
+    const sorted = [...textPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+    return sorted[0]?.textValue ?? null;
+  });
+
   protected readonly formattedValue = computed(() => {
     if (!this.isMetric()) {
       return '';
+    }
+    const textValue = this.textMetricValue();
+    if (textValue) {
+      return textValue;
     }
     const val = this.value();
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);

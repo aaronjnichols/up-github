@@ -23,6 +23,22 @@ describe('CardPreviewComponent', () => {
     modifiedUtc: Date.now(),
     modifiedBy: 'test',
   });
+  const createTextDataPoint = (
+    metricId: number,
+    value: string,
+    entryDateUtc: number,
+  ): DataPointViewModel => ({
+    id: 1,
+    metricId,
+    valueTypeId: 1,
+    numericValue: null,
+    textValue: value,
+    entryDateUtc,
+    createdUtc: Date.now(),
+    createdBy: 'test',
+    modifiedUtc: Date.now(),
+    modifiedBy: 'test',
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -67,6 +83,34 @@ describe('CardPreviewComponent', () => {
     fixture.detectChanges();
 
     expect(component['value']()).toBe(30);
+  });
+
+  it('should display latest text value for text metric datapoints', () => {
+    const now = Date.now();
+    const dataPoints = [
+      createTextDataPoint(1, 'Old Value', now - 1000),
+      createTextDataPoint(1, 'This is a test!', now),
+    ];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'average');
+    fixture.detectChanges();
+
+    expect(component['formattedValue']()).toBe('This is a test!');
+  });
+
+  it('should display first text value when aggregation strategy is first', () => {
+    const now = Date.now();
+    const dataPoints = [
+      createTextDataPoint(1, 'First Value', now - 1000),
+      createTextDataPoint(1, 'Second Value', now),
+    ];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'first');
+    fixture.detectChanges();
+
+    expect(component['formattedValue']()).toBe('First Value');
   });
 
   it('should emit download event when download button is clicked', () => {

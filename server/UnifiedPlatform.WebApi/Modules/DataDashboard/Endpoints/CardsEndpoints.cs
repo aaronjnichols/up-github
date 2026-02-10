@@ -125,6 +125,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 Content = item.Content,
                 MetricTextSize = item.MetricTextSize,
                 MetricTextColor = item.MetricTextColor,
+                MetricContentJustify = item.MetricContentJustify,
+                ContentVerticalAlign = item.ContentVerticalAlign,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,

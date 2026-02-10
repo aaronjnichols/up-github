@@ -14,7 +14,11 @@
   <ItemGroup>
     <Build Remove="Scripts\**" />
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
-    <None Include="Scripts\**" Exclude="Scripts\Post-Deployment\Script.PostDeployment.sql" />
+    <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddCardTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddChartTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddValueTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\_RunScripts.sql" />
     <Build Include="Security\Schemas\DataDashboard.sql" />
     <Build Include="Security\Schemas\DocumentProcessing.sql" />
     <Build Include="Security\Schemas\ProjectFolderCreator.sql" />

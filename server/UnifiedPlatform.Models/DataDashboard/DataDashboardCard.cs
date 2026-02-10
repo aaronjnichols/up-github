@@ -66,6 +66,10 @@ public partial class DataDashboardCard
 
     public string? MetricTextColor { get; set; }
 
+    public string? MetricContentJustify { get; set; }
+
+    public string? ContentVerticalAlign { get; set; }
+
     public int? SectionId { get; set; }
 
     public virtual DataDashboardCardType CardType { get; set; } = null!;

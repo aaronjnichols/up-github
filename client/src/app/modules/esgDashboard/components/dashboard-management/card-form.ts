@@ -72,6 +72,7 @@ type CardFormModel = {
   metricTextSize: FormControl<string>;
   metricTextColor: FormControl<string>;
   metricContentJustify: FormControl<string>;
+  contentVerticalAlign: FormControl<string>;
   columnSpan: FormControl<number>;
   columnOffset: FormControl<number>;
 };
@@ -85,6 +86,7 @@ export type CardFormValue = Omit<
   columnOffset: number;
   content: string;
   sectionId: number | null;
+  contentVerticalAlign: string;
 };
 
 @Component({
@@ -369,6 +371,13 @@ export type CardFormValue = Omit<
                             [value]="metricAlignmentValue()"
                             (valueChange)="onMetricContentJustifyChanged($event)" />
                         </div>
+
+                        <div class="flex flex-col">
+                          <div class="label pt-0!">Content Vertical Alignment</div>
+                          <app-vertical-alignment-picker
+                            [value]="textVerticalAlignmentValue()"
+                            (valueChange)="onTextVerticalAlignmentChanged($event)" />
+                        </div>
                       </div>
                     }
 
@@ -530,7 +539,8 @@ export class CardFormComponent {
     suffix: this.fb.control(''),
     metricTextSize: this.fb.control('text-4xl'),
     metricTextColor: this.fb.control('text-base-content'),
-    metricContentJustify: this.fb.control('vertical-center'),
+    metricContentJustify: this.fb.control('text-center'),
+    contentVerticalAlign: this.fb.control('vertical-center'),
     columnSpan: this.fb.control(1),
     columnOffset: this.fb.control(0),
   });
@@ -600,11 +610,17 @@ export class CardFormComponent {
       initialValue: this.cardForm.controls.metricContentJustify.value,
     },
   );
+  protected readonly contentVerticalAlignValue = toSignal(
+    this.cardForm.controls.contentVerticalAlign.valueChanges,
+    {
+      initialValue: this.cardForm.controls.contentVerticalAlign.value,
+    },
+  );
   protected readonly metricAlignmentValue = computed(() =>
     this.normalizeAlignment(this.metricContentJustifyValue()),
   );
   protected readonly textVerticalAlignmentValue = computed(() =>
-    this.normalizeVerticalAlignment(this.metricContentJustifyValue()),
+    this.normalizeVerticalAlignment(this.contentVerticalAlignValue()),
   );
   protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
@@ -757,7 +773,8 @@ export class CardFormComponent {
           suffix: card.suffix || '',
           metricTextSize: card.metricTextSize || 'text-4xl',
           metricTextColor: card.metricTextColor || 'text-base-content',
-          metricContentJustify: this.resolveCardAlignment(card),
+          metricContentJustify: this.resolveHorizontalAlignment(card),
+          contentVerticalAlign: this.resolveVerticalAlignment(card),
           columnSpan: card.columnSpan || 1,
           columnOffset: card.columnOffset || 0,
         });
@@ -777,7 +794,8 @@ export class CardFormComponent {
           suffix: '',
           metricTextSize: 'text-4xl',
           metricTextColor: 'text-base-content',
-          metricContentJustify: 'vertical-center',
+          metricContentJustify: 'text-center',
+          contentVerticalAlign: 'vertical-center',
           columnSpan: 1,
           columnOffset: 0,
           sectionId: this.sectionId() ?? null,
@@ -813,6 +831,8 @@ export class CardFormComponent {
   protected readonly metricTextColorControl = () => this.getFormControl('metricTextColor');
   protected readonly metricContentJustifyControl = () =>
     this.getFormControl('metricContentJustify');
+  protected readonly contentVerticalAlignControl = () =>
+    this.getFormControl('contentVerticalAlign');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
   protected readonly columnOffsetControl = () => this.getFormControl('columnOffset');
 
@@ -915,17 +935,19 @@ export class CardFormComponent {
       ? typeof rawValue.content === 'string'
         ? rawValue.content
         : JSON.stringify(rawValue.content)
-      : this.serializeTextCardContent(rawValue.content, rawValue.metricContentJustify);
+      : this.serializeTextCardContent(rawValue.content, rawValue.contentVerticalAlign);
     const title = rawValue.title;
     const metricContentJustify = isMetricCard
       ? this.normalizeAlignment(rawValue.metricContentJustify)
-      : this.normalizeVerticalAlignment(rawValue.metricContentJustify);
+      : this.normalizeVerticalAlignment(rawValue.contentVerticalAlign);
+    const contentVerticalAlign = this.normalizeVerticalAlignment(rawValue.contentVerticalAlign);
 
     this.save.emit({
       ...rawValue,
       title,
       description: null,
       metricContentJustify,
+      contentVerticalAlign,
       content,
     } as CardFormValue);
   }
@@ -972,7 +994,7 @@ export class CardFormComponent {
   }
 
   protected onTextVerticalAlignmentChanged(value: string): void {
-    (this.metricContentJustifyControl() as FormControl<string>).patchValue(
+    (this.contentVerticalAlignControl() as FormControl<string>).patchValue(
       this.normalizeVerticalAlignment(value),
     );
   }
@@ -1058,7 +1080,22 @@ export class CardFormComponent {
     return 'vertical-center';
   }
 
-  private resolveCardAlignment(card: CardViewModel): string {
+  private resolveHorizontalAlignment(card: CardViewModel): string {
+    const cardType = this.cardTypes().find((item) => item.id === card.cardTypeId);
+    if (!cardType?.isMetric) {
+      return 'text-center';
+    }
+    const explicitAlignment = this.normalizeAlignment(card.metricContentJustify);
+    if (card.metricContentJustify?.trim()) {
+      return explicitAlignment;
+    }
+    const parsedContent = this.parseContent(card.content || '');
+    const paragraph = parsedContent.content?.find((node) => node.type === 'paragraph');
+    const contentAlignment = this.normalizeAlignment(paragraph?.attrs?.['textAlign'] as string);
+    return contentAlignment || explicitAlignment;
+  }
+
+  private resolveVerticalAlignment(card: CardViewModel): string {
     const cardType = this.cardTypes().find((item) => item.id === card.cardTypeId);
     if (!cardType?.isMetric) {
       if (card.metricContentJustify?.trim()) {
@@ -1070,14 +1107,10 @@ export class CardFormComponent {
       }
       return this.normalizeVerticalAlignment(card.metricContentJustify);
     }
-    const explicitAlignment = this.normalizeAlignment(card.metricContentJustify);
-    if (card.metricContentJustify?.trim()) {
-      return explicitAlignment;
+    if (card.contentVerticalAlign?.trim()) {
+      return this.normalizeVerticalAlignment(card.contentVerticalAlign);
     }
-    const parsedContent = this.parseContent(card.content || '');
-    const paragraph = parsedContent.content?.find((node) => node.type === 'paragraph');
-    const contentAlignment = this.normalizeAlignment(paragraph?.attrs?.['textAlign'] as string);
-    return contentAlignment || explicitAlignment;
+    return 'vertical-center';
   }
 
   private getTextCardVerticalAlignmentFromContent(

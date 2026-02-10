@@ -75,6 +75,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 Content = card.Content,
                 MetricTextSize = card.MetricTextSize,
                 MetricTextColor = card.MetricTextColor,
+                MetricContentJustify = card.MetricContentJustify,
+                ContentVerticalAlign = card.ContentVerticalAlign,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -113,6 +115,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.Content = card.Content;
             entity.MetricTextSize = card.MetricTextSize;
             entity.MetricTextColor = card.MetricTextColor;
+            entity.MetricContentJustify = card.MetricContentJustify;
+            entity.ContentVerticalAlign = card.ContentVerticalAlign;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 
@@ -177,6 +181,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 Content = originalCard.Content,
                 MetricTextSize = originalCard.MetricTextSize,
                 MetricTextColor = originalCard.MetricTextColor,
+                MetricContentJustify = originalCard.MetricContentJustify,
+                ContentVerticalAlign = originalCard.ContentVerticalAlign,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
