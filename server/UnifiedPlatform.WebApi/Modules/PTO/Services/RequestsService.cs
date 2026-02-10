@@ -427,9 +427,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var supervisor = supervisorResult.Value;
 
+            var delegateResult = await _employeesService.GetDelegatesAsync();
+            var assignedDelegates = delegateResult.Value.Where(x => x.SupervisorNumber == currentUser.EmployeeNumber
+                                                                 && x.EmployeeNumber == request.EmployeeNumber);
+
             bool hasAccess = request.EmployeeNumber == currentUser.EmployeeNumber ||
                              request.SupervisorNumber == currentUser.EmployeeNumber ||
-                             supervisor.SupervisorNumber == currentUser.EmployeeNumber;
+                             supervisor.SupervisorNumber == currentUser.EmployeeNumber ||
+                             assignedDelegates.Any();
 
             return hasAccess;
         }
@@ -466,9 +471,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var supervisor = supervisorResult.Value;
 
+            var delegateResult = await _employeesService.GetDelegatesAsync();
+            var assignedDelegates = delegateResult.Value.Where(x => x.SupervisorNumber == currentUser.EmployeeNumber
+                                                                 && x.EmployeeNumber == history.EmployeeNumber);
+
             bool hasAccess = history.EmployeeNumber == currentUser.EmployeeNumber ||
                              user.SupervisorNumber == currentUser.EmployeeNumber ||
-                             supervisor.SupervisorNumber == currentUser.EmployeeNumber;
+                             supervisor.SupervisorNumber == currentUser.EmployeeNumber ||
+                             assignedDelegates.Any();
 
             return hasAccess;
         }
