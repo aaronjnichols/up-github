@@ -17,14 +17,17 @@ import {
   Validators,
 } from '@angular/forms';
 import { JSONContent } from '@tiptap/core';
+import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
+import { DatePicker } from 'app/components/date-picker/date-picker';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
+import { Table } from 'app/components/table/table';
 import {
   ChartBindingModel,
   ChartMetricViewModel,
@@ -63,6 +66,7 @@ type ChartFormModel = {
   gaugeMin: FormControl<number>;
   gaugeMax: FormControl<number>;
   gaugeAggregationStrategy: FormControl<string>;
+  showPieAggregationStrategy: FormControl<boolean>;
   backgroundColor: FormControl<string>;
   textColor: FormControl<string>;
   lineColor: FormControl<string>;
@@ -96,12 +100,14 @@ export type ChartFormValue = Omit<
     ColumnOffsetPickerComponent,
     ColumnSpanPickerComponent,
     CommonModule,
+    DatePicker,
     DropDown,
     Icon,
     InputText,
     Modal,
     ReactiveFormsModule,
     RichTextEditor,
+    Table,
     ThemeToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -220,18 +226,25 @@ export type ChartFormValue = Omit<
                       </app-dropdown>
                     </div>
                   }
-
-                  <div class="form-control">
-                    <label class="label cursor-pointer">
-                      <span class="label-text">Is Visible</span>
+                  @if (getPreviewChartType() === 'pie') {
+                    <label class="label cursor-pointer justify-start gap-3">
                       <input
+                        id="show-pie-aggregation-strategy-toggle"
                         type="checkbox"
-                        [formControl]="isActiveControl()"
-                        id="chart-is-visible"
-                        name="chart-is-visible"
-                        class="checkbox checkbox-primary" />
+                        class="toggle toggle-primary toggle-sm"
+                        [formControl]="showPieAggregationStrategyControl()" />
+                      <span class="label-text">Show Aggregation Strategy</span>
                     </label>
-                  </div>
+                  }
+
+                  <label class="label cursor-pointer justify-start gap-3">
+                    <input
+                      id="chart-is-visible-toggle"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                      [formControl]="isActiveControl()" />
+                    <span class="label-text">Is Visible</span>
+                  </label>
 
                   <div>
                     <label class="label" for="section-dropdown">Section (Optional)</label>
@@ -368,6 +381,26 @@ export type ChartFormValue = Omit<
                 <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
                 <app-theme-toggle [(isDark)]="previewIsDark" />
               </div>
+              <div class="mb-4 grid grid-cols-2 gap-4">
+                <div>
+                  <label for="previewStartDate" class="mb-2 block text-sm font-medium">
+                    Start Date
+                  </label>
+                  <app-date-picker
+                    id="previewStartDate"
+                    [(value)]="selectedStartDate"
+                    [max]="selectedEndDate()" />
+                </div>
+                <div>
+                  <label for="previewEndDate" class="mb-2 block text-sm font-medium">
+                    End Date
+                  </label>
+                  <app-date-picker
+                    id="previewEndDate"
+                    [(value)]="selectedEndDate"
+                    [min]="selectedStartDate()" />
+                </div>
+              </div>
               <div
                 class="space-y-2 rounded-lg p-4 transition-colors"
                 [attr.data-theme]="previewIsDark() ? 'dark' : 'light'">
@@ -383,15 +416,23 @@ export type ChartFormValue = Omit<
                     [metrics]="metrics()"
                     [metricNames]="metricNames()"
                     [unitOfMeasures]="unitOfMeasures()"
-                    [dataPoints]="dataPoints()"
+                    [dataPoints]="filteredPreviewDataPoints()"
                     [gaugeMin]="getGaugeMinValue()"
                     [gaugeMax]="getGaugeMaxValue()"
                     [gaugeAggregationStrategy]="getGaugeAggregationStrategy()"
+                    [showPieAggregationStrategy]="getShowPieAggregationStrategy()"
                     [backgroundColor]="getPreviewBackgroundColor()"
                     [textColor]="getPreviewTextColor()"
                     [lineColor]="getPreviewLineColor()"
                     [showNoDataOverlay]="false" />
                 </app-card>
+              </div>
+              <div class="mt-4">
+                <h4 class="mb-2 text-sm font-semibold text-base-content/60">Data Points</h4>
+                <app-table
+                  [rowData]="filteredPreviewDataPoints()"
+                  [columnDefs]="previewTableColumnDefs()"
+                  classes="w-full" />
               </div>
             </div>
           }
@@ -432,6 +473,12 @@ export class ChartFormComponent {
 
   readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
+  protected readonly selectedStartDate = signal<string>(
+    this.formatDateToISO(this.getDefaultStartDate()),
+  );
+  protected readonly selectedEndDate = signal<string>(
+    this.formatDateToISO(this.getDefaultEndDate()),
+  );
 
   /** Emitted when Save is clicked with the chart form value */
   readonly save = output<ChartFormValue>();
@@ -465,6 +512,7 @@ export class ChartFormComponent {
     gaugeMin: this.fb.control(0),
     gaugeMax: this.fb.control(100),
     gaugeAggregationStrategy: this.fb.control('latest'),
+    showPieAggregationStrategy: this.fb.control(true),
     backgroundColor: this.fb.control(''),
     textColor: this.fb.control(''),
     lineColor: this.fb.control(''),
@@ -491,6 +539,46 @@ export class ChartFormComponent {
     if (!sectionId) return null;
     return this.sections().find((s) => s.id === sectionId) ?? null;
   });
+  protected readonly filteredPreviewDataPoints = computed(() => {
+    const dataPoints = this.dataPoints();
+    const metricIds = new Set(this.metrics().map((metric) => metric.metricId));
+    if (metricIds.size === 0) {
+      return [];
+    }
+    const [startDateMs, endDateMs] = this.resolveDateRangeInUtcMilliseconds();
+    return dataPoints.filter(
+      (dp) =>
+        metricIds.has(dp.metricId) &&
+        dp.entryDateUtc >= startDateMs &&
+        dp.entryDateUtc <= endDateMs,
+    );
+  });
+  protected readonly previewTableColumnDefs = computed<ColDef<DataPointViewModel>[]>(() => [
+    {
+      field: 'entryDateUtc',
+      headerName: 'Entry Date',
+      valueFormatter: (params: { value: number }) => this.formatUtcDateOnly(params.value),
+      width: 130,
+    },
+    {
+      field: 'metricId',
+      headerName: 'Metric',
+      valueFormatter: (params: { value: number }) =>
+        this.metricNames().get(params.value) || 'Unknown',
+      flex: 1,
+    },
+    {
+      headerName: 'Value',
+      valueGetter: (params: { data: DataPointViewModel | undefined }) => {
+        if (!params.data) return '';
+        if (typeof params.data.textValue === 'string' && params.data.textValue.trim().length > 0) {
+          return TiptapUtils.getPlainText(params.data.textValue);
+        }
+        return params.data.numericValue ?? '';
+      },
+      flex: 1,
+    },
+  ]);
 
   constructor() {
     effect(() => {
@@ -499,6 +587,14 @@ export class ChartFormComponent {
         this.createFormWithData(chart);
       } else {
         this.createEmptyForm();
+      }
+    });
+
+    effect(() => {
+      if (this.isOpen()) {
+        this.activeTab.set('settings');
+        this.selectedStartDate.set(this.formatDateToISO(this.getDefaultStartDate()));
+        this.selectedEndDate.set(this.formatDateToISO(this.getDefaultEndDate()));
       }
     });
   }
@@ -515,6 +611,8 @@ export class ChartFormComponent {
   protected readonly gaugeMaxControl = () => this.getFormControl('gaugeMax');
   protected readonly gaugeAggregationStrategyControl = () =>
     this.getFormControl('gaugeAggregationStrategy');
+  protected readonly showPieAggregationStrategyControl = () =>
+    this.getFormControl('showPieAggregationStrategy');
   protected readonly backgroundColorControl = () => this.getFormControl('backgroundColor');
   protected readonly textColorControl = () => this.getFormControl('textColor');
   protected readonly lineColorControl = () => this.getFormControl('lineColor');
@@ -617,6 +715,9 @@ export class ChartFormComponent {
       config['max'] = rawValue.gaugeMax ?? 100;
       config['aggregationStrategy'] = rawValue.gaugeAggregationStrategy ?? 'latest';
     }
+    if (rawValue.chartTypeId && this.getChartTypeCode()(rawValue.chartTypeId) === 'pie') {
+      config['showPieAggregationStrategy'] = rawValue.showPieAggregationStrategy ?? true;
+    }
     this.save.emit({
       ...rawValue,
       title,
@@ -673,6 +774,10 @@ export class ChartFormComponent {
     return 'latest';
   }
 
+  protected getShowPieAggregationStrategy(): boolean {
+    return this.showPieAggregationStrategyControl().value !== false;
+  }
+
   protected getPreviewContent(): string | JSONContent {
     const value = this.contentControl().value;
     if (!value || typeof value === 'number' || typeof value === 'boolean') {
@@ -714,6 +819,7 @@ export class ChartFormComponent {
       gaugeMin: 0,
       gaugeMax: 100,
       gaugeAggregationStrategy: 'latest',
+      showPieAggregationStrategy: true,
       backgroundColor: '',
       textColor: '',
       lineColor: '',
@@ -727,6 +833,7 @@ export class ChartFormComponent {
     let gaugeMin = 0;
     let gaugeMax = 100;
     let gaugeAggregationStrategy = 'latest';
+    let showPieAggregationStrategy = true;
     let backgroundColor = '';
     let textColor = '';
     let lineColor = '';
@@ -751,6 +858,7 @@ export class ChartFormComponent {
         if (config.aggregationStrategy) {
           gaugeAggregationStrategy = config.aggregationStrategy;
         }
+        showPieAggregationStrategy = config.showPieAggregationStrategy !== false;
         backgroundColor = config.backgroundColor || '';
         textColor = config.textColor || '';
         lineColor = config.lineColor || '';
@@ -773,6 +881,7 @@ export class ChartFormComponent {
       gaugeMin: gaugeMin,
       gaugeMax: gaugeMax,
       gaugeAggregationStrategy: gaugeAggregationStrategy,
+      showPieAggregationStrategy: showPieAggregationStrategy,
       backgroundColor: backgroundColor,
       textColor: textColor,
       lineColor: lineColor,
@@ -835,6 +944,48 @@ export class ChartFormComponent {
         },
       ],
     };
+  }
+
+  private resolveDateRangeInUtcMilliseconds(): [number, number] {
+    const startDate = this.selectedStartDate();
+    const endDate = this.selectedEndDate();
+    const startDateMs = Date.parse(`${startDate}T00:00:00.000Z`);
+    const endDateMs = Date.parse(`${endDate}T23:59:59.999Z`);
+    if (Number.isNaN(startDateMs) || Number.isNaN(endDateMs)) {
+      return [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+    }
+    if (startDateMs <= endDateMs) {
+      return [startDateMs, endDateMs];
+    }
+    return [endDateMs, startDateMs];
+  }
+
+  private getDefaultStartDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() - 12, 1);
+  }
+
+  private getDefaultEndDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  }
+
+  private formatDateToISO(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private formatUtcDateOnly(utcMs: number): string {
+    if (!Number.isFinite(utcMs)) {
+      return '';
+    }
+    const date = new Date(utcMs);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   private getFormControl(name: keyof ChartFormModel) {

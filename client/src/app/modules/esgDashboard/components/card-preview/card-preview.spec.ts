@@ -96,7 +96,10 @@ describe('CardPreviewComponent', () => {
     fixture.componentRef.setInput('aggregationStrategy', 'average');
     fixture.detectChanges();
 
-    expect(component['formattedValue']()).toBe('This is a test!');
+    expect(component['textMetricValue']()).toBe('This is a test!');
+    expect(component['textMetricContent']()?.content?.[0]?.content?.[0]?.text).toBe(
+      'This is a test!',
+    );
   });
 
   it('should display first text value when aggregation strategy is first', () => {
@@ -110,7 +113,8 @@ describe('CardPreviewComponent', () => {
     fixture.componentRef.setInput('aggregationStrategy', 'first');
     fixture.detectChanges();
 
-    expect(component['formattedValue']()).toBe('First Value');
+    expect(component['textMetricValue']()).toBe('First Value');
+    expect(component['textMetricContent']()?.content?.[0]?.content?.[0]?.text).toBe('First Value');
   });
 
   it('should emit download event when download button is clicked', () => {

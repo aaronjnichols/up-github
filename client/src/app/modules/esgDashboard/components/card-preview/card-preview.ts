@@ -12,7 +12,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card
-      [classes]="containerClass() + ' flex h-full flex-col'"
+      [classes]="containerClass() + ' relative flex h-full flex-col'"
       [bordered]="false"
       [shadowed]="false"
       [hoverable]="false">
@@ -35,9 +35,21 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
         @if (isMetric()) {
           <div [class]="metricContentJustifyClass()">
-            <span [class]="valueClass()" class="font-bold">
-              {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
-            </span>
+            @if (textMetricContent(); as textMetricContent) {
+              <app-rich-text-editor
+                [value]="textMetricContent"
+                [readOnly]="true"
+                [showToolbarInReadonly]="false"
+                [showFooter]="false"
+                [noPadding]="true"
+                [disableContrastHighlight]="true"
+                [minHeight]="0"
+                class="block max-w-full" />
+            } @else {
+              <span [class]="valueClass()" class="font-bold">
+                {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
+              </span>
+            }
             @if (showAggregationStrategy()) {
               <div class="mt-2">
                 <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
@@ -58,14 +70,15 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
       </div>
 
       @if (showDownload()) {
-        <div class="flex justify-end p-2">
+        <div class="absolute right-1 bottom-1 z-10">
           <app-button
             color="Ghost"
             icon="download"
             text=""
-            size="Small"
+            size="ExtraSmall"
             title="Download CSV"
             shape="Circle"
+            classes="opacity-60 hover:opacity-95"
             (click)="download.emit()" />
         </div>
       }
@@ -184,13 +197,36 @@ export class CardPreviewComponent {
     return sorted[0]?.textValue ?? null;
   });
 
+  protected readonly textMetricContent = computed<JSONContent | null>(() => {
+    const textValue = this.textMetricValue();
+    if (!textValue) {
+      return null;
+    }
+    const asPlainTextContent: JSONContent = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: textValue }],
+        },
+      ],
+    };
+    if (textValue.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(textValue);
+        if (parsed && typeof parsed === 'object' && 'type' in parsed) {
+          return parsed as JSONContent;
+        }
+      } catch {
+        return asPlainTextContent;
+      }
+    }
+    return asPlainTextContent;
+  });
+
   protected readonly formattedValue = computed(() => {
     if (!this.isMetric()) {
       return '';
-    }
-    const textValue = this.textMetricValue();
-    if (textValue) {
-      return textValue;
     }
     const val = this.value();
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);

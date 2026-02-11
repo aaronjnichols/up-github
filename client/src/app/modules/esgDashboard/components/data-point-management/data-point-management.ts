@@ -10,17 +10,22 @@ import {
   signal,
 } from '@angular/core';
 import {
+  AbstractControl,
   FormControl,
   FormsModule,
   NonNullableFormBuilder,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { JSONContent } from '@tiptap/core';
 import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
 import { DatePicker } from 'app/components/date-picker/date-picker';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { Table } from 'app/components/table/table';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import {
@@ -65,13 +70,14 @@ type UnitOfMeasureFormModel = {
     class: 'block flex flex-col flex-auto',
   },
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    FormsModule,
     Button,
+    CommonModule,
     DatePicker,
+    FormsModule,
     InputText,
     Modal,
+    ReactiveFormsModule,
+    RichTextEditor,
     Table,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -170,10 +176,16 @@ type UnitOfMeasureFormModel = {
             type="number"
             placeholder="Enter numeric value" />
         } @else if (selectedMetricDataType() === 'Text') {
-          <app-input-text
-            [formControl]="dataPointControls().textValue"
-            label="Text Value"
-            placeholder="Enter text value" />
+          <label for="textValueId" class="mb-2 block text-sm font-medium">Text Value</label>
+          <app-rich-text-editor
+            id="textValueId"
+            [control]="dataPointControls().textValue"
+            [value]="textValueContent()"
+            label=""
+            placeholder="Enter text value"
+            [showFooter]="false"
+            [minHeight]="140"
+            (valueChange)="onTextValueChange($event)" />
         }
         <div>
           <div class="mb-2 block text-sm font-medium">Entry Date</div>
@@ -349,6 +361,7 @@ export class EsgDataPointManagementComponent {
   protected readonly pendingCategorySelection = signal<number | null>(null);
   protected readonly pendingMetricSelection = signal<number | null>(null);
   protected readonly selectedMetricDataType = signal<string | null>(null);
+  protected readonly textValueContent = signal<JSONContent>(this.createEmptyRichTextContent());
 
   protected readonly dataPointForm = this.fb.group<DataPointFormModel>({
     categoryId: this.fb.control('', Validators.required),
@@ -428,7 +441,9 @@ export class EsgDataPointManagementComponent {
 
   protected readonly metricOptions = computed(() => {
     const selectedCatId = this.selectedCategory();
-    return this.metrics().filter((m) => m.categoryId === selectedCatId);
+    return this.metrics()
+      .filter((m) => m.categoryId === selectedCatId)
+      .sort((a, b) => a.name.localeCompare(b.name));
   });
 
   protected readonly unitOfMeasureOptions = computed(() =>
@@ -479,7 +494,7 @@ export class EsgDataPointManagementComponent {
         valueGetter: (params: { data: DataPointViewModel | undefined }) => {
           if (!params.data) return '';
           const metric = this.metrics().find((m) => m.id === params.data!.metricId);
-          if (metric?.dataType === 'Text') return params.data.textValue ?? '';
+          if (metric?.dataType === 'Text') return TiptapUtils.getPlainText(params.data.textValue);
           return params.data.numericValue != null
             ? new Intl.NumberFormat('en-US').format(params.data.numericValue)
             : '';
@@ -546,7 +561,19 @@ export class EsgDataPointManagementComponent {
     const metric = this.metrics().find((m) => m.id === metricId);
     const dataType = metric?.dataType ?? null;
     this.selectedMetricDataType.set(dataType);
+    if (dataType === 'Text' && !this.editingDataPoint()) {
+      this.dataPointControls().textValue.setValue('');
+      this.textValueContent.set(this.createEmptyRichTextContent());
+    }
     this.updateValueValidators(dataType);
+  }
+
+  protected onTextValueChange(value: JSONContent | null): void {
+    const content = value ?? this.createEmptyRichTextContent();
+    this.textValueContent.set(content);
+    this.dataPointControls().textValue.setValue(JSON.stringify(content));
+    this.dataPointControls().textValue.markAsTouched();
+    this.dataPointControls().textValue.updateValueAndValidity();
   }
 
   private updateValueValidators(dataType: string | null): void {
@@ -557,12 +584,13 @@ export class EsgDataPointManagementComponent {
       textControl?.clearValidators();
       textControl?.setValue('');
     } else if (dataType === 'Text') {
-      textControl?.setValidators([Validators.required]);
+      textControl?.setValidators([this.richTextRequiredValidator]);
       numericControl?.clearValidators();
       numericControl?.setValue('');
     } else {
       numericControl?.setValidators([Validators.required, Validators.pattern(/^-?\d+(\.\d+)?$/)]);
       textControl?.clearValidators();
+      textControl?.setValue('');
     }
     numericControl?.updateValueAndValidity();
     textControl?.updateValueAndValidity();
@@ -583,6 +611,7 @@ export class EsgDataPointManagementComponent {
         textValue: dataPoint.textValue ?? '',
         entryDate: dateStr,
       });
+      this.textValueContent.set(this.parseRichTextContent(dataPoint.textValue));
       const metricControl = this.dataPointForm.get('metricId');
       if (metric?.categoryId) {
         metricControl?.enable();
@@ -594,8 +623,15 @@ export class EsgDataPointManagementComponent {
       this.selectedMetricDataType.set(null);
       const today = new Date().toISOString().split('T')[0];
       this.dataPointForm.reset({
+        categoryId: '',
+        metricId: '',
+        valueTypeId: '',
+        numericValue: '',
+        textValue: '',
         entryDate: today,
       });
+      this.textValueContent.set(this.createEmptyRichTextContent());
+      this.dataPointControls().metricId.disable();
       this.updateValueValidators(null);
     }
     this.isModalOpen.set(true);
@@ -614,7 +650,7 @@ export class EsgDataPointManagementComponent {
       metricId: parseInt(formValue.metricId, 10),
       valueTypeId: parseInt(formValue.valueTypeId, 10),
       numericValue: isText ? null : parseFloat(formValue.numericValue),
-      textValue: isText ? formValue.textValue : null,
+      textValue: isText ? this.serializeRichTextValue(formValue.textValue) : null,
       entryDateUtc: date.getTime(),
     };
 
@@ -750,5 +786,50 @@ export class EsgDataPointManagementComponent {
         console.error('Failed to save unit of measure', error);
       },
     });
+  }
+
+  private richTextRequiredValidator(control: AbstractControl): ValidationErrors | null {
+    const plainText = TiptapUtils.getPlainText(control.value as string);
+    return plainText.trim().length > 0 ? null : { required: true };
+  }
+
+  private parseRichTextContent(value: string | null | undefined): JSONContent {
+    if (!value) {
+      return this.createEmptyRichTextContent();
+    }
+    const asPlainTextContent: JSONContent = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: value }],
+        },
+      ],
+    };
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === 'object' && 'type' in parsed) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      return asPlainTextContent;
+    }
+    return asPlainTextContent;
+  }
+
+  private createEmptyRichTextContent(): JSONContent {
+    return {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [] }],
+    };
+  }
+
+  private serializeRichTextValue(value: string | null | undefined): string | null {
+    const content = this.parseRichTextContent(value);
+    const plainText = TiptapUtils.getPlainText(content).trim();
+    if (!plainText) {
+      return null;
+    }
+    return JSON.stringify(content);
   }
 }

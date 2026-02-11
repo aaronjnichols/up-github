@@ -223,6 +223,24 @@ describe('ChartPreviewComponent', () => {
       expect(option.series[0].type).toBe('pie');
     });
 
+    it('should hide legend for pie charts', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
+
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        legend: { show: boolean };
+      };
+      expect(option.legend?.show).toBe(false);
+    });
+
     it('should use average aggregation by default for pie charts', () => {
       const metrics: ChartMetricViewModel[] = [createMetric(1)];
       const metricNames = new Map([[1, 'Men']]);

@@ -102,6 +102,8 @@ export class ChartPreviewComponent {
   readonly dataPoints = input<DataPointViewModel[]>([]);
   /** Aggregation strategy used when rendering pie charts. */
   readonly pieAggregationStrategy = input<'sum' | 'average' | 'latest' | 'first'>('average');
+  /** Controls whether the pie aggregation label is shown above the chart. */
+  readonly showPieAggregationStrategy = input<boolean>(true);
 
   /** Lower bound of the gauge axis range. */
   readonly gaugeMin = input<number>(0);
@@ -158,6 +160,7 @@ export class ChartPreviewComponent {
       this.gaugeMin();
       this.gaugeMax();
       this.gaugeAggregationStrategy();
+      this.showPieAggregationStrategy();
       this.showNoDataOverlay();
 
       const currentTheme = this.themeSwitcher.selectedTheme();
@@ -426,7 +429,7 @@ export class ChartPreviewComponent {
     const metricLabels = effectiveMetrics.map((m) => {
       const metricName = metricNames.get(m.metricId) || `Metric ${m.metricId}`;
       const unitOfMeasure = unitOfMeasures.get(m.metricId);
-      return unitOfMeasure ? `${metricName} (${unitOfMeasure})` : metricName;
+      return this.getMetricLabel(metricName, unitOfMeasure);
     });
     const colors = ['#3B82F6', '#FBBF24', '#34D399', '#F87171', '#A78BFA', '#FB7185'];
 
@@ -499,9 +502,11 @@ export class ChartPreviewComponent {
         const metricDataPoints = effectiveDataPoints.filter((dp) => dp.metricId === m.metricId);
         const aggregatedValue = this.aggregatePieData(metricDataPoints);
         const itemColor = this.resolveColor(m.color, colors[index % colors.length]);
+        const unitOfMeasure = unitOfMeasures.get(m.metricId);
         return {
           value: aggregatedValue || 50,
           name: metricNames.get(m.metricId) || `Metric ${m.metricId}`,
+          unitOfMeasure: unitOfMeasure ?? '',
           itemStyle: {
             color: itemColor,
           },
@@ -518,18 +523,20 @@ export class ChartPreviewComponent {
 
       return {
         backgroundColor,
-        title: [
-          {
-            text: this.getPieAggregationLabel(),
-            left: 'center',
-            top: 25,
-            textStyle: {
-              fontSize: 12,
-              color: darkMode.textColor,
-              opacity: 0.6,
-            },
-          },
-        ],
+        title: this.showPieAggregationStrategy()
+          ? [
+              {
+                text: this.getPieAggregationLabel(),
+                left: 'center',
+                top: 25,
+                textStyle: {
+                  fontSize: 12,
+                  color: darkMode.textColor,
+                  opacity: 0.6,
+                },
+              },
+            ]
+          : undefined,
         tooltip: {
           trigger: 'item' as const,
           confine: false,
@@ -539,8 +546,20 @@ export class ChartPreviewComponent {
             color: darkMode.textColor,
           },
           borderColor: darkMode.borderColor,
+          formatter: (params: {
+            seriesName: string;
+            marker: string;
+            name: string;
+            value: number | string;
+            data?: { unitOfMeasure?: string };
+          }) => {
+            const unitOfMeasure = params.data?.unitOfMeasure?.trim() ?? '';
+            const unitSuffix = unitOfMeasure ? ` (${unitOfMeasure})` : '';
+            return `${params.seriesName}<br/>${params.marker}${params.name} ${params.value}${unitSuffix}`;
+          },
         },
         legend: {
+          show: false,
           orient: 'vertical' as const,
           left: 'left',
           textStyle: {
@@ -553,6 +572,33 @@ export class ChartPreviewComponent {
             type: 'pie',
             radius: '50%',
             data: pieData,
+            label: {
+              show: true,
+              formatter: '{b}',
+              color: darkMode.textColor,
+              fontSize: 12,
+              textBorderWidth: 0,
+              textBorderColor: 'transparent',
+              textShadowBlur: 0,
+              textShadowColor: 'transparent',
+            },
+            labelLine: {
+              lineStyle: {
+                color: darkMode.textColor,
+              },
+            },
+            emphasis: {
+              label: {
+                show: true,
+                formatter: '{b}',
+                color: darkMode.textColor,
+                fontSize: 12,
+                textBorderWidth: 0,
+                textBorderColor: 'transparent',
+                textShadowBlur: 0,
+                textShadowColor: 'transparent',
+              },
+            },
           },
         ],
       } as echarts.EChartsOption;
@@ -577,7 +623,7 @@ export class ChartPreviewComponent {
         borderColor: darkMode.borderColor,
       },
       legend: {
-        top: 0,
+        top: 8,
         data: metricLabels,
         textStyle: {
           color: darkMode.textColor,
@@ -587,7 +633,7 @@ export class ChartPreviewComponent {
         left: 30,
         right: 30,
         bottom: 40,
-        top: 40,
+        top: 88,
         containLabel: true,
       },
       xAxis: {
@@ -825,6 +871,18 @@ export class ChartPreviewComponent {
     );
     const uniqueUoms = [...new Set(uomIds.filter(Boolean))];
     return uniqueUoms.length === 1 ? (uniqueUoms[0] as string) : 'Value';
+  }
+
+  private getMetricLabel(metricName: string, unitOfMeasure: string | undefined): string {
+    if (!unitOfMeasure) {
+      return metricName;
+    }
+    const normalizedName = metricName.trim().toLowerCase();
+    const normalizedUnit = unitOfMeasure.trim().toLowerCase();
+    if (normalizedName.endsWith(`(${normalizedUnit})`)) {
+      return metricName;
+    }
+    return `${metricName} (${unitOfMeasure})`;
   }
 
   private getPlaceholderMetrics(): ChartMetricViewModel[] {

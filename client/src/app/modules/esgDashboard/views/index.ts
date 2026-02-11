@@ -5,6 +5,7 @@ import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { DatePicker } from 'app/components/date-picker/date-picker';
 import { PageComponent } from 'app/components/page/page';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { forkJoin, Observable, of } from 'rxjs';
@@ -141,12 +142,14 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                           [cardAggregations]="cardAggregations()"
                           [dataPoints]="dataPoints()"
                           [metricNamesMap]="metricNamesMap()"
-                          [unitOfMeasuresMap]="unitOfMeasuresMap()" />
+                          [unitOfMeasuresMap]="unitOfMeasuresMap()"
+                          (cardDownload)="downloadCardCsv($event)"
+                          (chartDownload)="downloadChartCsv($event)" />
                       </div>
                     } @else if (isChart(item)) {
                       <div [class]="getColumnClasses(item)">
                         <app-card
-                          classes="h-full"
+                          classes="relative h-full"
                           [hoverable]="false"
                           [shadowed]="false"
                           [backgroundColor]="getChartStyle(item).backgroundColor"
@@ -197,16 +200,19 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                                 }
                               ).aggregationStrategy
                             "
+                            [showPieAggregationStrategy]="getPieShowAggregationStrategy(item)"
                             [backgroundColor]="getChartStyle(item).backgroundColor"
                             [textColor]="getChartStyle(item).textColor"
                             [lineColor]="getChartStyle(item).lineColor" />
-                          <div class="mt-4 flex justify-end">
+                          <div class="absolute right-1 bottom-1 z-10">
                             <app-button
                               color="Ghost"
                               icon="download"
                               text=""
                               size="ExtraSmall"
+                              shape="Circle"
                               title="Download CSV"
+                              classes="opacity-60 hover:opacity-95"
                               (click)="downloadChartCsv(item)" />
                           </div>
                         </app-card>
@@ -648,9 +654,14 @@ export class EsgDashboardIndex implements OnInit {
       return unit ? `${metricName} (${unit})` : metricName;
     });
     const allDates = [...new Set(dataPoints.map((dp) => dp.entryDateUtc))].sort((a, b) => a - b);
-    const valueByMetricAndDate = new Map<string, number>();
+    const valueByMetricAndDate = new Map<string, string>();
+    const metricHasTextValues = new Map<number, boolean>();
     for (const dp of dataPoints) {
-      valueByMetricAndDate.set(`${dp.metricId}:${dp.entryDateUtc}`, dp.numericValue ?? 0);
+      const hasTextValue = typeof dp.textValue === 'string' && dp.textValue.trim().length > 0;
+      if (hasTextValue) {
+        metricHasTextValues.set(dp.metricId, true);
+      }
+      valueByMetricAndDate.set(`${dp.metricId}:${dp.entryDateUtc}`, this.getCsvDataPointValue(dp));
     }
     const lines: string[] = [];
     lines.push(this.toCsvLine(['Date', ...metricLabels]));
@@ -658,8 +669,11 @@ export class EsgDashboardIndex implements OnInit {
     for (const dateUtcMs of allDates) {
       const dateLabel = this.formatUtcDateOnly(dateUtcMs);
       const rowValues = chartMetrics.map((m) => {
-        const value = valueByMetricAndDate.get(`${m.metricId}:${dateUtcMs}`) ?? 0;
-        return String(value);
+        const value = valueByMetricAndDate.get(`${m.metricId}:${dateUtcMs}`);
+        if (value !== undefined) {
+          return value;
+        }
+        return metricHasTextValues.get(m.metricId) ? '' : '0';
       });
       lines.push(this.toCsvLine([dateLabel, ...rowValues]));
     }
@@ -678,7 +692,7 @@ export class EsgDashboardIndex implements OnInit {
       const metricName = metricNames.get(dp.metricId) || `Metric ${dp.metricId}`;
       const unit = unitOfMeasures.get(dp.metricId) ?? '';
       const entryDate = new Date(dp.entryDateUtc).toISOString();
-      lines.push(this.toCsvLine([metricName, unit, entryDate, String(dp.numericValue)]));
+      lines.push(this.toCsvLine([metricName, unit, entryDate, this.getCsvDataPointValue(dp)]));
     }
     return lines.join('\r\n');
   }
@@ -705,7 +719,7 @@ export class EsgDashboardIndex implements OnInit {
       const metricName = metricNames.get(dp.metricId) || `Metric ${dp.metricId}`;
       const unit = unitOfMeasures.get(dp.metricId) ?? '';
       const entryDate = new Date(dp.entryDateUtc).toISOString();
-      lines.push(this.toCsvLine([metricName, unit, entryDate, String(dp.numericValue)]));
+      lines.push(this.toCsvLine([metricName, unit, entryDate, this.getCsvDataPointValue(dp)]));
     }
     return lines.join('\r\n');
   }
@@ -749,6 +763,13 @@ export class EsgDashboardIndex implements OnInit {
     return `${year}-${month}-${day}`;
   }
 
+  private getCsvDataPointValue(dataPoint: DataPointViewModel): string {
+    if (typeof dataPoint.textValue === 'string' && dataPoint.textValue.trim().length > 0) {
+      return TiptapUtils.getPlainText(dataPoint.textValue);
+    }
+    return dataPoint.numericValue != null ? String(dataPoint.numericValue) : '0';
+  }
+
   protected getGaugeConfig(chart: ChartViewModel): {
     min: number;
     max: number;
@@ -775,6 +796,18 @@ export class EsgDashboardIndex implements OnInit {
       return { min, max, aggregationStrategy };
     } catch {
       return null;
+    }
+  }
+
+  protected getPieShowAggregationStrategy(chart: ChartViewModel): boolean {
+    if (!chart.configurationJson) {
+      return true;
+    }
+    try {
+      const config = JSON.parse(chart.configurationJson);
+      return config.showPieAggregationStrategy !== false;
+    } catch {
+      return true;
     }
   }
 

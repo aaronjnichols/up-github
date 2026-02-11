@@ -18,14 +18,17 @@ import {
   Validators,
 } from '@angular/forms';
 import { JSONContent } from '@tiptap/core';
+import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
+import { DatePicker } from 'app/components/date-picker/date-picker';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
+import { Table } from 'app/components/table/table';
 import {
   CardBindingModel,
   CardTypeViewModel,
@@ -101,12 +104,14 @@ export type CardFormValue = Omit<
     ColumnOffsetPickerComponent,
     ColumnSpanPickerComponent,
     CommonModule,
+    DatePicker,
     DropDown,
     Icon,
     InputText,
     Modal,
     ReactiveFormsModule,
     RichTextEditor,
+    Table,
     TextSizePickerComponent,
     ThemeToggleComponent,
     VerticalAlignmentPickerComponent,
@@ -436,9 +441,31 @@ export type CardFormValue = Omit<
               <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
               <app-theme-toggle [(isDark)]="previewIsDark" />
             </div>
+            @if (selectedCardType()?.isMetric) {
+              <div class="mb-4 grid grid-cols-2 gap-4">
+                <div>
+                  <label for="previewStartDate" class="mb-2 block text-sm font-medium">
+                    Start Date
+                  </label>
+                  <app-date-picker
+                    id="previewStartDate"
+                    [(value)]="selectedStartDate"
+                    [max]="selectedEndDate()" />
+                </div>
+                <div>
+                  <label for="previewEndDate" class="mb-2 block text-sm font-medium">
+                    End Date
+                  </label>
+                  <app-date-picker
+                    id="previewEndDate"
+                    [(value)]="selectedEndDate"
+                    [min]="selectedStartDate()" />
+                </div>
+              </div>
+            }
             <div
               [attr.data-theme]="previewIsDark() ? 'dark' : 'light'"
-              class="w-full max-w-[520px] overflow-auto rounded-lg p-4 transition-colors">
+              class="w-full max-w-130 overflow-auto rounded-lg p-4 transition-colors">
               @if (selectedCardType()) {
                 <app-card-preview
                   [isMetric]="selectedCardType()?.isMetric ?? true"
@@ -463,6 +490,15 @@ export type CardFormValue = Omit<
                 </div>
               }
             </div>
+            @if (selectedCardType()?.isMetric) {
+              <div class="mt-4">
+                <h4 class="mb-2 text-sm font-semibold text-base-content/60">Data Points</h4>
+                <app-table
+                  [rowData]="previewDataPoints()"
+                  [columnDefs]="previewTableColumnDefs()"
+                  classes="w-full" />
+              </div>
+            }
           </div>
         </div>
       }
@@ -506,6 +542,12 @@ export class CardFormComponent {
 
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
+  protected readonly selectedStartDate = signal<string>(
+    this.formatDateToISO(this.getDefaultStartDate()),
+  );
+  protected readonly selectedEndDate = signal<string>(
+    this.formatDateToISO(this.getDefaultEndDate()),
+  );
 
   protected readonly aggregationStrategyOptions = computed(() => [
     { label: 'Sum', value: 'sum' },
@@ -672,6 +714,26 @@ export class CardFormComponent {
       : 'average';
   });
 
+  protected readonly previewTableColumnDefs = computed<ColDef<DataPointViewModel>[]>(() => [
+    {
+      field: 'entryDateUtc',
+      headerName: 'Entry Date',
+      valueFormatter: (params: { value: number }) => this.formatUtcDateOnly(params.value),
+      width: 130,
+    },
+    {
+      headerName: 'Value',
+      valueGetter: (params: { data: DataPointViewModel | undefined }) => {
+        if (!params.data) return '';
+        if (typeof params.data.textValue === 'string' && params.data.textValue.trim().length > 0) {
+          return TiptapUtils.getPlainText(params.data.textValue);
+        }
+        return params.data.numericValue ?? '';
+      },
+      flex: 1,
+    },
+  ]);
+
   protected formatTitle(title: string | null | undefined): string {
     return TiptapUtils.getPlainText(title);
   }
@@ -679,12 +741,13 @@ export class CardFormComponent {
   protected readonly previewDataPoints = computed(() => {
     const selectedMetricId = this.metricIdValue();
     const allDataPoints = this.dataPoints();
+    const [startDateMs, endDateMs] = this.resolveDateRangeInUtcMilliseconds();
+    const dataPointsInRange = allDataPoints.filter(
+      (dp) => dp.entryDateUtc >= startDateMs && dp.entryDateUtc <= endDateMs,
+    );
 
-    if (selectedMetricId && allDataPoints.length > 0) {
-      const realData = allDataPoints.filter((dp) => dp.metricId === selectedMetricId);
-      if (realData.length > 0) {
-        return realData;
-      }
+    if (selectedMetricId !== null) {
+      return dataPointsInRange.filter((dp) => dp.metricId === selectedMetricId);
     }
 
     const now = Date.now();
@@ -747,6 +810,8 @@ export class CardFormComponent {
       if (this.isOpen()) {
         this.card(); // Track card changes
         this.activeTab.set('settings');
+        this.selectedStartDate.set(this.formatDateToISO(this.getDefaultStartDate()));
+        this.selectedEndDate.set(this.formatDateToISO(this.getDefaultEndDate()));
       }
     });
 
@@ -1124,6 +1189,48 @@ export class CardFormComponent {
       return null;
     }
     return this.normalizeVerticalAlignment(rawValue);
+  }
+
+  private resolveDateRangeInUtcMilliseconds(): [number, number] {
+    const startDate = this.selectedStartDate();
+    const endDate = this.selectedEndDate();
+    const startDateMs = Date.parse(`${startDate}T00:00:00.000Z`);
+    const endDateMs = Date.parse(`${endDate}T23:59:59.999Z`);
+    if (Number.isNaN(startDateMs) || Number.isNaN(endDateMs)) {
+      return [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+    }
+    if (startDateMs <= endDateMs) {
+      return [startDateMs, endDateMs];
+    }
+    return [endDateMs, startDateMs];
+  }
+
+  private getDefaultStartDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() - 12, 1);
+  }
+
+  private getDefaultEndDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  }
+
+  private formatDateToISO(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private formatUtcDateOnly(utcMs: number): string {
+    if (!Number.isFinite(utcMs)) {
+      return '';
+    }
+    const date = new Date(utcMs);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   private serializeTextCardContent(content: string | JSONContent, alignment: string): string {

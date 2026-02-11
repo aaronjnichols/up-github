@@ -24,6 +24,27 @@ import { filter, map } from 'rxjs';
   selector: 'app-drawer',
   imports: [DrawerItem, Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      .drawer-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: oklch(var(--bc) / 0.35) transparent;
+      }
+      .drawer-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .drawer-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .drawer-scroll::-webkit-scrollbar-thumb {
+        background-color: oklch(var(--bc) / 0.35);
+        border-radius: 9999px;
+      }
+      .drawer-scroll::-webkit-scrollbar-thumb:hover {
+        background-color: oklch(var(--bc) / 0.5);
+      }
+    `,
+  ],
   template: `
     <div class="drawer">
       <input
@@ -42,7 +63,7 @@ import { filter, map } from 'rxjs';
             <app-icon iconCode="menu" />
           </label>
 
-          <div id="nav-items" class="flex-1 overflow-x-hidden overflow-y-auto">
+          <div id="nav-items" class="drawer-scroll flex-1 overflow-x-hidden overflow-y-auto">
             @for (item of currentNavItems(); track item.id) {
               <app-drawer-item
                 class="opacity-50 transition-opacity duration-150 hover:opacity-100"
@@ -86,7 +107,7 @@ import { filter, map } from 'rxjs';
               id="theme-toggle"
               type="button"
               title="Toggle Theme"
-              class="btn btn-circle py-4 opacity-50 btn-ghost hover:opacity-100"
+              class="btn mb-2 btn-circle py-4 opacity-50 btn-ghost hover:opacity-100"
               (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')">
               <app-icon [iconCode]="currentThemeIsDark() ? 'light_mode' : 'dark_mode'" />
             </button>
@@ -102,7 +123,7 @@ import { filter, map } from 'rxjs';
               <img [src]="logoUrl()" alt="Atwell Family of Companies Logo" />
             </a>
 
-            <div class="flex-1 overflow-auto border-t border-atwell-gray">
+            <div class="drawer-scroll flex-1 overflow-auto border-t border-atwell-gray">
               <div class="">
                 @for (item of currentNavItems(); track item.id) {
                   <app-drawer-item

@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { JSONContent } from '@tiptap/core';
+import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
@@ -25,7 +26,15 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
 
 @Component({
   selector: 'app-section-preview',
-  imports: [Card, CardPreviewComponent, ChartPreviewComponent, CommonModule, Icon, RichTextEditor],
+  imports: [
+    Button,
+    Card,
+    CardPreviewComponent,
+    ChartPreviewComponent,
+    CommonModule,
+    Icon,
+    RichTextEditor,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col' },
   template: `
@@ -71,7 +80,7 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
             @if (isChart(item)) {
               <div [class]="getColumnClasses(item)">
                 <app-card
-                  classes="h-full"
+                  classes="relative h-full"
                   [hoverable]="false"
                   [shadowed]="false"
                   [backgroundColor]="getChartStyle(item).backgroundColor"
@@ -102,9 +111,21 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                       (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
                         .aggregationStrategy
                     "
+                    [showPieAggregationStrategy]="getPieShowAggregationStrategy(item)"
                     [backgroundColor]="getChartStyle(item).backgroundColor"
                     [textColor]="getChartStyle(item).textColor"
                     [lineColor]="getChartStyle(item).lineColor" />
+                  <div class="absolute right-1 bottom-1 z-10">
+                    <app-button
+                      color="Ghost"
+                      icon="download"
+                      text=""
+                      size="ExtraSmall"
+                      shape="Circle"
+                      title="Download CSV"
+                      classes="opacity-60 hover:opacity-95"
+                      (click)="chartDownload.emit(item)" />
+                  </div>
                 </app-card>
               </div>
             } @else {
@@ -123,7 +144,9 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                   [suffix]="item.suffix || null"
                   [metricTextSize]="item.metricTextSize || 'text-4xl'"
                   [metricTextColor]="item.metricTextColor || 'text-base-content'"
-                  [metricContentJustify]="item.metricContentJustify" />
+                  [metricContentJustify]="item.metricContentJustify"
+                  [showDownload]="getIsMetric(item.cardTypeId)"
+                  (download)="cardDownload.emit(item)" />
               </div>
             }
           }
@@ -152,6 +175,10 @@ export class SectionPreviewComponent {
 
   /** Emitted when the section collapsed/expanded state changes. */
   readonly collapseChange = output<boolean>();
+  /** Emitted when a card download action is requested. */
+  readonly cardDownload = output<CardViewModel>();
+  /** Emitted when a chart download action is requested. */
+  readonly chartDownload = output<ChartViewModel>();
 
   protected readonly isCollapsed = signal(false);
 
@@ -357,6 +384,18 @@ export class SectionPreviewComponent {
       return { min, max, aggregationStrategy };
     } catch {
       return null;
+    }
+  }
+
+  protected getPieShowAggregationStrategy(chart: ChartViewModel): boolean {
+    if (!chart.configurationJson) {
+      return true;
+    }
+    try {
+      const config = JSON.parse(chart.configurationJson);
+      return config.showPieAggregationStrategy !== false;
+    } catch {
+      return true;
     }
   }
 
