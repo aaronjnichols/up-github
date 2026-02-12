@@ -9,6 +9,7 @@ import {
 import { Router, RouterOutlet } from '@angular/router';
 import { Drawer } from 'app/components/drawer/drawer';
 import { ToastContainer } from 'app/components/toast/toast-container';
+import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
 import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { NavigationService } from 'app/services/navigation-service';
@@ -34,6 +35,7 @@ import { BrowserService } from './services/browser-service';
 })
 export class App implements OnInit, OnDestroy {
   private readonly browserService = inject(BrowserService);
+  private readonly currentUserService = inject(CurrentUserService);
   private readonly navigationService = inject(NavigationService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
@@ -54,7 +56,10 @@ export class App implements OnInit, OnDestroy {
         this.navItems.set(navItems);
       },
     });
-    this.inAppNotificationService.startPolling();
+    this.currentUserService.getUser().subscribe({
+      next: () => this.inAppNotificationService.startPolling(),
+      error: () => undefined,
+    });
   }
 
   ngOnDestroy() {

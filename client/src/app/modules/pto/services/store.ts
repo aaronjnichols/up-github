@@ -91,9 +91,9 @@ export class Store {
               this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
               this.currentEmployee.set(emp);
               this.checkIfDirector();
-              this.checkIfSupervisor();
               this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
                 next: (emps) => {
+                  this.isSupervisor.set(emps.length > 1);
                   this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
                     next: (dg) => {
                       const allEmps = dg.concat(emps);
@@ -223,6 +223,7 @@ export class Store {
           this.currentEmployee.set(emp);
           this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
             next: (emps) => {
+              this.isSupervisor.set(emps.length > 1);
               this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
                 next: (dg) => {
                   const allEmps = dg.concat(emps);
@@ -282,9 +283,9 @@ export class Store {
               this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
               this.currentEmployee.set(emp);
               this.checkIfDirector();
-              this.checkIfSupervisor();
               this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
                 next: (emps) => {
+                  this.isSupervisor.set(emps.length > 1);
                   this.employeesService
                     .getPTODelegatesByIdForCalendar(emp.employeeNumber)
                     .subscribe({
@@ -349,6 +350,7 @@ export class Store {
           this.currentEmployee.set(emp);
           this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
             next: (emps) => {
+              this.isSupervisor.set(emps.length > 1);
               this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
                 next: (dg) => {
                   const allEmps = dg.concat(emps);
@@ -409,9 +411,9 @@ export class Store {
               this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
               this.currentEmployee.set(emp);
               this.checkIfDirector();
-              this.checkIfSupervisor();
               this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
                 next: (emps) => {
+                  this.isSupervisor.set(emps.length > 1);
                   this.employeesService
                     .getPTODelegatesByIdForCalendar(emp.employeeNumber)
                     .subscribe({
@@ -497,18 +499,6 @@ export class Store {
     this.downstreamDataLoaded.set(false);
     this.impCoreDataLoaded.set(false);
     this.impDownstreamDataLoaded.set(false);
-  }
-
-  checkIfSupervisor() {
-    let x = false;
-    this.employeesService
-      .getDirectlySupervisedEmployees(this.currentEmployee().employeeNumber)
-      .subscribe({
-        next: (result) => {
-          x = result.length > 1 ? true : false;
-          this.isSupervisor.set(x);
-        },
-      });
   }
 
   checkIfDirector() {
