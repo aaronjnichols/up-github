@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
 import { ArCollections } from './ar-collections';
 
 describe('ArCollections', () => {
@@ -16,6 +18,12 @@ describe('ArCollections', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideZonelessChangeDetection(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            url: of([{ path: 'ar-collections' }]),
+          },
+        },
       ],
     }).compileComponents();
 

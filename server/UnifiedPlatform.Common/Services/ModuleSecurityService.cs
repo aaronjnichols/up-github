@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.dboSchema;
 
@@ -27,33 +28,40 @@ namespace UnifiedPlatform.Common.Services
         }
 
         /// <inheritdoc />
-        public async Task<string> GetSecurityGroupAsync(string moduleCode, string roleType)
+        public async Task<Result<IEnumerable<string>>> GetSecurityGroupsAsync(string moduleCode, string roleType)
         {
             var cacheKey = $"{CacheKeyPrefix}{moduleCode}_{roleType}";
 
             if (_cache.TryGetValue(cacheKey, out string? cachedGroup) && !string.IsNullOrEmpty(cachedGroup))
             {
-                return cachedGroup;
+                return Result.Success(cachedGroup.Split("|").AsEnumerable());
             }
 
-            //var securityGroup = await LoadFromDatabaseAsync(moduleCode, roleType);
-            var securityGroups = await GetAllSecurityGroupsAsync();
-            var securityGroup = securityGroups
+            var securityGroupsResult = await GetAllSecurityGroupsAsync();
+            if (securityGroupsResult.IsFailure)
+                return Result.Failure<IEnumerable<string>>(securityGroupsResult.Error);
+
+            var securityGroupCollections = securityGroupsResult.Value
                 .Where(x => x.ModuleCode == moduleCode && x.RoleType == roleType && x.IsEnabled)
-                .Select(x => x.SecurityGroup)
-                .FirstOrDefault();
+                .Select(x => x.SecurityGroup);
 
-            if (string.IsNullOrEmpty(securityGroup))
+            var securityGroups = securityGroupCollections.SelectMany(x => x.Split("|"));
+
+            if (!securityGroups.Any())
             {
-                securityGroup = GetFallbackFromConfig(moduleCode, roleType);
+                securityGroups = GetFallbackFromConfig(moduleCode, roleType);
             }
 
-            if (!string.IsNullOrEmpty(securityGroup))
+            if (securityGroups.Any())
             {
-                _cache.Set(cacheKey, securityGroup, CacheExpiration);
+                _cache.Set(cacheKey, securityGroups, CacheExpiration);
+            }
+            else
+            {
+                securityGroups = new[] { "AHI\\Portal - Developers" };
             }
 
-            return securityGroup ?? "AHI\\Portal - Developers";
+            return Result.Success(securityGroups);
         }
 
         private UnifiedPlatformDataContext CreateDbContext()
@@ -65,13 +73,13 @@ namespace UnifiedPlatform.Common.Services
             return new UnifiedPlatformDataContext(options);
         }
 
-        private string? GetFallbackFromConfig(string moduleCode, string roleType)
+        private IEnumerable<string> GetFallbackFromConfig(string moduleCode, string roleType)
         {
             var configKey = roleType == "Admin"
                 ? $"{moduleCode}:AdminGroup"
                 : $"{moduleCode}:UserGroup";
 
-            return _config[configKey];
+            return _config[configKey]?.Split("|").AsEnumerable() ?? Enumerable.Empty<string>();
         }
 
         /// <inheritdoc />
@@ -81,11 +89,11 @@ namespace UnifiedPlatform.Common.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<ModuleSecurityGroupDto>> GetAllSecurityGroupsAsync()
+        public async Task<Result<List<ModuleSecurityGroupDto>>> GetAllSecurityGroupsAsync()
         {
-            if (_cache.TryGetValue(AllGroupsCacheKey, out List<ModuleSecurityGroupDto>? cachedGroups) && cachedGroups != null)
+            if (_cache.TryGetValue(AllGroupsCacheKey, out List<ModuleSecurityGroupDto>? cachedGroups) && cachedGroups is not null)
             {
-                return cachedGroups;
+                return Result.Success(cachedGroups);
             }
 
             await using var dbContext = CreateDbContext();
@@ -98,50 +106,70 @@ namespace UnifiedPlatform.Common.Services
                 .Select(MapToDtoExpression)
                 .ToListAsync();
 
-            if (groups.Any())
+            if (groups.Count != 0)
             {
                 _cache.Set(AllGroupsCacheKey, groups, CacheExpiration);
             }
 
-            return groups;
+            return Result.Success(groups);
         }
 
         /// <inheritdoc />
-        public async Task<ModuleSecurityGroupDto?> GetSecurityGroupByIdAsync(int id)
+        public async Task<Result<ModuleSecurityGroupDto>> GetSecurityGroupByIdAsync(int id)
         {
             await using var dbContext = CreateDbContext();
 
-            return await dbContext.ModuleSecurityGroups
+            var group = await dbContext.ModuleSecurityGroups
                 .AsNoTracking()
                 .Where(x => x.Id == id && !x.IsDeleted)
                 .Select(MapToDtoExpression)
                 .FirstOrDefaultAsync();
+
+            if (group is null)
+                return Result.Failure<ModuleSecurityGroupDto>(Error.NotFound("ModuleSecurityGroup", id));
+
+            return Result.Success(group);
         }
 
         /// <inheritdoc />
-        public async Task<ModuleSecurityGroupDto> CreateSecurityGroupAsync(ModuleSecurityGroupSubmission submission, string user)
+        public async Task<Result<ModuleSecurityGroupDto>> CreateSecurityGroupAsync(ModuleSecurityGroupSubmission submission, string user)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
             await using var dbContext = CreateDbContext();
 
-            var moduleSecurityGroup = new ModuleSecurityGroup
-            {
-                ModuleCode = submission.ModuleCode,
-                RoleType = submission.RoleType,
-                SecurityGroup = submission.SecurityGroup,
-                Description = submission.Description,
-                GroupType = submission.GroupType,
-                EntraGroupId = submission.EntraGroupId,
-                IsEnabled = submission.IsEnabled
-            };
+            var moduleSecurityGroup = await dbContext.ModuleSecurityGroups
+                .Where(x => x.ModuleCode == submission.ModuleCode && x.RoleType == submission.RoleType && x.GroupType == submission.GroupType)
+                .FirstOrDefaultAsync();
 
-            dbContext.ModuleSecurityGroups.Add(moduleSecurityGroup);
+            if (moduleSecurityGroup is not null)
+            {
+                moduleSecurityGroup.IsDeleted = false;
+                moduleSecurityGroup.SecurityGroup = submission.SecurityGroup;
+                moduleSecurityGroup.Description = submission.Description;
+                moduleSecurityGroup.IsEnabled = submission.IsEnabled;
+                moduleSecurityGroup.EntraGroupId = submission.EntraGroupId;
+            }
+            else
+            {
+                moduleSecurityGroup = new ModuleSecurityGroup
+                {
+                    ModuleCode = submission.ModuleCode,
+                    RoleType = submission.RoleType,
+                    SecurityGroup = submission.SecurityGroup,
+                    Description = submission.Description,
+                    GroupType = submission.GroupType,
+                    EntraGroupId = submission.EntraGroupId,
+                    IsEnabled = submission.IsEnabled
+                };
+                dbContext.ModuleSecurityGroups.Add(moduleSecurityGroup);
+            }
+
             await dbContext.SaveChangesAsync();
 
             InvalidateCacheForModule(submission.ModuleCode, submission.RoleType);
 
-            return new ModuleSecurityGroupDto
+            var result = new ModuleSecurityGroupDto
             {
                 Id = moduleSecurityGroup.Id,
                 ModuleCode = submission.ModuleCode,
@@ -156,10 +184,12 @@ namespace UnifiedPlatform.Common.Services
                 ModifiedUtc = moduleSecurityGroup.ModifiedUtc,
                 ModifiedBy = moduleSecurityGroup.ModifiedBy
             };
+
+            return Result.Success(result);
         }
 
         /// <inheritdoc />
-        public async Task UpdateSecurityGroupAsync(int id, ModuleSecurityGroupSubmission submission, string user)
+        public async Task<Result> UpdateSecurityGroupAsync(int id, ModuleSecurityGroupSubmission submission, string user)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -169,8 +199,8 @@ namespace UnifiedPlatform.Common.Services
                 .Where(x => x.Id == id && !x.IsDeleted)
                 .FirstOrDefaultAsync();
 
-            if (moduleSecurityGroup == null)
-                return;
+            if (moduleSecurityGroup is null)
+                return Result.Failure(Error.NotFound("ModuleSecurityGroup", id));
 
             moduleSecurityGroup.ModuleCode = submission.ModuleCode;
             moduleSecurityGroup.RoleType = submission.RoleType;
@@ -185,10 +215,12 @@ namespace UnifiedPlatform.Common.Services
             await dbContext.SaveChangesAsync();
 
             InvalidateCacheForModule(submission.ModuleCode, submission.RoleType);
+
+            return Result.Success();
         }
 
         /// <inheritdoc />
-        public async Task DeleteSecurityGroupAsync(int id, string user)
+        public async Task<Result> DeleteSecurityGroupAsync(int id, string user)
         {
             await using var dbContext = CreateDbContext();
 
@@ -196,8 +228,8 @@ namespace UnifiedPlatform.Common.Services
                 .Where(x => x.Id == id && !x.IsDeleted)
                 .FirstOrDefaultAsync();
 
-            if (moduleSecurityGroup == null)
-                return;
+            if (moduleSecurityGroup is null)
+                return Result.Failure(Error.NotFound("ModuleSecurityGroup", id));
 
             moduleSecurityGroup.IsDeleted = true;
             moduleSecurityGroup.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -205,6 +237,8 @@ namespace UnifiedPlatform.Common.Services
 
             await dbContext.SaveChangesAsync();
             InvalidateCacheForModule(moduleSecurityGroup.ModuleCode, moduleSecurityGroup.RoleType);
+
+            return Result.Success();
         }
 
         private static readonly Expression<Func<ModuleSecurityGroup, ModuleSecurityGroupDto>> MapToDtoExpression = x => new ModuleSecurityGroupDto

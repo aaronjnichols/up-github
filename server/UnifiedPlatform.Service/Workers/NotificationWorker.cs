@@ -1,0 +1,163 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.dboSchema;
+
+namespace UnifiedPlatform.Service.Workers
+{
+    public class NotificationWorker : BackgroundService
+    {
+        private const int BatchSize = 20;
+        private const int MaxRetryCount = 3;
+        private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(5);
+        private readonly string _instanceId = $"{Environment.MachineName}-{Guid.NewGuid():N}";
+
+        private readonly IServiceScopeFactory _scopeFactory;
+        private readonly ILogger<NotificationWorker> _logger;
+
+        public NotificationWorker(IServiceScopeFactory scopeFactory, ILogger<NotificationWorker> logger)
+        {
+            _scopeFactory = scopeFactory;
+            _logger = logger;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    var dbContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
+                    var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+                    var fileService = scope.ServiceProvider.GetRequiredService<IFileService>();
+
+                    var notifications = await FetchAndLockBatchAsync(dbContext, stoppingToken);
+
+                    foreach (var notification in notifications)
+                    {
+                        await ProcessNotificationAsync(notification, dbContext, emailService, fileService, stoppingToken);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Unexpected error in NotificationWorker loop");
+                }
+
+                await Task.Delay(PollInterval, stoppingToken);
+            }
+        }
+
+        private async Task<List<Notification>> FetchAndLockBatchAsync(UnifiedPlatformDataContext dbContext, CancellationToken ct)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            var notifications = await dbContext.Notifications
+                .Where(n => !n.IsDeleted)
+                .Where(n => n.Status == "Pending" || n.Status == "Failed")
+                .Where(n => n.ScheduledSendTimeUtc <= now)
+                .Where(n => n.LockedUntilUtc == null || n.LockedUntilUtc < now)
+                .Where(n => n.NextRetryTimeUtc == null || n.NextRetryTimeUtc <= now)
+                .Include(n => n.FileAttachments)
+                .OrderByDescending(n => n.Priority)
+                .ThenBy(n => n.ScheduledSendTimeUtc)
+                .Take(BatchSize)
+                .ToListAsync(ct);
+
+            foreach (var notification in notifications)
+            {
+                notification.LockedUntilUtc = now + (long)LockDuration.TotalMilliseconds;
+                notification.LockedBy = _instanceId;
+                notification.Status = "Processing";
+            }
+            await dbContext.SaveChangesAsync(ct);
+
+            return notifications;
+        }
+
+        private async Task ProcessNotificationAsync(Notification notification, UnifiedPlatformDataContext dbContext,
+            IEmailService emailService, IFileService fileService, CancellationToken ct)
+        {
+            try
+            {
+                switch (notification.Type)
+                {
+                    case NotificationType.Email:
+                        await ProcessEmailAsync(notification, dbContext, emailService, fileService, ct);
+                        break;
+                    case NotificationType.Sms:
+                        throw new NotImplementedException("SMS notifications not yet implemented");
+                    default:
+                        throw new NotSupportedException($"Unknown notification type: {notification.Type}");
+                }
+
+                notification.SentTimeUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                notification.Status = "Sent";
+                notification.LockedUntilUtc = null;
+                notification.LockedBy = null;
+                await dbContext.SaveChangesAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to process notification {NotificationId}", notification.Id);
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                notification.RetryCount++;
+                notification.ErrorMessage = ex.Message;
+                notification.LockedUntilUtc = null;
+                notification.LockedBy = null;
+                notification.Status = notification.RetryCount >= MaxRetryCount ? "Abandoned" : "Failed";
+                notification.NextRetryTimeUtc = notification.RetryCount < MaxRetryCount
+                    ? now + (long)TimeSpan.FromMinutes(Math.Pow(4, notification.RetryCount)).TotalMilliseconds
+                    : null;
+
+                try
+                {
+                    await dbContext.SaveChangesAsync(ct);
+                }
+                catch (Exception saveEx)
+                {
+                    _logger.LogError(saveEx, "Failed to save error state for notification {NotificationId}", notification.Id);
+                }
+            }
+        }
+
+        private async Task ProcessEmailAsync(Notification notification, UnifiedPlatformDataContext dbContext,
+            IEmailService emailService, IFileService fileService, CancellationToken ct)
+        {
+            // Safe JSON deserialization with validation
+            if (string.IsNullOrEmpty(notification.Recipient))
+            {
+                throw new InvalidOperationException($"Notification {notification.Id} has no recipients");
+            }
+
+            var recipients = JsonSerializer.Deserialize<List<string>>(notification.Recipient);
+            if (recipients == null || recipients.Count == 0)
+            {
+                throw new InvalidOperationException($"Notification {notification.Id} recipients list is empty or invalid");
+            }
+
+            // Use already-loaded FileAttachments to avoid N+1 query
+            var attachmentViewModels = notification.FileAttachments
+                .Select(f => new FileAttachmentViewModel
+                {
+                    Id = f.Id,
+                    UniqueId = f.UniqueId,
+                    FileName = f.FileName,
+                    ContentType = f.ContentType,
+                    AzureUri = f.AzureUri
+                })
+                .ToList();
+
+            await emailService.SendEmailAsync(
+                notification.SenderIdentifier,
+                notification.Subject!,
+                notification.Body,
+                recipients,
+                notification.IsHtml,
+                attachmentViewModels);
+        }
+    }
+}

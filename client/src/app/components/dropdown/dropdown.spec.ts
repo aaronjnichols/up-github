@@ -8,13 +8,18 @@ import { vi } from 'vitest';
   standalone: true,
   imports: [DropDown],
   template: `
-    <app-dropdown [items]="items()" [placeholder]="placeholder()" [clearable]="clearable()" />
+    <app-dropdown
+      [items]="items()"
+      [placeholder]="placeholder()"
+      [clearable]="clearable()"
+      [multiple]="multiple()" />
   `,
 })
 class TestHostComponent {
   items = signal<unknown[]>([]);
   placeholder = signal('Select an item');
   clearable = signal(false);
+  multiple = signal(false);
 }
 
 describe('DropDown', () => {
@@ -49,7 +54,7 @@ describe('DropDown', () => {
   it('should display placeholder when no item is selected', () => {
     hostComponent.placeholder.set('Choose an option');
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const input = fixture.nativeElement.querySelector('input[type="text"]') as HTMLInputElement;
     expect(input.placeholder).toBe('Choose an option');
   });
 
@@ -134,5 +139,43 @@ describe('DropDown', () => {
 
     expect(dropdownComponent['effectiveSelectedItem']()).toBeNull();
     expect(dropdownComponent['open']()).toBe(false);
+  });
+
+  it('should allow selecting multiple items when multiple is true', () => {
+    hostComponent.items.set(['Apple', 'Banana', 'Cherry']);
+    hostComponent.multiple.set(true);
+    fixture.detectChanges();
+
+    dropdownComponent['selectItem']('Apple', 0);
+    dropdownComponent['selectItem']('Banana', 1);
+    dropdownComponent['openDropdown']();
+    fixture.detectChanges();
+
+    expect(dropdownComponent['open']()).toBe(true);
+    expect(dropdownComponent['effectiveSelectedItems']()).toEqual(['Apple', 'Banana']);
+    const checkboxes = fixture.nativeElement.querySelectorAll('#dropdown-list input[type="checkbox"]');
+    expect((checkboxes[0] as HTMLInputElement).checked).toBe(true);
+    expect((checkboxes[1] as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('should emit an empty array when clearing in multiple mode', () => {
+    hostComponent.items.set(['Apple', 'Banana']);
+    hostComponent.clearable.set(true);
+    hostComponent.multiple.set(true);
+    fixture.detectChanges();
+
+    const onChangeSpy = vi.fn();
+    dropdownComponent.registerOnChange(onChangeSpy);
+    dropdownComponent['selectItem']('Apple', 0);
+    fixture.detectChanges();
+
+    const clearButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Clear selection"]',
+    ) as HTMLButtonElement;
+    clearButton.click();
+    fixture.detectChanges();
+
+    expect(dropdownComponent['effectiveSelectedItems']()).toEqual([]);
+    expect(onChangeSpy).toHaveBeenLastCalledWith([]);
   });
 });

@@ -56,6 +56,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 MetricId = dataPoint.MetricId,
                 ValueTypeId = dataPoint.ValueTypeId,
                 NumericValue = dataPoint.NumericValue,
+                TextValue = dataPoint.TextValue,
                 EntryDateUtc = dataPoint.EntryDateUtc,
             };
 
@@ -75,6 +76,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.MetricId = dataPoint.MetricId;
             entity.ValueTypeId = dataPoint.ValueTypeId;
             entity.NumericValue = dataPoint.NumericValue;
+            entity.TextValue = dataPoint.TextValue;
             entity.EntryDateUtc = dataPoint.EntryDateUtc;
 
             await _dbContext.SaveChangesAsync();

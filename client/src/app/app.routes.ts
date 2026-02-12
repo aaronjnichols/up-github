@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { IFrameRenderer } from 'app/components/iframe-renderer/iframe-renderer';
+import { UnsupportedBrowserView } from './components/unsupported-browser';
 
 export const routes: Routes = [
   { path: 'adp', component: IFrameRenderer },
@@ -10,6 +11,7 @@ export const routes: Routes = [
   { path: 'brandfolder', component: IFrameRenderer },
   { path: 'cert', component: IFrameRenderer },
   { path: 'change', component: IFrameRenderer },
+  { path: 'concur', component: IFrameRenderer },
   {
     path: '',
     redirectTo: 'home',
@@ -59,6 +61,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'notifications',
+    loadChildren: () =>
+      import('app/modules/notifications/notifications.routes').then((m) => m.notificationRoutes),
+  },
+  {
     path: 'new-projects',
     loadComponent: () => import('app/modules/newProjects/views/index/index').then((m) => m.default),
   },
@@ -93,6 +100,11 @@ export const routes: Routes = [
         (m) => m.softwareDeploymentRoutes,
       ),
   },
+  {
+    path: 'task-tracker',
+    loadChildren: () =>
+      import('app/modules/taskTracker/task-tracker.routes').then((m) => m.taskTrackerRoutes),
+  },
   { path: 'pto-dashboard', component: IFrameRenderer },
   { path: 'purchases', component: IFrameRenderer },
   { path: 'review', component: IFrameRenderer },
@@ -103,6 +115,7 @@ export const routes: Routes = [
   },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },
+  { path: 'unsupported-browser', component: UnsupportedBrowserView },
   { path: 'vendors', component: IFrameRenderer },
   { path: 'vision', component: IFrameRenderer },
 ];

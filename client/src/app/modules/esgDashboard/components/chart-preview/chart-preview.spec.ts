@@ -27,6 +27,7 @@ describe('ChartPreviewComponent', () => {
     metricId,
     valueTypeId: 1,
     numericValue: 100,
+    textValue: null,
     entryDateUtc,
     createdUtc: Date.now(),
     createdBy: 'test',
@@ -222,6 +223,24 @@ describe('ChartPreviewComponent', () => {
       expect(option.series[0].type).toBe('pie');
     });
 
+    it('should hide legend for pie charts', () => {
+      const metrics: ChartMetricViewModel[] = [createMetric(1)];
+      const metricNames = new Map([[1, 'Test Metric']]);
+      const dataPoints: DataPointViewModel[] = [createDataPoint(1, Date.now())];
+
+      fixture.componentRef.setInput('chartType', 'pie');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        legend: { show: boolean };
+      };
+      expect(option.legend?.show).toBe(false);
+    });
+
     it('should use average aggregation by default for pie charts', () => {
       const metrics: ChartMetricViewModel[] = [createMetric(1)];
       const metricNames = new Map([[1, 'Men']]);
@@ -330,8 +349,8 @@ describe('ChartPreviewComponent', () => {
         title: { text: string }[];
       };
       expect(option.title).toBeDefined();
-      expect(option.title.length).toBe(2);
-      expect(option.title[1].text).toBe('Average values');
+      expect(option.title.length).toBe(1);
+      expect(option.title[0].text).toBe('Average');
     });
   });
 
@@ -481,9 +500,11 @@ describe('ChartPreviewComponent', () => {
       fixture.detectChanges();
 
       const option = component['getChartOption']() as {
-        series: { detail: { formatter: string } }[];
+        series: { detail: { formatter: (value: number) => string } }[];
       };
-      expect(option.series[0].detail.formatter).toBe('{value} kg');
+      const formatter = option.series[0].detail.formatter;
+      expect(typeof formatter).toBe('function');
+      expect(formatter(100)).toBe('{value|100}\n{unit|kg}');
     });
   });
 });

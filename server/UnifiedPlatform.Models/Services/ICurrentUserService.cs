@@ -4,5 +4,6 @@ public interface ICurrentUserService
 {
     string UnknownUserName { get; }
     string GetCurrentUser();
-    Task<bool> IsInSecurityGroup(string securityGroupList);
+    string GetCurrentUserId();
+    Task<bool> IsInAnySecurityGroup(IEnumerable<string> securityGroups);
 }

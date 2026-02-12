@@ -2,6 +2,6 @@
 (
 	[Id] INT NOT NULL PRIMARY KEY IDENTITY, 
     [Name] VARCHAR(50) NOT NULL, 
-    [Date] DATE NOT NULL, 
+    [Date] BIGINT NOT NULL, 
     [Notes] VARCHAR(100) NULL
 )

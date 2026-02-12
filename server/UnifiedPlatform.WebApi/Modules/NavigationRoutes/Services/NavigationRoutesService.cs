@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.dboSchema;
@@ -17,9 +18,9 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
             _claimsService = claimsService;
         }
 
-        public async Task<List<NavigationRouteManagementViewModel>> GetNavigationRoutesAsync()
+        public async Task<Result<List<NavigationRouteManagementViewModel>>> GetNavigationRoutesAsync()
         {
-            return await _dbContext.NavigationRoutes
+            var routes = await _dbContext.NavigationRoutes
                 .Select(n => new NavigationRouteManagementViewModel
                 {
                     Id = n.Id,
@@ -37,9 +38,11 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 })
                 .OrderBy(n => n.Name)
                 .ToListAsync();
+
+            return Result.Success(routes);
         }
 
-        public async Task<NavigationRouteManagementViewModel?> GetNavigationRouteAsync(int id)
+        public async Task<Result<NavigationRouteManagementViewModel>> GetNavigationRouteAsync(int id)
         {
             var route = await _dbContext.NavigationRoutes
                 .Where(n => n.Id == id)
@@ -60,11 +63,23 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 })
                 .FirstOrDefaultAsync();
 
-            return route;
+            if (route is null)
+                return Result.Failure<NavigationRouteManagementViewModel>(Error.NotFound("NavigationRoute", id));
+
+            return Result.Success(route);
         }
 
-        public async Task<NavigationRouteManagementViewModel> CreateNavigationRouteAsync(NavigationRouteSubmission submission)
+        public async Task<Result<NavigationRouteManagementViewModel>> CreateNavigationRouteAsync(NavigationRouteSubmission submission)
         {
+            if (submission is null)
+                return Result.Failure<NavigationRouteManagementViewModel>(Error.Validation("Submission data is required."));
+
+            if (string.IsNullOrWhiteSpace(submission.Name))
+                return Result.Failure<NavigationRouteManagementViewModel>(Error.Validation("Name is required."));
+
+            if (string.IsNullOrWhiteSpace(submission.RouteCode))
+                return Result.Failure<NavigationRouteManagementViewModel>(Error.Validation("RouteCode is required."));
+
             var route = new NavigationRoute
             {
                 Name = submission.Name,
@@ -85,7 +100,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
 
             _claimsService.InvalidateAllCache();
 
-            return new NavigationRouteManagementViewModel
+            var result = new NavigationRouteManagementViewModel
             {
                 Id = route.Id,
                 Name = route.Name,
@@ -100,17 +115,26 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
                 IsEnabled = route.IsEnabled,
                 IsBeta = route.IsBeta
             };
+
+            return Result.Success(result);
         }
 
-        public async Task UpdateNavigationRouteAsync(int id, NavigationRouteSubmission submission)
+        public async Task<Result> UpdateNavigationRouteAsync(int id, NavigationRouteSubmission submission)
         {
+            if (submission is null)
+                return Result.Failure(Error.Validation("Submission data is required."));
+
+            if (string.IsNullOrWhiteSpace(submission.Name))
+                return Result.Failure(Error.Validation("Name is required."));
+
+            if (string.IsNullOrWhiteSpace(submission.RouteCode))
+                return Result.Failure(Error.Validation("RouteCode is required."));
+
             var route = await _dbContext.NavigationRoutes
                 .FirstOrDefaultAsync(n => n.Id == id);
 
-            if (route == null)
-            {
-                throw new KeyNotFoundException($"NavigationRoute with ID {id} not found.");
-            }
+            if (route is null)
+                return Result.Failure(Error.NotFound("NavigationRoute", id));
 
             route.Name = submission.Name;
             route.Description = submission.Description;
@@ -127,20 +151,23 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
             await _dbContext.SaveChangesAsync();
 
             _claimsService.InvalidateAllCache();
+
+            return Result.Success();
         }
 
-        public async Task DeleteNavigationRouteAsync(int id)
+        public async Task<Result> DeleteNavigationRouteAsync(int id)
         {
             var route = await _dbContext.NavigationRoutes.FirstOrDefaultAsync(n => n.Id == id);
-            if (route == null)
-            {
-                throw new KeyNotFoundException($"NavigationRoute with ID {id} not found.");
-            }
+
+            if (route is null)
+                return Result.Failure(Error.NotFound("NavigationRoute", id));
 
             _dbContext.NavigationRoutes.Remove(route);
             await _dbContext.SaveChangesAsync();
 
             _claimsService.InvalidateAllCache();
+
+            return Result.Success();
         }
     }
 }

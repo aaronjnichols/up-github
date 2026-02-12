@@ -21,7 +21,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(DueDiligenceAuthorizationPolicies.DueDiligenceUserVerification,
-                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name], SecurityGroups[ModuleRoleType.Admin.Name]));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name].Concat(SecurityGroups[ModuleRoleType.Admin.Name])));
                 options.AddPolicy(DueDiligenceAuthorizationPolicies.DueDiligenceAdminVerification,
                     policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
             });

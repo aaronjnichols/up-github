@@ -190,9 +190,9 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             int documentGroupId)
         {
             // Administrators have access to everything
-            var adminGroup = await _moduleSecurityService.GetSecurityGroupAsync(_module.ModuleCode, ModuleRoleType.Admin.Name);
+            var adminGroupResult = await _moduleSecurityService.GetSecurityGroupsAsync(_module.ModuleCode, ModuleRoleType.Admin.Name);
 
-            if (await _currentUserService.IsInSecurityGroup(adminGroup))
+            if (adminGroupResult.IsSuccess && await _currentUserService.IsInAnySecurityGroup(adminGroupResult.Value))
                 return true;
 
             var securityGroups = await _context.DocumentProcessingDocumentGroupSecurityGroups
@@ -206,26 +206,20 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
 
             // Check AD groups
             var adGroups = securityGroups.Where(g => g.GroupType == "AD").ToList();
-            foreach (var group in adGroups)
-            {
-                var isMember = await _currentUserService.IsInSecurityGroup(group.SecurityGroup);
+            var isMember = await _currentUserService.IsInAnySecurityGroup(adGroups.Select(g => g.SecurityGroup));
 
-                if (isMember)
-                    return true;
-            }
+            if (isMember)
+                return true;
 
             // Check Entra groups
             var entraGroups = securityGroups
                 .Where(g => g.GroupType == "EntraDynamic" && g.EntraGroupId.HasValue)
                 .ToList();
 
-            foreach (var group in entraGroups)
-            {
-                var isMember = await _currentUserService.IsInSecurityGroup(group.EntraGroupId.ToString()!);
+            isMember = await _currentUserService.IsInAnySecurityGroup(entraGroups.Select(g => g.EntraGroupId.ToString()!));
 
-                if (isMember)
-                    return true;
-            }
+            if (isMember)
+                return true;
 
             return false;
         }

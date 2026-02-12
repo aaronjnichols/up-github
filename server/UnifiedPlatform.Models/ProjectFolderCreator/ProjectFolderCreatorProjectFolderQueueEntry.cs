@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.ProjectFolderCreatorSchema;
@@ -27,6 +28,10 @@ public partial class ProjectFolderCreatorProjectFolderQueueEntry
     public string ProjectNumber { get; set; } = null!;
 
     public string ProjectName { get; set; } = null!;
+
+    public string? ParentFolderName { get; set; }
+
+    public string? ScriptPath { get; set; }
 
     public bool IsCompleted { get; set; }
 

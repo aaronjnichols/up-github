@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.DataDashboardSchema;
@@ -26,6 +27,8 @@ public partial class DataDashboardChart
 
     public string? Description { get; set; }
 
+    public string? Content { get; set; }
+
     public int DisplayOrder { get; set; }
 
     public int RefreshIntervalSeconds { get; set; }
@@ -33,6 +36,8 @@ public partial class DataDashboardChart
     public bool IsActive { get; set; }
 
     public int ColumnSpan { get; set; }
+
+    public int ColumnOffset { get; set; }
 
     public long CreatedUtc { get; set; }
 

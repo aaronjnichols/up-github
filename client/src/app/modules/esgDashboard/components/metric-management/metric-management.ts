@@ -72,25 +72,38 @@ import { EsgActionsCellRenderer } from '../actions-cell-renderer';
           label="Metric Name"
           placeholder="Enter metric name" />
         <div>
-          <label for="unitOfMeasureId" class="label"> Unit of Measure </label>
-          <div class="flex gap-2">
-            <select
-              id="unitOfMeasureId"
-              formControlName="unitOfMeasureId"
-              class="select-bordered select w-full flex-1"
-              required>
-              <option value="" disabled>Select a unit of measure</option>
-              @for (unitOfMeasure of sortedUnitOfMeasures(); track unitOfMeasure.id) {
-                <option [value]="unitOfMeasure.id">{{ unitOfMeasure.name }}</option>
-              }
-            </select>
-            <app-button
-              text="New"
-              color="Info"
-              (click)="openAddUnitOfMeasureModal()"
-              title="Add a new unit of measure" />
-          </div>
+          <label for="dataType" class="label">Data Type</label>
+          <select
+            id="dataType"
+            formControlName="dataType"
+            class="select-bordered select w-full"
+            (change)="onDataTypeChange()">
+            <option value="Numeric">Numeric</option>
+            <option value="Text">Text</option>
+          </select>
         </div>
+        @if (metricForm.get('dataType')?.value === 'Numeric') {
+          <div>
+            <label for="unitOfMeasureId" class="label"> Unit of Measure </label>
+            <div class="flex gap-2">
+              <select
+                id="unitOfMeasureId"
+                formControlName="unitOfMeasureId"
+                class="select-bordered select w-full flex-1"
+                required>
+                <option value="" disabled>Select a unit of measure</option>
+                @for (unitOfMeasure of sortedUnitOfMeasures(); track unitOfMeasure.id) {
+                  <option [value]="unitOfMeasure.id">{{ unitOfMeasure.name }}</option>
+                }
+              </select>
+              <app-button
+                text="New"
+                color="Info"
+                (click)="openAddUnitOfMeasureModal()"
+                title="Add a new unit of measure" />
+            </div>
+          </div>
+        }
       </form>
       <ng-template #footer>
         <div class="flex w-full items-center justify-between">
@@ -153,7 +166,9 @@ export class EsgMetricManagementComponent {
 
   readonly metrics = input.required<MetricViewModel[]>();
   readonly categories = input.required<CategoryViewModel[]>();
+  /** Unit-of-measure options used when creating or editing metric definitions. */
   readonly unitOfMeasures = input<UnitOfMeasureViewModel[]>([]);
+  /** Emitted after metric changes so the parent can reload metrics and related views. */
   readonly refresh = output<void>();
 
   protected readonly isModalOpen = signal(false);
@@ -165,6 +180,7 @@ export class EsgMetricManagementComponent {
   protected readonly metricForm: FormGroup = this.fb.group({
     categoryId: ['', [Validators.required]],
     name: ['', [Validators.required, Validators.minLength(1)]],
+    dataType: ['Numeric', [Validators.required]],
     unitOfMeasureId: ['', [Validators.required]],
   });
 
@@ -184,6 +200,7 @@ export class EsgMetricManagementComponent {
     const categoryMap = new Map(this.categories().map((c) => [c.id, c.name]));
     return [
       { field: 'name', headerName: 'Name' },
+      { field: 'dataType', headerName: 'Data Type', width: 110 },
       {
         field: 'categoryId',
         headerName: 'Category',
@@ -195,12 +212,13 @@ export class EsgMetricManagementComponent {
         field: 'unitOfMeasureId',
         headerName: 'Unit of Measure',
         width: 140,
-        valueFormatter: (params: { value: number }) => {
+        valueFormatter: (params: { value: number | null }) => {
+          if (params.value == null) return '';
           const uom = this.unitOfMeasures().find((u) => u.id === params.value);
           return uom ? uom.name : 'Unknown';
         },
         filterValueGetter: (params: { data: MetricViewModel | undefined }) => {
-          if (!params.data) return 'Unknown';
+          if (!params.data || params.data.unitOfMeasureId == null) return '';
           const uom = this.unitOfMeasures().find((u) => u.id === params.data?.unitOfMeasureId);
           return uom ? uom.name : 'Unknown';
         },
@@ -237,13 +255,35 @@ export class EsgMetricManagementComponent {
       this.metricForm.patchValue({
         categoryId: metric.categoryId,
         name: metric.name,
-        unitOfMeasureId: metric.unitOfMeasureId,
+        dataType: metric.dataType,
+        unitOfMeasureId: metric.unitOfMeasureId ?? '',
       });
+      if (metric.dataType === 'Text') {
+        this.metricForm.get('unitOfMeasureId')?.clearValidators();
+        this.metricForm.get('unitOfMeasureId')?.updateValueAndValidity();
+      } else {
+        this.metricForm.get('unitOfMeasureId')?.setValidators([Validators.required]);
+        this.metricForm.get('unitOfMeasureId')?.updateValueAndValidity();
+      }
     } else {
       this.editingMetric.set(null);
-      this.metricForm.reset();
+      this.metricForm.reset({ dataType: 'Numeric' });
+      this.metricForm.get('unitOfMeasureId')?.setValidators([Validators.required]);
+      this.metricForm.get('unitOfMeasureId')?.updateValueAndValidity();
     }
     this.isModalOpen.set(true);
+  }
+
+  protected onDataTypeChange(): void {
+    const dataType = this.metricForm.get('dataType')?.value;
+    const uomControl = this.metricForm.get('unitOfMeasureId');
+    if (dataType === 'Text') {
+      uomControl?.setValue('');
+      uomControl?.clearValidators();
+    } else {
+      uomControl?.setValidators([Validators.required]);
+    }
+    uomControl?.updateValueAndValidity();
   }
 
   protected saveMetric(): void {
@@ -253,10 +293,11 @@ export class EsgMetricManagementComponent {
 
     this.isSubmitting.set(true);
     const formValue = this.metricForm.value;
+    const isText = formValue.dataType === 'Text';
     const bindingModel: MetricBindingModel = {
       ...formValue,
       categoryId: Number(formValue.categoryId),
-      unitOfMeasureId: Number(formValue.unitOfMeasureId),
+      unitOfMeasureId: isText ? null : Number(formValue.unitOfMeasureId),
     };
     const request = this.editingMetric()
       ? this.dataDashboardService.updateMetric(this.editingMetric()!.id, bindingModel)

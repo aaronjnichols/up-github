@@ -5,6 +5,7 @@ export type ProjectFolderQueueEntryViewModel = {
   baseDirectory: string;
   projectNumber: string;
   projectName?: string;
+  parentFolderName?: string;
   isCompleted: boolean;
   isErrored: boolean;
   createdUtc: number;
@@ -18,4 +19,5 @@ export type CreateProjectFolderRequest = {
   standardId: number;
   projectNumber: string;
   projectName?: string;
+  parentFolderName?: string;
 };

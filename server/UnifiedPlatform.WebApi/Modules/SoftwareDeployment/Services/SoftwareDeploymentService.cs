@@ -99,6 +99,7 @@ public class SoftwareDeploymentService : ISoftwareDeploymentService
                 ModifiedBy = x.ModifiedBy,
                 IsDeleted = x.IsDeleted
             })
+            .OrderByDescending(x => x.CreatedUtc)
             .ToListAsync();
     }
 }

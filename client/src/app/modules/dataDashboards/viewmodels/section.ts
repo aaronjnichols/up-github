@@ -3,9 +3,11 @@ export type SectionViewModel = {
   dashboardId: number;
   title: string | null;
   description: string | null;
+  content: string | null;
   displayOrder: number;
   columnCount: number;
   columnSpan: number;
+  columnOffset: number;
   isCollapsible: boolean;
   isCollapsedByDefault: boolean;
   backgroundColor?: string;
@@ -29,9 +31,11 @@ export type SectionBindingModel = {
   dashboardId: number;
   title: string | null;
   description: string | null;
+  content: string | null;
   displayOrder: number;
   columnCount: number;
   columnSpan: number;
+  columnOffset: number;
   isCollapsible: boolean;
   isCollapsedByDefault: boolean;
   backgroundColor?: string;

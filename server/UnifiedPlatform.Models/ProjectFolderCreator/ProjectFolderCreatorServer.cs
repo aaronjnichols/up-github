@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.ProjectFolderCreatorSchema;
@@ -25,6 +26,10 @@ public partial class ProjectFolderCreatorServer
     public string BaseDirectory { get; set; } = null!;
 
     public int OfficeId { get; set; }
+
+    public bool IsParentFolderRequired { get; set; }
+
+    public string? ScriptPath { get; set; }
 
     public long CreatedUtc { get; set; }
 

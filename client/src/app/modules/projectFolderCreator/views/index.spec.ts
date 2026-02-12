@@ -1,3 +1,4 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ProjectFolderService } from 'app/modules/projectFolderCreator/services/project-folder.service';
@@ -5,7 +6,7 @@ import { StandardService } from 'app/modules/projectFolderCreator/services/stand
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { ProjectFolderCreatorIndex } from 'app/modules/projectFolderCreator/views/index';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import type { MockedObject } from 'vitest';
 
 describe('ProjectFolderCreatorIndex', () => {
@@ -26,6 +27,7 @@ describe('ProjectFolderCreatorIndex', () => {
           name: 'Server 1',
           baseDirectory: '/base1',
           officeId: 1,
+          isParentFolderRequired: false,
           office: { id: 1, name: 'Office 1' },
         },
       ],
@@ -41,6 +43,7 @@ describe('ProjectFolderCreatorIndex', () => {
           name: 'Server 2',
           baseDirectory: '/base2',
           officeId: 1,
+          isParentFolderRequired: false,
           office: { id: 1, name: 'Office 1' },
         },
         {
@@ -48,6 +51,7 @@ describe('ProjectFolderCreatorIndex', () => {
           name: 'Server 3',
           baseDirectory: '/base3',
           officeId: 2,
+          isParentFolderRequired: false,
           office: { id: 2, name: 'Office 2' },
         },
       ],
@@ -63,6 +67,7 @@ describe('ProjectFolderCreatorIndex', () => {
           name: 'Server 3',
           baseDirectory: '/base3',
           officeId: 2,
+          isParentFolderRequired: false,
           office: { id: 2, name: 'Office 2' },
         },
       ],
@@ -94,7 +99,14 @@ describe('ProjectFolderCreatorIndex', () => {
         { provide: CurrentUserService, useValue: currentUserServiceSpy },
         provideRouter([]),
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(ProjectFolderCreatorIndex, {
+        set: {
+          imports: [],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
 
     standardService = TestBed.inject(StandardService) as MockedObject<StandardService>;
     projectFolderService = TestBed.inject(
@@ -123,153 +135,49 @@ describe('ProjectFolderCreatorIndex', () => {
     });
   });
 
-  describe('offices computed signal', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
-    });
+  describe('onSuccess', () => {
+    it('should reset modal signals and reload project folders', () => {
+      component['showCreateModal'].set(true);
+      component['showSuccessModal'].set(false);
+      const reloadSpy = vi.spyOn(projectFolderService, 'getProjectFolders');
 
-    it('should derive offices from standards', () => {
-      const offices = component['offices']();
-      expect(offices.length).toBe(2);
-      expect(offices.some((o) => o.name === 'Office 1')).toBe(true);
-      expect(offices.some((o) => o.name === 'Office 2')).toBe(true);
-    });
+      component['onSuccess']();
 
-    it('should sort offices alphabetically', () => {
-      const offices = component['offices']();
-      expect(offices[0].name).toBe('Office 1');
-      expect(offices[1].name).toBe('Office 2');
-    });
-
-    it('should return empty array when no standards loaded', () => {
-      component['allStandards'].set([]);
-      const offices = component['offices']();
-      expect(offices.length).toBe(0);
-    });
-
-    it('should deduplicate offices from multiple standards', () => {
-      const offices = component['offices']();
-      const officeIds = offices.map((o) => o.id);
-      expect(new Set(officeIds).size).toBe(officeIds.length);
+      expect(component['showCreateModal']()).toBe(false);
+      expect(component['showSuccessModal']()).toBe(true);
+      expect(reloadSpy).toHaveBeenCalled();
     });
   });
 
-  describe('onOfficeSelected', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
+  describe('onViewLog', () => {
+    it('should set log signals and call service', () => {
+      const log = 'Test log content';
+      projectFolderService.getProjectFolderLog.mockReturnValue(of(log));
+
+      component['onViewLog'](123);
+
+      expect(component['showLogModal']()).toBe(true);
+      expect(component['logLoading']()).toBe(false);
+      expect(component['folderLog']()).toBe(log);
+      expect(projectFolderService.getProjectFolderLog).toHaveBeenCalledWith(123);
     });
 
-    it('should set selectedOfficeId when office is selected', () => {
-      const office = { id: 1, name: 'Office 1' };
-      component['onOfficeSelected'](office);
-      expect(component['selectedOfficeId']()).toBe(1);
-    });
+    it('should handle error when loading log', () => {
+      const errorResponse = { status: 500, error: { message: 'Server error' } };
+      projectFolderService.getProjectFolderLog.mockReturnValue(throwError(() => errorResponse));
 
-    it('should reset selectedStandard when office is selected', () => {
-      component['selectedStandard'].set(mockStandards[0]);
-      component['onOfficeSelected']({ id: 1, name: 'Office 1' });
-      expect(component['selectedStandard']()).toBeNull();
-    });
+      component['onViewLog'](123);
 
-    it('should handle null office selection', () => {
-      component['selectedOfficeId'].set(1);
-      component['onOfficeSelected'](null);
-      expect(component['selectedOfficeId']()).toBeNull();
-      expect(component['selectedStandard']()).toBeNull();
-    });
-  });
-
-  describe('onStandardSelected', () => {
-    it('should set selectedStandard when standard is selected', () => {
-      const standard = mockStandards[0];
-      component['onStandardSelected'](standard);
-      expect(component['selectedStandard']()).toBe(standard);
-    });
-
-    it('should handle null standard selection', () => {
-      component['onStandardSelected'](null);
-      expect(component['selectedStandard']()).toBeNull();
+      expect(component['logLoading']()).toBe(false);
+      expect(component['logError']()).toBe('Server error');
     });
   });
 
-  describe('availableStandards computed signal', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
-    });
-
-    it('should return empty array when no office is selected', () => {
-      component['selectedOfficeId'].set(null);
-      expect(component['availableStandards']().length).toBe(0);
-    });
-
-    it('should return standards available for Office 1', () => {
-      component['selectedOfficeId'].set(1);
-      const availableStandards = component['availableStandards']();
-      expect(availableStandards.length).toBe(2);
-      expect(availableStandards.map((s) => s.name)).toContain('Standard 1');
-      expect(availableStandards.map((s) => s.name)).toContain('Standard 2');
-      expect(availableStandards.map((s) => s.name)).not.toContain('Standard 3');
-    });
-
-    it('should return standards available for Office 2', () => {
-      component['selectedOfficeId'].set(2);
-      const availableStandards = component['availableStandards']();
-      expect(availableStandards.length).toBe(2);
-      expect(availableStandards.map((s) => s.name)).toContain('Standard 2');
-      expect(availableStandards.map((s) => s.name)).toContain('Standard 3');
-      expect(availableStandards.map((s) => s.name)).not.toContain('Standard 1');
-    });
-
-    it('should sort standards alphabetically', () => {
-      component['selectedOfficeId'].set(2);
-      const availableStandards = component['availableStandards']();
-      expect(availableStandards[0].name).toBe('Standard 2');
-      expect(availableStandards[1].name).toBe('Standard 3');
-    });
-
-    it('should handle office with no standards', () => {
-      component['selectedOfficeId'].set(999);
-      expect(component['availableStandards']().length).toBe(0);
-    });
-  });
-
-  describe('onSubmit', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
-    });
-
-    it('should call service with correct payload when valid', () => {
-      const office = { id: 1, name: 'Office 1' };
-      component['onOfficeSelected'](office);
-      const standard = mockStandards[1];
-      component['onStandardSelected'](standard);
-      component['form'].controls.projectNumber.enable();
-      component['form'].controls.projectName.enable();
-      component['form'].controls.projectNumber.setValue('12345678');
-      component['form'].controls.projectName.setValue('My Project');
-      projectFolderService.createProjectFolders.mockReturnValue(of(void 0));
-
-      component['onSubmit']();
-
-      expect(projectFolderService.createProjectFolders).toHaveBeenCalledTimes(1);
-      const arg = (projectFolderService.createProjectFolders as ReturnType<typeof vi.fn>).mock
-        .lastCall![0];
-      expect(arg.standardId).toBe(standard.id);
-      expect(arg.serverId).toBe(standard.servers.find((s) => s.office.id === office.id)!.id);
-      expect(arg.projectNumber).toBe('12345678');
-      expect(arg.projectName).toBe('My Project');
-    });
-
-    it('should set errorMessage when no matching server', () => {
-      const office = { id: 999, name: 'Unknown' };
-      component['onOfficeSelected'](office);
-      const standard = mockStandards[0];
-      component['onStandardSelected'](standard);
-      component['form'].controls.projectNumber.enable();
-      component['form'].controls.projectNumber.setValue('99999999');
-      component['onSubmit']();
-      expect(component['errorMessage']()).toBe('No server found for selected office/standard');
-      expect(projectFolderService.createProjectFolders).not.toHaveBeenCalled();
+  describe('showTour', () => {
+    it('should set isShowingTour signal to true', () => {
+      expect(component['isShowingTour']()).toBe(false);
+      component['showTour']();
+      expect(component['isShowingTour']()).toBe(true);
     });
   });
 });

@@ -80,7 +80,15 @@ public class ClaimsService : IClaimsService
         await Task.WhenAll(entraGroupIdsTask, securityGroupsTask);
 
         var entraGroupIdSet = (await entraGroupIdsTask).ToHashSet();
-        var allSecurityGroups = await securityGroupsTask;
+        var securityGroupsResult = await securityGroupsTask;
+
+        if (securityGroupsResult.IsFailure)
+        {
+            _logger.LogWarning("Failed to retrieve security groups: {Error}", securityGroupsResult.Error.Description);
+            return claims;
+        }
+
+        var allSecurityGroups = securityGroupsResult.Value;
 
         // Group security groups by module and role for efficient lookup
         var securityGroupsLookup = allSecurityGroups
@@ -121,7 +129,8 @@ public class ClaimsService : IClaimsService
             {
                 if (currentUser != null && !string.IsNullOrWhiteSpace(securityGroup.SecurityGroup))
                 {
-                    var isAuthorized = await _currentUserService.IsInSecurityGroup(securityGroup.SecurityGroup);
+                    var splitSecurityGroups = securityGroup.SecurityGroup.Split('|', StringSplitOptions.TrimEntries);
+                    var isAuthorized = await _currentUserService.IsInAnySecurityGroup(splitSecurityGroups);
 
                     if (isAuthorized) return true;
                 }

@@ -117,16 +117,16 @@ export class PTOTourDriver {
       {
         element: '#header',
         popover: {
-          title: 'Menu',
-          description: 'Here, you can select from the available page views.',
+          title: 'Navigation Menu',
+          description: 'Here, you can move between the dashboard and calendar views.',
           side: 'bottom',
         },
       },
       {
         element: '#status-legend',
         popover: {
-          title: 'Status Colors',
-          description: 'These colors indicate your PTO balance status relative to your target.',
+          title: 'Utilization Status Colors',
+          description: 'These colors indicate your current utilization relative to your target.',
           side: 'right',
         },
       },
@@ -144,7 +144,7 @@ export class PTOTourDriver {
         popover: {
           title: 'Pending PTO Requests',
           description:
-            'This table shows your current pending PTO requests. You can edit or delete these requests before they are approved or denied by your manager. ' +
+            'This table shows your pending PTO requests. You can edit or delete these requests before they are approved or denied by your manager. ' +
             '</br></br>' +
             'To edit a request, click your name on the far left of the request row and a form window will appear. The footer row sums the total pending PTO hours.',
           side: 'top',
@@ -155,7 +155,7 @@ export class PTOTourDriver {
         popover: {
           title: 'Approved PTO Requests',
           description:
-            'This table shows your current approved PTO requests. Hover over dates to see the specific times of each event. The footer row sums the total upcoming PTO hours.',
+            'This table shows your approved, upcoming PTO requests. Hover over dates to see the specific times of each event. The footer row sums the total upcoming PTO hours.',
           side: 'top',
         },
       },
@@ -164,7 +164,7 @@ export class PTOTourDriver {
         popover: {
           title: 'PTO History',
           description:
-            'This table shows your PTO history, which has been verified by Vision data. The footer row sums the hours taken for each PTO category.',
+            'This table shows your PTO history, which has been verified by Vision timesheet data. The footer row sums the hours taken for each PTO category.',
           side: 'top',
         },
       },
@@ -181,7 +181,7 @@ export class PTOTourDriver {
         popover: {
           title: 'New PTO Request Form',
           description:
-            'Use this form to submit your PTO request. Select your dates and times, add any notes, and submit.',
+            'Use this form to submit your PTO request. Select your dates and times, add any notes or attachments (optional), and submit.',
           side: 'left',
         },
         modalConfig: {

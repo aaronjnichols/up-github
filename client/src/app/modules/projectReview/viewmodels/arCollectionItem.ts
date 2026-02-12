@@ -1,0 +1,20 @@
+export type ARCollectionItem = {
+  projectName: string;
+  taskName: string;
+  project: string;
+  task: string;
+  taskManager: string;
+  taskManagerLastName: string;
+  taskManagerFirstName: string;
+  taskManagerOrg: string;
+  projectOrg: string;
+  clientId: string;
+  clientName: string;
+  description1: string;
+  description2: string;
+  invoice: number;
+  transDate: Date;
+  account: string;
+  amount: number;
+  company: string;
+};

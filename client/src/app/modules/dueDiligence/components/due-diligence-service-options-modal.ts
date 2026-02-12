@@ -58,15 +58,8 @@ import {
                         <ng-template #selected>
                           <span class="truncate">{{ getMultiSelectDisplay(opt) }}</span>
                         </ng-template>
-                        <ng-template #item let-item let-selected="selected">
-                          <div class="flex items-center gap-2 px-4 py-3">
-                            <input
-                              type="checkbox"
-                              [checked]="selected"
-                              tabindex="-1"
-                              class="pointer-events-none checkbox checkbox-sm checkbox-error" />
-                            <span>{{ item }}</span>
-                          </div>
+                        <ng-template #item let-item>
+                          <span class="block px-4 py-3">{{ item }}</span>
                         </ng-template>
                       </app-dropdown>
                     } @else {
@@ -133,8 +126,8 @@ export class DueDiligenceServiceOptionsModal {
     this.valueChanged.emit({ option: opt, value });
   }
 
-  protected onMultiSelectChange(opt: DueDiligenceServiceOptionViewModel, items: string[]) {
-    this.valueChanged.emit({ option: opt, value: JSON.stringify(items) });
+  protected onMultiSelectChange(opt: DueDiligenceServiceOptionViewModel, items: string | string[]) {
+    this.valueChanged.emit({ option: opt, value: JSON.stringify(Array.isArray(items) ? items : [items]) });
   }
 
   protected getMetadataOptions(opt: DueDiligenceServiceOptionViewModel): string[] {

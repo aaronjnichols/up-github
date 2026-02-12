@@ -255,3 +255,111 @@ textarea::placeholder {
 .modal-box:has(app-pdf-viewer) .overflow-auto::-webkit-scrollbar {
   display: none;
 }
+
+.tiptap {
+  min-height: inherit;
+  @apply flex-1 p-3 outline-none;
+}
+
+.tiptap p.is-editor-empty:first-child::before {
+  @apply pointer-events-none float-left h-0 opacity-50;
+  content: attr(data-placeholder);
+}
+
+.tiptap:focus {
+  @apply outline-none;
+}
+
+.tiptap ul,
+.tiptap ol {
+  padding-left: 2rem;
+  margin-bottom: 1rem;
+}
+
+.tiptap ul {
+  list-style-type: disc;
+}
+
+.tiptap ol {
+  list-style-type: decimal;
+}
+
+.tiptap li {
+  margin-bottom: 0.25rem;
+}
+
+.tiptap li p {
+  margin: 0;
+}
+
+.tiptap blockquote {
+  @apply border-l-4 border-base-300 pl-4 italic;
+}
+
+.tiptap a {
+  @apply text-primary underline;
+}
+
+.tiptap code {
+  @apply rounded bg-base-300 px-1 py-0.5 font-mono text-sm;
+}
+
+.tiptap h1 {
+  @apply text-2xl font-bold;
+}
+
+.tiptap h2 {
+  @apply text-xl font-bold;
+}
+
+.tiptap h3 {
+  @apply text-lg font-bold;
+}
+
+.tiptap hr {
+  @apply my-4 border-t border-base-300;
+}
+
+.tiptap p[style*='text-align: center'],
+.tiptap h1[style*='text-align: center'],
+.tiptap h2[style*='text-align: center'],
+.tiptap h3[style*='text-align: center'] {
+  text-align: center;
+}
+
+.tiptap p[style*='text-align: right'],
+.tiptap h1[style*='text-align: right'],
+.tiptap h2[style*='text-align: right'],
+.tiptap h3[style*='text-align: right'] {
+  text-align: right;
+}
+
+.tiptap p[style*='text-align: justify'],
+.tiptap h1[style*='text-align: justify'],
+.tiptap h2[style*='text-align: justify'],
+.tiptap h3[style*='text-align: justify'] {
+  text-align: justify;
+}
+
+.tiptap img {
+  @apply h-auto max-w-full rounded-lg;
+  display: block;
+  margin: 1rem 0;
+}
+.progress-bar-loading {
+  width: 100%;
+  animation: loading-bar 2s linear infinite;
+  transform-origin: left;
+}
+
+@keyframes loading-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}

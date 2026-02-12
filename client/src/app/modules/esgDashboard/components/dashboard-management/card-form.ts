@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -16,12 +17,18 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { JSONContent } from '@tiptap/core';
+import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
+import { DatePicker } from 'app/components/date-picker/date-picker';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
+import { Table } from 'app/components/table/table';
 import {
   CardBindingModel,
   CardTypeViewModel,
@@ -37,38 +44,40 @@ import {
   METRIC_COLOR_OPTIONS,
 } from './color-options';
 import { ColorPickerComponent } from './color-picker';
+import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
 import {
   AlignmentPickerComponent,
   BorderStylePickerComponent,
+  ColumnOffsetPickerComponent,
+  ColumnSpanPickerComponent,
   TextSizePickerComponent,
+  VerticalAlignmentPickerComponent,
 } from './style-options';
+import { ThemeToggleComponent } from './theme-toggle';
 
 type StyleOption = { label: string; value: string };
 
 type CardFormModel = {
-  title: FormControl<string | null>;
+  title: FormControl<string>;
   cardTypeId: FormControl<number>;
   metricId: FormControl<number | null>;
   sectionId: FormControl<number | null>;
-  content: FormControl<string>;
-  description: FormControl<string>;
+  content: FormControl<string | JSONContent>;
   isActive: FormControl<boolean>;
   aggregationStrategy: FormControl<string>;
-  metricColor: FormControl<string>;
-  metricSize: FormControl<string>;
   backgroundColor: FormControl<string>;
   borderStyle: FormControl<string>;
   borderColor: FormControl<string>;
   showBorder: FormControl<boolean>;
   showAggregationStrategy: FormControl<boolean>;
-  titleJustify: FormControl<string>;
-  titleColor: FormControl<string>;
-  titleSize: FormControl<string>;
-  descriptionJustify: FormControl<string>;
-  descriptionColor: FormControl<string>;
-  descriptionSize: FormControl<string>;
-  metricJustify: FormControl<string>;
+  prefix: FormControl<string | null>;
+  suffix: FormControl<string | null>;
+  metricTextSize: FormControl<string>;
+  metricTextColor: FormControl<string>;
+  metricContentJustify: FormControl<string>;
+  contentVerticalAlign: FormControl<string>;
   columnSpan: FormControl<number>;
+  columnOffset: FormControl<number>;
 };
 
 export type CardFormValue = Omit<
@@ -77,8 +86,10 @@ export type CardFormValue = Omit<
 > & {
   aggregationStrategy: string;
   columnSpan: number;
+  columnOffset: number;
   content: string;
   sectionId: number | null;
+  contentVerticalAlign: string;
 };
 
 @Component({
@@ -90,13 +101,20 @@ export type CardFormValue = Omit<
     CardPreviewComponent,
     Checkbox,
     ColorPickerComponent,
+    ColumnOffsetPickerComponent,
+    ColumnSpanPickerComponent,
     CommonModule,
+    DatePicker,
     DropDown,
     Icon,
     InputText,
     Modal,
     ReactiveFormsModule,
+    RichTextEditor,
+    Table,
     TextSizePickerComponent,
+    ThemeToggleComponent,
+    VerticalAlignmentPickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -104,10 +122,10 @@ export type CardFormValue = Omit<
       [visible]="isOpen()"
       (visibleChange)="closeDialog.emit()"
       [title]="isEditing() ? 'Edit Card' : 'Add Card'"
-      width="Large">
+      width="Full">
       @if (isOpen()) {
-        <div class="my-4 grid grid-cols-2 gap-6">
-          <div class="flex flex-col">
+        <div class="my-4 grid h-[75vh] min-h-[700px] grid-cols-2 gap-6">
+          <div class="flex min-h-0 flex-col">
             <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
               <button
                 role="tab"
@@ -133,275 +151,260 @@ export type CardFormValue = Omit<
               [formGroup]="cardForm"
               (ngSubmit)="onSubmit()"
               class="flex flex-auto flex-col">
-              @if (activeTab() === 'settings') {
-                <div class="space-y-4">
-                  <div>
-                    <label class="label" for="card-type-dropdown">Card Type</label>
-                    <app-dropdown
-                      id="card-type-dropdown"
-                      [items]="cardTypes()"
-                      [filterFn]="filterCardTypes"
-                      [trackBy]="trackCardType"
-                      [selectedItem]="selectedCardType()"
-                      (selectionChange)="onCardTypeSelected($event)"
-                      placeholder="Select card type">
-                      <ng-template #selected let-item>
-                        <div>
-                          {{ item.name }}
-                        </div>
-                      </ng-template>
-                      <ng-template #item let-type>
-                        <div class="px-4 py-3">
-                          {{ type.name }}
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
-
-                  <app-input-text
-                    [formControl]="titleControl()"
-                    label="Title"
-                    placeholder="Card title"
-                    class="block" />
-
-                  <app-input-text
-                    [formControl]="descriptionControl()"
-                    label="Description"
-                    placeholder="Card description"
-                    class="block" />
-
-                  <div>
-                    @if (selectedCardType()?.isMetric) {
-                      <label class="label" for="metric-dropdown">Metric</label>
+              <div class="min-h-0 flex-auto overflow-y-auto pr-1">
+                @if (activeTab() === 'settings') {
+                  <div class="flex flex-col gap-4">
+                    <div>
+                      <label class="label" for="card-type-dropdown">Card Type</label>
                       <app-dropdown
-                        id="metric-dropdown"
-                        [items]="metrics()"
-                        [filterFn]="filterMetrics"
-                        [trackBy]="trackMetric"
-                        [selectedItem]="selectedMetric()"
-                        (selectionChange)="onMetricSelected($event)"
-                        placeholder="Select metric">
+                        id="card-type-dropdown"
+                        [items]="cardTypes()"
+                        [filterFn]="filterCardTypes"
+                        [trackBy]="trackCardType"
+                        [selectedItem]="selectedCardType()"
+                        (selectionChange)="onCardTypeSelected($event)"
+                        placeholder="Select card type">
                         <ng-template #selected let-item>
                           <div>
                             {{ item.name }}
                           </div>
                         </ng-template>
-                        <ng-template #item let-metric>
+                        <ng-template #item let-type>
                           <div class="px-4 py-3">
-                            {{ metric.name }}
+                            {{ type.name }}
                           </div>
                         </ng-template>
                       </app-dropdown>
-                    } @else {
-                      <app-input-text
-                        [formControl]="contentControl()"
-                        label="Content"
-                        placeholder="Card content text" />
+                    </div>
+
+                    <app-input-text
+                      [formControl]="titleControl()"
+                      label="Title"
+                      placeholder="Card title" />
+
+                    <app-rich-text-editor
+                      [formControl]="contentControl()"
+                      [toolbarConfig]="toolbarConfig"
+                      label="Content"
+                      placeholder="Card content"
+                      [minHeight]="150" />
+
+                    @if (selectedCardType()?.isMetric) {
+                      <div>
+                        <label class="label" for="metric-dropdown">Metric</label>
+                        <app-dropdown
+                          id="metric-dropdown"
+                          [items]="metrics()"
+                          [filterFn]="filterMetrics"
+                          [trackBy]="trackMetric"
+                          [selectedItem]="selectedMetric()"
+                          (selectionChange)="onMetricSelected($event)"
+                          placeholder="Select metric">
+                          <ng-template #selected let-item>
+                            <div>
+                              {{ item.name }}
+                            </div>
+                          </ng-template>
+                          <ng-template #item let-metric>
+                            <div class="px-4 py-3">
+                              {{ metric.name }}
+                            </div>
+                          </ng-template>
+                        </app-dropdown>
+                      </div>
                     }
-                  </div>
 
-                  <app-checkbox
-                    [formControl]="isActiveControl()"
-                    [checked]="!!isActiveControl().value"
-                    label="Is Visible"
-                    class="block" />
+                    @if (selectedCardType()?.isMetric) {
+                      <div class="grid grid-cols-2 gap-4">
+                        <app-input-text
+                          [formControl]="prefixControl()"
+                          label="Prefix"
+                          placeholder="e.g. $" />
+                        <app-input-text
+                          [formControl]="suffixControl()"
+                          label="Suffix"
+                          placeholder="e.g. kg" />
+                      </div>
+                    }
 
-                  <div>
-                    <label class="label" for="section-dropdown">Section (Optional)</label>
-                    <app-dropdown
-                      id="section-dropdown"
-                      [items]="sections()"
-                      [filterFn]="filterSections"
-                      [trackBy]="trackSection"
-                      [selectedItem]="selectedSection()"
-                      [clearable]="true"
-                      (selectionChange)="onSectionSelected($event)"
-                      (cleared)="onClearSection()"
-                      placeholder="Select section or leave empty for root level">
-                      <ng-template #selected let-item>
-                        <div>
-                          {{ item?.title }}
-                        </div>
-                      </ng-template>
-                      <ng-template #item let-section>
-                        <div class="px-4 py-3">
-                          {{ section.title }}
-                        </div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
+                    <label class="label cursor-pointer justify-start gap-3">
+                      <input
+                        id="card-is-visible-toggle"
+                        type="checkbox"
+                        class="toggle toggle-primary toggle-sm"
+                        [formControl]="cardForm.controls.isActive" />
+                      <span class="label-text">Is Visible</span>
+                    </label>
 
-                  @if (selectedCardType()?.isMetric) {
                     <div>
-                      <label class="label" for="aggregation-strategy-dropdown">
-                        Aggregation Strategy
-                      </label>
+                      <label class="label" for="section-dropdown">Section (Optional)</label>
                       <app-dropdown
-                        id="aggregation-strategy-dropdown"
-                        [items]="aggregationStrategyOptions()"
-                        [filterFn]="filterAggregationStrategies"
-                        [trackBy]="trackAggregationStrategy"
-                        [selectedItem]="getSelectedAggregationStrategy()"
-                        (selectionChange)="onAggregationStrategySelected($event)"
-                        placeholder="Select aggregation strategy">
+                        id="section-dropdown"
+                        [items]="sections()"
+                        [filterFn]="filterSections"
+                        [trackBy]="trackSection"
+                        [selectedItem]="selectedSection()"
+                        [clearable]="true"
+                        (selectionChange)="onSectionSelected($event)"
+                        (cleared)="onClearSection()"
+                        placeholder="Select section or leave empty for root level">
                         <ng-template #selected let-item>
-                          <div>{{ item.label }}</div>
+                          <div>
+                            {{ formatTitle(item?.content || item?.title) }}
+                          </div>
                         </ng-template>
-                        <ng-template #item let-option>
-                          <div class="px-4 py-3">{{ option.label }}</div>
+                        <ng-template #item let-section>
+                          <div class="px-4 py-3">
+                            {{ formatTitle(section.content || section.title) }}
+                          </div>
                         </ng-template>
                       </app-dropdown>
                     </div>
-                    <app-checkbox
-                      [formControl]="showAggregationStrategyControl()"
-                      [checked]="!!showAggregationStrategyControl().value"
-                      label="Show Aggregation Strategy"
-                      class="mt-4 block" />
-                  }
 
-                  <div>
-                    <label class="label" for="column-span-dropdown">Column Span</label>
-                    <app-dropdown
-                      id="column-span-dropdown"
-                      [items]="columnSpanOptions()"
-                      [filterFn]="filterColumnSpan"
-                      [trackBy]="trackColumnSpan"
-                      [selectedItem]="getSelectedColumnSpan()"
-                      (selectionChange)="onColumnSpanSelected($event)"
-                      placeholder="Select column span">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
-                  </div>
-                </div>
-              }
-
-              @if (activeTab() === 'styling') {
-                <div class="space-y-6">
-                  <!-- Title Styling -->
-                  @if (titleValue()) {
-                    <div
-                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                      <div
-                        class="flex items-center justify-between border-b border-base-content/10 pb-2">
-                        <div class="flex items-center gap-2">
-                          <app-icon iconCode="title" class="text-primary" />
-                          <h4 class="text-xs font-bold opacity-60">Title Styling</h4>
-                        </div>
-                        <app-alignment-picker
-                          [value]="titleJustifyValue() || 'text-left'"
-                          (valueChange)="onTitleJustifySelected($event)" />
-                      </div>
-                      <app-text-size-picker
-                        [value]="titleSizeValue() || 'text-lg'"
-                        (valueChange)="onTitleSizeSelected($event)" />
-                      <app-color-picker
-                        [value]="titleColorValue()"
-                        [options]="metricColorOptions"
-                        (valueChange)="onTitleColorChanged($event || '')" />
-                    </div>
-                  }
-
-                  <!-- Description Styling -->
-                  @if (descriptionValue()) {
-                    <div
-                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                      <div
-                        class="flex items-center justify-between border-b border-base-content/10 pb-2">
-                        <div class="flex items-center gap-2">
-                          <app-icon iconCode="description" class="text-primary" />
-                          <h4 class="text-xs font-bold opacity-60">Description Styling</h4>
-                        </div>
-                        <app-alignment-picker
-                          [value]="descriptionJustifyValue() || 'text-left'"
-                          (valueChange)="onDescriptionJustifySelected($event)" />
-                      </div>
-                      <app-text-size-picker
-                        [value]="descriptionSizeValue() || 'text-sm'"
-                        (valueChange)="onDescriptionSizeSelected($event)" />
-                      <app-color-picker
-                        [value]="descriptionColorValue()"
-                        [options]="metricColorOptions"
-                        (valueChange)="onDescriptionColorChanged($event || '')" />
-                    </div>
-                  }
-
-                  <!-- Content / Metric Styling -->
-                  @if (
-                    (selectedCardType()?.isMetric && metricIdValue()) ||
-                    (!selectedCardType()?.isMetric && contentValue())
-                  ) {
-                    <div
-                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                      <div
-                        class="flex items-center justify-between border-b border-base-content/10 pb-2">
-                        <div class="flex items-center gap-2">
-                          <app-icon
-                            [iconCode]="
-                              (selectedCardType()?.isMetric ?? true) ? 'analytics' : 'notes'
-                            "
-                            class="text-primary" />
-                          <h4 class="text-xs font-bold opacity-60">
-                            {{ (selectedCardType()?.isMetric ?? true) ? 'Metric' : 'Content' }}
-                            Styling
-                          </h4>
-                        </div>
-                        <app-alignment-picker
-                          [value]="metricJustifyValue() || 'text-left'"
-                          (valueChange)="onMetricJustifySelected($event)" />
-                      </div>
-                      <app-text-size-picker
-                        [value]="metricSizeValue() || 'text-lg'"
-                        (valueChange)="onMetricSizeSelected($event)" />
-                      <app-color-picker
-                        [value]="metricColorValue()"
-                        [options]="metricColorOptions"
-                        (valueChange)="onMetricColorChanged($event || '')" />
-                    </div>
-                  }
-
-                  <!-- Card Styling (Background, Border) -->
-                  <div
-                    class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                    <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
-                      <app-icon iconCode="style" class="text-primary" />
-                      <h4 class="text-xs font-bold opacity-60">Card Styling</h4>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    @if (selectedCardType()?.isMetric) {
                       <div>
-                        <div class="label !pt-0">Background</div>
-                        <app-color-picker
-                          [value]="backgroundColorValue()"
-                          [options]="backgroundColorOptions"
-                          (valueChange)="onBackgroundColorChanged($event || '')" />
+                        <label class="label" for="aggregation-strategy-dropdown">
+                          Aggregation Strategy
+                        </label>
+                        <app-dropdown
+                          id="aggregation-strategy-dropdown"
+                          [items]="aggregationStrategyOptions()"
+                          [filterFn]="filterAggregationStrategies"
+                          [trackBy]="trackAggregationStrategy"
+                          [selectedItem]="getSelectedAggregationStrategy()"
+                          (selectionChange)="onAggregationStrategySelected($event)"
+                          placeholder="Select aggregation strategy">
+                          <ng-template #selected let-item>
+                            <div>{{ item.label }}</div>
+                          </ng-template>
+                          <ng-template #item let-option>
+                            <div class="px-4 py-3">{{ option.label }}</div>
+                          </ng-template>
+                        </app-dropdown>
                       </div>
-                      <div>
-                        <div class="label !pt-0">Border</div>
-                        <app-color-picker
-                          [value]="borderColorValue()"
-                          [options]="borderColorOptions"
-                          (valueChange)="onBorderColorChanged($event || '')" />
-                      </div>
+                      <label class="label mt-4 cursor-pointer justify-start gap-3">
+                        <input
+                          id="show-aggregation-strategy-toggle"
+                          type="checkbox"
+                          class="toggle toggle-primary toggle-sm"
+                          [formControl]="cardForm.controls.showAggregationStrategy" />
+                        <span class="label-text">Show Aggregation Strategy</span>
+                      </label>
+                    }
+
+                    <div>
+                      <div class="label pt-0!">Column Span</div>
+                      <app-column-span-picker
+                        [value]="getSpanValue()"
+                        [maxColumns]="maxColumns()"
+                        (valueChange)="onColumnSpanSelected($event)" />
                     </div>
 
-                    <div class="flex flex-col gap-2">
-                      <div class="label !pt-0 !pb-0">Border Style</div>
-                      <app-border-style-picker
-                        [value]="borderStyleValue() || 'solid'"
-                        (valueChange)="onBorderStyleSelected($event)" />
+                    <div>
+                      <div class="label pt-0!">Column Offset</div>
+                      <app-column-offset-picker
+                        [value]="getOffsetValue()"
+                        [maxColumns]="maxColumns()"
+                        (valueChange)="onColumnOffsetSelected($event)" />
                     </div>
-
-                    <app-checkbox
-                      [formControl]="showBorderControl()"
-                      [checked]="!!showBorderControl().value"
-                      label="Show Border" />
                   </div>
-                </div>
-              }
+                }
+
+                @if (activeTab() === 'styling') {
+                  <div class="space-y-6">
+                    <!-- Card Styling (Background, Border) -->
+                    <div
+                      class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                      <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                        <app-icon iconCode="style" class="text-primary" />
+                        <h4 class="text-xs font-bold opacity-60">Card Styling</h4>
+                      </div>
+                      <div class="grid grid-cols-2 gap-4">
+                        <div>
+                          <div class="label pt-0!">Background</div>
+                          <app-color-picker
+                            [value]="backgroundColorValue()"
+                            [options]="backgroundColorOptions"
+                            (valueChange)="onBackgroundColorChanged($event || '')" />
+                        </div>
+                        <div>
+                          <div class="label pt-0!">Border</div>
+                          <app-color-picker
+                            [value]="borderColorValue()"
+                            [options]="borderColorOptions"
+                            (valueChange)="onBorderColorChanged($event || '')" />
+                        </div>
+                      </div>
+
+                      <div class="flex flex-col gap-2">
+                        <div class="label pt-0!">Border Style</div>
+                        <app-border-style-picker
+                          [value]="borderStyleValue() || 'solid'"
+                          (valueChange)="onBorderStyleSelected($event)" />
+                      </div>
+
+                      <app-checkbox
+                        [formControl]="showBorderControl()"
+                        [checked]="!!showBorderControl().value"
+                        label="Show Border" />
+                    </div>
+
+                    @if (selectedCardType()?.isMetric) {
+                      <!-- Metric Styling -->
+                      <div
+                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                          <app-icon iconCode="auto_graph" class="text-primary" />
+                          <h4 class="text-xs font-bold opacity-60">Metric Styling</h4>
+                        </div>
+
+                        <div>
+                          <div class="label pt-0!">Value Text Color</div>
+                          <app-color-picker
+                            [value]="metricTextColorValue()"
+                            [options]="metricColorOptions"
+                            (valueChange)="onMetricTextColorChanged($event || '')" />
+                        </div>
+
+                        <app-text-size-picker
+                          [value]="metricTextSizeValue()"
+                          (valueChange)="onMetricTextSizeChanged($event)" />
+
+                        <div class="flex flex-col">
+                          <div class="label pt-0!">Metric Alignment</div>
+                          <app-alignment-picker
+                            [value]="metricAlignmentValue()"
+                            (valueChange)="onMetricContentJustifyChanged($event)" />
+                        </div>
+
+                        <div class="flex flex-col">
+                          <div class="label pt-0!">Content Vertical Alignment</div>
+                          <app-vertical-alignment-picker
+                            [value]="textVerticalAlignmentValue()"
+                            (valueChange)="onTextVerticalAlignmentChanged($event)" />
+                        </div>
+                      </div>
+                    }
+
+                    @if (selectedCardType() && !selectedCardType()?.isMetric) {
+                      <div
+                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
+                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
+                          <app-icon iconCode="text_fields" class="text-primary" />
+                          <h4 class="text-xs font-bold opacity-60">Text Styling</h4>
+                        </div>
+
+                        <div class="flex flex-col">
+                          <div class="label pt-0!">Content Vertical Alignment</div>
+                          <app-vertical-alignment-picker
+                            [value]="textVerticalAlignmentValue()"
+                            (valueChange)="onTextVerticalAlignmentChanged($event)" />
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
 
               <ng-template #footer>
                 <div class="mt-6 flex items-center justify-between">
@@ -433,48 +436,53 @@ export type CardFormValue = Omit<
             </form>
           </div>
 
-          <div class="flex flex-col">
+          <div class="flex min-h-0 flex-col">
             <div class="mb-3 flex items-center justify-between">
               <h3 class="text-sm font-semibold text-base-content/60">Preview</h3>
-              <button
-                type="button"
-                (click)="togglePreviewTheme()"
-                class="btn gap-2 btn-ghost btn-sm"
-                [title]="previewIsDark() ? 'Switch to light mode' : 'Switch to dark mode'">
-                @if (previewIsDark()) {
-                  <app-icon iconCode="light_mode" />
-                  <span class="text-xs">Light Mode</span>
-                } @else {
-                  <app-icon iconCode="dark_mode" />
-                  <span class="text-xs">Dark Mode</span>
-                }
-              </button>
+              <app-theme-toggle [(isDark)]="previewIsDark" />
             </div>
+            @if (selectedCardType()?.isMetric) {
+              <div class="mb-4 grid grid-cols-2 gap-4">
+                <div>
+                  <label for="previewStartDate" class="mb-2 block text-sm font-medium">
+                    Start Date
+                  </label>
+                  <app-date-picker
+                    id="previewStartDate"
+                    [(value)]="selectedStartDate"
+                    [max]="selectedEndDate()" />
+                </div>
+                <div>
+                  <label for="previewEndDate" class="mb-2 block text-sm font-medium">
+                    End Date
+                  </label>
+                  <app-date-picker
+                    id="previewEndDate"
+                    [(value)]="selectedEndDate"
+                    [min]="selectedStartDate()" />
+                </div>
+              </div>
+            }
             <div
               [attr.data-theme]="previewIsDark() ? 'dark' : 'light'"
-              class="rounded-lg p-4 transition-colors">
+              class="w-full max-w-130 overflow-auto rounded-lg p-4 transition-colors">
               @if (selectedCardType()) {
                 <app-card-preview
-                  [title]="previewTitle()"
-                  [description]="previewDescription()"
                   [isMetric]="selectedCardType()?.isMetric ?? true"
                   [content]="contentValue() || ''"
                   [dataPoints]="previewDataPoints()"
                   [aggregationStrategy]="previewAggregationStrategy()"
-                  [metricColor]="previewMetricColor()"
-                  [metricSize]="previewMetricSize()"
                   [backgroundColor]="previewBackgroundColor()"
                   [borderStyle]="previewBorderStyle()"
                   [borderColor]="previewBorderColor()"
                   [showBorder]="!!showBorderValue()"
                   [showAggregationStrategy]="!!showAggregationStrategyValue()"
-                  [titleJustify]="previewTitleJustify()"
-                  [titleColor]="previewTitleColor()"
-                  [titleSize]="previewTitleSize()"
-                  [descriptionJustify]="previewDescriptionJustify()"
-                  [descriptionColor]="previewDescriptionColor()"
-                  [descriptionSize]="previewDescriptionSize()"
-                  [metricJustify]="previewMetricJustify()" />
+                  [prefix]="prefixValue()"
+                  [suffix]="suffixValue()"
+                  [metricTextSize]="metricTextSizeValue()"
+                  [metricTextColor]="metricTextColorValue()"
+                  [metricContentJustify]="metricAlignmentValue()"
+                  [contentVerticalAlign]="textVerticalAlignmentValue()" />
               } @else {
                 <div
                   class="flex items-center justify-center rounded-lg border border-dashed border-base-content/20 py-12 text-center">
@@ -482,6 +490,15 @@ export type CardFormValue = Omit<
                 </div>
               }
             </div>
+            @if (selectedCardType()?.isMetric) {
+              <div class="mt-4">
+                <h4 class="mb-2 text-sm font-semibold text-base-content/60">Data Points</h4>
+                <app-table
+                  [rowData]="previewDataPoints()"
+                  [columnDefs]="previewTableColumnDefs()"
+                  classes="w-full" />
+              </div>
+            }
           </div>
         </div>
       }
@@ -519,12 +536,18 @@ export class CardFormComponent {
   /** Emitted when the dialog should close */
   readonly closeDialog = output<void>();
 
-  protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
   protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;
   protected readonly borderColorOptions = BORDER_COLOR_OPTIONS;
+  protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
 
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
+  protected readonly selectedStartDate = signal<string>(
+    this.formatDateToISO(this.getDefaultStartDate()),
+  );
+  protected readonly selectedEndDate = signal<string>(
+    this.formatDateToISO(this.getDefaultEndDate()),
+  );
 
   protected readonly aggregationStrategyOptions = computed(() => [
     { label: 'Sum', value: 'sum' },
@@ -536,13 +559,9 @@ export class CardFormComponent {
     { label: 'First', value: 'first' },
   ]);
 
-  protected readonly columnSpanOptions = computed(() => {
+  protected readonly maxColumns = computed(() => {
     const section = this.selectedSection();
-    const maxCols = section ? section.columnCount : this.dashboardColumnCount() || 2;
-    return Array.from({ length: maxCols }, (_, i) => ({
-      label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
-      value: i + 1,
-    }));
+    return section ? section.columnCount : this.dashboardColumnCount() || 2;
   });
 
   protected readonly cardForm = this.fb.group<CardFormModel>({
@@ -551,24 +570,21 @@ export class CardFormComponent {
     metricId: this.fb.control(null),
     sectionId: this.fb.control(null),
     content: this.fb.control(''),
-    description: this.fb.control(''),
     isActive: this.fb.control(true),
     aggregationStrategy: this.fb.control('average'),
-    metricColor: this.fb.control('text-base-content'),
-    metricSize: this.fb.control('text-lg'),
     backgroundColor: this.fb.control('bg-base-100'),
     borderStyle: this.fb.control('solid'),
     borderColor: this.fb.control('border-base-content'),
     showBorder: this.fb.control(true),
     showAggregationStrategy: this.fb.control(true),
-    titleJustify: this.fb.control('text-left'),
-    titleColor: this.fb.control('text-base-content'),
-    titleSize: this.fb.control('text-lg'),
-    descriptionJustify: this.fb.control('text-left'),
-    descriptionColor: this.fb.control('text-base-content'),
-    descriptionSize: this.fb.control('text-sm'),
-    metricJustify: this.fb.control('text-left'),
+    prefix: this.fb.control(''),
+    suffix: this.fb.control(''),
+    metricTextSize: this.fb.control('text-4xl'),
+    metricTextColor: this.fb.control('text-base-content'),
+    metricContentJustify: this.fb.control('text-center'),
+    contentVerticalAlign: this.fb.control('vertical-center'),
     columnSpan: this.fb.control(1),
+    columnOffset: this.fb.control(0),
   });
   protected readonly titleValue = toSignal(this.cardForm.controls.title.valueChanges, {
     initialValue: this.cardForm.controls.title.value,
@@ -585,21 +601,12 @@ export class CardFormComponent {
   protected readonly contentValue = toSignal(this.cardForm.controls.content.valueChanges, {
     initialValue: this.cardForm.controls.content.value,
   });
-  protected readonly descriptionValue = toSignal(this.cardForm.controls.description.valueChanges, {
-    initialValue: this.cardForm.controls.description.value,
-  });
   protected readonly aggregationStrategyValue = toSignal(
     this.cardForm.controls.aggregationStrategy.valueChanges,
     {
       initialValue: this.cardForm.controls.aggregationStrategy.value,
     },
   );
-  protected readonly metricColorValue = toSignal(this.cardForm.controls.metricColor.valueChanges, {
-    initialValue: this.cardForm.controls.metricColor.value,
-  });
-  protected readonly metricSizeValue = toSignal(this.cardForm.controls.metricSize.valueChanges, {
-    initialValue: this.cardForm.controls.metricSize.value,
-  });
   protected readonly backgroundColorValue = toSignal(
     this.cardForm.controls.backgroundColor.valueChanges,
     {
@@ -621,42 +628,43 @@ export class CardFormComponent {
       initialValue: this.cardForm.controls.showAggregationStrategy.value,
     },
   );
-  protected readonly titleJustifyValue = toSignal(
-    this.cardForm.controls.titleJustify.valueChanges,
-    {
-      initialValue: this.cardForm.controls.titleJustify.value,
-    },
-  );
-  protected readonly titleColorValue = toSignal(this.cardForm.controls.titleColor.valueChanges, {
-    initialValue: this.cardForm.controls.titleColor.value,
+  protected readonly prefixValue = toSignal(this.cardForm.controls.prefix.valueChanges, {
+    initialValue: this.cardForm.controls.prefix.value,
   });
-  protected readonly titleSizeValue = toSignal(this.cardForm.controls.titleSize.valueChanges, {
-    initialValue: this.cardForm.controls.titleSize.value,
+  protected readonly suffixValue = toSignal(this.cardForm.controls.suffix.valueChanges, {
+    initialValue: this.cardForm.controls.suffix.value,
   });
-  protected readonly descriptionJustifyValue = toSignal(
-    this.cardForm.controls.descriptionJustify.valueChanges,
+  protected readonly metricTextSizeValue = toSignal(
+    this.cardForm.controls.metricTextSize.valueChanges,
     {
-      initialValue: this.cardForm.controls.descriptionJustify.value,
+      initialValue: this.cardForm.controls.metricTextSize.value,
     },
   );
-  protected readonly descriptionColorValue = toSignal(
-    this.cardForm.controls.descriptionColor.valueChanges,
+  protected readonly metricTextColorValue = toSignal(
+    this.cardForm.controls.metricTextColor.valueChanges,
     {
-      initialValue: this.cardForm.controls.descriptionColor.value,
+      initialValue: this.cardForm.controls.metricTextColor.value,
     },
   );
-  protected readonly descriptionSizeValue = toSignal(
-    this.cardForm.controls.descriptionSize.valueChanges,
+  protected readonly metricContentJustifyValue = toSignal(
+    this.cardForm.controls.metricContentJustify.valueChanges,
     {
-      initialValue: this.cardForm.controls.descriptionSize.value,
+      initialValue: this.cardForm.controls.metricContentJustify.value,
     },
   );
-  protected readonly metricJustifyValue = toSignal(
-    this.cardForm.controls.metricJustify.valueChanges,
+  protected readonly contentVerticalAlignValue = toSignal(
+    this.cardForm.controls.contentVerticalAlign.valueChanges,
     {
-      initialValue: this.cardForm.controls.metricJustify.value,
+      initialValue: this.cardForm.controls.contentVerticalAlign.value,
     },
   );
+  protected readonly metricAlignmentValue = computed(() =>
+    this.normalizeAlignment(this.metricContentJustifyValue()),
+  );
+  protected readonly textVerticalAlignmentValue = computed(() =>
+    this.normalizeVerticalAlignment(this.contentVerticalAlignValue()),
+  );
+  protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
   protected readonly selectedCardType = computed(() => {
     const id = this.cardTypeIdValue();
@@ -681,16 +689,6 @@ export class CardFormComponent {
     return this.aggregationStrategyOptions().find((o) => o.value === value) ?? null;
   }
 
-  protected readonly previewMetricColor = computed(() => {
-    const value = this.metricColorValue();
-    return typeof value === 'string' ? value : 'text-base-content';
-  });
-
-  protected readonly previewMetricSize = computed(() => {
-    const value = this.metricSizeValue();
-    return typeof value === 'string' ? value : 'text-lg';
-  });
-
   protected readonly previewBackgroundColor = computed(() => {
     const value = this.backgroundColorValue();
     return typeof value === 'string' ? value : 'bg-base-100';
@@ -706,45 +704,6 @@ export class CardFormComponent {
     return typeof value === 'string' ? value : 'border-base-content';
   });
 
-  protected readonly previewTitleJustify = computed(() => {
-    const value = this.titleJustifyValue();
-    return typeof value === 'string' ? value : 'text-left';
-  });
-  protected readonly previewTitleColor = computed(() => {
-    const value = this.titleColorValue();
-    return typeof value === 'string' ? value : 'text-base-content';
-  });
-  protected readonly previewTitleSize = computed(() => {
-    const value = this.titleSizeValue();
-    return typeof value === 'string' ? value : 'text-lg';
-  });
-  protected readonly previewDescriptionJustify = computed(() => {
-    const value = this.descriptionJustifyValue();
-    return typeof value === 'string' ? value : 'text-left';
-  });
-  protected readonly previewDescriptionColor = computed(() => {
-    const value = this.descriptionColorValue();
-    return typeof value === 'string' ? value : 'text-base-content';
-  });
-  protected readonly previewDescriptionSize = computed(() => {
-    const value = this.descriptionSizeValue();
-    return typeof value === 'string' ? value : 'text-sm';
-  });
-  protected readonly previewMetricJustify = computed(() => {
-    const value = this.metricJustifyValue();
-    return typeof value === 'string' ? value : 'text-left';
-  });
-
-  protected readonly previewTitle = computed(() => {
-    const title = this.titleValue();
-    return typeof title === 'string' && title ? title : '';
-  });
-
-  protected readonly previewDescription = computed(() => {
-    const desc = this.descriptionValue();
-    return typeof desc === 'string' && desc ? desc : null;
-  });
-
   protected readonly previewAggregationStrategy = computed<
     'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first'
   >(() => {
@@ -755,15 +714,40 @@ export class CardFormComponent {
       : 'average';
   });
 
+  protected readonly previewTableColumnDefs = computed<ColDef<DataPointViewModel>[]>(() => [
+    {
+      field: 'entryDateUtc',
+      headerName: 'Entry Date',
+      valueFormatter: (params: { value: number }) => this.formatUtcDateOnly(params.value),
+      width: 130,
+    },
+    {
+      headerName: 'Value',
+      valueGetter: (params: { data: DataPointViewModel | undefined }) => {
+        if (!params.data) return '';
+        if (typeof params.data.textValue === 'string' && params.data.textValue.trim().length > 0) {
+          return TiptapUtils.getPlainText(params.data.textValue);
+        }
+        return params.data.numericValue ?? '';
+      },
+      flex: 1,
+    },
+  ]);
+
+  protected formatTitle(title: string | null | undefined): string {
+    return TiptapUtils.getPlainText(title);
+  }
+
   protected readonly previewDataPoints = computed(() => {
     const selectedMetricId = this.metricIdValue();
     const allDataPoints = this.dataPoints();
+    const [startDateMs, endDateMs] = this.resolveDateRangeInUtcMilliseconds();
+    const dataPointsInRange = allDataPoints.filter(
+      (dp) => dp.entryDateUtc >= startDateMs && dp.entryDateUtc <= endDateMs,
+    );
 
-    if (selectedMetricId && allDataPoints.length > 0) {
-      const realData = allDataPoints.filter((dp) => dp.metricId === selectedMetricId);
-      if (realData.length > 0) {
-        return realData;
-      }
+    if (selectedMetricId !== null) {
+      return dataPointsInRange.filter((dp) => dp.metricId === selectedMetricId);
     }
 
     const now = Date.now();
@@ -773,6 +757,7 @@ export class CardFormComponent {
         metricId: 0,
         valueTypeId: 0,
         numericValue: 85,
+        textValue: null,
         entryDateUtc: now,
         createdUtc: now,
         createdBy: 'System',
@@ -784,6 +769,7 @@ export class CardFormComponent {
         metricId: 0,
         valueTypeId: 0,
         numericValue: 92,
+        textValue: null,
         entryDateUtc: now,
         createdUtc: now,
         createdBy: 'System',
@@ -795,6 +781,7 @@ export class CardFormComponent {
         metricId: 0,
         valueTypeId: 0,
         numericValue: 78,
+        textValue: null,
         entryDateUtc: now,
         createdUtc: now,
         createdBy: 'System',
@@ -819,59 +806,75 @@ export class CardFormComponent {
     });
 
     effect(() => {
+      // Reset tab to settings when modal opens or card changes
+      if (this.isOpen()) {
+        this.card(); // Track card changes
+        this.activeTab.set('settings');
+        this.selectedStartDate.set(this.formatDateToISO(this.getDefaultStartDate()));
+        this.selectedEndDate.set(this.formatDateToISO(this.getDefaultEndDate()));
+      }
+    });
+
+    effect(() => {
       if (!this.isOpen()) return;
 
-      this.activeTab.set('settings');
-
       const card = this.card();
-      const aggregationStrategy = this.cardAggregationStrategy();
+      const aggregationStrategy = untracked(() => this.cardAggregationStrategy());
       if (this.isEditing() && card) {
         this.cardForm.patchValue({
-          title: card.title,
+          title: TiptapUtils.getPlainText(card.title || ''),
           cardTypeId: card.cardTypeId,
           metricId: card.metricId,
           sectionId: card.sectionId ?? null,
-          content: card.content || '',
-          description: card.description || '',
+          content: this.parseContent(card.content || ''),
           isActive: card.isActive,
           aggregationStrategy: aggregationStrategy || 'average',
-          metricColor: card.metricColor || 'text-base-content',
-          metricSize: card.metricSize || 'text-lg',
           backgroundColor: card.backgroundColor || 'bg-base-100',
           borderStyle: card.borderStyle || 'solid',
           borderColor: card.borderColor || 'border-base-content',
           showBorder: card.showBorder !== false,
           showAggregationStrategy: card.showAggregationStrategy !== false,
-          titleJustify: card.titleJustify || 'text-left',
-          titleColor: card.titleColor || 'text-base-content',
-          titleSize: card.titleSize || 'text-lg',
-          descriptionJustify: card.descriptionJustify || 'text-left',
-          descriptionColor: card.descriptionColor || 'text-base-content',
-          descriptionSize: card.descriptionSize || 'text-sm',
-          metricJustify: card.metricJustify || 'text-left',
+          prefix: card.prefix || '',
+          suffix: card.suffix || '',
+          metricTextSize: card.metricTextSize || 'text-4xl',
+          metricTextColor: card.metricTextColor || 'text-base-content',
+          metricContentJustify: this.resolveHorizontalAlignment(card),
+          contentVerticalAlign: this.resolveVerticalAlignment(card),
           columnSpan: card.columnSpan || 1,
+          columnOffset: card.columnOffset || 0,
         });
       } else {
         this.cardForm.reset({
           title: '',
           cardTypeId: 0,
           metricId: null,
-          content: '',
-          description: '',
+          content: { type: 'doc', content: [] },
           isActive: true,
-          metricColor: 'text-base-content',
-          metricSize: 'text-lg',
           backgroundColor: 'bg-base-100',
           borderStyle: 'solid',
           borderColor: 'border-base-content',
           showBorder: true,
           showAggregationStrategy: true,
-          titleJustify: 'text-left',
-          descriptionJustify: 'text-left',
-          metricJustify: 'text-left',
+          prefix: '',
+          suffix: '',
+          metricTextSize: 'text-4xl',
+          metricTextColor: 'text-base-content',
+          metricContentJustify: 'text-center',
+          contentVerticalAlign: 'vertical-center',
           columnSpan: 1,
+          columnOffset: 0,
           sectionId: this.sectionId() ?? null,
         });
+      }
+    });
+
+    effect(() => {
+      if (!this.isOpen() || !this.isEditing() || !this.card()) return;
+      const aggregationStrategy = this.cardAggregationStrategy();
+      if (!aggregationStrategy) return;
+      const control = this.aggregationStrategyControl() as FormControl<string>;
+      if (!control.dirty) {
+        control.patchValue(aggregationStrategy);
       }
     });
   }
@@ -880,25 +883,23 @@ export class CardFormComponent {
   protected readonly cardTypeIdControl = () => this.getFormControl('cardTypeId');
   protected readonly metricIdControl = () => this.getFormControl('metricId');
   protected readonly contentControl = () => this.getFormControl('content');
-  protected readonly descriptionControl = () => this.getFormControl('description');
-  protected readonly isActiveControl = () => this.getFormControl('isActive');
   protected readonly aggregationStrategyControl = () => this.getFormControl('aggregationStrategy');
-  protected readonly metricColorControl = () => this.getFormControl('metricColor');
-  protected readonly metricSizeControl = () => this.getFormControl('metricSize');
   protected readonly backgroundColorControl = () => this.getFormControl('backgroundColor');
   protected readonly borderStyleControl = () => this.getFormControl('borderStyle');
   protected readonly borderColorControl = () => this.getFormControl('borderColor');
   protected readonly showBorderControl = () => this.getFormControl('showBorder');
   protected readonly showAggregationStrategyControl = () =>
     this.getFormControl('showAggregationStrategy');
-  protected readonly titleJustifyControl = () => this.getFormControl('titleJustify');
-  protected readonly titleColorControl = () => this.getFormControl('titleColor');
-  protected readonly titleSizeControl = () => this.getFormControl('titleSize');
-  protected readonly descriptionJustifyControl = () => this.getFormControl('descriptionJustify');
-  protected readonly descriptionColorControl = () => this.getFormControl('descriptionColor');
-  protected readonly descriptionSizeControl = () => this.getFormControl('descriptionSize');
-  protected readonly metricJustifyControl = () => this.getFormControl('metricJustify');
+  protected readonly prefixControl = () => this.getFormControl('prefix');
+  protected readonly suffixControl = () => this.getFormControl('suffix');
+  protected readonly metricTextSizeControl = () => this.getFormControl('metricTextSize');
+  protected readonly metricTextColorControl = () => this.getFormControl('metricTextColor');
+  protected readonly metricContentJustifyControl = () =>
+    this.getFormControl('metricContentJustify');
+  protected readonly contentVerticalAlignControl = () =>
+    this.getFormControl('contentVerticalAlign');
   protected readonly columnSpanControl = () => this.getFormControl('columnSpan');
+  protected readonly columnOffsetControl = () => this.getFormControl('columnOffset');
 
   protected readonly filterCardTypes = (type: CardTypeViewModel, filterText: string): boolean => {
     return type.name.toLowerCase().includes(filterText.toLowerCase());
@@ -925,7 +926,9 @@ export class CardFormComponent {
   }
 
   protected readonly filterSections = (section: SectionViewModel, filterText: string): boolean => {
-    return section?.title?.toLowerCase().includes(filterText.toLowerCase()) ?? false;
+    return this.formatTitle(section?.content || section?.title)
+      .toLowerCase()
+      .includes(filterText.toLowerCase());
   };
 
   protected readonly trackSection = (index: number, item: SectionViewModel): number => {
@@ -936,6 +939,16 @@ export class CardFormComponent {
     (this.getFormControl('sectionId') as FormControl<number | null>).patchValue(
       section?.id ?? null,
     );
+  }
+
+  protected getSpanValue(): number {
+    const val = this.columnSpanControl().value;
+    return typeof val === 'number' ? val : 1;
+  }
+
+  protected getOffsetValue(): number {
+    const val = this.columnOffsetControl().value;
+    return typeof val === 'number' ? val : 0;
   }
 
   protected onClearSection(): void {
@@ -970,18 +983,38 @@ export class CardFormComponent {
     return option.value;
   };
 
-  protected getSelectedColumnSpan(): { label: string; value: number } | null {
-    const value = this.columnSpanControl().value;
-    return this.columnSpanOptions().find((o) => o.value === value) ?? null;
+  protected onColumnSpanSelected(value: number): void {
+    (this.columnSpanControl() as FormControl<number>).patchValue(value);
   }
 
-  protected onColumnSpanSelected(option: { label: string; value: number }): void {
-    (this.columnSpanControl() as FormControl<number>).patchValue(option.value);
+  protected onColumnOffsetSelected(value: number): void {
+    (this.columnOffsetControl() as FormControl<number>).patchValue(value);
   }
 
   protected onSubmit(): void {
     if (this.cardForm.invalid) return;
-    this.save.emit(this.cardForm.getRawValue());
+
+    const rawValue = this.cardForm.getRawValue();
+    const isMetricCard = this.selectedCardType()?.isMetric ?? true;
+    const content = isMetricCard
+      ? typeof rawValue.content === 'string'
+        ? rawValue.content
+        : JSON.stringify(rawValue.content)
+      : this.serializeTextCardContent(rawValue.content, rawValue.contentVerticalAlign);
+    const title = rawValue.title;
+    const metricContentJustify = isMetricCard
+      ? this.normalizeAlignment(rawValue.metricContentJustify)
+      : this.normalizeVerticalAlignment(rawValue.contentVerticalAlign);
+    const contentVerticalAlign = this.normalizeVerticalAlignment(rawValue.contentVerticalAlign);
+
+    this.save.emit({
+      ...rawValue,
+      title,
+      description: null,
+      metricContentJustify,
+      contentVerticalAlign,
+      content,
+    } as CardFormValue);
   }
 
   protected onCancel(): void {
@@ -999,14 +1032,6 @@ export class CardFormComponent {
     (this.aggregationStrategyControl() as FormControl<string>).patchValue(option.value);
   }
 
-  protected onMetricSizeSelected(value: string): void {
-    (this.metricSizeControl() as FormControl<string>).patchValue(value);
-  }
-
-  protected onMetricColorChanged(value: string): void {
-    (this.metricColorControl() as FormControl<string>).patchValue(value);
-  }
-
   protected onBorderStyleSelected(value: string): void {
     (this.borderStyleControl() as FormControl<string>).patchValue(value);
   }
@@ -1019,39 +1044,211 @@ export class CardFormComponent {
     (this.borderColorControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onTitleJustifySelected(value: string): void {
-    (this.titleJustifyControl() as FormControl<string>).patchValue(value);
+  protected onMetricTextSizeChanged(value: string): void {
+    (this.metricTextSizeControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onDescriptionJustifySelected(value: string): void {
-    (this.descriptionJustifyControl() as FormControl<string>).patchValue(value);
+  protected onMetricTextColorChanged(value: string): void {
+    (this.metricTextColorControl() as FormControl<string>).patchValue(value);
   }
 
-  protected onMetricJustifySelected(value: string): void {
-    (this.metricJustifyControl() as FormControl<string>).patchValue(value);
+  protected onMetricContentJustifyChanged(value: string): void {
+    (this.metricContentJustifyControl() as FormControl<string>).patchValue(
+      this.normalizeAlignment(value),
+    );
   }
 
-  protected onTitleSizeSelected(value: string): void {
-    (this.titleSizeControl() as FormControl<string>).patchValue(value);
-  }
-
-  protected onTitleColorChanged(value: string): void {
-    (this.titleColorControl() as FormControl<string>).patchValue(value);
-  }
-
-  protected onDescriptionSizeSelected(value: string): void {
-    (this.descriptionSizeControl() as FormControl<string>).patchValue(value);
-  }
-
-  protected onDescriptionColorChanged(value: string): void {
-    (this.descriptionColorControl() as FormControl<string>).patchValue(value);
-  }
-
-  protected togglePreviewTheme(): void {
-    this.previewIsDark.update((isDark) => !isDark);
+  protected onTextVerticalAlignmentChanged(value: string): void {
+    (this.contentVerticalAlignControl() as FormControl<string>).patchValue(
+      this.normalizeVerticalAlignment(value),
+    );
   }
 
   private getFormControl(name: keyof CardFormModel) {
     return this.cardForm.controls[name];
+  }
+
+  private parseContent(content: string): JSONContent {
+    if (!content) return { type: 'doc', content: [] };
+
+    let processedContent = content;
+    let suffix = '';
+
+    // Check if there's a suffix like " (Copy)" after the JSON
+    if (content.trim().startsWith('{')) {
+      const copyMatch = content.match(/^(\{.+\})\s*(\(.+\))$/);
+      if (copyMatch) {
+        processedContent = copyMatch[1];
+        suffix = ' ' + copyMatch[2];
+      }
+    }
+
+    try {
+      const parsed = JSON.parse(processedContent);
+      if (typeof parsed === 'object' && parsed !== null) {
+        const jsonContent = parsed as JSONContent;
+
+        // If there's a suffix, append it to the last text node or create a new one
+        if (suffix && jsonContent.content && jsonContent.content.length > 0) {
+          const lastNode = jsonContent.content[jsonContent.content.length - 1];
+          if (lastNode.type === 'paragraph' && lastNode.content) {
+            const lastTextNode = lastNode.content[lastNode.content.length - 1];
+            if (lastTextNode && lastTextNode.type === 'text') {
+              lastTextNode.text += suffix;
+            } else {
+              lastNode.content.push({ type: 'text', text: suffix });
+            }
+          } else {
+            jsonContent.content.push({
+              type: 'paragraph',
+              content: [{ type: 'text', text: suffix }],
+            });
+          }
+        }
+
+        return jsonContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: content }],
+        },
+      ],
+    };
+  }
+
+  private normalizeAlignment(value: string | null | undefined): string {
+    if (!value) return 'text-left';
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'left' || normalized === 'text-left') return 'text-left';
+    if (normalized === 'center' || normalized === 'centered' || normalized === 'text-center') {
+      return 'text-center';
+    }
+    if (normalized === 'right' || normalized === 'text-right') return 'text-right';
+    return 'text-left';
+  }
+
+  private normalizeVerticalAlignment(value: string | null | undefined): string {
+    if (!value) return 'vertical-center';
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'top' || normalized === 'vertical-top') return 'vertical-top';
+    if (normalized === 'bottom' || normalized === 'vertical-bottom') return 'vertical-bottom';
+    if (normalized === 'center' || normalized === 'middle' || normalized === 'vertical-center') {
+      return 'vertical-center';
+    }
+    return 'vertical-center';
+  }
+
+  private resolveHorizontalAlignment(card: CardViewModel): string {
+    const cardType = this.cardTypes().find((item) => item.id === card.cardTypeId);
+    if (!cardType?.isMetric) {
+      return 'text-center';
+    }
+    const explicitAlignment = this.normalizeAlignment(card.metricContentJustify);
+    if (card.metricContentJustify?.trim()) {
+      return explicitAlignment;
+    }
+    const parsedContent = this.parseContent(card.content || '');
+    const paragraph = parsedContent.content?.find((node) => node.type === 'paragraph');
+    const contentAlignment = this.normalizeAlignment(paragraph?.attrs?.['textAlign'] as string);
+    return contentAlignment || explicitAlignment;
+  }
+
+  private resolveVerticalAlignment(card: CardViewModel): string {
+    const cardType = this.cardTypes().find((item) => item.id === card.cardTypeId);
+    if (!cardType?.isMetric) {
+      if (card.metricContentJustify?.trim()) {
+        return this.normalizeVerticalAlignment(card.metricContentJustify);
+      }
+      const contentVerticalAlignment = this.getTextCardVerticalAlignmentFromContent(card.content);
+      if (contentVerticalAlignment) {
+        return contentVerticalAlignment;
+      }
+      return this.normalizeVerticalAlignment(card.metricContentJustify);
+    }
+    if (card.contentVerticalAlign?.trim()) {
+      return this.normalizeVerticalAlignment(card.contentVerticalAlign);
+    }
+    return 'vertical-center';
+  }
+
+  private getTextCardVerticalAlignmentFromContent(
+    content: string | null | undefined,
+  ): string | null {
+    if (!content) return null;
+    const parsedContent = this.parseContent(content);
+    const paragraph = parsedContent.content?.find((node) => node.type === 'paragraph');
+    const rawValue = paragraph?.attrs?.['verticalAlign'];
+    if (typeof rawValue !== 'string') {
+      return null;
+    }
+    return this.normalizeVerticalAlignment(rawValue);
+  }
+
+  private resolveDateRangeInUtcMilliseconds(): [number, number] {
+    const startDate = this.selectedStartDate();
+    const endDate = this.selectedEndDate();
+    const startDateMs = Date.parse(`${startDate}T00:00:00.000Z`);
+    const endDateMs = Date.parse(`${endDate}T23:59:59.999Z`);
+    if (Number.isNaN(startDateMs) || Number.isNaN(endDateMs)) {
+      return [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+    }
+    if (startDateMs <= endDateMs) {
+      return [startDateMs, endDateMs];
+    }
+    return [endDateMs, startDateMs];
+  }
+
+  private getDefaultStartDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() - 12, 1);
+  }
+
+  private getDefaultEndDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  }
+
+  private formatDateToISO(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private formatUtcDateOnly(utcMs: number): string {
+    if (!Number.isFinite(utcMs)) {
+      return '';
+    }
+    const date = new Date(utcMs);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private serializeTextCardContent(content: string | JSONContent, alignment: string): string {
+    const parsedContent =
+      typeof content === 'string' ? this.parseContent(content) : (content as JSONContent);
+    const normalizedAlignment = this.normalizeVerticalAlignment(alignment);
+    const nodes = parsedContent.content ?? [];
+    const paragraph = nodes.find((node) => node.type === 'paragraph');
+    if (paragraph) {
+      paragraph.attrs = { ...(paragraph.attrs ?? {}), verticalAlign: normalizedAlignment };
+    } else {
+      nodes.push({
+        type: 'paragraph',
+        attrs: { verticalAlign: normalizedAlignment },
+        content: [],
+      });
+      parsedContent.content = nodes;
+    }
+    return JSON.stringify(parsedContent);
   }
 }

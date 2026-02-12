@@ -6,6 +6,7 @@ export type DashboardViewModel = {
   isPublic: boolean;
   displayOrder: number;
   columnCount: number;
+  showDateRangePicker: boolean;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -19,4 +20,5 @@ export type DashboardBindingModel = {
   isPublic: boolean;
   displayOrder: number;
   columnCount: number;
+  showDateRangePicker: boolean;
 };

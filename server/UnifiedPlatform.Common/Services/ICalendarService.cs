@@ -1,4 +1,5 @@
 ﻿using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 
 namespace UnifiedPlatform.Common.Services
 {
@@ -37,7 +38,16 @@ namespace UnifiedPlatform.Common.Services
         /// <param name="eventId"></param>
         /// <returns></returns>
         public Task DeleteEventAsync(string username, string eventId);
-        public Task AddAttendeeToEventAsync(string username, string eventId, string attendeeEmail);
+
+        /// <summary>
+        /// Add the current user as an attendee to an existing calendar event
+        /// </summary>
+        /// <param name="username">The username of the calendar owner</param>
+        /// <param name="eventId">The ID of the event to update</param>
+        /// <param name="attendeeEmail">The email address of the attendee to add</param>
+        /// <returns>Result indicating success or failure with error details</returns>
+        public Task<Result> AddAttendeeToEventAsync(string username, string eventId, string attendeeEmail);
+
         public Task UpdateEventShowAsToBusyAsync(string username, string eventId);
     }
 }

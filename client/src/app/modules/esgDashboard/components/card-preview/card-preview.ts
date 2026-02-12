@@ -1,46 +1,84 @@
-import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 
 @Component({
   selector: 'app-card-preview',
-  imports: [CommonModule, Card, Button],
+  imports: [Button, Card, RichTextEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-card [classes]="containerClass() + ' flex h-full flex-col'" [bordered]="false">
-      <div class="flex-1" [ngClass]="metricColor()">
-        <div>
-          @if (title()) {
-            <h3 [ngClass]="titleClass()" class="mb-2 font-semibold">{{ title() }}</h3>
-          }
-          @if (description()) {
-            <p [ngClass]="descriptionClass()" class="mb-4 text-sm">
-              {{ description() }}
-            </p>
-          }
-        </div>
-
-        <div [ngClass]="metricJustify()">
-          <span [ngClass]="valueClass()" class="font-bold">{{ formattedValue() }}</span>
-          @if (isMetric() && showAggregationStrategy()) {
-            <div class="mt-2">
-              <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+    <app-card
+      [classes]="containerClass() + ' relative flex h-full flex-col'"
+      [bordered]="false"
+      [shadowed]="false"
+      [hoverable]="false">
+      <div [class]="contentContainerClass()">
+        <div class="flex flex-col gap-1">
+          @if (isMetric() && hasContent()) {
+            <div [class]="contentSummaryClass()">
+              <app-rich-text-editor
+                [value]="parsedContent()"
+                [readOnly]="true"
+                [showToolbarInReadonly]="false"
+                [showFooter]="false"
+                [noPadding]="true"
+                [disableContrastHighlight]="true"
+                [minHeight]="0"
+                class="block" />
             </div>
           }
         </div>
+
+        @if (isMetric()) {
+          <div [class]="metricContentJustifyClass()">
+            @if (textMetricContent(); as textMetricContent) {
+              <app-rich-text-editor
+                [value]="textMetricContent"
+                [readOnly]="true"
+                [showToolbarInReadonly]="false"
+                [showFooter]="false"
+                [noPadding]="true"
+                [disableContrastHighlight]="true"
+                [minHeight]="0"
+                class="block max-w-full" />
+            } @else {
+              <span [class]="valueClass()" class="font-bold">
+                {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
+              </span>
+            }
+            @if (showAggregationStrategy()) {
+              <div class="mt-2">
+                <span class="badge badge-ghost badge-sm">{{ aggregationLabel() }}</span>
+              </div>
+            }
+          </div>
+        } @else if (hasContent()) {
+          <app-rich-text-editor
+            [value]="parsedContent()"
+            [readOnly]="true"
+            [showToolbarInReadonly]="false"
+            [showFooter]="false"
+            [noPadding]="true"
+            [disableContrastHighlight]="true"
+            [minHeight]="0"
+            class="block h-full w-full" />
+        }
       </div>
 
       @if (showDownload()) {
-        <div class="flex justify-end p-2">
+        <div class="absolute right-1 bottom-1 z-10">
           <app-button
             color="Ghost"
             icon="download"
             text=""
-            size="Small"
+            size="ExtraSmall"
             title="Download CSV"
             shape="Circle"
+            classes="opacity-60 hover:opacity-95"
             (click)="download.emit()" />
         </div>
       }
@@ -49,16 +87,12 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
 })
 export class CardPreviewComponent {
   /** The title displayed at the top of the card */
-  readonly title = input<string | null>(null);
-
-  /** The description text displayed below the title */
-  readonly description = input<string | null>(null);
 
   /** Whether the card displays a metric (numeric value) or custom content */
   readonly isMetric = input<boolean>(true);
 
   /** The custom content to display when isMetric is false */
-  readonly content = input<string | null>(null);
+  readonly content = input<string | JSONContent | null>(null);
 
   /** The collection of data points used to compute the metric value */
   readonly dataPoints = input.required<DataPointViewModel[]>();
@@ -67,12 +101,6 @@ export class CardPreviewComponent {
   readonly aggregationStrategy = input<
     'sum' | 'average' | 'min' | 'max' | 'count' | 'latest' | 'first'
   >('average');
-
-  /** The CSS class for the metric text color */
-  readonly metricColor = input<string>('text-base-content');
-
-  /** The CSS class for the base text size of the metric */
-  readonly metricSize = input<string>('text-lg');
 
   /** The CSS class for the card background color */
   readonly backgroundColor = input<string>('bg-base-100');
@@ -89,32 +117,34 @@ export class CardPreviewComponent {
   /** Whether to show the badge indicating the aggregation strategy */
   readonly showAggregationStrategy = input<boolean>(true);
 
-  /** The text alignment for the title */
-  readonly titleJustify = input<string>('text-left');
+  /** The text to display before the metric value */
+  readonly prefix = input<string | null>(null);
 
-  /** The CSS class for the title text color */
-  readonly titleColor = input<string>('text-base-content');
+  /** The text to display after the metric value */
+  readonly suffix = input<string | null>(null);
 
-  /** The CSS class for the title text size */
-  readonly titleSize = input<string>('text-lg');
+  /** The text size class for the metric value */
+  readonly metricTextSize = input<string>('text-4xl');
 
-  /** The text alignment for the description */
-  readonly descriptionJustify = input<string>('text-left');
+  /** The text color class for the metric value */
+  readonly metricTextColor = input<string>('text-base-content');
 
-  /** The CSS class for the description text color */
-  readonly descriptionColor = input<string>('text-base-content/70');
+  /** The text alignment class for metric content/value */
+  readonly metricContentJustify = input<string | null | undefined>(undefined);
 
-  /** The CSS class for the description text size */
-  readonly descriptionSize = input<string>('text-sm');
-
-  /** The text alignment for the metric value */
-  readonly metricJustify = input<string>('text-left');
+  /** The vertical alignment class for metric content/value */
+  readonly contentVerticalAlign = input<string | null | undefined>(undefined);
 
   /** Whether to show the download button */
   readonly showDownload = input<boolean>(false);
 
   /** Emitted when the download button is clicked */
   readonly download = output<void>();
+
+  protected readonly hasContent = computed(() => {
+    const raw = this.content();
+    return !!TiptapUtils.getPlainText(raw);
+  });
 
   protected readonly value = computed(() => {
     const points = this.dataPoints();
@@ -125,32 +155,78 @@ export class CardPreviewComponent {
 
     switch (strategy) {
       case 'average': {
-        const sum = points.reduce((acc, p) => acc + p.numericValue, 0);
+        const sum = points.reduce((acc, p) => acc + (p.numericValue ?? 0), 0);
         return roundToTwoDecimals(sum / points.length);
       }
       case 'min':
-        return roundToTwoDecimals(Math.min(...points.map((p) => p.numericValue)));
+        return roundToTwoDecimals(Math.min(...points.map((p) => p.numericValue ?? 0)));
       case 'max':
-        return roundToTwoDecimals(Math.max(...points.map((p) => p.numericValue)));
+        return roundToTwoDecimals(Math.max(...points.map((p) => p.numericValue ?? 0)));
       case 'count':
         return points.length;
       case 'latest': {
         const sorted = [...points].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
-        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+        return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'first': {
         const sorted = [...points].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
-        return roundToTwoDecimals(sorted[0]?.numericValue || 0);
+        return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'sum':
       default:
-        return roundToTwoDecimals(points.reduce((acc, p) => acc + p.numericValue, 0));
+        return roundToTwoDecimals(points.reduce((acc, p) => acc + (p.numericValue ?? 0), 0));
     }
+  });
+
+  protected readonly textMetricValue = computed(() => {
+    const points = this.dataPoints();
+    if (points.length === 0) return null;
+    const hasNumericValue = points.some((point) => point.numericValue != null);
+    if (hasNumericValue) return null;
+    const textPoints = points.filter(
+      (point): point is DataPointViewModel & { textValue: string } =>
+        typeof point.textValue === 'string' && point.textValue.trim().length > 0,
+    );
+    if (textPoints.length === 0) return null;
+    const strategy = this.aggregationStrategy();
+    if (strategy === 'first') {
+      const sorted = [...textPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+      return sorted[0]?.textValue ?? null;
+    }
+    const sorted = [...textPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+    return sorted[0]?.textValue ?? null;
+  });
+
+  protected readonly textMetricContent = computed<JSONContent | null>(() => {
+    const textValue = this.textMetricValue();
+    if (!textValue) {
+      return null;
+    }
+    const asPlainTextContent: JSONContent = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: textValue }],
+        },
+      ],
+    };
+    if (textValue.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(textValue);
+        if (parsed && typeof parsed === 'object' && 'type' in parsed) {
+          return parsed as JSONContent;
+        }
+      } catch {
+        return asPlainTextContent;
+      }
+    }
+    return asPlainTextContent;
   });
 
   protected readonly formattedValue = computed(() => {
     if (!this.isMetric()) {
-      return this.content() || '';
+      return '';
     }
     const val = this.value();
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);
@@ -185,27 +261,114 @@ export class CardPreviewComponent {
     return [bgClass, borderClass].filter(Boolean).join(' ');
   });
 
-  protected readonly titleClass = computed(() => {
-    return [this.titleSize(), this.titleJustify(), this.titleColor()].join(' ');
-  });
-
-  protected readonly descriptionClass = computed(() => {
-    return [this.descriptionSize(), this.descriptionJustify(), this.descriptionColor()].join(' ');
+  protected readonly contentSummaryClass = computed(() => {
+    return `text-sm ${this.metricTextAlignClass()} text-base-content/70`;
   });
 
   protected readonly valueClass = computed(() => {
-    const sizeMap: Record<string, string> = {
-      'text-xs': 'text-2xl',
-      'text-sm': 'text-3xl',
-      'text-base': 'text-4xl',
-      'text-lg': 'text-4xl',
-      'text-xl': 'text-5xl',
-      'text-2xl': 'text-6xl',
-      'text-3xl': 'text-7xl',
-      'text-4xl': 'text-8xl',
-      'text-5xl': 'text-9xl',
-    };
-    const baseSize = sizeMap[this.metricSize()] || 'text-4xl';
-    return [baseSize, this.metricColor()].join(' ');
+    return `${this.metricTextSize()} ${this.metricTextColor()}`;
   });
+
+  protected readonly metricContentJustifyClass = computed(() => {
+    const value = this.resolvedMetricAlignment();
+    switch (value) {
+      case 'text-center':
+        return 'flex flex-col items-center text-center';
+      case 'text-right':
+        return 'flex flex-col items-end text-right';
+      case 'text-left':
+      default:
+        return 'flex flex-col items-start text-left';
+    }
+  });
+
+  protected readonly metricTextAlignClass = computed(() => {
+    const value = this.resolvedMetricAlignment();
+    return value || 'text-left';
+  });
+
+  protected readonly contentContainerClass = computed(() => {
+    if (this.isMetric()) {
+      return 'flex flex-1 flex-col justify-center';
+    }
+    return `flex flex-1 flex-col ${this.contentVerticalAlignClass()}`;
+  });
+
+  protected readonly contentVerticalAlignClass = computed(() => {
+    switch (this.resolvedContentVerticalAlignment()) {
+      case 'vertical-top':
+        return 'justify-start';
+      case 'vertical-bottom':
+        return 'justify-end';
+      case 'vertical-center':
+      default:
+        return 'justify-center';
+    }
+  });
+
+  protected readonly parsedContent = computed((): JSONContent => {
+    const raw = this.content();
+    if (!raw) return { type: 'doc', content: [] };
+
+    if (typeof raw === 'object') {
+      return raw as JSONContent;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: raw }],
+        },
+      ],
+    };
+  });
+
+  protected readonly resolvedMetricAlignment = computed(() => {
+    const explicit = this.normalizeAlignment(this.metricContentJustify());
+    if (explicit) return explicit;
+
+    const content = this.parsedContent();
+    const paragraph = content.content?.find((node) => node.type === 'paragraph');
+    const contentAlign = this.normalizeAlignment(paragraph?.attrs?.['textAlign'] as string);
+    return contentAlign || 'text-left';
+  });
+
+  protected readonly resolvedContentVerticalAlignment = computed(() => {
+    return this.normalizeVerticalAlignment(
+      this.contentVerticalAlign() || this.metricContentJustify(),
+    );
+  });
+
+  private normalizeAlignment(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'left' || normalized === 'text-left') return 'text-left';
+    if (normalized === 'center' || normalized === 'centered' || normalized === 'text-center') {
+      return 'text-center';
+    }
+    if (normalized === 'right' || normalized === 'text-right') return 'text-right';
+    return null;
+  }
+
+  private normalizeVerticalAlignment(value: string | null | undefined): string {
+    if (!value) return 'vertical-center';
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'top' || normalized === 'vertical-top') return 'vertical-top';
+    if (normalized === 'bottom' || normalized === 'vertical-bottom') return 'vertical-bottom';
+    if (normalized === 'center' || normalized === 'middle' || normalized === 'vertical-center') {
+      return 'vertical-center';
+    }
+    return 'vertical-center';
+  }
 }

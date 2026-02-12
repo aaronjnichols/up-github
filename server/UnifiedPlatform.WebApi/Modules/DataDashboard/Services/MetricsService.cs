@@ -52,6 +52,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             {
                 CategoryId = metric.CategoryId,
                 Name = metric.Name,
+                DataType = metric.DataType,
                 UnitOfMeasureId = metric.UnitOfMeasureId,
             };
 
@@ -70,6 +71,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 
             entity.CategoryId = metric.CategoryId;
             entity.Name = metric.Name;
+            entity.DataType = metric.DataType;
             entity.UnitOfMeasureId = metric.UnitOfMeasureId;
 
             await _dbContext.SaveChangesAsync();

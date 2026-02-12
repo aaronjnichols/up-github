@@ -35,6 +35,11 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 
 builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
 builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<ILoggingService, LoggingService>();
+builder.Services.AddScoped<IEmailService, GraphService>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
 builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
 builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
 
@@ -45,6 +50,7 @@ builder.Services.AddAzureClients(clientBuilder =>
 });
 
 builder.Services.AddHostedService<ProjectFolderCreatorWorker>();
+builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddHostedService<DueDiligenceWorker>();
 
 var host = builder.Build();

@@ -1,9 +1,13 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { ColDef, GridOptions, ValueFormatterParams, ValueGetterParams } from 'ag-grid-enterprise';
 import { Table } from 'app/components/table/table';
+import { OutstandingArService } from '../../services/outstanding-ar-service';
 import { ProjectReviewService } from '../../services/project-review-service';
-import { OutstandingARItem } from '../../viewmodels/outstanding-ar';
+import { Store } from '../../services/store';
+import { ARAgingItem } from '../../viewmodels/arAgingItem';
 
 @Component({
   selector: 'app-ar-aging',
@@ -20,12 +24,29 @@ import { OutstandingARItem } from '../../viewmodels/outstanding-ar';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArAging {
-  private readonly projectReviewService = inject(ProjectReviewService);
+  protected readonly projectReviewService = inject(ProjectReviewService);
+  private readonly outstandingARService = inject(OutstandingArService);
   private readonly currencyPipe = inject(CurrencyPipe);
+  private readonly store = inject(Store);
+  private readonly route = inject(ActivatedRoute);
+  private readonly isActive = toSignal(this.route.url, { initialValue: [] });
 
-  rowData = this.projectReviewService.arAlerts.value;
+  rowData = signal<ARAgingItem[]>([]);
+  private readonly hasLoadedData = signal(false);
 
-  protected readonly columnDefs: ColDef<OutstandingARItem>[] = [
+  constructor() {
+    effect(() => {
+      const active = this.isActive();
+      const shouldReload = this.store.shouldReloadData();
+      const hasLoaded = this.hasLoadedData();
+
+      if (active.length > 0 && (shouldReload || !hasLoaded)) {
+        this.loadData();
+      }
+    });
+  }
+
+  protected readonly columnDefs: ColDef<ARAgingItem>[] = [
     {
       headerName: 'Project Manager',
       field: 'projectManager',
@@ -48,7 +69,7 @@ export class ArAging {
     },
     {
       headerName: 'Current Balance',
-      field: 'invoiceBalance',
+      field: 'current',
       valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
       enableRowGroup: true,
       enableValue: true,
@@ -56,13 +77,7 @@ export class ArAging {
     },
     {
       headerName: '31-60',
-      valueGetter: (params: ValueGetterParams<OutstandingARItem>) => {
-        const total =
-          (params.data?.ar30Less ?? 0) +
-          (params.data?.ar31To45 ?? 0) +
-          (params.data?.ar46To60 ?? 0);
-        return total;
-      },
+      field: 'ar31To60',
       valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
       enableRowGroup: true,
       enableValue: true,
@@ -78,8 +93,19 @@ export class ArAging {
     },
     {
       headerName: '90+',
-      valueGetter: (params: ValueGetterParams<OutstandingARItem>) => {
-        const total = (params.data?.ar91To120 ?? 0) + (params.data?.ar120Plus ?? 0);
+      field: 'ar90Plus',
+      valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
+      enableRowGroup: true,
+      enableValue: true,
+      aggFunc: 'sum',
+    },
+    {
+      headerName: 'Total AR',
+      valueGetter: (params: ValueGetterParams<ARAgingItem>) => {
+        const total =
+          (params.data?.ar31To60 ?? 0) +
+          (params.data?.ar61To90 ?? 0) +
+          (params.data?.ar90Plus ?? 0);
         return total;
       },
       valueFormatter: (params: ValueFormatterParams) => this.formatCurrency(params.value),
@@ -92,9 +118,10 @@ export class ArAging {
   gridOptions: GridOptions = {
     groupDefaultExpanded: 1,
     groupDisplayType: 'multipleColumns',
-    animateRows: true,
+    animateRows: false,
     sideBar: true,
     grandTotalRow: 'bottom',
+    suppressAnimationFrame: true,
     statusBar: {
       statusPanels: [
         { statusPanel: 'agTotalAndFilteredRowCountComponent', align: 'left' },
@@ -109,6 +136,15 @@ export class ArAging {
     rowDragEntireRow: true,
     suppressMoveWhenRowDragging: true,
   };
+
+  private loadData(): void {
+    const employeeNumber = this.projectReviewService.getEmployeeNumber();
+    this.outstandingARService.getARAging(employeeNumber).subscribe((data) => {
+      this.rowData.set(data);
+      this.hasLoadedData.set(true);
+      this.store.markDataAsLoaded();
+    });
+  }
 
   private formatCurrency(value: number | null | undefined): string {
     if (value == null) {

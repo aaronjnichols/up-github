@@ -101,10 +101,12 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 RefreshIntervalSeconds = item.RefreshIntervalSeconds,
                 IsActive = item.IsActive,
                 ColumnSpan = item.ColumnSpan,
+                ColumnOffset = item.ColumnOffset,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,
                 ModifiedBy = item.ModifiedBy,
+                Content = item.Content,
                 ConfigurationJson = item.ConfigurationJson
             };
     }

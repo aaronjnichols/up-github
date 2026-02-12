@@ -28,6 +28,7 @@ export type Project = {
   contractProposalDate: string | null;
   startDate: string | null;
   endDate: string | null;
+  createDate: string | null;
   longitude: number;
   latitude: number;
   ltotHrs: number;

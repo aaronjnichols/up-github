@@ -35,6 +35,7 @@ describe('ServerFormComponent', () => {
     alias: 'TS',
     baseDirectory: '/test/path',
     officeId: 1,
+    isParentFolderRequired: false,
     officeName: 'Office 1',
     standards: [{ id: 1, name: 'Standard 1' }],
   };
@@ -205,6 +206,7 @@ describe('ServerFormComponent', () => {
         alias: '',
         baseDirectory: '/new/path',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office 1' },
       };
       serverService.create.mockReturnValue(of(createdServer));
@@ -217,6 +219,8 @@ describe('ServerFormComponent', () => {
         alias: '',
         baseDirectory: '/new/path',
         officeId: 1,
+        isParentFolderRequired: false,
+        scriptPath: '',
       });
     });
   });

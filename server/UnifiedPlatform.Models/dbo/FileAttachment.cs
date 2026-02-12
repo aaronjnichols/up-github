@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.dboSchema;
@@ -27,6 +28,8 @@ public partial class FileAttachment
     public string AzureUri { get; set; } = null!;
 
     public virtual ICollection<ProjectFolderCreatorFile> ProjectFolderCreatorFiles { get; set; } = new List<ProjectFolderCreatorFile>();
+
+    public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
     public virtual ICollection<PtoRequest> Ptorequests { get; set; } = new List<PtoRequest>();
 }

@@ -29,6 +29,7 @@ import { ServerViewModel } from 'app/modules/projectFolderCreator/viewmodels/ser
               <th>Alias</th>
               <th>Base Directory</th>
               <th>Office</th>
+              <th>Script</th>
               <th class="w-40"></th>
             </tr>
           </thead>
@@ -39,6 +40,13 @@ import { ServerViewModel } from 'app/modules/projectFolderCreator/viewmodels/ser
                 <td class="text-base-content/70">{{ server.alias ?? '' }}</td>
                 <td class="text-sm">{{ server.baseDirectory }}</td>
                 <td>{{ server.office.name }}</td>
+                <td class="text-sm">
+                  @if (server.scriptPath) {
+                    <span class="badge badge-sm badge-info">Configured</span>
+                  } @else {
+                    <span class="badge badge-ghost badge-sm opacity-50">None</span>
+                  }
+                </td>
                 <td>
                   <div class="flex gap-2">
                     <app-button

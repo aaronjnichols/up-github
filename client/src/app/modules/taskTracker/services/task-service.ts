@@ -1,0 +1,70 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { environment } from 'environments/environment';
+import { Observable, map } from 'rxjs';
+import { fixTaskPhotoUrls, fixUserPhotoUrls } from '../utils/photo-utils';
+import { Task, TaskHistory } from '../viewmodels/task';
+
+@Injectable({ providedIn: 'root' })
+export class TaskService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/task-tracker/tasks`;
+
+  getMyTasks(): Observable<Task[]> {
+    return this.http
+      .get<Task[]>(this.baseUrl)
+      .pipe(map((tasks) => tasks.map((t) => fixTaskPhotoUrls(t))));
+  }
+
+  getTask(id: number): Observable<Task> {
+    return this.http.get<Task>(`${this.baseUrl}/${id}`).pipe(map((t) => fixTaskPhotoUrls(t)));
+  }
+
+  createTask(task: Partial<Task>): Observable<Task> {
+    return this.http.post<Task>(this.baseUrl, task).pipe(map((t) => fixTaskPhotoUrls(t)));
+  }
+
+  updateTask(id: number, task: Partial<Task>): Observable<Task> {
+    return this.http.put<Task>(`${this.baseUrl}/${id}`, task).pipe(map((t) => fixTaskPhotoUrls(t)));
+  }
+
+  deleteTask(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  completeTask(id: number): Observable<Task> {
+    return this.http
+      .post<Task>(`${this.baseUrl}/${id}/complete`, {})
+      .pipe(map((t) => fixTaskPhotoUrls(t)));
+  }
+
+  uncompleteTask(id: number): Observable<Task> {
+    return this.http
+      .post<Task>(`${this.baseUrl}/${id}/uncomplete`, {})
+      .pipe(map((t) => fixTaskPhotoUrls(t)));
+  }
+
+  addAssignees(
+    taskId: number,
+    assignees: { id: string; email: string; displayName: string }[],
+  ): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${taskId}/assignees`, assignees);
+  }
+
+  removeAssignee(taskId: number, email: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/${taskId}/assignees/${encodeURIComponent(email)}`,
+    );
+  }
+
+  getTaskHistory(taskId: number): Observable<TaskHistory[]> {
+    return this.http.get<TaskHistory[]>(`${this.baseUrl}/${taskId}/history`).pipe(
+      map((history) =>
+        history.map((h) => ({
+          ...h,
+          changedBy: fixUserPhotoUrls(h.changedBy),
+        })),
+      ),
+    );
+  }
+}

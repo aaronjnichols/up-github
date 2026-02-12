@@ -24,6 +24,12 @@ export const JUSTIFY_OPTIONS: LabeledValueOption[] = [
   { label: 'Right', value: 'text-right' },
 ];
 
+export const VERTICAL_ALIGN_OPTIONS: LabeledValueOption[] = [
+  { label: 'Top', value: 'vertical-top' },
+  { label: 'Center', value: 'vertical-center' },
+  { label: 'Bottom', value: 'vertical-bottom' },
+];
+
 export const PADDING_OPTIONS: LabeledValueOption[] = [
   { label: 'None', value: 'p-0' },
   { label: 'Small', value: 'p-2' },

@@ -14,13 +14,18 @@
   <ItemGroup>
     <Build Remove="Scripts\**" />
     <PostDeploy Include="Scripts\Post-Deployment\Script.PostDeployment.sql" />
-    <None Include="Scripts\**" Exclude="Scripts\Post-Deployment\Script.PostDeployment.sql" />
+    <None Include="Scripts\Post-Deployment\Core\_RunScripts.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddCardTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddChartTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\AddValueTypes.sql" />
+    <None Include="Scripts\Post-Deployment\DataDashboard\_RunScripts.sql" />
     <Build Include="Security\Schemas\DataDashboard.sql" />
     <Build Include="Security\Schemas\DocumentProcessing.sql" />
     <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
     <Build Include="Security\Schemas\ProjectLocator.sql" />
     <Build Include="Security\Schemas\PTO.sql" />
     <Build Include="Security\Schemas\SoftwareDeployment.sql" />
+    <Build Include="Security\Schemas\TaskTracker.sql" />
     <Build Include="Tables\DataDashboard\CardAggregations.sql" />
     <Build Include="Tables\DataDashboard\CardDateRangeFilters.sql" />
     <Build Include="Tables\DataDashboard\Cards.sql" />
@@ -61,8 +66,25 @@
     <Build Include="Tables\PTO\Holidays.sql" />
     <Build Include="Tables\PTO\Requests.sql" />
     <Build Include="Tables\SoftwareDeployment\Deployments.sql" />
+    <Build Include="Tables\TaskTracker\ProjectMembers.sql" />
+    <Build Include="Tables\TaskTracker\Projects.sql" />
+    <Build Include="Tables\TaskTracker\Tags.sql" />
+    <Build Include="Tables\TaskTracker\TaskAssignees.sql" />
+    <Build Include="Tables\TaskTracker\Tasks.sql" />
+    <Build Include="Tables\TaskTracker\TaskTags.sql" />
+    <Build Include="Tables\TaskTracker\TaskHistory.sql" />
     <Build Include="Tables\DataDashboard\Sections.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroupSecurityGroups.sql" />
+    <Build Include="Tables\dbo\Notifications.sql" />
+    <Build Include="Tables\dbo\NotificationAttachments.sql" />
+    <Build Include="Tables\dbo\EntraUsers.sql" />
+    <Build Include="Tables\TaskTracker\TaskCustomFieldValues.sql" />
+    <Build Include="Tables\TaskTracker\CustomFieldOptions.sql" />
+    <Build Include="Tables\TaskTracker\CustomFieldDefinitions.sql" />
+    <Build Include="Tables\TaskTracker\ProjectTaskListColumnConfig.sql" />
+    <Build Include="Tables\TaskTracker\ProjectTemplates.sql" />
+    <Build Include="Tables\TaskTracker\ProjectTemplateTasks.sql" />
+    <Build Include="Tables\TaskTracker\ProjectTemplateMembers.sql" />
     <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
     <Build Include="Tables\DueDiligence\Services.sql" />
     <Build Include="Security\Schemas\DueDiligence.sql" />
@@ -89,6 +111,8 @@
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />
     <Folder Include="Tables\SoftwareDeployment" />
+    <Folder Include="Tables\TaskTracker" />
+    <Folder Include="Scripts\Post-Deployment\TaskTracker\" />
     <Folder Include="Scripts\Post-Deployment\DueDiligence\" />
   </ItemGroup>
 </Project>

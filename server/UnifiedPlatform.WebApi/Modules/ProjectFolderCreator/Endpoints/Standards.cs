@@ -91,6 +91,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                     Name = s.Name,
                     Alias = s.Alias,
                     BaseDirectory = s.BaseDirectory,
+                    IsParentFolderRequired = s.IsParentFolderRequired,
                     OfficeId = s.OfficeId,
                     Office = new OfficeViewModel
                     {

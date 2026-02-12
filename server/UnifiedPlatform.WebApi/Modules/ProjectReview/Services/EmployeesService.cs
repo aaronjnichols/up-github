@@ -1,6 +1,7 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
 
@@ -9,53 +10,60 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
     public class EmployeesService : IEmployeesService
     {
         private readonly IMemoryCache _memoryCache;
+        private readonly string _BIConnectionString;
         private readonly string _visionConnectionString;
 
         public EmployeesService(IConfigurationService configurationService, IMemoryCache memoryCache)
         {
+            _BIConnectionString = configurationService.BIConnectionString;
             _visionConnectionString = configurationService.VisionConnectionString;
             _memoryCache = memoryCache;
         }
 
-        public async Task<Employee?> GetEmployeeFromUsernameOrEmployeeNumber(string usernameOrEmployeeNumber)
+        public async Task<Result<Employee>> GetEmployeeFromUsernameOrEmployeeNumber(string usernameOrEmployeeNumber)
         {
             string cacheKey = $"EMPLOYEE_{usernameOrEmployeeNumber}";
-            Employee? employee;
 
-            if (!_memoryCache.TryGetValue(cacheKey, out employee))
+            if (_memoryCache.TryGetValue(cacheKey, out Employee? employee) && employee is not null)
             {
-                using (var connection = new SqlConnection(_visionConnectionString))
-                {
-                    await connection.OpenAsync();
-
-                    string sql = """
-                        SELECT DISTINCT
-                            EMMain.Employee as EmployeeNumber,
-                            IsNull(EMMain.PreferredName, EMMain.FirstName) as FirstName,
-                            EMMain.LastName,
-                            EMMain.HomeCompany as Company,
-                            EMMain.EMail as Email,
-                            Supervisor.Employee as SupervisorEmployeeNumber,
-                            IsNull(Supervisor.PreferredName, Supervisor.FirstName) as SupervisorFirstName,
-                            Supervisor.LastName as SupervisorLastName
-                        FROM
-                            EMMain
-                            JOIN SEUser on EMMain.Employee = SEUser.Employee
-                            JOIN EMCompany on EMMain.Employee = EMCompany.Employee
-                            JOIN EMMain as Supervisor on EMCompany.Supervisor = Supervisor.Employee
-                        WHERE
-                            EMMain.Employee = @UserID OR UserName = REPLACE(@UserID,'AHI\','')
-                        """;
-
-                    employee = await connection.QueryFirstOrDefaultAsync<Employee>(sql, new { UserID = usernameOrEmployeeNumber });
-                }
-                _memoryCache.Set(cacheKey, employee, TimeSpan.FromHours(1));
+                return Result.Success(employee);
             }
 
-            return employee;
+            using (var connection = new SqlConnection(_BIConnectionString))
+            {
+                await connection.OpenAsync();
+
+                string sql = """
+                    SELECT DISTINCT
+                        _Atwell_BI_DIM_EM._Pkey_EmployeeID as EmployeeNumber,
+                        IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First) as FirstName,
+                        _Atwell_BI_DIM_EM.Name_Last AS LastName,
+                        LEFT(_Atwell_BI_DIM_EM.OrgID, 2) as Company,
+                        _Atwell_BI_DIM_EM.Email,
+                        Supervisor._Pkey_EmployeeID as SupervisorEmployeeNumber,
+                        IsNull(Supervisor.Name_PreferredFirst, Supervisor.Name_First) as SupervisorFirstName,
+                        Supervisor.Name_Last as SupervisorLastName
+                    FROM
+                        _Atwell_BI_DIM_EM
+                        JOIN _Atwell_BI_DIM_EM as Supervisor on _Atwell_BI_DIM_EM.SupervisorID = Supervisor._Pkey_EmployeeID
+                    WHERE
+                        _Atwell_BI_DIM_EM._Pkey_EmployeeID = @UserId 
+                        OR SUBSTRING(_Atwell_BI_DIM_EM.Email, 0, CHARINDEX('@', _Atwell_BI_DIM_EM.Email)) = SUBSTRING(@UserId, CHARINDEX('\', @UserId) + 1, LEN(@UserId))
+                    """;
+
+                employee = await connection.QueryFirstOrDefaultAsync<Employee>(sql, new { UserID = usernameOrEmployeeNumber });
+            }
+
+            if (employee is null)
+            {
+                return Result.Failure<Employee>(Error.NotFound("Employee", usernameOrEmployeeNumber));
+            }
+
+            _memoryCache.Set(cacheKey, employee, TimeSpan.FromHours(1));
+            return Result.Success(employee);
         }
 
-        public async Task<bool> IsEmployeeAdmin(Employee employee)
+        public async Task<Result<bool>> IsEmployeeAdmin(Employee employee)
         {
             string cacheKey = $"EMPLOYEE_IS_ADMIN_{employee.EmployeeNumber}";
             bool result = false;
@@ -73,121 +81,122 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
                 }
             }
 
-            return result;
+            return Result.Success(result);
         }
 
-        public async Task<List<Employee>> GetProjectManagersUnderProjectManager(Employee employee)
+        public async Task<Result<List<Employee>>> GetProjectManagersUnderProjectManager(string employeeNumber)
         {
-            string cacheKey = $"PROJECT_MANAGERS_UNDER_{employee.EmployeeNumber}";
-            List<Employee>? projectManagers;
+            string cacheKey = $"PROJECT_MANAGERS_UNDER_{employeeNumber}";
 
-            if (!_memoryCache.TryGetValue(cacheKey, out projectManagers))
+            if (_memoryCache.TryGetValue(cacheKey, out List<Employee>? projectManagers) && projectManagers is not null)
             {
-                projectManagers = new List<Employee>();
-
-                using (var connection = new SqlConnection(_visionConnectionString))
-                {
-                    await connection.OpenAsync();
-
-                    string sql = """
-                        SELECT DISTINCT
-                            *
-                        FROM
-                        (
-                            SELECT DISTINCT
-                                ProjectManager.Employee as EmployeeNumber,
-                                ProjectManager.FirstName,
-                                ProjectManager.LastName,
-                                ProjectManager.HomeCompany as Company,
-                                ProjectManager.SupervisorEmployee as SupervisorEmployeeNumber,
-                                ProjectManager.SupervisorFirstName,
-                                ProjectManager.SupervisorLastName
-                            FROM
-                                dbo.GetEmployeeHierarchy(@Employee) as ProjectManager
-                                JOIN PR on Employee = PR.ProjMgr
-                            WHERE
-                                (PR.Status = 'A' OR PR.Status = 'I')
-
-                            UNION ALL
-                            SELECT DISTINCT
-                                EM.Employee as EmployeeNumber,
-                                IsNull(EM.PreferredName, EM.FirstName) as FirstName,
-                                EM.LastName,
-                                EM.HomeCompany as Company,
-                                Supervisor.Employee as SupervisorEmployeeNumber,
-                                IsNull(Supervisor.PreferredName, Supervisor.FirstName) as SupervisorFirstName,
-                                Supervisor.LastName as SupervisorLastName
-                            FROM
-                                Employees_Internal
-                                JOIN EM on Employees_Internal.custEmployee = EM.Employee
-                                JOIN EM as Supervisor on EM.Supervisor = Supervisor.Employee
-                            WHERE
-                                Employees_Internal.Employee = @Employee
-                                AND Employees_Internal.custRole = 'PMPR Review'
-                        ) as ProjectManagers
-                        ORDER BY ProjectManagers.LastName, ProjectManagers.FirstName
-                        """;
-                    projectManagers = (await connection.QueryAsync<Employee>(sql, new { Employee = employee.EmployeeNumber })).AsList();
-                    _memoryCache.Set(cacheKey, projectManagers, TimeSpan.FromHours(1));
-                }
+                return Result.Success(projectManagers);
             }
 
-            return projectManagers!;
+            projectManagers = new List<Employee>();
+
+            using (var connection = new SqlConnection(_BIConnectionString))
+            {
+                await connection.OpenAsync();
+
+                string sql = """
+                    SELECT DISTINCT
+                        *
+                    FROM
+                    (
+                        SELECT DISTINCT
+                            ProjectManager.Employee as EmployeeNumber,
+                            ProjectManager.FirstName,
+                            ProjectManager.LastName,
+                            ProjectManager.HomeCompany as Company,
+                            ProjectManager.SupervisorEmployee as SupervisorEmployeeNumber,
+                            ProjectManager.SupervisorFirstName,
+                            ProjectManager.SupervisorLastName
+                        FROM
+                            dbo.GetEmployeeHierarchy(@Employee) as ProjectManager
+                            JOIN _Atwell_BI_DIM_PR on ProjectManager.Employee = _Atwell_BI_DIM_PR.LL_ProjectManagerID
+                        WHERE
+                            (_Atwell_BI_DIM_PR.LL_Status = 'Active' OR _Atwell_BI_DIM_PR.LL_Status = 'Inactive')
+                        UNION ALL
+                        SELECT DISTINCT
+                            _Atwell_BI_DIM_EM._Pkey_EmployeeID as EmployeeNumber,
+                            IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First) as FirstName,
+                            _Atwell_BI_DIM_EM.Name_Last,
+                            LEFT(_Atwell_BI_DIM_EM.OrgID, 2) as Company,
+                            Supervisor._Pkey_EmployeeID as SupervisorEmployeeNumber,
+                            IsNull(Supervisor.Name_PreferredFirst, Supervisor.Name_First) as SupervisorFirstName,
+                            Supervisor.Name_Last as SupervisorLastName
+                        FROM
+                            Vision.dbo.Employees_Internal
+                            JOIN _Atwell_BI_DIM_EM on Employees_Internal.custEmployee = _Atwell_BI_DIM_EM._Pkey_EmployeeID
+                            JOIN _Atwell_BI_DIM_EM as Supervisor on _Atwell_BI_DIM_EM.SupervisorID = Supervisor._Pkey_EmployeeID
+                        WHERE
+                            Employees_Internal.Employee = @Employee
+                            AND Employees_Internal.custRole = 'PMPR Review'
+                    ) as ProjectManagers
+                    ORDER BY ProjectManagers.LastName, ProjectManagers.FirstName
+                    """;
+                projectManagers = (await connection.QueryAsync<Employee>(sql, new { Employee = employeeNumber })).AsList();
+                _memoryCache.Set(cacheKey, projectManagers, TimeSpan.FromHours(1));
+            }
+
+            return Result.Success(projectManagers);
         }
 
-        public async Task<List<Employee>> GetEmployeesUnderProjectManager(string employeeNumber)
+        public async Task<Result<List<Employee>>> GetEmployeesUnderProjectManager(string employeeNumber)
         {
             string cacheKey = $"EMPLOYEE_Employees_{employeeNumber}";
-            List<Employee>? projectManagers;
 
-            if (!_memoryCache.TryGetValue(cacheKey, out projectManagers))
+            if (_memoryCache.TryGetValue(cacheKey, out List<Employee>? projectManagers) && projectManagers is not null)
             {
-                using (var connection = new SqlConnection(_visionConnectionString))
-                {
-                    await connection.OpenAsync();
-
-                    string sql = """
-                                 SELECT DISTINCT
-                                     *
-                                 FROM
-                                 (
-                                     SELECT DISTINCT
-                                         ProjectManager.Employee as EmployeeNumber,
-                                         ProjectManager.FirstName,
-                                         ProjectManager.LastName,
-                                         ProjectManager.HomeCompany as Company,
-                                         ProjectManager.SupervisorEmployee as SupervisorEmployeeNumber,
-                                         ProjectManager.SupervisorFirstName,
-                                         ProjectManager.SupervisorLastName
-                                     FROM
-                                         dbo.GetEmployeeHierarchy(@Employee) as ProjectManager
-                                 
-                                     UNION ALL
-                                     SELECT DISTINCT
-                                         EM.Employee as EmployeeNumber,
-                                         IsNull(EM.PreferredName, EM.FirstName) as FirstName,
-                                         EM.LastName,
-                                         EM.HomeCompany as Company,
-                                         Supervisor.Employee as SupervisorEmployeeNumber,
-                                         IsNull(Supervisor.PreferredName, Supervisor.FirstName) as SupervisorFirstName,
-                                         Supervisor.LastName as SupervisorLastName
-                                     FROM
-                                         Employees_Internal
-                                         JOIN EM on Employees_Internal.custEmployee = EM.Employee
-                                         JOIN EM as Supervisor on EM.Supervisor = Supervisor.Employee
-                                     WHERE
-                                         Employees_Internal.Employee = @Employee
-                                         AND Employees_Internal.custRole = 'Project Manager'
-                                 ) as ProjectManagers
-                                 ORDER BY ProjectManagers.LastName, ProjectManagers.FirstName
-                                 """;
-                    projectManagers = (await connection.QueryAsync<Employee>(sql, new { Employee = employeeNumber })).AsList();
-                }
-
-                _memoryCache.Set(cacheKey, projectManagers, new MemoryCacheEntryOptions().SetAbsoluteExpiration(DateTimeOffset.Now.AddMinutes(15)));
+                return Result.Success(projectManagers);
             }
 
-            return projectManagers!;
+            using (var connection = new SqlConnection(_BIConnectionString))
+            {
+                await connection.OpenAsync();
+
+                string sql = """
+                             SELECT DISTINCT
+                                 *
+                             FROM
+                             (
+                                 SELECT DISTINCT
+                                     ProjectManager.Employee as EmployeeNumber,
+                                     ProjectManager.FirstName,
+                                     ProjectManager.LastName,
+                                     ProjectManager.HomeCompany as Company,
+                                     ProjectManager.SupervisorEmployee as SupervisorEmployeeNumber,
+                                     ProjectManager.SupervisorFirstName,
+                                     ProjectManager.SupervisorLastName
+                                 FROM
+                                     dbo.GetEmployeeHierarchy(@Employee) as ProjectManager
+                             
+                                 UNION ALL
+                                 SELECT DISTINCT
+                                    _Atwell_BI_DIM_EM._Pkey_EmployeeID as EmployeeNumber,
+                                     IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First) as FirstName,
+                                     _Atwell_BI_DIM_EM.Name_Last,
+                                     LEFT(_Atwell_BI_DIM_EM.OrgID, 2) as Company,
+                                     Supervisor._Pkey_EmployeeID as SupervisorEmployeeNumber,
+                                     IsNull(Supervisor.Name_PreferredFirst, Supervisor.Name_First) as SupervisorFirstName,
+                                     Supervisor.Name_Last as SupervisorLastName
+                                 FROM
+                                     Vision.dbo.Employees_Internal
+                                     JOIN _Atwell_BI_DIM_EM on Employees_Internal.custEmployee = _Atwell_BI_DIM_EM._Pkey_EmployeeID
+                                     JOIN _Atwell_BI_DIM_EM as Supervisor on _Atwell_BI_DIM_EM.SupervisorID = Supervisor._Pkey_EmployeeID
+                                 WHERE
+                                     Employees_Internal.Employee = @Employee
+                                     AND Employees_Internal.custRole = 'Project Manager'
+                             ) as ProjectManagers
+                             ORDER BY ProjectManagers.LastName, ProjectManagers.FirstName
+                             """;
+                projectManagers = (await connection.QueryAsync<Employee>(sql, new { Employee = employeeNumber })).AsList();
+            }
+
+            _memoryCache.Set(cacheKey, projectManagers, new MemoryCacheEntryOptions().SetAbsoluteExpiration(DateTimeOffset.Now.AddMinutes(15)));
+
+            return Result.Success(projectManagers!);
         }
     }
 }

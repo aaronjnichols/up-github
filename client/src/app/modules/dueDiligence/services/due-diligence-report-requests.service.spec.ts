@@ -35,10 +35,7 @@ describe('DueDiligenceReportRequestsService', () => {
 
   it('create should POST to the correct endpoint', () => {
     const submission: DueDiligenceReportRequestSubmission = {
-      fileName: 'aoi.pdf',
-      fileType: 'application/pdf',
-      fileSize: 123,
-      fileUrl: 'https://example.test/aoi.pdf',
+      files: [],
       projectName: 'Project',
       projectNumber: 'P-001',
       companyName: 'Company',

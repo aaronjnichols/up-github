@@ -20,7 +20,7 @@ import { TEXT_SIZE_OPTIONS } from './style-options';
           [value]="currentIndex()"
           (input)="onSliderChange($event)"
           class="range col-start-1 row-start-1 m-0 w-full range-primary range-xs" />
-        <div class="pointer-events-none col-start-1 row-start-2 flex justify-between px-[5px]">
+        <div class="pointer-events-none col-start-1 row-start-2 flex justify-between px-1.25">
           @for (option of options; track option.value; let i = $index) {
             <span class="h-1 w-px bg-base-content/20"></span>
           }

@@ -56,29 +56,23 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser.Services
                 {
                     var securityGroups = moduleSecurityGroups[navItem.ModuleCode];
 
-                    foreach (var securityGroup in securityGroups)
-                    {
-                        var isMember = await _currentUserService.IsInSecurityGroup(securityGroup);
+                    var isMember = await _currentUserService.IsInAnySecurityGroup(securityGroups);
 
-                        if (isMember)
-                            hasAccess = true;
-                    }
+                    if (isMember)
+                        hasAccess = true;
                 }
                 else
                 {
                     var adGroups = navItem.SecurityGroups.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-                    foreach (var securityGroup in adGroups)
-                    {
-                        var isMember = await _currentUserService.IsInSecurityGroup(securityGroup);
+                    var isMember = await _currentUserService.IsInAnySecurityGroup(adGroups);
 
-                        if (isMember)
-                            hasAccess = true;
-                    }
+                    if (isMember)
+                        hasAccess = true;
 
                     if (!hasAccess && !string.IsNullOrEmpty(navItem.EntraGroupIds) && !string.IsNullOrEmpty(currentUser))
                     {
-                        var isMember = await _currentUserService.IsInSecurityGroup(navItem.EntraGroupIds);
+                        isMember = await _currentUserService.IsInAnySecurityGroup(navItem.EntraGroupIds.Split('|'));
 
                         if (isMember)
                         {

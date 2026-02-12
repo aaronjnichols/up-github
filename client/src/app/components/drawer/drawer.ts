@@ -16,6 +16,7 @@ import { RolesService } from 'app/modules/roles/services';
 import { RoleViewModel } from 'app/modules/roles/viewmodels';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { filter, map } from 'rxjs';
 
@@ -23,6 +24,27 @@ import { filter, map } from 'rxjs';
   selector: 'app-drawer',
   imports: [DrawerItem, Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      .drawer-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: oklch(var(--bc) / 0.35) transparent;
+      }
+      .drawer-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .drawer-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .drawer-scroll::-webkit-scrollbar-thumb {
+        background-color: oklch(var(--bc) / 0.35);
+        border-radius: 9999px;
+      }
+      .drawer-scroll::-webkit-scrollbar-thumb:hover {
+        background-color: oklch(var(--bc) / 0.5);
+      }
+    `,
+  ],
   template: `
     <div class="drawer">
       <input
@@ -41,7 +63,7 @@ import { filter, map } from 'rxjs';
             <app-icon iconCode="menu" />
           </label>
 
-          <div id="nav-items" class="flex-1 overflow-x-hidden overflow-y-auto">
+          <div id="nav-items" class="drawer-scroll flex-1 overflow-x-hidden overflow-y-auto">
             @for (item of currentNavItems(); track item.id) {
               <app-drawer-item
                 class="opacity-50 transition-opacity duration-150 hover:opacity-100"
@@ -61,6 +83,20 @@ import { filter, map } from 'rxjs';
 
           <div class="flex flex-col justify-center">
             <a
+              id="notifications-link"
+              routerLink="/notifications"
+              title="View Notifications"
+              class="btn btn-circle py-4 opacity-50 btn-ghost hover:opacity-100">
+              <div class="indicator">
+                @if (unreadCount() > 0) {
+                  <span class="indicator-item badge badge-xs badge-primary">
+                    {{ unreadCount() }}
+                  </span>
+                }
+                <app-icon iconCode="notifications" />
+              </div>
+            </a>
+            <a
               id="feedback-link"
               routerLink="/feedback"
               title="Give Feedback"
@@ -71,7 +107,7 @@ import { filter, map } from 'rxjs';
               id="theme-toggle"
               type="button"
               title="Toggle Theme"
-              class="btn btn-circle py-4 opacity-50 btn-ghost hover:opacity-100"
+              class="btn mb-2 btn-circle py-4 opacity-50 btn-ghost hover:opacity-100"
               (click)="updateTheme(currentThemeIsDark() ? 'light' : 'dark')">
               <app-icon [iconCode]="currentThemeIsDark() ? 'light_mode' : 'dark_mode'" />
             </button>
@@ -87,7 +123,7 @@ import { filter, map } from 'rxjs';
               <img [src]="logoUrl()" alt="Atwell Family of Companies Logo" />
             </a>
 
-            <div class="flex-1 overflow-auto border-t border-atwell-gray">
+            <div class="drawer-scroll flex-1 overflow-auto border-t border-atwell-gray">
               <div class="">
                 @for (item of currentNavItems(); track item.id) {
                   <app-drawer-item
@@ -140,6 +176,22 @@ import { filter, map } from 'rxjs';
                 <button
                   type="button"
                   class="btn w-full btn-sm"
+                  aria-label="view notifications"
+                  routerLink="/notifications"
+                  (click)="drawerOpen.set(false)">
+                  <div class="indicator">
+                    @if (unreadCount() > 0) {
+                      <span class="indicator-item badge badge-sm badge-primary">
+                        {{ unreadCount() }}
+                      </span>
+                    }
+                    <app-icon iconCode="notifications" />
+                  </div>
+                  View Notifications
+                </button>
+                <button
+                  type="button"
+                  class="btn w-full btn-sm"
                   aria-label="give feedback"
                   routerLink="/feedback"
                   (click)="drawerOpen.set(false)">
@@ -181,6 +233,7 @@ import { filter, map } from 'rxjs';
 })
 export class Drawer implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
+  private readonly notificationService = inject(InAppNotificationService);
   private readonly rolesService = inject(RolesService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
@@ -188,6 +241,7 @@ export class Drawer implements OnInit {
   readonly navItems = input<NavigationRouteViewModel[]>([]);
   readonly selected = output<string>();
 
+  protected readonly unreadCount = this.notificationService.unreadCount;
   protected readonly drawerOpen = signal<boolean>(false);
   protected readonly currentUrl = toSignal(
     this.router.events.pipe(

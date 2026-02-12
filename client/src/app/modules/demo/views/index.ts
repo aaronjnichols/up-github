@@ -1,5 +1,13 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { DatePipe, JsonPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -7,6 +15,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { type JSONContent } from '@tiptap/core';
 import { ColDef } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import { ButtonCellRenderer } from 'app/components/button/button-cell-renderer';
@@ -25,8 +34,10 @@ import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { Table } from 'app/components/table/table';
 import { TextArea } from 'app/components/textarea/textarea';
+import { ToastService } from 'app/components/toast/toast.service';
 import { Highlight, HighlightModule } from 'ngx-highlightjs';
 
 type Person = {
@@ -63,10 +74,12 @@ type DropdownItem = {
     HighlightModule,
     Icon,
     InputText,
+    JsonPipe,
     Modal,
     NavBar,
     PageComponent,
     ReactiveFormsModule,
+    RichTextEditor,
     Table,
     TextArea,
   ],
@@ -320,6 +333,36 @@ type DropdownItem = {
                 <p class="mt-3 text-sm">Selected: {{ selectedDropdownItem()!.name }}</p>
               }
             </div>
+            <div class="divider"></div>
+            <p class="mb-4 text-sm">Multi-select dropdown with checkboxes</p>
+            <div class="max-w-md">
+              <app-dropdown
+                [items]="dropdownItems"
+                [selectedItem]="selectedDropdownItems()"
+                [multiple]="true"
+                [itemSize]="72"
+                [clearable]="true"
+                placeholder="Select one or more items"
+                (selectionChange)="onMultiDropdownChange($event)"
+                (cleared)="onMultiDropdownCleared()">
+                <ng-template #selected let-items>
+                  @if (items.length === 1) {
+                    <span>{{ items[0].name }}</span>
+                  } @else {
+                    <span>{{ items.length }} selected</span>
+                  }
+                </ng-template>
+                <ng-template #item let-item let-selected="selected">
+                  <div class="px-4 py-3">
+                    <div class="font-medium">{{ item.name }}</div>
+                    <div class="text-sm opacity-70">{{ item.description }}</div>
+                  </div>
+                </ng-template>
+              </app-dropdown>
+              @if (selectedDropdownItems().length > 0) {
+                <p class="mt-3 text-sm">Selected: {{ selectedDropdownItemsLabel() }}</p>
+              }
+            </div>
             <details class="mt-4">
               <summary
                 class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
@@ -327,6 +370,14 @@ type DropdownItem = {
               </summary>
               <pre
                 class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dropdownCode" language="xml"></code></pre>
+            </details>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Multi-Select Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dropdownMultiCode" language="xml"></code></pre>
             </details>
           </app-card>
         </section>
@@ -584,6 +635,100 @@ type DropdownItem = {
 
         <section>
           <app-card>
+            <h2 class="mb-4 text-2xl font-bold">Toast Notifications</h2>
+            <p class="mb-4 text-sm">
+              Non-intrusive notifications that appear in the bottom-right corner.
+            </p>
+            <div class="flex flex-wrap gap-4">
+              <app-button
+                text="Success Toast"
+                color="Success"
+                (click)="toastService.success('Success', 'Operation completed successfully!')" />
+              <app-button
+                text="Error Toast"
+                color="Error"
+                (click)="toastService.error('Error', 'Something went wrong.')" />
+              <app-button
+                text="Warning Toast"
+                color="Warning"
+                (click)="toastService.warning('Warning', 'Please check your inputs.')" />
+              <app-button
+                text="Info Toast"
+                color="Info"
+                (click)="toastService.info('Information', 'Your session will expire soon.')" />
+              <app-button
+                text="Custom Duration (10s)"
+                color="Neutral"
+                (click)="
+                  toastService.info('Long Toast', 'This will stay for 10 seconds.', {
+                    duration: 10000,
+                  })
+                " />
+              <app-button
+                text="Dismiss All"
+                color="Error"
+                classes="btn-outline"
+                (click)="toastService.dismissAll()" />
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="toastCode" language="typescript"></code></pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="Rich Text Editor Component">
+            <p class="mb-4 text-sm">Full-featured rich text editor with toolbar</p>
+            <div class="space-y-6">
+              <app-rich-text-editor
+                [formControl]="richTextForm.controls.content"
+                label="Rich Text Editor"
+                placeholder="Start typing something amazing..."
+                [minHeight]="200" />
+
+              <details class="rounded-lg bg-base-200 p-4">
+                <summary class="cursor-pointer font-semibold select-none">JSON Output</summary>
+                <pre
+                  class="mt-4 overflow-x-auto text-xs"><code>{{ richTextValue() | json }}</code></pre>
+              </details>
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre class="m-0 mt-2 flex gap-4 overflow-x-auto rounded-lg">
+                <code class="block w-1/2 p-4 text-sm leading-relaxed" [highlight]="richTextCodeHtml" language="xml"></code>
+                <code class="block w-1/2 p-4 text-sm leading-relaxed" [highlight]="richTextCodeTs" language="typescript"></code>
+              </pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card>
+            <p class="mb-4 text-sm">Editor with read-only mode enabled</p>
+            <div class="space-y-6">
+              <app-rich-text-editor [value]="richTextValue()" [readOnly]="true" [minHeight]="150" />
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="richTextReadOnlyCodeHtml" language="xml"></code></pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card>
             <h2 class="mb-4 text-2xl font-bold">Atwell Colors</h2>
             <p class="mb-6 text-sm">Color swatches with CSS class names</p>
 
@@ -631,6 +776,7 @@ type DropdownItem = {
   `,
 })
 export default class Demo implements OnInit, OnDestroy {
+  protected readonly toastService = inject(ToastService);
   private intervalId: number | null = null;
 
   ngOnInit(): void {
@@ -686,6 +832,12 @@ export default class Demo implements OnInit, OnDestroy {
     description: new FormControl(''),
     comments: new FormControl('', [Validators.required]),
   });
+  protected readonly richTextForm = new FormGroup({
+    content: new FormControl<JSONContent | null>(null),
+  });
+  protected readonly richTextValue = toSignal(this.richTextForm.controls.content.valueChanges, {
+    initialValue: this.richTextForm.controls.content.value,
+  });
   protected readonly modalVisible = signal(false);
   protected readonly modalFormVisible = signal(false);
   protected readonly modalFormGroup = new FormGroup({
@@ -701,6 +853,7 @@ export default class Demo implements OnInit, OnDestroy {
   }
 
   protected readonly selectedDropdownItem = signal<DropdownItem | null>(null);
+  protected readonly selectedDropdownItems = signal<DropdownItem[]>([]);
 
   protected readonly buttonColorCode = `<app-button text="Default" color="Default" />
 <app-button text="Neutral" color="Neutral" />
@@ -789,6 +942,28 @@ protected toggleCheckboxOption3Checked(): void {
   const control = this.checkboxForm.controls.option3;
   control.setValue(!control.value);
 }`;
+
+  protected readonly richTextCodeHtml = `<app-rich-text-editor
+  [formControl]="richTextForm.controls.content"
+  label="Rich Text Editor"
+  placeholder="Start typing something amazing..."
+  [minHeight]="200"
+/>`;
+
+  protected readonly richTextCodeTs = `protected readonly richTextForm = new FormGroup({
+  content: new FormControl<JSONContent | null>(null),
+});
+
+protected readonly richTextValue = toSignal(
+  this.richTextForm.controls.content.valueChanges, 
+  { initialValue: this.richTextForm.controls.content.value }
+);`;
+
+  protected readonly richTextReadOnlyCodeHtml = `<app-rich-text-editor
+  [value]="richTextValue()"
+  [readOnly]="true"
+  [minHeight]="150"
+/>`;
 
   protected readonly inputTextCode = `<form [formGroup]="inputForm" class="max-w-md space-y-3">
   <div>
@@ -911,6 +1086,49 @@ onDropdownChange(item: DropdownItem) {
 
 onDropdownCleared() {
   this.selectedDropdownItem.set(null);
+}`;
+
+  protected readonly dropdownMultiCode = `<app-dropdown
+  [items]="dropdownItems"
+  [selectedItem]="selectedDropdownItems()"
+  [multiple]="true"
+  [itemSize]="72"
+  [clearable]="true"
+  placeholder="Select one or more items"
+  (selectionChange)="onMultiDropdownChange($event)"
+  (cleared)="onMultiDropdownCleared()"
+>
+  <ng-template #selected let-items>
+    @if (items.length === 1) {
+      <span>{{ items[0].name }}</span>
+    } @else {
+      <span>{{ items.length }} selected</span>
+    }
+  </ng-template>
+  <ng-template #item let-item let-selected="selected">
+    <div class="px-4 py-3">
+      <div class="font-medium">{{ item.name }}</div>
+      <div class="text-sm opacity-70">{{ item.description }}</div>
+    </div>
+  </ng-template>
+</app-dropdown>
+@if (selectedDropdownItems().length > 0) {
+  <p class="mt-3 text-sm">Selected: {{ selectedDropdownItemsLabel() }}</p>
+}
+
+// In component class:
+selectedDropdownItems = signal<DropdownItem[]>([]);
+
+onMultiDropdownChange(items: DropdownItem | DropdownItem[]) {
+  this.selectedDropdownItems.set(Array.isArray(items) ? items : [items]);
+}
+
+onMultiDropdownCleared() {
+  this.selectedDropdownItems.set([]);
+}
+
+selectedDropdownItemsLabel() {
+  return this.selectedDropdownItems().map((item) => item.name).join(', ');
 }`;
 
   protected readonly modalCode = `<app-button text="Open Modal" color="Primary" (click)="modalVisible.set(true)" />
@@ -1052,6 +1270,23 @@ columnDefs: ColDef<Person>[] = [
     <p class="text-error">Error Text</p>
    `;
 
+  protected readonly toastCode = `// Inject the service
+private readonly toastService = inject(ToastService);
+
+// Trigger toasts
+this.toastService.success('Success', 'Operation completed successfully!');
+this.toastService.error('Error', 'Something went wrong.');
+this.toastService.warning('Warning', 'Please check your inputs.');
+this.toastService.info('Information', 'Your session will expire soon.');
+
+// With custom duration
+this.toastService.info('Long Toast', 'This will stay for 10 seconds.', {
+  duration: 10000
+});
+
+// Dismiss all
+this.toastService.dismissAll();`;
+
   protected readonly dropdownItems: DropdownItem[] = [
     { id: 1, name: 'Option 1', description: 'First option description' },
     { id: 2, name: 'Option 2', description: 'Second option description' },
@@ -1138,6 +1373,20 @@ columnDefs: ColDef<Person>[] = [
 
   onDropdownCleared() {
     this.selectedDropdownItem.set(null);
+  }
+
+  onMultiDropdownChange(items: DropdownItem | DropdownItem[]) {
+    this.selectedDropdownItems.set(Array.isArray(items) ? items : [items]);
+  }
+
+  onMultiDropdownCleared() {
+    this.selectedDropdownItems.set([]);
+  }
+
+  selectedDropdownItemsLabel() {
+    return this.selectedDropdownItems()
+      .map((item) => item.name)
+      .join(', ');
   }
 
   onFormSubmit(): void {

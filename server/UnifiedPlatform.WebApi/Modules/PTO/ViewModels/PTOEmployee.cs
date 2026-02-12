@@ -2,11 +2,15 @@
 
 namespace UnifiedPlatform.WebApi.Modules.PTO.ViewModels
 {
-    public class PTOEmployee
+    public class PTOEmployeesViewModel
     {
         public required string EmployeeNumber { get; set; }
         public required string FirstName { get; set; }
         public required string LastName { get; set; }
+    }
+
+    public class PTOEmployee : PTOEmployeesViewModel
+    {
         public required string Email { get; set; }
         public required string SupervisorNumber { get; set; }
         public required string SupervisorFirstName { get; set; }

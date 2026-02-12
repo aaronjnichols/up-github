@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
@@ -13,9 +14,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         {
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/all"), GetEmployees)
                 .WithName("GetPTOEmployees")
-                .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
+                .Produces<IEnumerable<PTOEmployeesViewModel>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
-                .Produces<string>(StatusCodes.Status401Unauthorized);
+                .Produces<string>(StatusCodes.Status401Unauthorized)
+                .RequireAuthorization("PTOAdminOnly");
 
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/{id}"), GetEmployeeByIdOrUsername)
                 .WithName("GetPTOEmployeeByIdOrUsername")
@@ -86,87 +88,108 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
         public static async Task<IResult> GetEmployees(IEmployeesService employeesService,
                                                        IClaimsService claimsService,
-                                                       ICurrentUserService currentUserService,
-                                                       HttpContext httpContext)
+                                                       ICurrentUserService currentUserService)
         {
-            var username = currentUserService.GetCurrentUser();
-
-            var employee = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
-            if (employee == null) { return Results.Unauthorized(); }
-
-            bool isAdmin = await claimsService.HasClaimAsync(username, "PTO_ADMIN");
-
-            if (employee == null || !isAdmin)
-            {
-                return Results.Unauthorized();
-            }
-
-            var employees = await employeesService.GetEmployeesAsync();
-            return Results.Ok(employees);
+            var employeesResultList = await employeesService.GetEmployeesAsync();
+            return employeesResultList.Match(
+                onSuccess: employees => Results.Ok(employees),
+                onFailure: error => Results.Problem(error.Description));
         }
 
         public static async Task<IResult> GetEmployeeByIdOrUsername(IEmployeesService employeesService, string id)
         {
-            PTOEmployee? employee = await employeesService.GetEmployeeByIdOrUsernameAsync(id);
-            if (employee == null) { return Results.NotFound(); }
-            return Results.Ok(employee);
+            var employeeResult = await employeesService.GetEmployeeByIdOrUsernameAsync(id);
+
+            return employeeResult.Match(
+                onSuccess: employee => Results.Ok(employee),
+                onFailure: error => error.Code == "NotFound"
+                    ? Results.NotFound(error.Description)
+                    : Results.BadRequest(error.Description));
         }
 
         public static async Task<IResult> GetEmployeesById(IEmployeesService employeesService, [FromBody] List<string> ids)
         {
-            IEnumerable<PTOEmployee> employees = await employeesService.GetEmployeesByIdAsync(ids);
-            return Results.Ok(employees);
+            var employeesResult = await employeesService.GetEmployeesByIdAsync(ids);
+
+            return employeesResult.Match(
+                onSuccess: employees => Results.Ok(employees),
+                onFailure: error => Results.BadRequest(error.Description));
         }
 
         public static async Task<IResult> EmployeeIsDirector(IEmployeesService employeesService, string id)
         {
-            Boolean isDirector = await employeesService.EmployeeIsDirectorAsync(id);
-            return Results.Ok(isDirector);
+            var isDirectorResult = await employeesService.EmployeeIsDirectorAsync(id);
+
+            return isDirectorResult.Match(
+                onSuccess: isDirector => Results.Ok(isDirector),
+                onFailure: error => Results.BadRequest(error.Description));
         }
 
         public static async Task<IResult> GetDirectlySupervisedEmployees(IEmployeesService employeesService, string id)
         {
-            IEnumerable<PTOEmployee> employees = await employeesService.GetDirectlySupervisedEmployeesAsync(id);
-            return Results.Ok(employees);
+            var employeesResult = await employeesService.GetDirectlySupervisedEmployeesAsync(id);
+
+            return employeesResult.Match(
+                onSuccess: employees => Results.Ok(employees),
+                onFailure: error => Results.BadRequest(error.Description));
         }
 
         public static async Task<IResult> GetEmployeesUnderSupervisor(IEmployeesService employeesService, string id)
         {
-            IEnumerable<PTOEmployee> employees = await employeesService.GetEmployeesUnderSupervisorAsync(id);
-            return Results.Ok(employees);
+            var employeesResult = await employeesService.GetEmployeesUnderSupervisorAsync(id);
+
+            return employeesResult.Match(
+                onSuccess: employees => Results.Ok(employees),
+                onFailure: error => Results.BadRequest(error.Description));
         }
 
         #region PTO Delegates
 
         public static async Task<IResult> GetPTODelegates(IEmployeesService employeesService)
         {
-            IEnumerable<PTODelegate> delegates = await employeesService.GetDelegatesAsync();
-            return Results.Ok(delegates);
+            var delegatesResult = await employeesService.GetDelegatesAsync();
+
+            return delegatesResult.Match(
+                onSuccess: delegates => Results.Ok(delegates),
+                onFailure: error => Results.Problem(error.Description));
         }
 
         public static async Task<IResult> GetPTODelegatesById(IEmployeesService employeesService, int id)
         {
-            IEnumerable<PTOEmployee> dgs = await employeesService.GetDelegatesByIdAsync(id);
-            return Results.Ok(dgs);
+            var delegatesResult = await employeesService.GetDelegatesByIdAsync(id);
+
+            return delegatesResult.Match(
+                onSuccess: delegates => Results.Ok(delegates),
+                onFailure: error => Results.BadRequest(error.Description));
         }
 
         public static async Task<IResult> GetPTODelegatesByIdForCalendar(IEmployeesService employeesService, int id)
         {
-            IEnumerable<PTOEmployee> dgs = await employeesService.GetDelegatesByIdForCalendarAsync(id);
-            return Results.Ok(dgs);
-        }
+            var delegatesResult = await employeesService.GetDelegatesByIdForCalendarAsync(id);
 
+            return delegatesResult.Match(
+                onSuccess: delegates => Results.Ok(delegates),
+                onFailure: error => Results.BadRequest(error.Description));
+        }
 
         public static async Task<IResult> AddPTODelegate(IEmployeesService employeesService, PTODelegate dg)
         {
-            await employeesService.AddDelegateAsync(dg);
-            return Results.Created($"/pto/employee/add", dg);
+            var addResult = await employeesService.AddDelegateAsync(dg);
+
+            return addResult.Match(
+                onSuccess: () => Results.Created($"/pto/delegate/{dg.Id}", dg),
+                onFailure: error => Results.BadRequest(error.Description));
         }
 
         public static async Task<IResult> DeletePTODelegate(IEmployeesService employeesService, int id)
         {
-            await employeesService.DeleteDelegateAsync(id);
-            return Results.NoContent();
+            var deleteResult = await employeesService.DeleteDelegateAsync(id);
+
+            return deleteResult.Match(
+                onSuccess: () => Results.NoContent(),
+                onFailure: error => error.Code == "NotFound"
+                    ? Results.NotFound(error.Description)
+                    : Results.BadRequest(error.Description));
         }
 
         #endregion PTO Delegates

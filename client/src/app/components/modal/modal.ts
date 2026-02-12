@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,7 +9,6 @@ import {
   ElementRef,
   input,
   model,
-  OnInit,
   output,
   signal,
   TemplateRef,
@@ -42,8 +42,10 @@ export type ModalWidth =
   template: `
     <dialog #dialog class="modal">
       <div
-        class="modal-box flex flex-col border border-base-200 bg-base-100"
-        [class]="boxClasses()">
+        class="modal-box flex max-h-[90vh] flex-col border border-base-200 bg-base-100"
+        [class]="boxClasses()"
+        [class.overflow-visible]="overflowVisible()"
+        [class.overflow-hidden]="!overflowVisible()">
         @if (visible()) {
           <div class="flex justify-between">
             <h2 class="px-4">{{ title() }}</h2>
@@ -58,7 +60,10 @@ export type ModalWidth =
               classes="btn-ghost btn-circle btn-sm"
               (click)="visible.set(false)" />
           </div>
-          <div class="overflow-auto px-4 py-4">
+          <div
+            class="min-h-0 flex-1 px-4 py-4"
+            [class.overflow-auto]="!overflowVisible()"
+            [class.overflow-visible]="overflowVisible()">
             <ng-content />
           </div>
           @if (footerTemplate()) {
@@ -78,9 +83,9 @@ export type ModalWidth =
     </dialog>
   `,
 })
-export class Modal implements OnInit {
+export class Modal implements AfterViewInit {
   footerTemplate = contentChild<TemplateRef<void>>('footer');
-  dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
 
   errorMessage = signal('');
 
@@ -89,6 +94,7 @@ export class Modal implements OnInit {
   title = input<string>('');
   height = input<ModalHeight>('Auto');
   width = input<ModalWidth>('Auto');
+  overflowVisible = input<boolean>(false);
 
   closed = output<void>();
   opened = output<void>();
@@ -141,20 +147,33 @@ export class Modal implements OnInit {
     return Array.from(classes).join(' ');
   });
 
-  ngOnInit(): void {
-    this.dialog().nativeElement.onclose = () => {
-      this.visible.set(false);
-      this.closed.emit();
-    };
+  ngAfterViewInit(): void {
+    const dialog = this.dialog();
+    if (dialog) {
+      dialog.nativeElement.onclose = () => {
+        this.visible.set(false);
+        this.closed.emit();
+      };
+    }
   }
 
   constructor() {
     effect(() => {
-      if (this.visible()) {
-        this.dialog().nativeElement.showModal();
+      const isVisible = this.visible();
+      const dialog = this.dialog();
+
+      if (!dialog) {
+        return;
+      }
+
+      if (isVisible) {
+        dialog.nativeElement.showModal();
         this.opened.emit();
       } else {
-        this.dialog().nativeElement.close();
+        // Only close if it's actually open to avoid errors if the dialog isn't open yet
+        if (dialog.nativeElement.open) {
+          dialog.nativeElement.close();
+        }
         this.closed.emit();
       }
     });

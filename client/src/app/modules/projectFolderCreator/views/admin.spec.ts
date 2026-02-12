@@ -46,6 +46,7 @@ describe('ProjectFolderCreatorAdmin', () => {
       alias: 'S1',
       baseDirectory: '/base1',
       officeId: 1,
+      isParentFolderRequired: false,
       office: { id: 1, name: 'Office 1' },
     },
     {
@@ -54,6 +55,7 @@ describe('ProjectFolderCreatorAdmin', () => {
       alias: 'S2',
       baseDirectory: '/base2',
       officeId: 1,
+      isParentFolderRequired: false,
       office: { id: 1, name: 'Office 1' },
     },
   ];
@@ -217,6 +219,7 @@ describe('ProjectFolderCreatorAdmin', () => {
       alias: 'S1',
       baseDirectory: '/base1',
       officeId: 1,
+      isParentFolderRequired: false,
       officeName: 'Office 1',
       standards: [],
     };
@@ -227,6 +230,7 @@ describe('ProjectFolderCreatorAdmin', () => {
       alias: 'S1',
       baseDirectory: '/base1',
       officeId: 1,
+      isParentFolderRequired: false,
       officeName: 'Office 1',
       standards: [
         { id: 1, name: 'Standard 1' },

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import {
   CardViewModel,
   ChartViewModel,
@@ -36,7 +37,7 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
             <thead>
               <tr>
                 <th class="w-8"></th>
-                <th>Title</th>
+                <th>Title / Content</th>
                 <th>Type</th>
                 <th>Visible</th>
                 <th>Metrics</th>
@@ -102,7 +103,9 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                             [class.rotate-270]="isSectionCollapsed(item.id)" />
                         </button>
                         <app-icon iconCode="folder" class="text-primary" />
-                        <span class="font-semibold">{{ item.title }}</span>
+                        <span class="font-semibold">{{
+                          formatTitle(item.title || item.content)
+                        }}</span>
                         @if (draggedOverSection() === item.id) {
                           <span
                             class="absolute left-full ml-4 rounded bg-primary/90 px-3 py-1 text-sm font-semibold whitespace-nowrap text-primary-content backdrop-blur-sm"
@@ -113,11 +116,11 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                     } @else if (isInSection(item)) {
                       <div class="flex items-center gap-2 pl-8">
                         <app-icon iconCode="subdirectory_arrow_right" class="text-primary/60" />
-                        <span>{{ item.title }}</span>
+                        <span>{{ formatTitle(item.title) }}</span>
                       </div>
                     } @else {
                       <div class="relative flex items-center gap-2">
-                        <span>{{ item.title }}</span>
+                        <span>{{ formatTitle(item.title) }}</span>
                         @if (
                           !isSection(item) &&
                           !isInSection(item) &&
@@ -199,18 +202,27 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
 })
 export class DashboardItemsListComponent {
   readonly items = input.required<DashboardItem[]>();
+  /** Dashboard sections used to group and position child items in the list. */
   readonly sections = input<SectionViewModel[]>([]);
   readonly metricsCount = input<Map<number, number>>(new Map());
   readonly getChartTypeName = input.required<(id: number) => string>();
   readonly getCardTypeName = input.required<(id: number) => string>();
 
+  /** Emitted when the user requests creating a new section. */
   readonly addSectionClick = output<void>();
+  /** Emitted when the user requests creating a new chart. */
   readonly addChartClick = output<void>();
+  /** Emitted when the user requests creating a new card. */
   readonly addCardClick = output<void>();
+  /** Emitted when an item should be opened for editing. */
   readonly edit = output<DashboardItem>();
+  /** Emitted when a section should be edited directly. */
   readonly editSection = output<SectionViewModel>();
+  /** Emitted when chart metric configuration should be opened for a chart item. */
   readonly metrics = output<ChartViewModel>();
+  /** Emitted when an item should be duplicated. */
   readonly duplicate = output<DashboardItem>();
+  /** Emitted with the new ordered item list after drag-and-drop reordering. */
   readonly reorder = output<{ items: DashboardItem[] }>();
 
   private readonly draggedIndex = signal<number | null>(null);
@@ -251,6 +263,36 @@ export class DashboardItemsListComponent {
 
     return result;
   });
+
+  protected formatTitle(title: string | null | undefined): string {
+    if (!title) return '';
+
+    // Handle double-encoded JSON strings (e.g., from duplicated cards)
+    let processedTitle: string | object = title;
+    let suffix = '';
+
+    // If it's a string that looks like JSON, try to parse it
+    if (typeof processedTitle === 'string' && processedTitle.trim().startsWith('{')) {
+      // Check if there's a suffix like " (Copy)" after the JSON
+      const copyMatch = processedTitle.match(/^(\{.+\})\s*(\(.+\))$/);
+      if (copyMatch) {
+        processedTitle = copyMatch[1];
+        suffix = ' ' + copyMatch[2];
+      }
+
+      try {
+        const parsed = JSON.parse(processedTitle);
+        // If parsing succeeded and it's an object, use it
+        if (typeof parsed === 'object' && parsed !== null) {
+          processedTitle = parsed;
+        }
+      } catch {
+        // If parsing fails, continue with the original string
+      }
+    }
+
+    return TiptapUtils.getPlainText(processedTitle) + suffix;
+  }
 
   protected isChart(item: DashboardItem): item is ChartViewModel {
     return 'chartTypeId' in item;

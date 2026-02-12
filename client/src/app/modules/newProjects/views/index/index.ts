@@ -345,8 +345,8 @@ export default class NewProjectsIndexComponent implements OnInit {
     onSortChanged: (event) => {
       if (this.isUserEvent(event.source)) this.persistGridState();
     },
-    onFilterChanged: (event) => {
-      if (this.isUserEvent(event.source)) this.persistGridState();
+    onFilterChanged: () => {
+      this.persistGridState();
     },
     onColumnRowGroupChanged: (event) => {
       if (this.isUserEvent(event.source)) this.persistGridState();
@@ -357,6 +357,9 @@ export default class NewProjectsIndexComponent implements OnInit {
   };
   private gridApi: GridApi<ProjectSummary> | null = null;
   private isInitialLoad = true;
+  private orgLevelsInitialized = false;
+  private projectsLoaded = false;
+  private hasRestoredGridState = false;
 
   colDefs: ColDef<ProjectSummaryWithProfitCenter>[] = [
     {
@@ -428,6 +431,26 @@ export default class NewProjectsIndexComponent implements OnInit {
       },
       valueFormatter: (params) => this.formatDateValue(params.value),
     },
+    {
+      field: 'seniorVP',
+      tooltipField: 'seniorVP',
+      minWidth: 150,
+    },
+    {
+      field: 'regionalVP',
+      tooltipField: 'regionalVP',
+      minWidth: 150,
+    },
+    {
+      field: 'seniorDirector',
+      tooltipField: 'seniorDirector',
+      minWidth: 150,
+    },
+    {
+      field: 'director',
+      tooltipField: 'director',
+      minWidth: 150,
+    },
   ];
 
   defaultColDef: ColDef<ProjectSummary> = {
@@ -486,6 +509,8 @@ export default class NewProjectsIndexComponent implements OnInit {
         this.colDefs = [...orgLevelColumns, ...this.colDefs];
         this.flattenedOrgCodes.set(flattenedOrgCodes);
         this.loadProjects();
+        this.orgLevelsInitialized = true;
+        this.tryRestoreGridState();
         const cachedSelectedOrgCodes = this.cacheService.retrieve<string[]>(
           CacheKeys.NewProjectsSelectedProfitCenters,
         );
@@ -499,6 +524,8 @@ export default class NewProjectsIndexComponent implements OnInit {
       error: () => {
         // Even though the org codes failed to load, we can still load the projects.
         this.loadProjects();
+        this.orgLevelsInitialized = true;
+        this.tryRestoreGridState();
       },
     });
     this.newProjectsService.getOrgCodeHierarchy().subscribe({
@@ -538,27 +565,7 @@ export default class NewProjectsIndexComponent implements OnInit {
   onGridReady(event: GridReadyEvent) {
     this.gridApi = event.api;
     this.isInitialLoad = true;
-
-    this.restoreGridState();
-
-    const cachedFilterModel = this.cacheService.retrieve<unknown>(
-      CacheKeys.NewProjectsGridFilterModel,
-    );
-
-    if (!cachedFilterModel) {
-      this.gridApi.setFilterModel({
-        contract: {
-          filterType: 'number',
-          type: 'greaterThan',
-          filter: 5000,
-        },
-      });
-    }
-
-    setTimeout(() => {
-      this.isInitialLoad = false;
-      this.gridStateChanged.update((x) => x + 1);
-    }, 0);
+    this.tryRestoreGridState();
   }
 
   loadProjects() {
@@ -567,6 +574,8 @@ export default class NewProjectsIndexComponent implements OnInit {
       .subscribe({
         next: (results) => {
           this.projectSummaries.set(results);
+          this.projectsLoaded = true;
+          setTimeout(() => this.tryRestoreGridState(), 0);
         },
       });
   }
@@ -750,8 +759,34 @@ export default class NewProjectsIndexComponent implements OnInit {
       this.gridApi.applyColumnState({ state: columnState, applyOrder: true });
     }
 
-    if (filterModel) {
+    if (filterModel && Object.keys(filterModel).length > 0) {
       this.gridApi.setFilterModel(filterModel);
+    } else {
+      this.gridApi.setFilterModel({
+        contract: {
+          filterType: 'number',
+          type: 'greaterThan',
+          filter: 5000,
+        },
+      });
     }
+  }
+
+  private tryRestoreGridState() {
+    if (
+      !this.gridApi ||
+      !this.orgLevelsInitialized ||
+      !this.projectsLoaded ||
+      this.hasRestoredGridState
+    ) {
+      return;
+    }
+
+    this.hasRestoredGridState = true;
+    this.restoreGridState();
+    setTimeout(() => {
+      this.isInitialLoad = false;
+      this.gridStateChanged.update((x) => x + 1);
+    }, 0);
   }
 }

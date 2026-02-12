@@ -1,4 +1,5 @@
-﻿using UnifiedPlatform.Models.Services;
+﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.Security;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.Services;
@@ -11,11 +12,14 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
         public static void AddEmployeeEndpoints(this WebApplication app, IModule module)
         {
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employees/me"), GetEmployeeNumber)
+                                    .Produces<string>(StatusCodes.Status200OK)
                                     .Produces<string>(StatusCodes.Status400BadRequest)
                                     .Produces<string>(StatusCodes.Status401Unauthorized)
                                     .Produces<string>(StatusCodes.Status403Forbidden)
+                                    .Produces<string>(StatusCodes.Status404NotFound)
                                     .RequireAuthorization();
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employees/project-managers"), GetProjectManagers)
+                                    .Produces<List<Employee>>(StatusCodes.Status200OK)
                                     .Produces<string>(StatusCodes.Status400BadRequest)
                                     .Produces<string>(StatusCodes.Status401Unauthorized)
                                     .Produces<string>(StatusCodes.Status403Forbidden)
@@ -25,17 +29,20 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
         public static async Task<IResult> GetEmployeeNumber(IEmployeesService employeesService, ICurrentUserService userService)
         {
             string username = userService.GetCurrentUser();
-            Employee? emp = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
-            if (emp == null)
-            {
-                return Results.NotFound($"Employee not found for {username}.");
-            }
-            return Results.Ok(emp.EmployeeNumber);
+            var employeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
+
+            return employeeResult.Match(
+                onSuccess: employee => Results.Ok(employee.EmployeeNumber),
+                onFailure: error => Results.NotFound(error.Description));
         }
 
         public static async Task<IResult> GetProjectManagers(IUserContext userContext)
         {
-            return Results.Ok(await userContext.GetProjectManagers());
+            var projectManagersResult = await userContext.GetProjectManagers();
+
+            return projectManagersResult.Match(
+                onSuccess: projectManagers => Results.Ok(projectManagers),
+                onFailure: error => Results.Problem(error.Description));
         }
     }
 }

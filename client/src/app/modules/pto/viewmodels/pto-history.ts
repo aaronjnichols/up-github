@@ -6,7 +6,6 @@ export type PTOHistory = {
   email: string;
   ptoStandard: number;
   ptoOther: number;
-  transactionDate: Date;
-  transactionDateUnix: number;
+  transactionDate: number;
   timesheetComment: string;
 };

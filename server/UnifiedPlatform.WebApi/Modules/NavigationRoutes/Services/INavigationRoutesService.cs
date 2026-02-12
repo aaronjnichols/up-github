@@ -1,13 +1,14 @@
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services
 {
     public interface INavigationRoutesService
     {
-        Task<List<NavigationRouteManagementViewModel>> GetNavigationRoutesAsync();
-        Task<NavigationRouteManagementViewModel?> GetNavigationRouteAsync(int id);
-        Task<NavigationRouteManagementViewModel> CreateNavigationRouteAsync(NavigationRouteSubmission navigationRoute);
-        Task UpdateNavigationRouteAsync(int id, NavigationRouteSubmission navigationRoute);
-        Task DeleteNavigationRouteAsync(int id);
+        Task<Result<List<NavigationRouteManagementViewModel>>> GetNavigationRoutesAsync();
+        Task<Result<NavigationRouteManagementViewModel>> GetNavigationRouteAsync(int id);
+        Task<Result<NavigationRouteManagementViewModel>> CreateNavigationRouteAsync(NavigationRouteSubmission navigationRoute);
+        Task<Result> UpdateNavigationRouteAsync(int id, NavigationRouteSubmission navigationRoute);
+        Task<Result> DeleteNavigationRouteAsync(int id);
     }
 }

@@ -53,6 +53,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
                 BaseDirectory = server.BaseDirectory,
                 ProjectNumber = createProjectFolderRequest.ProjectNumber,
                 ProjectName = createProjectFolderRequest.ProjectName ?? string.Empty,
+                ParentFolderName = createProjectFolderRequest.ParentFolderName,
+                ScriptPath = server.ScriptPath,
                 IsCompleted = false,
                 IsErrored = false
             };

@@ -5,11 +5,11 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator.Security
 {
     public class ProjectLocatorApiKeyOrAdminRequirement : IAuthorizationRequirement
     {
-        public string AdminGroup { get; private set; }
+        public IEnumerable<string> AdminGroups { get; private set; }
 
-        public ProjectLocatorApiKeyOrAdminRequirement(string adminGroup)
+        public ProjectLocatorApiKeyOrAdminRequirement(IEnumerable<string> adminGroups)
         {
-            AdminGroup = adminGroup;
+            AdminGroups = adminGroups;
         }
     }
 
@@ -26,20 +26,21 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator.Security
 
         protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ProjectLocatorApiKeyOrAdminRequirement requirement)
         {
-            if (_httpContextAccessor.HttpContext?.User.IsInRole(requirement.AdminGroup) == true)
+            if (requirement.AdminGroups.Any(x => _httpContextAccessor.HttpContext?.User.IsInRole(x) == true))
+            {
+                context.Succeed(requirement);
+                return Task.CompletedTask;
+            }
+
+
+            var apiKeyHeader = _httpContextAccessor.HttpContext?.Request.Headers["X-Api-Key"].ToString();
+            var configuredApiKey = _configurationService.ProjectLocatorConfig.ApiKey;
+
+            if (!string.IsNullOrEmpty(apiKeyHeader) && apiKeyHeader == configuredApiKey)
             {
                 context.Succeed(requirement);
             }
-            else
-            {
-                var apiKeyHeader = _httpContextAccessor.HttpContext?.Request.Headers["X-Api-Key"].ToString();
-                var configuredApiKey = _configurationService.ProjectLocatorConfig.ApiKey;
 
-                if (!string.IsNullOrEmpty(apiKeyHeader) && apiKeyHeader == configuredApiKey)
-                {
-                    context.Succeed(requirement);
-                }
-            }
             return Task.CompletedTask;
         }
     }

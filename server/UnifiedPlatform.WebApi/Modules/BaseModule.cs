@@ -9,7 +9,7 @@ public abstract class BaseModule : IModule
     public abstract string DisplayName { get; }
     public abstract ModuleRoleType[] RoleTypes { get; }
 
-    protected readonly Dictionary<string, string> SecurityGroups = [];
+    protected readonly Dictionary<string, IEnumerable<string>> SecurityGroups = new();
     protected IModuleSecurityService? ModuleSecurityService { get; private set; }
     protected IClaimsService? ClaimsService { get; private set; }
 
@@ -19,7 +19,8 @@ public abstract class BaseModule : IModule
 
         foreach (var roleType in RoleTypes)
         {
-            SecurityGroups[roleType.Name] = moduleSecurityService.GetSecurityGroupAsync(ModuleCode, roleType.Name).GetAwaiter().GetResult();
+            var result = moduleSecurityService.GetSecurityGroupsAsync(ModuleCode, roleType.Name).GetAwaiter().GetResult();
+            SecurityGroups[roleType.Name] = result.IsSuccess ? result.Value : new[] { "UNAUTHORIZED_PORTAL_USER" };
         }
     }
 

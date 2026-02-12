@@ -11,12 +11,13 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { JSONContent } from '@tiptap/core';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
-import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { SectionBindingModel, SectionViewModel } from '../../../dataDashboards/viewmodels';
 import { SectionPreviewComponent } from '../section-preview/section-preview';
 import {
@@ -25,18 +26,20 @@ import {
   METRIC_COLOR_OPTIONS,
 } from './color-options';
 import { ColorPickerComponent } from './color-picker';
+import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
 import {
-  AlignmentPickerComponent,
   BorderStylePickerComponent,
+  ColumnOffsetPickerComponent,
+  ColumnSpanPickerComponent,
   PaddingPickerComponent,
-  TextSizePickerComponent,
 } from './style-options';
 
 type SectionFormModel = {
-  title: FormControl<string | null>;
-  description: FormControl<string>;
+  title: FormControl<string>;
+  content: FormControl<string | JSONContent>;
   columnCount: FormControl<number>;
   columnSpan: FormControl<number>;
+  columnOffset: FormControl<number>;
   isCollapsible: FormControl<boolean>;
   isCollapsedByDefault: FormControl<boolean>;
   backgroundColor: FormControl<string>;
@@ -44,33 +47,31 @@ type SectionFormModel = {
   borderStyle: FormControl<string>;
   borderColor: FormControl<string>;
   showBorder: FormControl<boolean>;
-  titleJustify: FormControl<string>;
-  titleSize: FormControl<string>;
-  descriptionJustify: FormControl<string>;
-  descriptionSize: FormControl<string>;
   padding: FormControl<string>;
   isActive: FormControl<boolean>;
 };
 
-export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displayOrder'>;
+export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displayOrder'> & {
+  columnOffset: number;
+};
 
 @Component({
   selector: 'app-section-form',
   imports: [
-    AlignmentPickerComponent,
     BorderStylePickerComponent,
     Button,
     Checkbox,
     ColorPickerComponent,
+    ColumnOffsetPickerComponent,
+    ColumnSpanPickerComponent,
     CommonModule,
-    DropDown,
     Icon,
     InputText,
     Modal,
     PaddingPickerComponent,
     ReactiveFormsModule,
+    RichTextEditor,
     SectionPreviewComponent,
-    TextSizePickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -78,9 +79,9 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
       [visible]="isOpen()"
       (visibleChange)="closeDialog.emit()"
       [title]="isEditing() ? 'Edit Section' : 'Add Section'"
-      width="Large">
+      width="Full">
       @if (isOpen()) {
-        <div class="my-4 grid grid-cols-2 gap-6 overflow-x-hidden">
+        <div class="my-4 grid grid-cols-2 gap-6 overflow-x-hidden px-2">
           <div class="flex min-w-0 flex-col">
             <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
               <button
@@ -108,76 +109,77 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
               (ngSubmit)="onSubmit()"
               class="flex flex-auto flex-col gap-4">
               @if (activeTab() === 'settings') {
-                <div class="space-y-4">
+                <div class="flex flex-col gap-4">
                   <app-input-text
                     [formControl]="titleControl()"
                     label="Title"
-                    placeholder="Section title"
-                    class="block" />
+                    placeholder="Section title" />
 
-                  <app-input-text
-                    [formControl]="descriptionControl()"
-                    label="Description"
-                    placeholder="Section description"
-                    class="block" />
+                  <app-rich-text-editor
+                    [formControl]="contentControl()"
+                    [toolbarConfig]="toolbarConfig"
+                    label="Content"
+                    placeholder="Section content"
+                    [minHeight]="200" />
 
                   <div>
-                    <label class="label" for="column-count-dropdown">Section Columns</label>
-                    <app-dropdown
-                      id="column-count-dropdown"
-                      [items]="columnCountOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedColumnCount()"
-                      (selectionChange)="onColumnCountSelected($event)"
-                      placeholder="Select column count">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                    <div class="label">Section Columns</div>
+                    <app-column-span-picker
+                      [value]="sectionForm.controls.columnCount.value"
+                      [maxColumns]="6"
+                      (valueChange)="sectionForm.controls.columnCount.patchValue($event)" />
                   </div>
 
                   <div>
-                    <label class="label" for="column-span-dropdown">Column Span</label>
-                    <app-dropdown
-                      id="column-span-dropdown"
-                      [items]="columnSpanOptions()"
-                      [filterFn]="filterOptions"
-                      [trackBy]="trackOption"
-                      [selectedItem]="getSelectedColumnSpan()"
-                      (selectionChange)="onColumnSpanSelected($event)"
-                      placeholder="Select column span">
-                      <ng-template #selected let-item>
-                        <div>{{ item.label }}</div>
-                      </ng-template>
-                      <ng-template #item let-option>
-                        <div class="px-4 py-3">{{ option.label }}</div>
-                      </ng-template>
-                    </app-dropdown>
+                    <div class="label">Column Span</div>
+                    <app-column-span-picker
+                      [value]="sectionForm.controls.columnSpan.value"
+                      [maxColumns]="dashboardColumnCount() || 2"
+                      (valueChange)="sectionForm.controls.columnSpan.patchValue($event)" />
                   </div>
 
-                  <app-checkbox
-                    [formControl]="isCollapsibleControl()"
-                    [checked]="!!isCollapsibleControl().value"
-                    label="Is Collapsible"
-                    class="block" />
+                  <div>
+                    <div class="label">Column Offset</div>
+                    <app-column-offset-picker
+                      [value]="sectionForm.controls.columnOffset.value"
+                      [maxColumns]="dashboardColumnCount() || 2"
+                      (valueChange)="sectionForm.controls.columnOffset.patchValue($event)" />
+                  </div>
 
-                  @if (isCollapsibleValue()) {
-                    <app-checkbox
-                      [formControl]="isCollapsedByDefaultControl()"
-                      [checked]="!!isCollapsedByDefaultControl().value"
-                      label="Collapsed by Default"
-                      class="block" />
-                  }
+                  <label class="label cursor-pointer justify-start gap-3">
+                    <input
+                      id="is-collapsible-toggle"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                      [formControl]="sectionForm.controls.isCollapsible" />
+                    <span class="label-text">Is Collapsible</span>
+                  </label>
 
-                  <app-checkbox
-                    [formControl]="isActiveControl()"
-                    [checked]="!!isActiveControl().value"
-                    label="Is Visible"
-                    class="block" />
+                  <div
+                    class="overflow-hidden transition-all duration-200 ease-out"
+                    [class.max-h-0]="!isCollapsibleValue()"
+                    [class.opacity-0]="!isCollapsibleValue()"
+                    [class.pointer-events-none]="!isCollapsibleValue()"
+                    [class.max-h-16]="isCollapsibleValue()"
+                    [class.opacity-100]="isCollapsibleValue()">
+                    <label class="label cursor-pointer justify-start gap-3">
+                      <input
+                        id="is-collapsed-by-default-toggle"
+                        type="checkbox"
+                        class="toggle toggle-primary toggle-sm"
+                        [formControl]="sectionForm.controls.isCollapsedByDefault" />
+                      <span class="label-text">Collapsed by Default</span>
+                    </label>
+                  </div>
+
+                  <label class="label cursor-pointer justify-start gap-3">
+                    <input
+                      id="is-visible-toggle"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                      [formControl]="sectionForm.controls.isActive" />
+                    <span class="label-text">Is Visible</span>
+                  </label>
                 </div>
               }
 
@@ -190,22 +192,12 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                       <span class="text-xs font-bold opacity-60">General Styles</span>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
-                      <div>
-                        <div class="label !pt-0">Background Color</div>
-                        <app-color-picker
-                          [value]="sectionForm.controls.backgroundColor.value"
-                          [options]="backgroundColorOptions"
-                          (valueChange)="onBackgroundColorChanged($event || '')" />
-                      </div>
-
-                      <div>
-                        <div class="label !pt-0">Text Color</div>
-                        <app-color-picker
-                          [value]="sectionForm.controls.textColor.value"
-                          [options]="metricColorOptions"
-                          (valueChange)="onTextColorChanged($event || '')" />
-                      </div>
+                    <div>
+                      <div class="label pt-0!">Background Color</div>
+                      <app-color-picker
+                        [value]="sectionForm.controls.backgroundColor.value"
+                        [options]="backgroundColorOptions"
+                        (valueChange)="onBackgroundColorChanged($event || '')" />
                     </div>
                   </div>
 
@@ -248,50 +240,6 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                           [value]="sectionForm.controls.borderColor.value"
                           [options]="borderColorOptions"
                           (valueChange)="onBorderColorChanged($event || '')" />
-                      </div>
-                    }
-                  </div>
-
-                  <div class="space-y-6">
-                    @if (titleValue()) {
-                      <div
-                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
-                          <app-icon iconCode="title" class="text-primary" />
-                          <span class="text-xs font-bold opacity-60">Title Styles</span>
-                        </div>
-
-                        <app-text-size-picker
-                          [value]="sectionForm.controls.titleSize.value"
-                          (valueChange)="onTitleSizeSelected($event)" />
-
-                        <div class="flex flex-col gap-1">
-                          <div class="label">Alignment</div>
-                          <app-alignment-picker
-                            [value]="sectionForm.controls.titleJustify.value"
-                            (valueChange)="onTitleJustifySelected($event)" />
-                        </div>
-                      </div>
-                    }
-
-                    @if (descriptionValue()) {
-                      <div
-                        class="flex flex-col gap-4 rounded-lg border border-base-300 bg-base-300/30 p-4">
-                        <div class="flex items-center gap-2 border-b border-base-content/10 pb-2">
-                          <app-icon iconCode="description" class="text-primary" />
-                          <span class="text-xs font-bold opacity-60">Description Styles</span>
-                        </div>
-
-                        <app-text-size-picker
-                          [value]="sectionForm.controls.descriptionSize.value"
-                          (valueChange)="onDescriptionSizeSelected($event)" />
-
-                        <div class="flex flex-col gap-1">
-                          <div class="label">Alignment</div>
-                          <app-alignment-picker
-                            [value]="sectionForm.controls.descriptionJustify.value"
-                            (valueChange)="onDescriptionJustifySelected($event)" />
-                        </div>
                       </div>
                     }
                   </div>
@@ -357,12 +305,18 @@ export class SectionFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly isOpen = input.required<boolean>();
+  /** Indicates whether the form is editing an existing section or creating a new one. */
   readonly isEditing = input<boolean>(false);
+  /** Section being edited; null when creating a new section. */
   readonly section = input<SectionViewModel | null>(null);
+  /** Maximum number of columns available in the dashboard layout grid. */
   readonly dashboardColumnCount = input<number>(2);
 
+  /** Emitted when the user saves the section form. */
   readonly save = output<SectionFormValue>();
+  /** Emitted when the current section is deleted. */
   readonly delete = output<SectionViewModel>();
+  /** Emitted when the section dialog should close. */
   readonly closeDialog = output<void>();
 
   protected readonly backgroundColorOptions = BACKGROUND_COLOR_OPTIONS;
@@ -372,28 +326,12 @@ export class SectionFormComponent {
   protected readonly activeTab = signal<'settings' | 'styling'>('settings');
   protected readonly previewIsDark = signal(false);
 
-  protected readonly columnCountOptions = computed(() => [
-    { label: '1 Column', value: 1 },
-    { label: '2 Columns', value: 2 },
-    { label: '3 Columns', value: 3 },
-    { label: '4 Columns', value: 4 },
-    { label: '5 Columns', value: 5 },
-    { label: '6 Columns', value: 6 },
-  ]);
-
-  protected readonly columnSpanOptions = computed(() => {
-    const maxCols = this.dashboardColumnCount() || 2;
-    return Array.from({ length: maxCols }, (_, i) => ({
-      label: i + 1 === 1 ? '1 Column' : `${i + 1} Columns`,
-      value: i + 1,
-    }));
-  });
-
   protected readonly sectionForm = this.fb.group<SectionFormModel>({
     title: this.fb.control(''),
-    description: this.fb.control(''),
+    content: this.fb.control({ type: 'doc', content: [] } as JSONContent),
     columnCount: this.fb.control(2),
     columnSpan: this.fb.control(1),
+    columnOffset: this.fb.control(0),
     isCollapsible: this.fb.control(false),
     isCollapsedByDefault: this.fb.control(false),
     backgroundColor: this.fb.control('bg-base-100'),
@@ -401,10 +339,6 @@ export class SectionFormComponent {
     borderStyle: this.fb.control('solid'),
     borderColor: this.fb.control('border-base-content'),
     showBorder: this.fb.control(true),
-    titleJustify: this.fb.control('text-left'),
-    titleSize: this.fb.control('text-lg'),
-    descriptionJustify: this.fb.control('text-left'),
-    descriptionSize: this.fb.control('text-base'),
     padding: this.fb.control('p-4'),
     isActive: this.fb.control(true),
   });
@@ -440,16 +374,10 @@ export class SectionFormComponent {
     initialValue: true,
   });
 
-  protected readonly titleValue = toSignal(this.sectionForm.controls.title.valueChanges, {
-    initialValue: this.sectionForm.controls.title.value,
+  protected readonly contentValue = toSignal(this.sectionForm.controls.content.valueChanges, {
+    initialValue: this.sectionForm.controls.content.value,
   });
-
-  protected readonly descriptionValue = toSignal(
-    this.sectionForm.controls.description.valueChanges,
-    {
-      initialValue: this.sectionForm.controls.description.value,
-    },
-  );
+  protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
   constructor() {
     effect(() => {
@@ -458,10 +386,11 @@ export class SectionFormComponent {
       const section = this.section();
       if (this.isEditing() && section) {
         this.sectionForm.patchValue({
-          title: section.title,
-          description: section.description || '',
+          title: section.title || '',
+          content: this.parseContent(section.content || ''),
           columnCount: section.columnCount || 2,
           columnSpan: section.columnSpan || 1,
+          columnOffset: section.columnOffset || 0,
           isCollapsible: section.isCollapsible,
           isCollapsedByDefault: section.isCollapsedByDefault,
           backgroundColor: section.backgroundColor || 'bg-base-100',
@@ -469,19 +398,16 @@ export class SectionFormComponent {
           borderStyle: section.borderStyle || 'solid',
           borderColor: section.borderColor || 'border-base-content',
           showBorder: section.showBorder !== false,
-          titleJustify: section.titleJustify || 'text-left',
-          titleSize: section.titleSize || 'text-lg',
-          descriptionJustify: section.descriptionJustify || 'text-left',
-          descriptionSize: section.descriptionSize || 'text-base',
           padding: section.padding || 'p-4',
           isActive: section.isActive,
         });
       } else {
         this.sectionForm.reset({
           title: '',
-          description: '',
+          content: { type: 'doc', content: [] },
           columnCount: 2,
           columnSpan: 1,
+          columnOffset: 0,
           isCollapsible: false,
           isCollapsedByDefault: false,
           backgroundColor: 'bg-base-100',
@@ -489,10 +415,6 @@ export class SectionFormComponent {
           borderStyle: 'solid',
           borderColor: 'border-base-content',
           showBorder: true,
-          titleJustify: 'text-left',
-          titleSize: 'text-lg',
-          descriptionJustify: 'text-left',
-          descriptionSize: 'text-base',
           padding: 'p-4',
           isActive: true,
         });
@@ -501,53 +423,11 @@ export class SectionFormComponent {
   }
 
   protected readonly titleControl = () => this.sectionForm.controls.title;
-  protected readonly descriptionControl = () => this.sectionForm.controls.description;
-  protected readonly isCollapsibleControl = () => this.sectionForm.controls.isCollapsible;
-  protected readonly isCollapsedByDefaultControl = () =>
-    this.sectionForm.controls.isCollapsedByDefault;
-  protected readonly isActiveControl = () => this.sectionForm.controls.isActive;
+  protected readonly contentControl = () => this.sectionForm.controls.content;
   protected readonly showBorderControl = () => this.sectionForm.controls.showBorder;
-
-  protected readonly filterOptions = (option: { label: string }, filterText: string): boolean => {
-    return option.label.toLowerCase().includes(filterText.toLowerCase());
-  };
-
-  protected readonly trackOption = (index: number, option: { value: unknown }): unknown => {
-    return option.value;
-  };
-
-  protected getSelectedColumnCount() {
-    const value = this.sectionForm.controls.columnCount.value;
-    return this.columnCountOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected getSelectedColumnSpan() {
-    const value = this.sectionForm.controls.columnSpan.value;
-    return this.columnSpanOptions().find((o) => o.value === value) ?? null;
-  }
-
-  protected onDescriptionJustifySelected(value: string): void {
-    this.sectionForm.controls.descriptionJustify.patchValue(value);
-  }
-
-  protected onTitleSizeSelected(value: string): void {
-    this.sectionForm.controls.titleSize.patchValue(value);
-  }
-
-  protected onDescriptionSizeSelected(value: string): void {
-    this.sectionForm.controls.descriptionSize.patchValue(value);
-  }
 
   protected togglePreviewTheme(): void {
     this.previewIsDark.update((v) => !v);
-  }
-
-  protected onColumnCountSelected(option: { value: number }): void {
-    this.sectionForm.controls.columnCount.patchValue(option.value);
-  }
-
-  protected onColumnSpanSelected(option: { value: number }): void {
-    this.sectionForm.controls.columnSpan.patchValue(option.value);
   }
 
   protected onBackgroundColorChanged(value: string): void {
@@ -566,17 +446,24 @@ export class SectionFormComponent {
     this.sectionForm.controls.borderColor.patchValue(value);
   }
 
-  protected onTitleJustifySelected(value: string): void {
-    this.sectionForm.controls.titleJustify.patchValue(value);
-  }
-
   protected onPaddingSelected(value: string): void {
     this.sectionForm.controls.padding.patchValue(value);
   }
 
   protected onSubmit(): void {
     if (this.sectionForm.invalid) return;
-    this.save.emit(this.sectionForm.getRawValue());
+
+    const rawValue = this.sectionForm.getRawValue();
+    const contentText =
+      typeof rawValue.content === 'string' ? rawValue.content : JSON.stringify(rawValue.content);
+
+    const emitValue: SectionFormValue = {
+      ...rawValue,
+      content: contentText,
+      description: null,
+    };
+
+    this.save.emit(emitValue);
   }
 
   protected onCancel(): void {
@@ -588,5 +475,28 @@ export class SectionFormComponent {
     if (section) {
       this.delete.emit(section);
     }
+  }
+
+  private parseContent(content: string): JSONContent {
+    if (!content) return { type: 'doc', content: [] };
+
+    try {
+      const parsed = JSON.parse(content);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as JSONContent;
+      }
+    } catch {
+      // Not JSON, treat as plain text
+    }
+
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: content }],
+        },
+      ],
+    };
   }
 }

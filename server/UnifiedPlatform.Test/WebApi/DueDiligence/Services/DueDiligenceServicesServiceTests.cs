@@ -13,7 +13,8 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         {
             public string UnknownUserName => "System";
             public string GetCurrentUser() => "AHI\\testuser";
-            public Task<bool> IsInSecurityGroup(string securityGroupList) => Task.FromResult(false);
+            public string GetCurrentUserId() => "test-user-id";
+            public Task<bool> IsInAnySecurityGroup(IEnumerable<string> securityGroups) => Task.FromResult(false);
         }
 
         private static readonly ICurrentUserService CurrentUserService = new TestCurrentUserService();

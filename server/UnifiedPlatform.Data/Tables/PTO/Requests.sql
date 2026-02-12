@@ -6,18 +6,18 @@
     [SupervisorNumber]    NVARCHAR (10) NULL,
     [SupervisorFirstName] VARCHAR (50)  NOT NULL,
     [SupervisorLastName]  VARCHAR (50)  NOT NULL,
-    [RequestDate]         SMALLDATETIME NOT NULL,
-    [StartDate]           SMALLDATETIME NOT NULL,
-    [EndDate]             SMALLDATETIME NOT NULL,
+    [RequestDate]         BIGINT        NOT NULL,
+    [StartDate]           BIGINT        NOT NULL,
+    [EndDate]             BIGINT        NOT NULL,
     [TotalHours]          FLOAT         NOT NULL,
     [EmployeeNotes]       VARCHAR (500) NULL,
     [IsApproved]          BIT           NOT NULL,
     [ApprovedBy]          VARCHAR (100) NULL,
-    [ApprovedDate]        SMALLDATETIME NULL,
+    [ApprovedDate]        BIGINT        NULL,
     [ApprovedNotes]       VARCHAR (500) NULL,
     [IsDeleted]           BIT           NOT NULL,
     [DeletedBy]           VARCHAR (100) NULL,
-    [DeletedDate]         SMALLDATETIME NULL,
+    [DeletedDate]         BIGINT        NULL,
     [DeletedNotes]        VARCHAR (500) NULL CONSTRAINT [PK_Requests] PRIMARY KEY CLUSTERED ([Id] ASC) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
 ) ON [PRIMARY];
 

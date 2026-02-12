@@ -91,7 +91,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                       [class.bg-base-300]="!isDownstream()"
                       [class.bg-base-100]="isDownstream()"
                       (click)="loadDownstreamData()"
-                      [disabled]="store.loadingDownstream()">
+                      [disabled]="store.loading()">
                       <h3>No</h3>
                     </button>
                     <button
@@ -101,7 +101,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                       [class.bg-base-300]="isDownstream()"
                       [class.bg-base-100]="!isDownstream()"
                       (click)="loadDownstreamData()"
-                      [disabled]="store.loadingDownstream()">
+                      [disabled]="store.loading()">
                       <h3>Yes</h3>
                     </button>
                   </div>
@@ -212,6 +212,7 @@ export class Index implements OnInit {
   );
 
   ngOnInit(): void {
+    this.currentDataSet.set('core');
     this.store.loadCoreData();
   }
 

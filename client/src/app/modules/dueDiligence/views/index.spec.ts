@@ -118,10 +118,6 @@ describe('DueDiligenceIndex', () => {
     dueDiligenceReportRequestsService.create.mockReturnValue(
       of({
         id: 123,
-        fileName: 'AOI.zip',
-        fileType: 'zip',
-        fileSize: 1,
-        fileUrl: 'https://file',
         projectName: 'Project',
         projectNumber: 'PN',
         companyName: 'Company',
@@ -134,6 +130,7 @@ describe('DueDiligenceIndex', () => {
         modifiedUtc: 0,
         modifiedBy: 'test',
         status: 'PENDING',
+        files: [],
       }),
     );
 
@@ -175,7 +172,7 @@ describe('DueDiligenceIndex', () => {
       includeReport: true,
     });
 
-    component['aoiFile'].set(new File(['a'], 'AOI.zip', { type: 'application/zip' }));
+    component['aoiFiles'].set([new File(['a'], 'AOI.zip', { type: 'application/zip' })]);
 
     component['startProcessing']();
 
@@ -198,7 +195,7 @@ describe('DueDiligenceIndex', () => {
       includeReport: true,
     });
 
-    component['aoiFile'].set(new File(['a'], 'AOI.zip', { type: 'application/zip' }));
+    component['aoiFiles'].set([new File(['a'], 'AOI.zip', { type: 'application/zip' })]);
 
     // Deselect service but keep exhibit selected
     component['selectedServiceIds'].set(new Set());

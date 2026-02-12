@@ -60,6 +60,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             existing.Alias = server.Alias;
             existing.BaseDirectory = server.BaseDirectory;
             existing.OfficeId = server.OfficeId;
+            existing.IsParentFolderRequired = server.IsParentFolderRequired;
+            existing.ScriptPath = server.ScriptPath;
 
             await _dbContext.SaveChangesAsync();
             return existing;
@@ -116,6 +118,61 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
 
             await _dbContext.SaveChangesAsync();
             return true;
+        }
+
+        public async Task<IEnumerable<string>> GetDirectoriesAsync(int serverId)
+        {
+            var server = await _dbContext.ProjectFolderCreatorServers.FindAsync(serverId);
+
+            if (server == null)
+                return Enumerable.Empty<string>();
+
+            string path = $"\\\\{server.Name}\\{server.BaseDirectory}";
+
+            if (!Directory.Exists(path))
+                return Enumerable.Empty<string>();
+
+            return Directory.GetDirectories(path)
+                .Select(Path.GetFileName)
+                .Where(name => !string.IsNullOrEmpty(name))
+                .Cast<string>()
+                .OrderBy(name => name);
+        }
+
+        public async Task<bool> CreateDirectoryAsync(int serverId, string directoryName)
+        {
+            var server = await _dbContext.ProjectFolderCreatorServers.FindAsync(serverId);
+
+            if (server == null)
+                return false;
+
+            string basePath = $"\\\\{server.Name}\\{server.BaseDirectory}";
+
+            if (!Directory.Exists(basePath))
+                return false;
+
+            string fullPath = Path.Combine(basePath, directoryName);
+
+            if (Directory.Exists(fullPath))
+                return false;
+
+            try
+            {
+                Directory.CreateDirectory(fullPath);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> ValidateScriptPathAsync(string scriptPath)
+        {
+            if (string.IsNullOrWhiteSpace(scriptPath))
+                return false;
+
+            return await Task.Run(() => File.Exists(scriptPath));
         }
     }
 }

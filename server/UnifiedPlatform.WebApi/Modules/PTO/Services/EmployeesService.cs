@@ -1,54 +1,93 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 {
     public class EmployeesService : IEmployeesService
     {
-        private readonly string visionConnectionString;
         private readonly string biConnectionString;
+        private readonly IMemoryCache _memoryCache;
 
-        public EmployeesService(IConfigurationService configurationService)
+        public EmployeesService(IConfigurationService configurationService, IMemoryCache memoryCache)
         {
-            visionConnectionString = configurationService.VisionConnectionString;
             biConnectionString = configurationService.BIConnectionString;
+            _memoryCache = memoryCache;
         }
 
-        public async Task<IEnumerable<PTOEmployee>> GetEmployeesAsync()
+        public async Task<Result<IEnumerable<PTOEmployeesViewModel>>> GetEmployeesAsync()
         {
-            string sql = "SELECT * FROM PTOEmployees ORDER BY LastName, FirstName";
-            using (var connection = new SqlConnection(biConnectionString))
+            string cacheKey = "PTO_ALL_EMPLOYEES";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployeesViewModel>? cachedEmployees) && cachedEmployees is not null)
             {
-                await connection.OpenAsync();
-                IEnumerable<PTOEmployee> empList = await connection.QueryAsync<PTOEmployee>(sql);
-                return empList;
+                return cachedEmployees.ToList();
             }
+
+            string sql = "SELECT FirstName, LastName, EmployeeNumber FROM PTOEmployees ORDER BY LastName, FirstName";
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            var empList = await connection.QueryAsync<PTOEmployeesViewModel>(sql);
+            var empListResult = empList.ToList();
+
+            _memoryCache.Set(cacheKey, empListResult, TimeSpan.FromMinutes(30));
+
+            return empListResult;
         }
 
-        public async Task<PTOEmployee?> GetEmployeeByIdOrUsernameAsync(string idOrUsername)
+        public async Task<Result<PTOEmployee>> GetEmployeeByIdOrUsernameAsync(string idOrUsername)
         {
-            using (var connection = new SqlConnection(biConnectionString))
+            if (string.IsNullOrWhiteSpace(idOrUsername))
+                return Error.Validation("Employee ID or username is required.");
+
+            string cacheKey = $"PTO_EMPLOYEE_{idOrUsername}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out PTOEmployee? cachedEmployee) && cachedEmployee is not null)
             {
-                await connection.OpenAsync();
-                string sql = $"SELECT * FROM PTOEmployees WHERE Email LIKE @Username + '@%' OR EmployeeNumber = @Username";
-                PTOEmployee? emp = await connection.QueryFirstOrDefaultAsync<PTOEmployee>(sql, new { Username = idOrUsername });
-                return emp;
+                return Result.Success(cachedEmployee);
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = "SELECT * FROM PTOEmployees WHERE Email LIKE @Username + '@%' OR EmployeeNumber = @Username";
+            var emp = await connection.QueryFirstOrDefaultAsync<PTOEmployee>(sql, new { Username = idOrUsername });
+
+            if (emp is null)
+            {
+                return Error.NotFound("Employee", idOrUsername);
+            }
+
+            _memoryCache.Set(cacheKey, emp, TimeSpan.FromHours(1));
+
+            return emp;
         }
 
-        public async Task<IEnumerable<PTOEmployee>> GetEmployeesByIdAsync(List<string> employees)
+        public async Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesByIdAsync(List<string> employees)
         {
-            string sql = $"SELECT * FROM PTOEmployees WHERE EmployeeNumber IN @Employees";
+            if (employees is null || employees.Count == 0)
+                return Error.Validation("At least one employee ID is required.");
 
-            using (var connection = new SqlConnection(biConnectionString))
+            string employeeKey = string.Join("_", employees.OrderBy(e => e));
+            string cacheKey = $"PTO_EMPLOYEES_BY_IDS_{employeeKey}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployee>? cachedEmployees) && cachedEmployees is not null)
             {
-                await connection.OpenAsync();
-                IEnumerable<PTOEmployee> emps = await connection.QueryAsync<PTOEmployee>(sql, new { Employees = employees });
-                return emps;
+                return cachedEmployees.ToList();
             }
+
+            string sql = "SELECT * FROM PTOEmployees WHERE EmployeeNumber IN @Employees ORDER BY LastName, FirstName";
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            var emps = await connection.QueryAsync<PTOEmployee>(sql, new { Employees = employees });
+            var empsResult = emps.ToList();
+
+            _memoryCache.Set(cacheKey, empsResult, TimeSpan.FromMinutes(30));
+
+            return empsResult;
         }
 
         /// <summary>
@@ -56,221 +95,312 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         /// </summary>
         /// <param name="empNo"></param>
         /// <returns></returns>
-        public async Task<bool> EmployeeIsDirectorAsync(string empNo)
+        public async Task<Result<bool>> EmployeeIsDirectorAsync(string empNo)
         {
-            bool result = false;
-            using (var connection = new SqlConnection(biConnectionString))
+            if (string.IsNullOrWhiteSpace(empNo))
+                return Error.Validation("Employee number is required.");
+
+            string cacheKey = $"PTO_EMPLOYEE_IS_DIRECTOR_{empNo}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out bool cachedResult))
             {
-                await connection.OpenAsync();
-                string sql = $"SELECT Title FROM _Atwell_BI_DIM_EM WHERE _Pkey_EmployeeID LIKE @EmployeeNumber AND (Title LIKE '%dir%' OR Title LIKE '%president%')";
-                var x = (await connection.QueryAsync(sql, new { EmployeeNumber = empNo })).FirstOrDefault();
-                if (x != null) { result = true; }
-                return result;
+                return cachedResult;
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = "SELECT Title FROM _Atwell_BI_DIM_EM WHERE _Pkey_EmployeeID LIKE @EmployeeNumber AND (Title LIKE '%dir%' OR Title LIKE '%president%')";
+            var result = (await connection.QueryAsync(sql, new { EmployeeNumber = empNo })).FirstOrDefault();
+            bool isDirector = result is not null;
+
+            _memoryCache.Set(cacheKey, isDirector, TimeSpan.FromHours(1));
+
+            return isDirector;
         }
 
         /// <summary>
         /// Retrieves list of all downstream supervised employees as defined by Vision org structure. Filters by Supervisor Number.
         /// </summary>
         /// <param name="supNo"></param>
-        public async Task<IEnumerable<PTOEmployee>> GetEmployeesUnderSupervisorAsync(string supNo)
+        public async Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesUnderSupervisorAsync(string supNo)
         {
-            using (var connection = new SqlConnection(biConnectionString))
-            {
-                await connection.OpenAsync();
-                string sql = """
-                             SELECT DISTINCT
-                                PTOEmployees.EmployeeNumber,
-                                PTOEmployees.FirstName,
-                                PTOEmployees.LastName,
-                                PTOEmployees.Email,
-                                PTOEmployees.SupervisorNumber,
-                                PTOEmployees.SupervisorFirstName,
-                                PTOEmployees.SupervisorLastName,
-                                PTOEmployees.Status,
-                                PTOEmployees.Office,
-                                PTOEmployees.PTOAccrualRate,
-                                PTOEmployees.PTOBalance,
-                                PTOEmployees.YTDPTOTaken,
-                                PTOEmployees.YTDPTOStandard,
-                                PTOEmployees.YTDPTOOther,
-                                PTOEmployees.UtilizationActual,
-                                PTOEmployees.UtilizationTarget,
-                                PTOEmployees.UtilizationDelta,
-                                PTOEmployees.PTOPercentOfStandard
-                             FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
-                             JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
-                             """;
+            if (string.IsNullOrWhiteSpace(supNo))
+                return Error.Validation("Supervisor number is required.");
 
-                IEnumerable<PTOEmployee> empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
-                return empList;
+            string cacheKey = $"PTO_EMPLOYEES_UNDER_SUPERVISOR_{supNo}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployee>? cachedEmployees) && cachedEmployees is not null)
+            {
+                return cachedEmployees.ToList();
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = """
+                         SELECT DISTINCT
+                            PTOEmployees.EmployeeNumber,
+                            PTOEmployees.FirstName,
+                            PTOEmployees.LastName,
+                            PTOEmployees.Email,
+                            PTOEmployees.SupervisorNumber,
+                            PTOEmployees.SupervisorFirstName,
+                            PTOEmployees.SupervisorLastName,
+                            PTOEmployees.Status,
+                            PTOEmployees.Office,
+                            PTOEmployees.PTOAccrualRate,
+                            PTOEmployees.PTOBalance,
+                            PTOEmployees.YTDPTOTaken,
+                            PTOEmployees.YTDPTOStandard,
+                            PTOEmployees.YTDPTOOther,
+                            PTOEmployees.UtilizationActual,
+                            PTOEmployees.UtilizationTarget,
+                            PTOEmployees.UtilizationDelta,
+                            PTOEmployees.PTOPercentOfStandard
+                         FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
+                         JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
+                         ORDER BY PTOEmployees.LastName, PTOEmployees.FirstName
+                         """;
+
+            var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
+            var empListResult = empList.ToList();
+
+            _memoryCache.Set(cacheKey, empListResult, TimeSpan.FromMinutes(30));
+
+            return empListResult;
         }
 
         /// <summary>
         /// Retrieves only direct supervisees as defined by Vision org structure. Filters by Supervisor Number.
         /// </summary>
         /// <param name="supNo"></param>
-        public async Task<IEnumerable<PTOEmployee>> GetDirectlySupervisedEmployeesAsync(string supNo)
+        public async Task<Result<IEnumerable<PTOEmployee>>> GetDirectlySupervisedEmployeesAsync(string supNo)
         {
-            using (var connection = new SqlConnection(biConnectionString))
-            {
-                await connection.OpenAsync();
-                string sql = """
-                             SELECT DISTINCT
-                                   PTOEmployees.EmployeeNumber,
-                                   PTOEmployees.FirstName,
-                                   PTOEmployees.LastName,
-                                   PTOEmployees.Email,
-                                   PTOEmployees.SupervisorNumber,
-                                   PTOEmployees.SupervisorFirstName,
-                                   PTOEmployees.SupervisorLastName,
-                                   PTOEmployees.Status,
-                                   PTOEmployees.Office,
-                                   PTOEmployees.PTOAccrualRate,
-                                   PTOEmployees.PTOBalance,
-                                   PTOEmployees.YTDPTOTaken,
-                                   PTOEmployees.YTDPTOStandard,
-                                   PTOEmployees.YTDPTOOther,
-                                   PTOEmployees.UtilizationActual,
-                                   PTOEmployees.UtilizationTarget,
-                                   PTOEmployees.UtilizationDelta,
-                                   PTOEmployees.PTOPercentOfStandard
-                             FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
-                             JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
-                             WHERE ProjectManager.SupervisorEmployee = @Employee
-                             OR ProjectManager.Employee = @Employee
-                             """;
+            if (string.IsNullOrWhiteSpace(supNo))
+                return Error.Validation("Supervisor number is required.");
 
-                IEnumerable<PTOEmployee> empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
-                return empList;
+            string cacheKey = $"PTO_DIRECTLY_SUPERVISED_EMPLOYEES_{supNo}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployee>? cachedEmployees) && cachedEmployees is not null)
+            {
+                return cachedEmployees.ToList();
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = """
+                         SELECT DISTINCT
+                               PTOEmployees.EmployeeNumber,
+                               PTOEmployees.FirstName,
+                               PTOEmployees.LastName,
+                               PTOEmployees.Email,
+                               PTOEmployees.SupervisorNumber,
+                               PTOEmployees.SupervisorFirstName,
+                               PTOEmployees.SupervisorLastName,
+                               PTOEmployees.Status,
+                               PTOEmployees.Office,
+                               PTOEmployees.PTOAccrualRate,
+                               PTOEmployees.PTOBalance,
+                               PTOEmployees.YTDPTOTaken,
+                               PTOEmployees.YTDPTOStandard,
+                               PTOEmployees.YTDPTOOther,
+                               PTOEmployees.UtilizationActual,
+                               PTOEmployees.UtilizationTarget,
+                               PTOEmployees.UtilizationDelta,
+                               PTOEmployees.PTOPercentOfStandard
+                         FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
+                         JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
+                         WHERE ProjectManager.SupervisorEmployee = @Employee
+                            OR ProjectManager.Employee = @Employee
+                         ORDER BY PTOEmployees.LastName, PTOEmployees.FirstName
+                         """;
+
+            var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
+            var empListResult = empList.ToList();
+
+            _memoryCache.Set(cacheKey, empListResult, TimeSpan.FromMinutes(30));
+
+            return empListResult;
         }
 
-        public async Task<IEnumerable<PTODelegate>> GetDelegatesAsync()
+        public async Task<Result<IEnumerable<PTODelegate>>> GetDelegatesAsync()
         {
-            using (var connection = new SqlConnection(biConnectionString))
+            string cacheKey = "PTO_ALL_DELEGATES";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTODelegate>? cachedDelegates) && cachedDelegates is not null)
             {
-                await connection.OpenAsync();
-                string sql = """
-                             SELECT [Id]
-                                   ,[EmployeeNumber]
-                                   ,[SupervisorNumber]
-                                   ,[CreatedDate]
-                                   ,[CreatedBy]
-                                   ,[IsCalendar]
-                                   ,[IsNotified]
-                                   ,CONCAT(Employee.Name_First, ' ',Employee.Name_Last) AS [EmployeeName]
-                                   ,CONCAT(Supervisor.Name_First, ' ', Supervisor.Name_Last) AS [SupervisorName]
-                             FROM PTODelegate
-                             JOIN _Atwell_BI_DIM_EM AS Employee ON EmployeeNumber = Employee._Pkey_EmployeeID
-                             JOIN _Atwell_BI_DIM_EM AS Supervisor ON SupervisorNumber = Supervisor._PKey_EmployeeID
-                             """;
-                IEnumerable<PTODelegate> delegates = await connection.QueryAsync<PTODelegate>(sql);
-                return delegates;
+                return cachedDelegates.ToList();
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = """
+                         SELECT [Id]
+                               ,[EmployeeNumber]
+                               ,[SupervisorNumber]
+                               ,[CreatedDate]
+                               ,[CreatedDateMs]
+                               ,[CreatedBy]
+                               ,[IsCalendar]
+                               ,[IsNotified]
+                               ,CONCAT(Employee.Name_First, ' ',Employee.Name_Last) AS [EmployeeName]
+                               ,CONCAT(Supervisor.Name_First, ' ', Supervisor.Name_Last) AS [SupervisorName]
+                         FROM PTODelegate
+                         JOIN _Atwell_BI_DIM_EM AS Employee ON EmployeeNumber = Employee._Pkey_EmployeeID
+                         JOIN _Atwell_BI_DIM_EM AS Supervisor ON SupervisorNumber = Supervisor._PKey_EmployeeID
+                         """;
+            var delegates = await connection.QueryAsync<PTODelegate>(sql);
+            var delegatesList = delegates.ToList();
+
+            _memoryCache.Set(cacheKey, delegatesList, TimeSpan.FromHours(1));
+
+            return delegatesList;
         }
 
         /// <summary>
         /// Get PTO Delegates eligible for management of requests using the supervising employee's employeenumber
         /// </summary>
         /// <param name="id"></param>
-        public async Task<IEnumerable<PTOEmployee>> GetDelegatesByIdAsync(int id)
+        public async Task<Result<IEnumerable<PTOEmployee>>> GetDelegatesByIdAsync(int id)
         {
-            using (var connection = new SqlConnection(biConnectionString))
+            string cacheKey = $"PTO_DELEGATES_BY_ID_{id}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployee>? cachedDelegates) && cachedDelegates is not null)
             {
-                await connection.OpenAsync();
-                string sql = """
-                             SELECT
-                                 [PTOEmployees].[EmployeeNumber]
-                                ,[FirstName]
-                                ,[LastName]
-                                ,[Email]
-                                ,[PTOEmployees].[SupervisorNumber]
-                                ,[Status]
-                                ,[Office]
-                                ,[SupervisorFirstName]
-                                ,[SupervisorLastName]
-                                ,[PTOAccrualRate]
-                                ,[PTOBalance]
-                                ,[YTDPTOTaken]
-                                ,[YTDPTOStandard]
-                                ,[YTDPTOOther]
-                                ,[YTDHolidaysTaken]
-                                ,[PTOTaken3Months]
-                                ,[UtilizationTarget]
-                                ,[UtilizationActual]
-                                ,[UtilizationDelta]
-                                ,[PTOPercentOfStandard]
-                             FROM [PTOEmployees]
-                             JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
-                             WHERE PTODelegate.SupervisorNumber = @Id
-                             AND IsNotified = 1
-                             """;
-                IEnumerable<PTOEmployee> dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
-                return dg;
+                return cachedDelegates.ToList();
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = """
+                         SELECT
+                             [PTOEmployees].[EmployeeNumber]
+                            ,[FirstName]
+                            ,[LastName]
+                            ,[Email]
+                            ,[PTOEmployees].[SupervisorNumber]
+                            ,[Status]
+                            ,[Office]
+                            ,[SupervisorFirstName]
+                            ,[SupervisorLastName]
+                            ,[PTOAccrualRate]
+                            ,[PTOBalance]
+                            ,[YTDPTOTaken]
+                            ,[YTDPTOStandard]
+                            ,[YTDPTOOther]
+                            ,[YTDHolidaysTaken]
+                            ,[PTOTaken3Months]
+                            ,[UtilizationTarget]
+                            ,[UtilizationActual]
+                            ,[UtilizationDelta]
+                            ,[PTOPercentOfStandard]
+                         FROM [PTOEmployees]
+                         JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
+                         WHERE PTODelegate.SupervisorNumber = @Id
+                         AND IsNotified = 1
+                         """;
+            var dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
+            var dgResult = dg.ToList();
+
+            _memoryCache.Set(cacheKey, dgResult, TimeSpan.FromHours(1));
+
+            return dgResult;
         }
 
         /// <summary>
         /// Get PTO Delegates eligible for management of calendar using supervising employee's employeenumber
         /// </summary>
         /// <param name="id"></param>
-        public async Task<IEnumerable<PTOEmployee>> GetDelegatesByIdForCalendarAsync(int id)
+        public async Task<Result<IEnumerable<PTOEmployee>>> GetDelegatesByIdForCalendarAsync(int id)
         {
-            using (var connection = new SqlConnection(biConnectionString))
+            string cacheKey = $"PTO_DELEGATES_BY_ID_CALENDAR_{id}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployee>? cachedDelegates) && cachedDelegates is not null)
             {
-                await connection.OpenAsync();
-                string sql = """
-                             SELECT
-                                 [PTOEmployees].[EmployeeNumber]
-                                ,[FirstName]
-                                ,[LastName]
-                                ,[Email]
-                                ,[PTOEmployees].[SupervisorNumber]
-                                ,[Status]
-                                ,[Office]
-                                ,[SupervisorFirstName]
-                                ,[SupervisorLastName]
-                                ,[PTOAccrualRate]
-                                ,[PTOBalance]
-                                ,[YTDPTOTaken]
-                                ,[YTDPTOStandard]
-                                ,[YTDPTOOther]
-                                ,[YTDHolidaysTaken]
-                                ,[PTOTaken3Months]
-                                ,[UtilizationTarget]
-                                ,[UtilizationActual]
-                                ,[UtilizationDelta]
-                                ,[PTOPercentOfStandard]
-                            FROM PTOEmployees
-                            JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
-                            WHERE PTODelegate.SupervisorNumber = @Id
-                            AND IsCalendar = 1
-                            """;
-                IEnumerable<PTOEmployee> dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
-                return dg;
+                return cachedDelegates.ToList();
             }
+
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            string sql = """
+                         SELECT
+                             [PTOEmployees].[EmployeeNumber]
+                            ,[FirstName]
+                            ,[LastName]
+                            ,[Email]
+                            ,[PTOEmployees].[SupervisorNumber]
+                            ,[Status]
+                            ,[Office]
+                            ,[SupervisorFirstName]
+                            ,[SupervisorLastName]
+                            ,[PTOAccrualRate]
+                            ,[PTOBalance]
+                            ,[YTDPTOTaken]
+                            ,[YTDPTOStandard]
+                            ,[YTDPTOOther]
+                            ,[YTDHolidaysTaken]
+                            ,[PTOTaken3Months]
+                            ,[UtilizationTarget]
+                            ,[UtilizationActual]
+                            ,[UtilizationDelta]
+                            ,[PTOPercentOfStandard]
+                        FROM PTOEmployees
+                        JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
+                        WHERE PTODelegate.SupervisorNumber = @Id
+                        AND IsCalendar = 1
+                        """;
+            var dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
+            var dgResult = dg.ToList();
+
+            _memoryCache.Set(cacheKey, dgResult, TimeSpan.FromHours(1));
+
+            return dgResult;
         }
 
-        public async Task DeleteDelegateAsync(int id)
+        public async Task<Result> DeleteDelegateAsync(int id)
         {
-            string sql = $"DELETE FROM PTODelegate WHERE Id = @Id";
-            using (var connection = new SqlConnection(biConnectionString))
+            string sql = "DELETE FROM PTODelegate WHERE Id = @Id";
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            var rowsAffected = await connection.ExecuteAsync(sql, new { Id = id });
+
+            if (rowsAffected > 0)
             {
-                await connection.OpenAsync();
-                await connection.QueryAsync<PtoHoliday>(sql, new { Id = id });
+                _memoryCache.Remove("PTO_ALL_DELEGATES");
+                return Result.Success();
             }
+
+            return Error.NotFound("PTO Delegate", id);
         }
 
-        public async Task AddDelegateAsync(PTODelegate dg)
+        public async Task<Result> AddDelegateAsync(PTODelegate dg)
         {
-            string sql = $"INSERT INTO PTODelegate (EmployeeNumber, SupervisorNumber, CreatedDate, CreatedBy, IsCalendar, IsNotified) VALUES (@EmployeeNumber, @SupervisorNumber, @CreatedDate, @CreatedBy, @IsCalendar, @IsNotified)";
-            using (var connection = new SqlConnection(biConnectionString))
+            if (dg is null)
+                return Error.Validation("Delegate cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(dg.EmployeeNumber))
+                return Error.Validation("Employee number is required.");
+
+            if (string.IsNullOrWhiteSpace(dg.SupervisorNumber))
+                return Error.Validation("Supervisor number is required.");
+
+            dg.CreatedDateMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            string sql = "INSERT INTO PTODelegate (EmployeeNumber, SupervisorNumber, CreatedDate, CreatedDateMs, CreatedBy, IsCalendar, IsNotified) VALUES (@EmployeeNumber, @SupervisorNumber, @CreatedDate, @CreatedDateMs, @CreatedBy, @IsCalendar, @IsNotified)";
+            using var connection = new SqlConnection(biConnectionString);
+            await connection.OpenAsync();
+            await connection.ExecuteAsync(sql, new
             {
-                await connection.OpenAsync();
-                await connection.QueryAsync<PTOHistory>(sql, new { EmployeeNumber = dg.EmployeeNumber, SupervisorNumber = dg.SupervisorNumber, CreatedDate = dg.CreatedDate, CreatedBy = dg.CreatedBy, IsCalendar = dg.IsCalendar, IsNotified = dg.IsNotified });
-            }
+                dg.EmployeeNumber,
+                dg.SupervisorNumber,
+                dg.CreatedDateMs,
+                dg.CreatedBy,
+                dg.IsCalendar,
+                dg.IsNotified
+            });
+
+            _memoryCache.Remove("PTO_ALL_DELEGATES");
+
+            return Result.Success();
         }
     }
 }

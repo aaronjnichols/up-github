@@ -25,6 +25,7 @@ import { ElementIdService } from 'app/services/element-id-service';
   ],
   host: {
     class: 'block',
+    '[attr.id]': 'null',
   },
   template: `
     <input

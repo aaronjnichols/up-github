@@ -2,6 +2,7 @@
 using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
@@ -13,23 +14,26 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Services
     public class ChargeabilityService : IChargeabilityService
     {
         private readonly IMemoryCache _memoryCache;
+        private readonly string _BIConnectionString;
         private readonly string _visionConnectionString;
 
         public ChargeabilityService(IConfigurationService configurationService, IMemoryCache memoryCache)
         {
+            _BIConnectionString = configurationService.BIConnectionString;
             _visionConnectionString = configurationService.VisionConnectionString;
             _memoryCache = memoryCache;
         }
 
-        public async Task<List<ChargeabilityResult>> GetChargeabilityResultsAsync(string projectManagerEmployeeNumber,
+        //TODO: Update to use BI tables + replace AH_Labor_Summary_V2 with AtwellBI equivalent
+        public async Task<Result<List<ChargeabilityResult>>> GetChargeabilityResultsAsync(string projectManagerEmployeeNumber,
                                                                             string currentEmployeeNumber,
                                                                             List<Employee> employees)
         {
             string cacheKey = $"CHARGEABILITY_{projectManagerEmployeeNumber}";
 
-            if (_memoryCache.TryGetValue(cacheKey, out List<ChargeabilityResult>? cachedResults))
+            if (_memoryCache.TryGetValue(cacheKey, out List<ChargeabilityResult>? cachedResults) && cachedResults is not null)
             {
-                return cachedResults!;
+                return Result.Success(cachedResults);
             }
 
             var chargeabilityResults = new List<ChargeabilityResult>();
@@ -114,91 +118,22 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
             }
 
             _memoryCache.Set(cacheKey, chargeabilityResults, new MemoryCacheEntryOptions().SetAbsoluteExpiration(DateTimeOffset.Now.AddMinutes(15)));
-            return chargeabilityResults;
+            return Result.Success(chargeabilityResults);
         }
 
-        public async Task<List<ChargeabilityWeekSummaryGrouped>?> GetChargeabilityWeekSummaryGroupedAsync(List<Employee> employees, Employee currentEmployee)
+        public async Task<Result<List<ChargeabilityWeekSummaryGrouped>>> GetChargeabilityWeekSummaryGroupedAsync(List<Employee> employees, Employee currentEmployee)
         {
             string cacheKey = $"CHARGEABILITY_WEEK_SUMMARY_GROUPED_{currentEmployee.EmployeeNumber}";
 
-            if (_memoryCache.TryGetValue(cacheKey, out List<ChargeabilityWeekSummaryGrouped>? cachedResults))
+            if (_memoryCache.TryGetValue(cacheKey, out List<ChargeabilityWeekSummaryGrouped>? cachedResults) && cachedResults is not null)
             {
-                return cachedResults!;
+                return Result.Success(cachedResults);
             }
 
             var groupedResults = new List<ChargeabilityWeekSummaryGrouped>();
-            using (var connection = new SqlConnection(_visionConnectionString))
+            using (var connection = new SqlConnection(_BIConnectionString))
             {
                 await connection.OpenAsync();
-
-                string getSql(bool includeTimesheetData, string timesheetFilter, string laborFilter)
-                {
-                    var sql = new StringBuilder();
-
-                    if (includeTimesheetData)
-                    {
-                        sql.AppendLine($@"
-                            SELECT
-                                tkDetail.Employee,
-                                MAX(IsNull(EM.PreferredName, EM.FirstName)) as FirstName,
-                                MAX(EM.LastName) as LastName,
-                                MAX(EM.TargetRatio) as TargetRatio,
-                                MAX(EmployeeCustomTabFields.custStandardHours) as StandardHours,
-                                PR.ChargeType,
-                                SUM(tkDetail.RegHrs) as Hours,
-                                MAX(@StartDate) as StartDate,
-                                MAX(@EndDate) as EndDate,
-                                Label = @Label,
-                                [Table] = 'TK',
-                                RateCost = NULL,
-                                MAX(EM.ProvBillRate) as BillRate
-                            FROM
-                                tkDetail
-                                JOIN tkMaster on tkDetail.EndDate = tkMaster.EndDate AND tkDetail.Employee = tkMaster.Employee
-                                JOIN PR on tkDetail.WBS1 = PR.WBS1 AND tkDetail.WBS2 = PR.WBS2 AND tkDetail.WBS3 = PR.WBS3
-                                JOIN EM on tkDetail.Employee = EM.Employee
-                                JOIN EmployeeCustomTabFields on EM.Employee = EmployeeCustomTabFields.Employee
-                            WHERE
-                                tkMaster.Submitted <> 'P'
-                                {timesheetFilter}
-                                AND tkDetail.Employee IN @EmployeeList
-                                AND tkDetail.WBS1 NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
-                            GROUP BY tkDetail.Employee, PR.ChargeType
-
-                            UNION");
-                    }
-
-                    sql.AppendLine($@"
-                            SELECT
-                                LD.Employee,
-                                MAX(IsNull(EM.PreferredName, EM.FirstName)) as FirstName,
-                                MAX(EM.LastName) as LastName,
-                                MAX(EM.TargetRatio) as TargetRatio,
-                                MAX(EmployeeCustomTabFields.custStandardHours) as StandardHours,
-                                LD.ChargeType,
-                                SUM(LD.RegHrs) as Hours,
-                                MAX(@StartDate) as StartDate,
-                                MAX(@EndDate) as EndDate,
-                                Label = @Label,
-                                [Table] = 'LD',
-                                RateCost = NULL,
-                                MAX(EM.ProvBillRate) as BillRate
-                            FROM
-                                LD
-                                JOIN PR on LD.WBS1 = PR.WBS1 AND LD.WBS2 = PR.WBS2 AND LD.WBS3 = PR.WBS3
-                                JOIN EM on LD.Employee = EM.Employee
-                                JOIN EmployeeCustomTabFields on EM.Employee = EmployeeCustomTabFields.Employee
-                            WHERE
-                                {laborFilter}
-                                AND LD.Employee IN @EmployeeList
-                                AND LD.WBS1 NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
-                            GROUP BY LD.Employee, LD.ChargeType
-                            ");
-
-                    return sql.ToString();
-                }
-
-                var results = new List<ChargeabilityWeekSummary>();
 
                 var thisMonday = DateTime.Now.StartOfWeek(DayOfWeek.Monday);
                 var lastMonday = thisMonday.AddDays(-7);
@@ -206,152 +141,130 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
                 var threeWeeksAgo = thisMonday.AddDays(-21);
                 var fourWeeksAgo = thisMonday.AddDays(-27);
 
-                var dateRanges = new List<(DateTime StartDate, DateTime EndDate, string Label)>
-                {
-                    (thisMonday, thisMonday.AddDays(6), "This Week"),
-                    (lastMonday, lastMonday.AddDays(6), "Last Week"),
-                    (twoWeeksAgo, twoWeeksAgo.AddDays(6), "Two Weeks Ago"),
-                    (threeWeeksAgo, threeWeeksAgo.AddDays(6), "Three Weeks Ago"),
-                    (fourWeeksAgo, fourWeeksAgo.AddDays(6), "Four Weeks Ago")
-                };
+                var employeeNumbers = employees.Select(e => e.EmployeeNumber).ToList();
 
-                var employeeNumbers = employees.Select(e => e.EmployeeNumber);
+                var chargeabilitySummaryQuery = BuildChargeabilitySummaryQuery();
 
-                foreach (var dateRange in dateRanges)
-                {
-                    var summaries = (await connection.QueryAsync<ChargeabilityWeekSummary>(
-                        sql: getSql(includeTimesheetData: true,
-                                    timesheetFilter: "AND tkDetail.TransDate >= @StartDate AND tkDetail.TransDate <= @EndDate",
-                                    laborFilter: "LD.TransDate >= @StartDate AND LD.TransDate <= @EndDate"),
-                        param: new { dateRange.Label, dateRange.StartDate, dateRange.EndDate, EmployeeList = employeeNumbers })
-                    ).AsList();
-
-                    results.AddRange(summaries);
-                }
-
-                List<ChargeabilityWeekSummary> currentPeriod = (await connection.QueryAsync<ChargeabilityWeekSummary>(
-                    sql: getSql(includeTimesheetData: true,
-                                timesheetFilter: "AND tkDetail.TransDate >= @StartDate AND tkDetail.TransDate <= @EndDate",
-                                laborFilter: "LD.Period = @Period"),
+                var allResults = (await connection.QueryAsync<ChargeabilityWeekSummary>(
+                    sql: chargeabilitySummaryQuery,
                     param: new
                     {
-                        Label = "Current Period",
-                        StartDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
-                        EndDate = DateTime.Today,
-                        Period = DateTime.Today.ToPeriodFormat(),
-                        EmployeeList = employeeNumbers
+                        EmployeeList = employeeNumbers,
+                        ThisWeekStart = thisMonday,
+                        ThisWeekEnd = thisMonday.AddDays(6),
+                        LastWeekStart = lastMonday,
+                        LastWeekEnd = lastMonday.AddDays(6),
+                        TwoWeeksAgoStart = twoWeeksAgo,
+                        TwoWeeksAgoEnd = twoWeeksAgo.AddDays(6),
+                        ThreeWeeksAgoStart = threeWeeksAgo,
+                        ThreeWeeksAgoEnd = threeWeeksAgo.AddDays(6),
+                        FourWeeksAgoStart = fourWeeksAgo,
+                        FourWeeksAgoEnd = fourWeeksAgo.AddDays(6),
+                        CurrentPeriodStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
+                        CurrentPeriodEnd = DateTime.Today,
+                        CurrentPeriod = DateTime.Today.ToPeriodFormat(),
+                        YTDStart = new DateTime(DateTime.Today.Year, 1, 1),
+                        YTDEnd = DateTime.Today,
+                        YTDPeriod = $"{DateTime.Today.Year}%"
                     })).AsList();
 
-                results.AddRange(currentPeriod);
+                var rateSql = """
+                    SELECT
+                        _Atwell_BI_DIM_EM._Pkey_EmployeeID as Employee,
+                        _Atwell_BI_DIM_EM.ProvCostRate
+                    FROM
+                        _Atwell_BI_DIM_EM
+                    WHERE
+                        _Atwell_BI_DIM_EM._Pkey_EmployeeID IN (SELECT DISTINCT ProjectManager.Employee FROM dbo.GetEmployeeHierarchy(@CurrentEmployee) as ProjectManager)
+                    """;
 
-                var yearToDate = (await connection.QueryAsync<ChargeabilityWeekSummary>(
-                    sql: getSql(includeTimesheetData: false,
-                                timesheetFilter: "AND tkDetail.TransDate >= @StartDate AND tkDetail.TransDate <= @EndDate",
-                                laborFilter: "LD.Period LIKE @Period"),
-                    param: new
-                    {
-                        Label = "YTD",
-                        StartDate = new DateTime(DateTime.Today.Year, 1, 1),
-                        EndDate = DateTime.Today,
-                        Period = $"{DateTime.Today.Year}%",
-                        EmployeeList = employeeNumbers
-                    })).AsList();
-
-                results.AddRange(yearToDate);
-
-                var rateSql = @"
-                            SELECT
-                                EM.Employee,
-                                EM.ProvCostRate
-                            FROM
-                                EM
-                            WHERE
-                                EM.Employee IN (SELECT DISTINCT ProjectManager.Employee FROM dbo.GetEmployeeHierarchy(@CurrentEmployee) as ProjectManager)";
                 var rates = await connection.QueryAsync<(string Employee, double ProvCostRate)>(rateSql, new { CurrentEmployee = currentEmployee.EmployeeNumber });
+                var ratesDict = rates.ToDictionary(r => r.Employee, r => r.ProvCostRate);
+                var employeeGroups = allResults.GroupBy(r => r.Employee);
 
-                var resultEmployees = results.GroupBy(r => r.Employee);
-
-                foreach (var employee in resultEmployees)
+                foreach (var employee in employeeGroups)
                 {
-                    var standardHours = employee.First().StandardHours;
-                    var currentWeekDirect = employee.Where(e => e.Label == "This Week" && e.ChargeType == "R").Sum(e => e.Hours);
-                    var lastWeekDirect = employee.Where(e => e.Label == "Last Week" && e.ChargeType == "R").Sum(e => e.Hours);
-                    var twoWeeksAgoDirect = employee.Where(e => e.Label == "Two Weeks Ago" && e.ChargeType == "R").Sum(e => e.Hours);
-                    var threeWeeksAgoDirect = employee.Where(e => e.Label == "Three Weeks Ago" && e.ChargeType == "R").Sum(e => e.Hours);
-                    var fourWeeksAgoDirect = employee.Where(e => e.Label == "Four Weeks Ago" && e.ChargeType == "R").Sum(e => e.Hours);
-                    var currentPeriodDirect = employee.Where(e => e.Label == "Current Period" && e.ChargeType == "R").Sum(e => e.Hours);
-                    var yearToDateDirect = employee.Where(e => e.Label == "YTD" && e.ChargeType == "R").Sum(e => e.Hours);
+                    var hoursByLabelAndType = employee
+                        .GroupBy(e => (e.Label, IsDirect: e.ChargeType == "R"))
+                        .ToDictionary(
+                            g => g.Key,
+                            g => g.Sum(e => e.Hours)
+                        );
+
+                    double GetHours(string label, bool isDirect) =>
+                        hoursByLabelAndType.TryGetValue((label, isDirect), out double hours) ? hours : 0;
+
+                    var firstEmployee = employee.First();
+                    var standardHours = firstEmployee.StandardHours;
 
                     var employeeResult = new ChargeabilityWeekSummaryGrouped()
                     {
                         Employee = employee.Key,
-                        FirstName = employee.First().FirstName,
-                        LastName = employee.First().LastName,
-                        TargetRatio = employee.First().TargetRatio,
+                        FirstName = firstEmployee.FirstName,
+                        LastName = firstEmployee.LastName,
+                        TargetRatio = firstEmployee.TargetRatio,
                         StandardHours = standardHours,
-                        CurrentWeekIndirect = employee.Where(e => e.Label == "This Week" && e.ChargeType != "R").Sum(e => e.Hours),
-                        CurrentWeekDirect = currentWeekDirect,
-                        CurrentWeekRatio = CalculateChargeabilityRatio(currentWeekDirect, standardHours, employee.Where(e => e.Label == "This Week" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        LastWeekIndirect = employee.Where(e => e.Label == "Last Week" && e.ChargeType != "R").Sum(e => e.Hours),
-                        LastWeekDirect = lastWeekDirect,
-                        LastWeekRatio = CalculateChargeabilityRatio(lastWeekDirect, standardHours, employee.Where(e => e.Label == "Last Week" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        TwoWeeksAgoIndirect = employee.Where(e => e.Label == "Two Weeks Ago" && e.ChargeType != "R").Sum(e => e.Hours),
-                        TwoWeeksAgoDirect = twoWeeksAgoDirect,
-                        TwoWeeksAgoRatio = CalculateChargeabilityRatio(twoWeeksAgoDirect, standardHours, employee.Where(e => e.Label == "Two Weeks Ago" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        ThreeWeeksAgoIndirect = employee.Where(e => e.Label == "Three Weeks Ago" && e.ChargeType != "R").Sum(e => e.Hours),
-                        ThreeWeeksAgoDirect = threeWeeksAgoDirect,
-                        ThreeWeeksAgoRatio = CalculateChargeabilityRatio(threeWeeksAgoDirect, standardHours, employee.Where(e => e.Label == "Three Weeks Ago" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        FourWeeksAgoIndirect = employee.Where(e => e.Label == "Four Weeks Ago" && e.ChargeType != "R").Sum(e => e.Hours),
-                        FourWeeksAgoDirect = fourWeeksAgoDirect,
-                        FourWeeksAgoRatio = CalculateChargeabilityRatio(fourWeeksAgoDirect, standardHours, employee.Where(e => e.Label == "Four Weeks Ago" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        CurrentPeriodIndirect = employee.Where(e => e.Label == "Current Period" && e.ChargeType != "R").Sum(e => e.Hours),
-                        CurrentPeriodDirect = currentPeriodDirect,
-                        CurrentPeriodRatio = CalculateChargeabilityRatio(currentPeriodDirect, standardHours, employee.Where(e => e.Label == "Current Period" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        YearToDateIndirect = employee.Where(e => e.Label == "YTD" && e.ChargeType != "R").Sum(e => e.Hours),
-                        YearToDateDirect = yearToDateDirect,
-                        YearToDateRatio = CalculateChargeabilityRatio(yearToDateDirect, standardHours, employee.Where(e => e.Label == "YTD" && e.ChargeType != "R").Sum(e => e.Hours)),
-                        BillRate = employee.First().BillRate,
+                        CurrentWeekIndirect = GetHours("This Week", false),
+                        CurrentWeekDirect = GetHours("This Week", true),
+                        CurrentWeekRatio = CalculateChargeabilityRatio(GetHours("This Week", true), standardHours, GetHours("This Week", false)),
+                        LastWeekIndirect = GetHours("Last Week", false),
+                        LastWeekDirect = GetHours("Last Week", true),
+                        LastWeekRatio = CalculateChargeabilityRatio(GetHours("Last Week", true), standardHours, GetHours("Last Week", false)),
+                        TwoWeeksAgoIndirect = GetHours("Two Weeks Ago", false),
+                        TwoWeeksAgoDirect = GetHours("Two Weeks Ago", true),
+                        TwoWeeksAgoRatio = CalculateChargeabilityRatio(GetHours("Two Weeks Ago", true), standardHours, GetHours("Two Weeks Ago", false)),
+                        ThreeWeeksAgoIndirect = GetHours("Three Weeks Ago", false),
+                        ThreeWeeksAgoDirect = GetHours("Three Weeks Ago", true),
+                        ThreeWeeksAgoRatio = CalculateChargeabilityRatio(GetHours("Three Weeks Ago", true), standardHours, GetHours("Three Weeks Ago", false)),
+                        FourWeeksAgoIndirect = GetHours("Four Weeks Ago", false),
+                        FourWeeksAgoDirect = GetHours("Four Weeks Ago", true),
+                        FourWeeksAgoRatio = CalculateChargeabilityRatio(GetHours("Four Weeks Ago", true), standardHours, GetHours("Four Weeks Ago", false)),
+                        CurrentPeriodIndirect = GetHours("Current Period", false),
+                        CurrentPeriodDirect = GetHours("Current Period", true),
+                        CurrentPeriodRatio = CalculateChargeabilityRatio(GetHours("Current Period", true), standardHours, GetHours("Current Period", false)),
+                        YearToDateIndirect = GetHours("YTD", false),
+                        YearToDateDirect = GetHours("YTD", true),
+                        YearToDateRatio = CalculateChargeabilityRatio(GetHours("YTD", true), standardHours, GetHours("YTD", false)),
+                        BillRate = firstEmployee.BillRate,
                     };
 
                     NormalizeInfinityValues(employeeResult);
 
-                    var employeeRates = rates.FirstOrDefault(e => e.Employee == employeeResult.Employee);
-
-                    if (employeeRates.ProvCostRate != 0)
+                    if (ratesDict.TryGetValue(employeeResult.Employee, out double costRate) && costRate != 0)
                     {
-                        employeeResult.CostRate = employeeRates.ProvCostRate;
-                        var multiplier = Math.Round((employeeResult.BillRate / employeeRates.ProvCostRate), 2);
+                        employeeResult.CostRate = costRate;
+                        var multiplier = Math.Round((employeeResult.BillRate / costRate), 2);
                         employeeResult.Multiplier = double.IsNaN(multiplier) ? 0 : multiplier;
                     }
+
                     groupedResults.Add(employeeResult);
                 }
             }
 
             _memoryCache.Set(cacheKey, groupedResults, new MemoryCacheEntryOptions().SetAbsoluteExpiration(DateTimeOffset.Now.AddMinutes(15)));
-            return groupedResults;
+            return Result.Success(groupedResults);
         }
 
-        public async Task<List<ChargeabilityDailySummaryResult>> GetWeeklyChargeabilityReport(string projectManager,
+        public async Task<Result<List<ChargeabilityDailySummaryResult>>> GetWeeklyChargeabilityReport(string projectManager,
                                                                                               DateTime monday,
-                                                                                              List<Employee> employees,
-                                                                                              bool exportToExcel = false)
+                                                                                              List<Employee> employees)
         {
             string cacheKey = $"WEEKLY_CHARGEABILITY_REPORT_{projectManager}_{monday:yyyyMMdd}";
 
-            if (_memoryCache.TryGetValue(cacheKey, out List<ChargeabilityDailySummaryResult>? cachedReport))
+            if (_memoryCache.TryGetValue(cacheKey, out List<ChargeabilityDailySummaryResult>? cachedReport) && cachedReport is not null)
             {
-                return cachedReport!;
+                return Result.Success(cachedReport);
             }
 
             var report = new List<ChargeabilityDailySummaryResult>();
-            using (var connection = new SqlConnection(_visionConnectionString))
+            using (var connection = new SqlConnection(_BIConnectionString))
             {
                 await connection.OpenAsync();
                 report = await getWeeklyChargeabilityReport(connection, monday, employees.Select(e => e.EmployeeNumber));
             }
 
             _memoryCache.Set(cacheKey, report, new MemoryCacheEntryOptions().SetAbsoluteExpiration(DateTimeOffset.Now.AddMinutes(15)));
-            return report;
+            return Result.Success(report);
         }
 
         private double CalculateChargeabilityRatio(double directHours, double standardHours, double indirectHours)
@@ -364,9 +277,6 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
             {
                 return Math.Round(directHours / (indirectHours + directHours) * 100, 2).ZeroIfNaN();
             }
-            //var totalHours = directHours + indirectHours;
-            //if (totalHours > 0)
-            //    return Math.Round(directHours / totalHours * 100, 2).ZeroIfNaN();
         }
 
         private void NormalizeInfinityValues(ChargeabilityWeekSummaryGrouped result)
@@ -381,6 +291,128 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
             if (double.IsInfinity(result.TwoWeeksAgoRatio)) result.TwoWeeksAgoRatio = 0;
         }
 
+        private static string BuildChargeabilitySummaryQuery()
+        {
+            static string GetTimesheetQuery(string startDate, string endDate, string label, string dateFilter)
+            {
+                return $"""
+                    SELECT
+                        _Atwell_BI_FACT_LaborDetail.EmployeeID as Employee,
+                        MAX(IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First)) as FirstName,
+                        MAX(_Atwell_BI_DIM_EM.Name_Last) as LastName,
+                        MAX(_Atwell_BI_DIM_EM.UtilizationTarget) * 100 as TargetRatio,
+                        MAX(EmployeeCustomTabFields.custStandardHours) as StandardHours,
+                        CASE 
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                            ELSE NULL
+                        END AS ChargeType,
+                        SUM(_Atwell_BI_FACT_LaborDetail.Hrs_Reg) as Hours,
+                        MAX({startDate}) as StartDate,
+                        MAX({endDate}) as EndDate,
+                        '{label}' as Label,
+                        'TK' as [Table],
+                        NULL as RateCost,
+                        MAX(_Atwell_BI_DIM_EM.ProvBillRate) as BillRate
+                    FROM
+                        _Atwell_BI_FACT_LaborDetail
+                        JOIN _Atwell_BI_FACT_TkMaster ON _Atwell_BI_FACT_TkMaster.EndDate = _Atwell_BI_FACT_LaborDetail.WeekEnd
+                            AND _Atwell_BI_FACT_TkMaster.EmployeeID = _Atwell_BI_FACT_LaborDetail.EmployeeID
+                        JOIN _Atwell_BI_DIM_PR ON _Atwell_BI_DIM_PR._Pkey_ProjectID = _Atwell_BI_FACT_LaborDetail.ProjectID
+                        JOIN _Atwell_BI_DIM_EM ON _Atwell_BI_FACT_LaborDetail.EmployeeID = _Atwell_BI_DIM_EM._Pkey_EmployeeID
+                        JOIN Vision.dbo.EmployeeCustomTabFields ON _Atwell_BI_DIM_EM._Pkey_EmployeeID = Vision.dbo.EmployeeCustomTabFields.Employee
+                    WHERE
+                        _Atwell_BI_FACT_TkMaster.Submitted <> 'P'
+                        AND {dateFilter}
+                        AND _Atwell_BI_FACT_LaborDetail.EmployeeID IN @EmployeeList
+                        AND _Atwell_BI_DIM_PR.L1_ProjNumber NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
+                    GROUP BY _Atwell_BI_FACT_LaborDetail.EmployeeID, 
+                        CASE 
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                            ELSE NULL
+                        END
+                """;
+            }
+
+            static string GetLaborDetailQuery(string startDate, string endDate, string label, string dateFilter)
+            {
+                return $"""
+                    SELECT
+                        _Atwell_BI_FACT_LaborDetail.EmployeeID as Employee,
+                        MAX(IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First)) as FirstName,
+                        MAX(_Atwell_BI_DIM_EM.Name_Last) as LastName,
+                        MAX(_Atwell_BI_DIM_EM.UtilizationTarget) * 100 as TargetRatio,
+                        MAX(EmployeeCustomTabFields.custStandardHours) as StandardHours,
+                        CASE 
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                            ELSE NULL
+                        END AS ChargeType,
+                        SUM(_Atwell_BI_FACT_LaborDetail.Hrs_Reg) as Hours,
+                        MAX({startDate}) as StartDate,
+                        MAX({endDate}) as EndDate,
+                        '{label}' as Label,
+                        'LD' as [Table],
+                        NULL as RateCost,
+                        MAX(_Atwell_BI_DIM_EM.ProvBillRate) as BillRate
+                    FROM
+                        _Atwell_BI_FACT_LaborDetail
+                        JOIN _Atwell_BI_DIM_PR ON _Atwell_BI_DIM_PR._Pkey_ProjectID = _Atwell_BI_FACT_LaborDetail.ProjectID
+                        JOIN _Atwell_BI_DIM_EM ON _Atwell_BI_FACT_LaborDetail.EmployeeID = _Atwell_BI_DIM_EM._Pkey_EmployeeID
+                        JOIN Vision.dbo.EmployeeCustomTabFields ON _Atwell_BI_DIM_EM._Pkey_EmployeeID = EmployeeCustomTabFields.Employee
+                    WHERE
+                        {dateFilter}
+                        AND _Atwell_BI_FACT_LaborDetail.EmployeeID IN @EmployeeList
+                        AND _Atwell_BI_DIM_PR.L1_ProjNumber NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
+                    GROUP BY _Atwell_BI_FACT_LaborDetail.EmployeeID, 
+                        CASE 
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                            WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                            ELSE NULL
+                        END
+                """;
+            }
+
+            var sql = new StringBuilder();
+
+            var weeksToCalculate = new[]
+            {
+                ("@ThisWeekStart", "@ThisWeekEnd", "This Week"),
+                ("@LastWeekStart", "@LastWeekEnd", "Last Week"),
+                ("@TwoWeeksAgoStart", "@TwoWeeksAgoEnd", "Two Weeks Ago"),
+                ("@ThreeWeeksAgoStart", "@ThreeWeeksAgoEnd", "Three Weeks Ago"),
+                ("@FourWeeksAgoStart", "@FourWeeksAgoEnd", "Four Weeks Ago")
+            };
+
+            foreach (var (startDate, endDate, label) in weeksToCalculate)
+            {
+                var dateFilter = $"_Atwell_BI_FACT_LaborDetail.TransDate >= {startDate} AND _Atwell_BI_FACT_LaborDetail.TransDate <= {endDate}";
+
+                sql.AppendLine(GetTimesheetQuery(startDate, endDate, label, dateFilter));
+                sql.AppendLine("UNION ALL");
+                sql.AppendLine(GetLaborDetailQuery(startDate, endDate, label, dateFilter));
+                sql.AppendLine("UNION ALL");
+            }
+
+            var currentPeriodDateFilter = "_Atwell_BI_FACT_LaborDetail.TransDate >= @CurrentPeriodStart AND _Atwell_BI_FACT_LaborDetail.TransDate <= @CurrentPeriodEnd";
+            var currentPeriodPeriodFilter = "_Atwell_BI_FACT_LaborDetail.Period = @CurrentPeriod";
+
+            sql.AppendLine(GetTimesheetQuery("@CurrentPeriodStart", "@CurrentPeriodEnd", "Current Period", currentPeriodDateFilter));
+            sql.AppendLine("UNION ALL");
+            sql.AppendLine(GetLaborDetailQuery("@CurrentPeriodStart", "@CurrentPeriodEnd", "Current Period", currentPeriodPeriodFilter));
+            sql.AppendLine("UNION ALL");
+
+            var ytdFilter = "_Atwell_BI_FACT_LaborDetail.Period LIKE @YTDPeriod";
+            sql.AppendLine(GetLaborDetailQuery("@YTDStart", "@YTDEnd", "YTD", ytdFilter));
+
+            return sql.ToString();
+        }
+
         private static async Task<List<ChargeabilityDailySummaryResult>> getWeeklyChargeabilityReport(SqlConnection connection, DateTime monday, IEnumerable<string> employees)
         {
             var tuesday = monday.AddDays(1);
@@ -392,57 +424,82 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
 
             var sql = """
                       SELECT
-                          tkDetail.Employee,
-                          MAX(IsNull(EM.PreferredName, EM.FirstName)) as FirstName,
-                          MAX(EM.LastName) as LastName,
-                          MAX(EM.TargetRatio) as TargetRatio,
+                          _Atwell_BI_FACT_LaborDetail.EmployeeID as Employee,
+                          MAX(IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First)) as FirstName,
+                          MAX(_Atwell_BI_DIM_EM.Name_Last) as LastName,
+                          MAX(_Atwell_BI_DIM_EM.UtilizationTarget) * 100 as TargetRatio,
                           MAX(EmployeeCustomTabFields.custStandardHours) as StandardHours,
-                          PR.ChargeType,
-                          SUM(tkDetail.RegHrs) as Hours,
+                          CASE 
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                              ELSE NULL
+                              END AS ChargeType,
+                          SUM(_Atwell_BI_FACT_LaborDetail.Hrs_Reg) as Hours,
                           [Table] = 'TK',
-                          MAX(EM.ProvBillRate) as BillRate,
-                          tkDetail.TransDate,
-                          MAX(IsNull(Supervisor.PreferredName, Supervisor.FirstName)) as SupervisorFirstName,
-                          MAX(Supervisor.LastName) as SupervisorLastName
+                          MAX(_Atwell_BI_DIM_EM.ProvBillRate) as BillRate,
+                          _Atwell_BI_FACT_LaborDetail.TransDate,
+                          MAX(IsNull(Supervisor.Name_PreferredFirst, Supervisor.Name_First)) as SupervisorFirstName,
+                          MAX(Supervisor.Name_Last) as SupervisorLastName
                       FROM
-                          tkDetail
-                          JOIN tkMaster on tkDetail.EndDate = tkMaster.EndDate AND tkDetail.Employee = tkMaster.Employee
-                          JOIN PR on tkDetail.WBS1 = PR.WBS1 AND tkDetail.WBS2 = PR.WBS2 AND tkDetail.WBS3 = PR.WBS3
-                          JOIN EM on tkDetail.Employee = EM.Employee
-                          JOIN EmployeeCustomTabFields on EM.Employee = EmployeeCustomTabFields.Employee
-                          JOIN EM as Supervisor on EM.Supervisor = Supervisor.Employee
+                          _Atwell_BI_FACT_LaborDetail
+                          JOIN _Atwell_BI_FACT_TkMaster ON _Atwell_BI_FACT_TkMaster.EndDate = _Atwell_BI_FACT_LaborDetail.WeekEnd
+                              AND _Atwell_BI_FACT_TkMaster.EmployeeID = _Atwell_BI_FACT_LaborDetail.EmployeeID
+                          JOIN _Atwell_BI_DIM_PR ON _Atwell_BI_DIM_PR._Pkey_ProjectID = _Atwell_BI_FACT_LaborDetail.ProjectID
+                          JOIN _Atwell_BI_DIM_EM ON _Atwell_BI_FACT_LaborDetail.EmployeeID = _Atwell_BI_DIM_EM._Pkey_EmployeeID
+                          JOIN Vision.dbo.EmployeeCustomTabFields on _Atwell_BI_DIM_EM._Pkey_EmployeeID = EmployeeCustomTabFields.Employee
+                          JOIN _Atwell_BI_DIM_EM as Supervisor on _Atwell_BI_DIM_EM.SupervisorID = Supervisor._Pkey_EmployeeID
                       WHERE
-                          tkMaster.Submitted <> 'P'
-                          AND tkDetail.TransDate >= @StartDate AND tkDetail.TransDate <= @EndDate
-                          AND tkDetail.Employee IN @Employees
-                          AND tkDetail.WBS1 NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
-                      GROUP BY tkDetail.Employee, PR.ChargeType, tkDetail.TransDate
+                          _Atwell_BI_FACT_TkMaster.Submitted <> 'P'
+                          AND _Atwell_BI_FACT_LaborDetail.TransDate >= @StartDate AND _Atwell_BI_FACT_LaborDetail.TransDate <= @EndDate
+                          AND _Atwell_BI_FACT_LaborDetail.EmployeeID IN @Employees
+                          AND _Atwell_BI_DIM_PR.L1_ProjNumber NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
+                      GROUP BY _Atwell_BI_FACT_LaborDetail.EmployeeID, 
+                          CASE 
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                              ELSE NULL
+                          END,
+                          _Atwell_BI_FACT_LaborDetail.TransDate
                       
                       UNION
                       SELECT
-                          LD.Employee,
-                          MAX(IsNull(EM.PreferredName, EM.FirstName)) as FirstName,
-                          MAX(EM.LastName) as LastName,
-                          MAX(EM.TargetRatio) as TargetRatio,
+                          _Atwell_BI_FACT_LaborDetail.EmployeeID as Employee,
+                          MAX(IsNull(_Atwell_BI_DIM_EM.Name_PreferredFirst, _Atwell_BI_DIM_EM.Name_First)) as FirstName,
+                          MAX(_Atwell_BI_DIM_EM.Name_Last) as LastName,
+                          MAX(_Atwell_BI_DIM_EM.UtilizationTarget) * 100 as TargetRatio,
                           MAX(EmployeeCustomTabFields.custStandardHours) as StandardHours,
-                          LD.ChargeType,
-                          SUM(LD.RegHrs) as Hours,
+                          CASE 
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                              ELSE NULL
+                              END AS ChargeType,
+                          SUM(_Atwell_BI_FACT_LaborDetail.Hrs_Reg) as Hours,
                           [Table] = 'LD',
-                          MAX(EM.ProvBillRate) as BillRate,
-                          LD.TransDate,
-                          MAX(IsNull(Supervisor.PreferredName, Supervisor.FirstName)) as SupervisorFirstName,
-                          MAX(Supervisor.LastName) as SupervisorLastName
+                          MAX(_Atwell_BI_DIM_EM.ProvBillRate) as BillRate,
+                          _Atwell_BI_FACT_LaborDetail.TransDate,
+                          MAX(IsNull(Supervisor.Name_PreferredFirst, Supervisor.Name_First)) as SupervisorFirstName,
+                          MAX(Supervisor.Name_Last) as SupervisorLastName
                       FROM
-                          LD
-                          JOIN PR on LD.WBS1 = PR.WBS1 AND LD.WBS2 = PR.WBS2 AND LD.WBS3 = PR.WBS3
-                          JOIN EM on LD.Employee = EM.Employee
-                          JOIN EmployeeCustomTabFields on EM.Employee = EmployeeCustomTabFields.Employee
-                          JOIN EM as Supervisor on EM.Supervisor = Supervisor.Employee
+                          _Atwell_BI_FACT_LaborDetail
+                          JOIN _Atwell_BI_DIM_PR ON _Atwell_BI_DIM_PR._Pkey_ProjectID = _Atwell_BI_FACT_LaborDetail.ProjectID
+                          JOIN _Atwell_BI_DIM_EM ON _Atwell_BI_FACT_LaborDetail.EmployeeID = _Atwell_BI_DIM_EM._Pkey_EmployeeID
+                          JOIN Vision.dbo.EmployeeCustomTabFields on _Atwell_BI_DIM_EM._Pkey_EmployeeID = EmployeeCustomTabFields.Employee
+                          JOIN _Atwell_BI_DIM_EM as Supervisor on _Atwell_BI_DIM_EM.SupervisorID = Supervisor._Pkey_EmployeeID
                       WHERE
-                          LD.TransDate >= @StartDate AND LD.TransDate <= @EndDate
-                          AND LD.Employee IN @Employees
-                          AND LD.WBS1 NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
-                      GROUP BY LD.Employee, LD.ChargeType, LD.TransDate
+                          _Atwell_BI_FACT_LaborDetail.TransDate >= @StartDate AND _Atwell_BI_FACT_LaborDetail.TransDate <= @EndDate
+                          AND _Atwell_BI_FACT_LaborDetail.EmployeeID IN @Employees
+                          AND _Atwell_BI_DIM_PR.L1_ProjNumber NOT IN ('ZAA01', '0000900', 'SCS0000900', 'RVI0000900')
+                      GROUP BY _Atwell_BI_FACT_LaborDetail.EmployeeID, 
+                          CASE 
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Promotional' THEN 'P'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Regular' THEN 'R'
+                              WHEN _Atwell_BI_DIM_PR.LL_ProjectChargeType = 'Overhead' THEN 'H'
+                              ELSE NULL
+                          END,
+                          _Atwell_BI_FACT_LaborDetail.TransDate
                       """;
 
             var results = await connection.QueryAsync<ChargeabilityDailySummary>(sql, new

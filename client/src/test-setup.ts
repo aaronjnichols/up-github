@@ -3,7 +3,10 @@ import {
   BrowserDynamicTestingModule,
   platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
+import { AllEnterpriseModule, ModuleRegistry } from 'ag-grid-enterprise';
 import { vi } from 'vitest';
+
+ModuleRegistry.registerModules([AllEnterpriseModule]);
 
 try {
   getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());

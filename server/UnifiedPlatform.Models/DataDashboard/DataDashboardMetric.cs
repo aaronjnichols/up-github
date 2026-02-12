@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.DataDashboardSchema;
@@ -22,7 +23,9 @@ public partial class DataDashboardMetric
 
     public string Name { get; set; } = null!;
 
-    public int UnitOfMeasureId { get; set; }
+    public string DataType { get; set; } = null!;
+
+    public int? UnitOfMeasureId { get; set; }
 
     public long CreatedUtc { get; set; }
 
@@ -42,5 +45,5 @@ public partial class DataDashboardMetric
 
     public virtual ICollection<DataDashboardDataPoint> DataDashboardDataPoints { get; set; } = new List<DataDashboardDataPoint>();
 
-    public virtual DataDashboardUnitsOfMeasure UnitOfMeasure { get; set; } = null!;
+    public virtual DataDashboardUnitsOfMeasure? UnitOfMeasure { get; set; }
 }

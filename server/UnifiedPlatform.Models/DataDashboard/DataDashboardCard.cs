@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.DataDashboardSchema;
@@ -42,10 +43,6 @@ public partial class DataDashboardCard
 
     public bool IsDeleted { get; set; }
 
-    public string? MetricColor { get; set; }
-
-    public string? MetricSize { get; set; }
-
     public string? BackgroundColor { get; set; }
 
     public string? BorderStyle { get; set; }
@@ -56,23 +53,23 @@ public partial class DataDashboardCard
 
     public bool ShowAggregationStrategy { get; set; }
 
-    public string? TitleJustify { get; set; }
+    public string? Prefix { get; set; }
 
-    public string? TitleColor { get; set; }
-
-    public string? TitleSize { get; set; }
-
-    public string? DescriptionJustify { get; set; }
-
-    public string? DescriptionColor { get; set; }
-
-    public string? DescriptionSize { get; set; }
-
-    public string? MetricJustify { get; set; }
+    public string? Suffix { get; set; }
 
     public int ColumnSpan { get; set; }
 
+    public int ColumnOffset { get; set; }
+
     public string? Content { get; set; }
+
+    public string? MetricTextSize { get; set; }
+
+    public string? MetricTextColor { get; set; }
+
+    public string? MetricContentJustify { get; set; }
+
+    public string? ContentVerticalAlign { get; set; }
 
     public int? SectionId { get; set; }
 

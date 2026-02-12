@@ -16,6 +16,23 @@ describe('CardPreviewComponent', () => {
     metricId,
     valueTypeId: 1,
     numericValue: value,
+    textValue: null,
+    entryDateUtc,
+    createdUtc: Date.now(),
+    createdBy: 'test',
+    modifiedUtc: Date.now(),
+    modifiedBy: 'test',
+  });
+  const createTextDataPoint = (
+    metricId: number,
+    value: string,
+    entryDateUtc: number,
+  ): DataPointViewModel => ({
+    id: 1,
+    metricId,
+    valueTypeId: 1,
+    numericValue: null,
+    textValue: value,
     entryDateUtc,
     createdUtc: Date.now(),
     createdBy: 'test',
@@ -32,8 +49,6 @@ describe('CardPreviewComponent', () => {
     fixture = TestBed.createComponent(CardPreviewComponent);
     component = fixture.componentInstance;
 
-    // Set required inputs
-    fixture.componentRef.setInput('title', 'Test Card');
     fixture.componentRef.setInput('dataPoints', []);
 
     fixture.detectChanges();
@@ -70,6 +85,38 @@ describe('CardPreviewComponent', () => {
     expect(component['value']()).toBe(30);
   });
 
+  it('should display latest text value for text metric datapoints', () => {
+    const now = Date.now();
+    const dataPoints = [
+      createTextDataPoint(1, 'Old Value', now - 1000),
+      createTextDataPoint(1, 'This is a test!', now),
+    ];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'average');
+    fixture.detectChanges();
+
+    expect(component['textMetricValue']()).toBe('This is a test!');
+    expect(component['textMetricContent']()?.content?.[0]?.content?.[0]?.text).toBe(
+      'This is a test!',
+    );
+  });
+
+  it('should display first text value when aggregation strategy is first', () => {
+    const now = Date.now();
+    const dataPoints = [
+      createTextDataPoint(1, 'First Value', now - 1000),
+      createTextDataPoint(1, 'Second Value', now),
+    ];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'first');
+    fixture.detectChanges();
+
+    expect(component['textMetricValue']()).toBe('First Value');
+    expect(component['textMetricContent']()?.content?.[0]?.content?.[0]?.text).toBe('First Value');
+  });
+
   it('should emit download event when download button is clicked', () => {
     fixture.componentRef.setInput('showDownload', true);
     fixture.detectChanges();
@@ -90,5 +137,44 @@ describe('CardPreviewComponent', () => {
 
     const button = fixture.nativeElement.querySelector('app-button');
     expect(button).toBeFalsy();
+  });
+
+  it('should center metric layout when alignment is centered', () => {
+    fixture.componentRef.setInput('metricContentJustify', 'text-center');
+    fixture.detectChanges();
+
+    expect(component['metricContentJustifyClass']()).toContain('items-center');
+    expect(component['metricContentJustifyClass']()).toContain('text-center');
+  });
+
+  it('should use content text alignment when metric alignment is not provided', () => {
+    fixture.componentRef.setInput('metricContentJustify', null);
+    fixture.componentRef.setInput(
+      'content',
+      JSON.stringify({
+        type: 'doc',
+        content: [{ type: 'paragraph', attrs: { textAlign: 'center' }, content: [] }],
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(component['metricContentJustifyClass']()).toContain('items-center');
+    expect(component['metricContentJustifyClass']()).toContain('text-center');
+  });
+
+  it('should align text card content to top', () => {
+    fixture.componentRef.setInput('isMetric', false);
+    fixture.componentRef.setInput('contentVerticalAlign', 'vertical-top');
+    fixture.detectChanges();
+
+    expect(component['contentContainerClass']()).toContain('justify-start');
+  });
+
+  it('should align text card content to bottom', () => {
+    fixture.componentRef.setInput('isMetric', false);
+    fixture.componentRef.setInput('contentVerticalAlign', 'vertical-bottom');
+    fixture.detectChanges();
+
+    expect(component['contentContainerClass']()).toContain('justify-end');
   });
 });

@@ -33,7 +33,7 @@ test.describe('Dropdown Component', () => {
     const trigger = dropdown.locator('button').first();
     await trigger.click();
 
-    const input = dropdown.locator('input');
+    const input = dropdown.locator('input[type="text"]');
     await input.pressSequentially('Option 39', { delay: 100 });
 
     // Check if list is visible

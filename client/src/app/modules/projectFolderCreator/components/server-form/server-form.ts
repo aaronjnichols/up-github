@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { InputText } from 'app/components/input-text/input-text';
 import { OfficeFormComponent } from 'app/modules/projectFolderCreator/components/office-form/office-form';
 import { OfficeService } from 'app/modules/projectFolderCreator/services/office.service';
 import { ServerService } from 'app/modules/projectFolderCreator/services/server.service';
@@ -24,44 +25,23 @@ import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-server-form',
-  imports: [Button, ReactiveFormsModule, OfficeFormComponent],
+  imports: [Button, InputText, ReactiveFormsModule, OfficeFormComponent],
   template: `
     <form class="flex flex-col gap-3" [formGroup]="form" (ngSubmit)="submit()">
-      <div>
-        <label class="label mb-1" for="server-name"> Server Name </label>
-        <input
-          id="server-name"
-          class="input-bordered input w-full"
-          type="text"
-          formControlName="name" />
-        @if (
-          form.controls.name.invalid && (form.controls.name.dirty || form.controls.name.touched)
-        ) {
-          <span class="mt-1 text-xs text-error">Name is required</span>
-        }
-      </div>
-      <div>
-        <label class="label mb-1" for="server-alias"><span>Alias</span></label>
-        <input
-          id="server-alias"
-          class="input-bordered input w-full"
-          type="text"
-          formControlName="alias" />
-      </div>
-      <div>
-        <label class="label mb-1" for="server-base-directory"><span>Base Directory</span></label>
-        <input
-          id="server-base-directory"
-          class="input-bordered input w-full"
-          type="text"
-          formControlName="baseDirectory" />
-        @if (
-          form.controls.baseDirectory.invalid &&
-          (form.controls.baseDirectory.dirty || form.controls.baseDirectory.touched)
-        ) {
-          <span class="mt-1 text-xs text-error">Base directory is required</span>
-        }
-      </div>
+      <app-input-text
+        id="server-name"
+        label="Server Name"
+        formControlName="name"
+        [formControl]="form.controls.name" />
+
+      <app-input-text id="server-alias" label="Alias" formControlName="alias" />
+
+      <app-input-text
+        id="server-base-directory"
+        label="Base Directory"
+        formControlName="baseDirectory"
+        [formControl]="form.controls.baseDirectory" />
+
       <div>
         <div class="mb-1 flex items-center justify-between">
           <label class="label" for="office-selection"><span>Office</span></label>
@@ -93,6 +73,43 @@ import { forkJoin } from 'rxjs';
             </div>
           </div>
         }
+      </div>
+      <div>
+        <div class="flex items-end gap-2">
+          <app-input-text
+            id="server-script-path"
+            class="flex-1"
+            label="Post-Creation Script Path (UNC)"
+            [formControl]="form.controls.scriptPath"
+            placeholder="\\\\server\\share\\scripts\\post-create.ps1"
+            (input)="scriptStatus.set('Idle')" />
+          <app-button
+            type="button"
+            text="Verify"
+            icon="task_alt"
+            color="Secondary"
+            classes="btn-soft"
+            [disabled]="isValidatingScript() || !form.value.scriptPath"
+            (click)="validateScript()">
+            @if (isValidatingScript()) {
+              <span class="loading loading-xs loading-spinner"></span>
+            }
+          </app-button>
+        </div>
+        @if (scriptStatus() === 'Valid') {
+          <span class="mt-1 text-xs text-success">Script exists and is accessible</span>
+        } @else if (scriptStatus() === 'Invalid') {
+          <span class="mt-1 text-xs text-error">Script not found or inaccessible</span>
+        }
+      </div>
+      <div>
+        <label class="label flex cursor-pointer items-center justify-start gap-3">
+          <input
+            type="checkbox"
+            class="checkbox checkbox-primary"
+            formControlName="isParentFolderRequired" />
+          <span class="label-text">Parent Folder Required</span>
+        </label>
       </div>
       <div>
         <span class="label mb-1">Standards</span>
@@ -148,10 +165,14 @@ export class ServerFormComponent {
     alias: [''],
     baseDirectory: ['', [Validators.required]],
     officeId: [0, [Validators.required]],
+    isParentFolderRequired: [false],
+    scriptPath: [''],
     standardIds: [[] as number[]],
   });
   protected readonly showOfficeForm = signal(false);
   protected readonly isSubmitting = signal(false);
+  protected readonly isValidatingScript = signal(false);
+  protected readonly scriptStatus = signal<'Idle' | 'Valid' | 'Invalid'>('Idle');
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly offices = signal<OfficeViewModel[]>([]);
   protected readonly standards = signal<StandardViewModel[]>([]);
@@ -177,6 +198,26 @@ export class ServerFormComponent {
     }
   }
 
+  protected validateScript(): void {
+    const path = this.form.value.scriptPath;
+    if (!path) {
+      this.scriptStatus.set('Idle');
+      return;
+    }
+
+    this.isValidatingScript.set(true);
+    this.serverService.validateScriptPath(path).subscribe({
+      next: (isValid) => {
+        this.scriptStatus.set(isValid ? 'Valid' : 'Invalid');
+        this.isValidatingScript.set(false);
+      },
+      error: () => {
+        this.scriptStatus.set('Invalid');
+        this.isValidatingScript.set(false);
+      },
+    });
+  }
+
   constructor() {
     effect(() => {
       const s = this.server();
@@ -186,11 +227,21 @@ export class ServerFormComponent {
           alias: s.alias ?? '',
           baseDirectory: s.baseDirectory ?? '',
           officeId: s.officeId,
+          isParentFolderRequired: s.isParentFolderRequired,
+          scriptPath: s.scriptPath ?? '',
           standardIds: (s.standards ?? []).map((std) => std.id),
         });
         this.submitText.set('Update');
       } else {
-        this.form.reset({ name: '', alias: '', baseDirectory: '', officeId: 0, standardIds: [] });
+        this.form.reset({
+          name: '',
+          alias: '',
+          baseDirectory: '',
+          officeId: 0,
+          isParentFolderRequired: false,
+          scriptPath: '',
+          standardIds: [],
+        });
         this.submitText.set('Create');
       }
     });
@@ -227,11 +278,14 @@ export class ServerFormComponent {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
-    const name = this.form.value.name ?? '';
-    const alias = this.form.value.alias ?? null;
-    const baseDirectory = this.form.value.baseDirectory ?? '';
-    const officeId = this.form.value.officeId ?? 0;
-    const standardIds = this.form.value.standardIds ?? [];
+    const values = this.form.getRawValue();
+    const name = values.name ?? '';
+    const alias = values.alias ?? null;
+    const baseDirectory = values.baseDirectory ?? '';
+    const officeId = values.officeId ?? 0;
+    const isParentFolderRequired = values.isParentFolderRequired ?? false;
+    const scriptPath = values.scriptPath ?? null;
+    const standardIds = values.standardIds ?? [];
 
     const s = this.server();
     if (!s) {
@@ -240,6 +294,8 @@ export class ServerFormComponent {
         alias,
         baseDirectory,
         officeId,
+        isParentFolderRequired,
+        scriptPath,
       };
       this.serverService.create(request).subscribe({
         next: (created) => {
@@ -289,6 +345,8 @@ export class ServerFormComponent {
         alias,
         baseDirectory,
         officeId,
+        isParentFolderRequired,
+        scriptPath,
       };
       this.serverService.update(s.id, request).subscribe({
         next: (updated) => {

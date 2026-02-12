@@ -1,0 +1,586 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.Models.TaskTrackerSchema;
+using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
+
+namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
+{
+    public class ProjectTemplateService(
+        UnifiedPlatformDataContext context,
+        ICurrentUserService currentUserService,
+        IUserService userService,
+        IEntraUserService entraUserService,
+        IProjectService projectService,
+        ICustomFieldService customFieldService,
+        ITagService tagService,
+        ITaskListColumnService taskListColumnService) : IProjectTemplateService
+    {
+        private static readonly Dictionary<string, string> SystemColumnLabels = new(StringComparer.OrdinalIgnoreCase)
+        {
+            { "system:Id", "ID" },
+            { "system:Title", "Title" },
+            { "system:Status", "Status" },
+            { "system:Priority", "Priority" },
+            { "system:AssignedTo", "Assigned To" },
+            { "system:DueDate", "Due Date" },
+            { "system:Description", "Description" },
+            { "system:CreatedBy", "Created By" },
+            { "system:CreatedUtc", "Created" }
+        };
+
+        public async Task<IEnumerable<ProjectTemplateViewModel>> GetTemplatesAsync()
+        {
+            var userId = await GetCurrentEntraUserIdAsync();
+
+            var templates = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateMembers)
+                    .ThenInclude(m => m.EntraUser)
+                .Where(t => !t.IsDeleted && t.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == userId && !m.IsDeleted))
+                .ToListAsync();
+
+            var viewModels = new List<ProjectTemplateViewModel>();
+            foreach (var template in templates)
+            {
+                viewModels.Add(MapToViewModel(template, userId));
+            }
+
+            return viewModels;
+        }
+
+        public async Task<ProjectTemplateViewModel?> GetTemplateByIdAsync(int id)
+        {
+            var userId = await GetCurrentEntraUserIdAsync();
+
+            var template = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateTasks)
+                .Include(t => t.TaskTrackerProjectTemplateMembers)
+                    .ThenInclude(m => m.EntraUser)
+                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted && t.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == userId && !m.IsDeleted));
+
+            if (template == null) return null;
+
+            return MapToViewModel(template, userId);
+        }
+
+        private ProjectTemplateViewModel MapToViewModel(TaskTrackerProjectTemplate template, int currentUserId)
+        {
+            var customFields = new List<CustomFieldDefinitionViewModel>();
+            if (!string.IsNullOrEmpty(template.CustomFieldDefinitionsJson))
+            {
+                var dtos = JsonSerializer.Deserialize<List<TemplateCustomFieldDto>>(template.CustomFieldDefinitionsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (dtos != null)
+                {
+                    customFields = dtos.Select(f => new CustomFieldDefinitionViewModel
+                    {
+                        Id = f.OriginalId,
+                        Label = f.Label,
+                        Description = f.Description,
+                        FieldType = f.FieldType,
+                        IsRequired = f.IsRequired,
+                        DisplayOrder = f.DisplayOrder,
+                        Options = f.Options.Select((o, i) => new CustomFieldOptionViewModel { Value = o, DisplayOrder = i }).ToList()
+                    }).ToList();
+                }
+            }
+
+            var columns = new List<TaskListColumnViewModel>();
+            if (!string.IsNullOrEmpty(template.ColumnConfigJson))
+            {
+                var dtos = JsonSerializer.Deserialize<List<TemplateColumnConfigDto>>(template.ColumnConfigJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (dtos != null)
+                {
+                    columns = dtos.Select(c =>
+                    {
+                        var col = new TaskListColumnViewModel
+                        {
+                            ColumnKey = c.ColumnKey,
+                            IsVisible = c.IsVisible,
+                            SortOrder = c.SortOrder
+                        };
+
+                        if (c.ColumnKey.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            col.ColumnType = "Custom";
+                            var fieldIdStr = c.ColumnKey.Replace("custom:", string.Empty, StringComparison.OrdinalIgnoreCase);
+                            if (int.TryParse(fieldIdStr, out var fieldId))
+                            {
+                                var field = customFields.FirstOrDefault(f => f.Id == fieldId);
+                                col.Label = field?.Label ?? "Custom Field";
+                            }
+                            else
+                            {
+                                col.Label = "Custom Field";
+                            }
+                        }
+                        else
+                        {
+                            col.ColumnType = "System";
+                            col.Label = SystemColumnLabels.GetValueOrDefault(c.ColumnKey, c.ColumnKey);
+                        }
+
+                        return col;
+                    }).ToList();
+                }
+            }
+
+            return new ProjectTemplateViewModel
+            {
+                Id = template.Id,
+                Name = template.Name,
+                Description = template.Description,
+                CreatedUtc = template.CreatedUtc,
+                CreatedBy = template.CreatedBy,
+                CurrentUserRole = template.TaskTrackerProjectTemplateMembers.First(m => m.EntraUserId == currentUserId && !m.IsDeleted).Role,
+                Members = template.TaskTrackerProjectTemplateMembers
+                    .Where(m => !m.IsDeleted)
+                    .Select(m => new ProjectTemplateMemberViewModel
+                    {
+                        Id = m.Id,
+                        User = new UserInfoViewModel
+                        {
+                            Id = m.EntraUser.EntraId,
+                            Email = m.EntraUser.Email,
+                            DisplayName = m.EntraUser.DisplayName,
+                            PhotoUrl = m.EntraUser.PhotoBlobUri
+                        },
+                        Role = m.Role,
+                        CreatedUtc = m.CreatedUtc
+                    }).ToList(),
+                Tasks = (template.TaskTrackerProjectTemplateTasks ?? new List<TaskTrackerProjectTemplateTask>())
+                    .Where(task => !task.IsDeleted)
+                    .Select(task => new ProjectTemplateTaskViewModel
+                    {
+                        Id = task.Id,
+                        Title = task.Title,
+                        Description = task.Description,
+                        Priority = task.Priority,
+                        Status = task.Status,
+                        RelativeDueDateDays = task.RelativeDueDateDays
+                    }).ToList(),
+                CustomFields = customFields,
+                Columns = columns
+            };
+        }
+
+        public async Task<ProjectTemplateViewModel?> UpdateTemplateAsync(int id, UpdateTemplateRequest request)
+        {
+            var userId = await GetCurrentEntraUserIdAsync();
+            var template = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateMembers)
+                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
+
+            if (template == null) return null;
+
+            // Check if user is admin
+            if (!template.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == userId && m.Role == "Admin" && !m.IsDeleted))
+                return null;
+
+            template.Name = request.Name;
+            template.Description = request.Description;
+
+            if (request.CustomFields != null)
+            {
+                template.CustomFieldDefinitionsJson = JsonSerializer.Serialize(request.CustomFields.Select(f => new TemplateCustomFieldDto
+                {
+                    OriginalId = f.Id,
+                    Label = f.Label,
+                    Description = f.Description,
+                    FieldType = f.FieldType,
+                    IsRequired = f.IsRequired,
+                    DisplayOrder = f.DisplayOrder,
+                    Options = f.Options.Select(o => o.Value).ToList()
+                }));
+            }
+
+            if (request.Columns != null)
+            {
+                template.ColumnConfigJson = JsonSerializer.Serialize(request.Columns.Select(c => new TemplateColumnConfigDto
+                {
+                    ColumnKey = c.ColumnKey,
+                    IsVisible = c.IsVisible,
+                    SortOrder = c.SortOrder
+                }));
+            }
+
+            template.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            template.ModifiedBy = currentUserService.GetCurrentUser();
+
+            await context.SaveChangesAsync();
+            return await GetTemplateByIdAsync(id);
+        }
+
+        public async Task<ProjectTemplateViewModel> CreateTemplateFromProjectAsync(int projectId, string templateName, string? description, List<int>? taskIds = null)
+        {
+            var userEmail = currentUserService.GetCurrentUser();
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            // 1. Fetch project data
+            var project = await context.TaskTrackerProjects.FirstOrDefaultAsync(p => p.Id == projectId && !p.IsDeleted);
+            if (project == null) throw new ArgumentException("Project not found");
+
+            var customFields = await customFieldService.GetProjectCustomFieldsAsync(projectId);
+            var tags = await tagService.GetProjectTagsAsync(projectId);
+            var columnConfigs = await taskListColumnService.GetColumnsAsync(projectId);
+            var tasks = await projectService.GetProjectTasksAsync(projectId);
+
+            // 2. Prepare JSON blobs
+            var customFieldJson = JsonSerializer.Serialize(customFields.Select(f => new
+            {
+                f.Label,
+                f.Description,
+                f.FieldType,
+                f.IsRequired,
+                f.DisplayOrder,
+                Options = f.Options.Select(o => o.Value).ToList(),
+                OriginalId = f.Id // Store to map task list columns
+            }));
+
+            var tagsJson = JsonSerializer.Serialize(tags.Select(t => new
+            {
+                t.Name,
+                t.Color
+            }));
+
+            var columnConfigJson = JsonSerializer.Serialize(columnConfigs.Select(c => new
+            {
+                c.ColumnKey,
+                c.IsVisible,
+                c.SortOrder
+            }));
+
+            // 3. Create Template
+            var template = new TaskTrackerProjectTemplate
+            {
+                Name = templateName,
+                Description = description,
+                CustomFieldDefinitionsJson = customFieldJson,
+                TagsJson = tagsJson,
+                ColumnConfigJson = columnConfigJson,
+                CreatedUtc = now,
+                CreatedBy = userEmail,
+                ModifiedUtc = now,
+                ModifiedBy = userEmail,
+                IsDeleted = false
+            };
+
+            context.TaskTrackerProjectTemplates.Add(template);
+
+            // Add Creator as Admin
+            var userId = await GetCurrentEntraUserIdAsync();
+            context.TaskTrackerProjectTemplateMembers.Add(new TaskTrackerProjectTemplateMember
+            {
+                Template = template,
+                EntraUserId = userId,
+                Role = "Admin",
+                CreatedUtc = now,
+                CreatedBy = userEmail,
+                ModifiedUtc = now,
+                ModifiedBy = userEmail,
+                IsDeleted = false
+            });
+
+            await context.SaveChangesAsync();
+
+            // 4. Create Template Tasks
+            var filteredTasks = taskIds != null
+                ? tasks.Where(t => taskIds.Contains(t.Id))
+                : tasks.Where(t => t.Status != "Completed");
+
+            foreach (var task in filteredTasks)
+            {
+                context.TaskTrackerProjectTemplateTasks.Add(new TaskTrackerProjectTemplateTask
+                {
+                    TemplateId = template.Id,
+                    Title = task.Title,
+                    Description = task.Description,
+                    Priority = task.Priority,
+                    Status = task.Status,
+                    RelativeDueDateDays = task.DueDate.HasValue
+                        ? (int)(task.DueDate.Value.Date - DateTime.UtcNow.Date).TotalDays
+                        : null,
+                    CreatedUtc = now,
+                    CreatedBy = userEmail,
+                    ModifiedUtc = now,
+                    ModifiedBy = userEmail,
+                    IsDeleted = false
+                });
+            }
+
+            await context.SaveChangesAsync();
+
+            return (await GetTemplateByIdAsync(template.Id))!;
+        }
+
+        public async Task<ProjectViewModel> CreateProjectFromTemplateAsync(int templateId, string newProjectName, string? newProjectDescription)
+        {
+            var userId = await GetCurrentEntraUserIdAsync();
+
+            var template = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateTasks)
+                .FirstOrDefaultAsync(t => t.Id == templateId && !t.IsDeleted && t.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == userId && !m.IsDeleted));
+
+            if (template == null) throw new ArgumentException("Template not found");
+
+            // 1. Create the project using ProjectService
+            var projectModel = new ProjectViewModel
+            {
+                Name = newProjectName,
+                Description = newProjectDescription ?? template.Description
+            };
+
+            var createdProject = await projectService.CreateProjectAsync(projectModel);
+            var projectId = createdProject.Id;
+
+            // 2. Recreate Custom Fields
+            var idMapping = new Dictionary<int, int>();
+            if (!string.IsNullOrEmpty(template.CustomFieldDefinitionsJson))
+            {
+                var fields = JsonSerializer.Deserialize<List<TemplateCustomFieldDto>>(template.CustomFieldDefinitionsJson);
+                if (fields != null)
+                {
+                    foreach (var field in fields.OrderBy(f => f.DisplayOrder))
+                    {
+                        var createdField = await customFieldService.CreateCustomFieldAsync(new CreateCustomFieldDefinitionRequest
+                        {
+                            ProjectId = projectId,
+                            Label = field.Label,
+                            Description = field.Description,
+                            FieldType = field.FieldType,
+                            IsRequired = field.IsRequired,
+                            DisplayOrder = field.DisplayOrder,
+                            Options = field.Options
+                        });
+                        idMapping[field.OriginalId] = createdField.Id;
+                    }
+                }
+            }
+
+            // 3. Recreate Tags
+            if (!string.IsNullOrEmpty(template.TagsJson))
+            {
+                var tags = JsonSerializer.Deserialize<List<TemplateTagDto>>(template.TagsJson);
+                if (tags != null)
+                {
+                    foreach (var tag in tags)
+                    {
+                        await tagService.CreateTagAsync(new TagViewModel
+                        {
+                            Name = tag.Name,
+                            Color = tag.Color,
+                            ProjectId = projectId
+                        });
+                    }
+                }
+            }
+
+            // 4. Recreate Column Configs with ID mapping
+            if (!string.IsNullOrEmpty(template.ColumnConfigJson))
+            {
+                var configs = JsonSerializer.Deserialize<List<TemplateColumnConfigDto>>(template.ColumnConfigJson);
+                if (configs != null)
+                {
+                    var newConfigs = new List<TaskListColumnViewModel>();
+                    foreach (var config in configs)
+                    {
+                        var columnKey = config.ColumnKey;
+                        if (columnKey.StartsWith("custom:"))
+                        {
+                            var oldId = int.Parse(columnKey.Replace("custom:", ""));
+                            if (idMapping.TryGetValue(oldId, out var newId))
+                            {
+                                columnKey = $"custom:{newId}";
+                            }
+                            else
+                            {
+                                continue; // Skip if field wasn't recreated
+                            }
+                        }
+
+                        newConfigs.Add(new TaskListColumnViewModel
+                        {
+                            ColumnKey = columnKey,
+                            IsVisible = config.IsVisible,
+                            SortOrder = config.SortOrder
+                        });
+                    }
+                    await taskListColumnService.SaveColumnsAsync(projectId, newConfigs);
+                }
+            }
+
+            // 5. Create Template Tasks
+            foreach (var templateTask in template.TaskTrackerProjectTemplateTasks.Where(t => !t.IsDeleted))
+            {
+                var dueDate = templateTask.RelativeDueDateDays.HasValue
+                    ? DateTime.UtcNow.AddDays(templateTask.RelativeDueDateDays.Value)
+                    : (DateTime?)null;
+
+                await context.TaskTrackerTasks.AddAsync(new TaskTrackerTask
+                {
+                    ProjectId = projectId,
+                    OwnerEntraUserId = await GetCurrentEntraUserIdAsync(),
+                    Title = templateTask.Title,
+                    Description = templateTask.Description,
+                    Priority = templateTask.Priority,
+                    Status = templateTask.Status,
+                    DueDate = dueDate,
+                    CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    CreatedBy = currentUserService.GetCurrentUser(),
+                    ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    ModifiedBy = currentUserService.GetCurrentUser(),
+                    IsDeleted = false
+                });
+            }
+
+            await context.SaveChangesAsync();
+
+            return await projectService.GetProjectByIdAsync(projectId) ?? createdProject;
+        }
+
+        public async Task<bool> DeleteTemplateAsync(int id)
+        {
+            var userId = await GetCurrentEntraUserIdAsync();
+
+            var template = await context.TaskTrackerProjectTemplates
+                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted &&
+                    t.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == userId && m.Role == "Admin" && !m.IsDeleted));
+
+            if (template == null) return false;
+
+            template.IsDeleted = true;
+            template.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            template.ModifiedBy = currentUserService.GetCurrentUser();
+
+            await context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> AddMemberAsync(int templateId, ProjectTemplateMemberViewModel member)
+        {
+            var currentUserId = await GetCurrentEntraUserIdAsync();
+            var template = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateMembers)
+                .FirstOrDefaultAsync(t => t.Id == templateId && !t.IsDeleted);
+
+            if (template == null) return false;
+
+            if (!template.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == currentUserId && m.Role == "Admin" && !m.IsDeleted))
+                return false;
+
+            var entraUser = await entraUserService.GetOrCreateUserAsync(member.User.Id, member.User.Email, member.User.DisplayName);
+
+            if (template.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == entraUser.Id && !m.IsDeleted))
+                return true;
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var currentUserEmail = currentUserService.GetCurrentUser();
+
+            context.TaskTrackerProjectTemplateMembers.Add(new TaskTrackerProjectTemplateMember
+            {
+                TemplateId = templateId,
+                EntraUserId = entraUser.Id,
+                Role = member.Role,
+                CreatedUtc = now,
+                CreatedBy = currentUserEmail,
+                ModifiedUtc = now,
+                ModifiedBy = currentUserEmail,
+                IsDeleted = false
+            });
+
+            await context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> UpdateMemberRoleAsync(int templateId, string email, string role)
+        {
+            var currentUserId = await GetCurrentEntraUserIdAsync();
+            var template = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateMembers)
+                .FirstOrDefaultAsync(t => t.Id == templateId && !t.IsDeleted &&
+                    t.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == currentUserId && m.Role == "Admin" && !m.IsDeleted));
+
+            if (template == null) return false;
+
+            var member = await context.TaskTrackerProjectTemplateMembers
+                .Include(m => m.EntraUser)
+                .FirstOrDefaultAsync(m => m.TemplateId == templateId && (m.EntraUser.Email == email || m.EntraUser.UserPrincipalName == email) && !m.IsDeleted);
+
+            if (member == null) return false;
+
+            member.Role = role;
+            member.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            member.ModifiedBy = currentUserService.GetCurrentUser();
+
+            await context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> RemoveMemberAsync(int templateId, string email)
+        {
+            var currentUserId = await GetCurrentEntraUserIdAsync();
+            var template = await context.TaskTrackerProjectTemplates
+                .Include(t => t.TaskTrackerProjectTemplateMembers)
+                .FirstOrDefaultAsync(t => t.Id == templateId && !t.IsDeleted &&
+                    t.TaskTrackerProjectTemplateMembers.Any(m => m.EntraUserId == currentUserId && m.Role == "Admin" && !m.IsDeleted));
+
+            if (template == null) return false;
+
+            var member = await context.TaskTrackerProjectTemplateMembers
+                .Include(m => m.EntraUser)
+                .FirstOrDefaultAsync(m => m.TemplateId == templateId && (m.EntraUser.Email == email || m.EntraUser.UserPrincipalName == email) && !m.IsDeleted);
+
+            if (member == null) return false;
+
+            member.IsDeleted = true;
+            member.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            member.ModifiedBy = currentUserService.GetCurrentUser();
+
+            await context.SaveChangesAsync();
+            return true;
+        }
+
+        private async Task<int> GetCurrentEntraUserIdAsync()
+        {
+            var userId = currentUserService.GetCurrentUserId();
+            var username = currentUserService.GetCurrentUser();
+
+            if (userId == username)
+            {
+                userId = await userService.GetUserIdAsync(username) ?? userId;
+            }
+
+            var userDetails = await userService.GetUserDetailsAsync(username);
+            var userEmail = userDetails?.Email ?? username;
+            var displayName = userDetails?.DisplayName ?? username;
+
+            var entraUser = await entraUserService.GetOrCreateUserAsync(userId, userEmail, displayName);
+            return entraUser.Id;
+        }
+
+        private class TemplateCustomFieldDto
+        {
+            public int OriginalId { get; set; }
+            public string Label { get; set; } = null!;
+            public string? Description { get; set; }
+            public string FieldType { get; set; } = null!;
+            public bool IsRequired { get; set; }
+            public int DisplayOrder { get; set; }
+            public List<string> Options { get; set; } = new();
+        }
+
+        private class TemplateTagDto
+        {
+            public string Name { get; set; } = null!;
+            public string Color { get; set; } = null!;
+        }
+
+        private class TemplateColumnConfigDto
+        {
+            public string ColumnKey { get; set; } = null!;
+            public bool IsVisible { get; set; }
+            public int SortOrder { get; set; }
+        }
+    }
+}

@@ -1,4 +1,5 @@
-﻿using UnifiedPlatform.Models.Services;
+﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.Services;
 using UnifiedPlatform.WebApi.Modules.ProjectReview.ViewModels;
@@ -11,17 +12,20 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
         {
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/chargeability"), Get)
                                     .RequireAuthorization()
+                                    .Produces<List<ChargeabilityResult>>(StatusCodes.Status200OK)
                                     .Produces<string>(StatusCodes.Status400BadRequest)
                                     .Produces<string>(StatusCodes.Status401Unauthorized)
-                                    .Produces<string>(StatusCodes.Status403Forbidden); ;
+                                    .Produces<string>(StatusCodes.Status403Forbidden);
 
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/chargeability/summaries"), GetWeekSummaries)
+                                    .Produces<List<ChargeabilityWeekSummaries.ChargeabilityWeekSummaryGrouped>>(StatusCodes.Status200OK)
                                     .Produces<string>(StatusCodes.Status400BadRequest)
                                     .Produces<string>(StatusCodes.Status401Unauthorized)
                                     .Produces<string>(StatusCodes.Status403Forbidden)
                                     .RequireAuthorization();
 
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/chargeability/weeklychargeabilityreport"), GetWeeklyChargeabilityReport)
+                                    .Produces<List<ChargeabilityDailySummaries.ChargeabilityDailySummaryResult>>(StatusCodes.Status200OK)
                                     .Produces<string>(StatusCodes.Status400BadRequest)
                                     .Produces<string>(StatusCodes.Status401Unauthorized)
                                     .Produces<string>(StatusCodes.Status403Forbidden)
@@ -34,29 +38,35 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
                                               string projectManager)
         {
             var username = currentUserService.GetCurrentUser();
-            Employee? currentEmployee = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
-            if (currentEmployee == null) return Results.BadRequest("Current employee not found.");
+            var currentEmployeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
+            if (currentEmployeeResult.IsFailure)
+                return Results.BadRequest(currentEmployeeResult.Error.Description);
+
+            var currentEmployee = currentEmployeeResult.Value;
             string projectManagerEmployeeNumber = currentEmployee.EmployeeNumber;
 
             if (!string.IsNullOrWhiteSpace(projectManager))
             {
-                bool currentEmployeeIsAdmin = await employeesService.IsEmployeeAdmin(currentEmployee);
+                var isAdminResult = await employeesService.IsEmployeeAdmin(currentEmployee);
 
-                if (!currentEmployeeIsAdmin)
+                if (isAdminResult.IsFailure || !isAdminResult.Value)
                 {
-                    //logger.LogWarning($"{User.Identity.Name} tried to load Chargeability for {projectManager} but is not allowed.");
                     return Results.BadRequest("Current employee is not an admin.");
                 }
 
                 projectManagerEmployeeNumber = projectManager;
             }
 
-            List<Employee> employees = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
+            var employeesResult = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
+            if (employeesResult.IsFailure)
+                return Results.Problem(employeesResult.Error.Description);
 
-            var chargeabilityResults = chargeabilityService.GetChargeabilityResultsAsync(projectManager, currentEmployee.EmployeeNumber, employees);
-            return Results.Ok(chargeabilityResults);
+            var chargeabilityResult = await chargeabilityService.GetChargeabilityResultsAsync(projectManager, currentEmployee.EmployeeNumber, employeesResult.Value);
+
+            return chargeabilityResult.Match(
+                onSuccess: results => Results.Ok(results),
+                onFailure: error => Results.Problem(error.Description));
         }
-
 
         public static async Task<IResult> GetWeekSummaries(IChargeabilityService chargeabilityService,
                                                           IEmployeesService employeesService,
@@ -64,60 +74,76 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
                                                           string projectManager)
         {
             var username = currentUserService.GetCurrentUser();
-            Employee? currentEmployee = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
-            if (currentEmployee == null) return Results.BadRequest("Current employee not found.");
+            var currentEmployeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
+            if (currentEmployeeResult.IsFailure)
+                return Results.BadRequest(currentEmployeeResult.Error.Description);
+
+            var currentEmployee = currentEmployeeResult.Value;
             string projectManagerEmployeeNumber = currentEmployee.EmployeeNumber;
 
             if (!string.IsNullOrWhiteSpace(projectManager))
             {
-                bool currentEmployeeIsAdmin = await employeesService.IsEmployeeAdmin(currentEmployee);
+                var isAdminResult = await employeesService.IsEmployeeAdmin(currentEmployee);
 
-                if (!currentEmployeeIsAdmin)
+                if (isAdminResult.IsFailure || !isAdminResult.Value)
                 {
-                    //logger.LogWarning($"{User.Identity.Name} tried to load Chargeability for {projectManager} but is not allowed.");
                     return Results.BadRequest("Current employee is not an admin.");
                 }
 
                 projectManagerEmployeeNumber = projectManager;
             }
 
-            List<Employee> employees = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
-            List<ChargeabilityWeekSummaries.ChargeabilityWeekSummaryGrouped>? x = await chargeabilityService.GetChargeabilityWeekSummaryGroupedAsync(employees, currentEmployee);
-            return Results.Ok(x);
+            var employeesResult = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
+            if (employeesResult.IsFailure)
+                return Results.Problem(employeesResult.Error.Description);
+
+            var summaryResult = await chargeabilityService.GetChargeabilityWeekSummaryGroupedAsync(employeesResult.Value, currentEmployee);
+
+            return summaryResult.Match(
+                onSuccess: summary => Results.Ok(summary),
+                onFailure: error => Results.Problem(error.Description));
         }
 
         public static async Task<IResult> GetWeeklyChargeabilityReport(IEmployeesService employeesService,
                                                                 IChargeabilityService chargeabilityService,
                                                                 ICurrentUserService currentUserService,
                                                                 string projectManager,
-                                                                DateTime monday,
-                                                                bool exportToExcel = false)
+                                                                DateTime monday)
         {
             if (monday.DayOfWeek != DayOfWeek.Monday)
             {
                 return Results.BadRequest("Date must be a Monday");
             }
+
             var username = currentUserService.GetCurrentUser();
-            Employee? currentEmployee = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
-            if (currentEmployee == null) return Results.BadRequest("Current employee not found.");
+            var currentEmployeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
+            if (currentEmployeeResult.IsFailure)
+                return Results.BadRequest(currentEmployeeResult.Error.Description);
+
+            var currentEmployee = currentEmployeeResult.Value;
             string projectManagerEmployeeNumber = currentEmployee.EmployeeNumber;
 
             if (!string.IsNullOrWhiteSpace(projectManager))
             {
-                bool currentEmployeeIsAdmin = await employeesService.IsEmployeeAdmin(currentEmployee);
+                var isAdminResult = await employeesService.IsEmployeeAdmin(currentEmployee);
 
-                if (!currentEmployeeIsAdmin)
+                if (isAdminResult.IsFailure || !isAdminResult.Value)
                 {
-                    //logger.LogWarning($"{User.Identity.Name} tried to load Chargeability for {projectManager} but is not allowed.");
                     return Results.BadRequest("Current employee is not an admin.");
                 }
 
                 projectManagerEmployeeNumber = projectManager;
             }
 
-            List<Employee> employees = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
-            var report = await chargeabilityService.GetWeeklyChargeabilityReport(projectManagerEmployeeNumber, monday, employees, exportToExcel);
-            return Results.Ok(report);
+            var employeesResult = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
+            if (employeesResult.IsFailure)
+                return Results.Problem(employeesResult.Error.Description);
+
+            var reportResult = await chargeabilityService.GetWeeklyChargeabilityReport(projectManagerEmployeeNumber, monday, employeesResult.Value);
+
+            return reportResult.Match(
+                onSuccess: report => Results.Ok(report),
+                onFailure: error => Results.Problem(error.Description));
         }
     }
 }

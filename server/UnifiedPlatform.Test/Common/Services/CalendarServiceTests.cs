@@ -11,6 +11,7 @@ public class CalendarServiceTests
 {
     private Mock<IConfigurationService> _configurationServiceMock = null!;
     private Mock<IGraphServiceClientWrapper> _graphServiceClientWrapperMock = null!;
+    private Mock<IFileService> _fileServiceMock = null!;
     private MemoryCache _memoryCache = null!;
 
     [TestInitialize]
@@ -25,6 +26,7 @@ public class CalendarServiceTests
             .Returns("-3LI8gZUJR2GA9T.wO~8Es599A1HjdR~~c");
 
         _graphServiceClientWrapperMock = new Mock<IGraphServiceClientWrapper>();
+        _fileServiceMock = new Mock<IFileService>();
         _memoryCache = new MemoryCache(new MemoryCacheOptions());
     }
 
@@ -187,6 +189,6 @@ public class CalendarServiceTests
 
     private GraphService GetService()
     {
-        return new GraphService(_configurationServiceMock.Object, _memoryCache, _graphServiceClientWrapperMock.Object);
+        return new GraphService(_configurationServiceMock.Object, _memoryCache, _fileServiceMock.Object, _graphServiceClientWrapperMock.Object);
     }
 }

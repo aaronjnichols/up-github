@@ -1,18 +1,26 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using UnifiedPlatform.Models.Services;
 
 namespace UnifiedPlatform.Models;
 
+/// <summary>
+/// Simple interface for getting the current user in the request context.
+/// Decouples the Models project from ASP.NET Core dependencies.
+/// </summary>
+public interface ICurrentUserContext
+{
+    string GetCurrentUser();
+}
+
 public partial class UnifiedPlatformDataContext
 {
-    private readonly ICurrentUserService? _currentUserService;
+    private readonly ICurrentUserContext? _currentUserContext;
 
     public UnifiedPlatformDataContext(
         DbContextOptions<UnifiedPlatformDataContext> options,
-        ICurrentUserService? currentUserService = null)
+        ICurrentUserContext? currentUserContext = null)
         : base(options)
     {
-        _currentUserService = currentUserService;
+        _currentUserContext = currentUserContext;
     }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
@@ -49,7 +57,7 @@ public partial class UnifiedPlatformDataContext
             .Where(e => e.Entity is IModel && (e.State == EntityState.Added || e.State == EntityState.Modified));
 
         var currentUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var currentUser = _currentUserService?.GetCurrentUser() ?? "System";
+        var currentUser = _currentUserContext?.GetCurrentUser() ?? "System";
 
         foreach (var entry in entries)
         {

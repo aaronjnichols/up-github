@@ -59,6 +59,26 @@
         /// Either 'P' for Proposals or 'R' for Projects
         /// </summary>
         public required string ChargeType { get; set; }
+
+        /// <summary>
+        /// The name of the Senior Vice President overseeing the project.
+        /// </summary>
+        public required string SeniorVP { get; set; }
+
+        /// <summary>
+        /// The name of the Principal / Regional Vice President overseeing the project.
+        /// </summary>
+        public required string RegionalVP { get; set; }
+
+        /// <summary>
+        /// The name of the VP/Sr Director overseeing the project.
+        /// </summary>
+        public required string SeniorDirector { get; set; }
+
+        /// <summary>
+        /// The name of the Project Manager overseeing the project.
+        /// </summary>
+        public required string Director { get; set; }
     }
 
     public class ProjectSummaryWithProfitCenter : ProjectSummary

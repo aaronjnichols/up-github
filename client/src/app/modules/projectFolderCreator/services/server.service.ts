@@ -1,11 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  CreateDirectoryRequest,
   CreateServerRequest,
   ServerDetailViewModel,
   ServerStandardRequest,
   ServerViewModel,
   UpdateServerRequest,
+  ValidateScriptRequest,
 } from 'app/modules/projectFolderCreator/viewmodels/server.view-model';
 import { environment } from 'environments/environment';
 
@@ -59,6 +61,27 @@ export class ServerService {
   removeStandard(serverId: number, standardId: number) {
     return this.http.delete<void>(
       `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/standards/${standardId}`,
+    );
+  }
+
+  getDirectories(serverId: number) {
+    return this.http.get<string[]>(
+      `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
+    );
+  }
+
+  createDirectory(serverId: number, request: CreateDirectoryRequest) {
+    return this.http.post<void>(
+      `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
+      request,
+    );
+  }
+
+  validateScriptPath(scriptPath: string) {
+    const request: ValidateScriptRequest = { scriptPath };
+    return this.http.post<boolean>(
+      `${environment.apiUrl}/projectfoldercreator/servers/validate-script`,
+      request,
     );
   }
 }

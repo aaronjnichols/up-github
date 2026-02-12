@@ -9,6 +9,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public bool IsPublic { get; set; }
         public int DisplayOrder { get; set; }
         public int ColumnCount { get; set; }
+        public bool ShowDateRangePicker { get; set; }
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = null!;
         public long ModifiedUtc { get; set; }

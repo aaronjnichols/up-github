@@ -1,16 +1,26 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Drawer } from 'app/components/drawer/drawer';
+import { ToastContainer } from 'app/components/toast/toast-container';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { NavigationService } from 'app/services/navigation-service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
+import { BrowserService } from './services/browser-service';
 
 @Component({
   selector: 'app-root',
-  imports: [Drawer, RouterOutlet],
+  imports: [Drawer, RouterOutlet, ToastContainer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="grid min-h-0 grid-cols-[56px_1fr]">
+    <div class="grid h-screen min-h-0 grid-cols-[56px_1fr]">
       <app-drawer
         [navItems]="navItems()"
         (selected)="navigateToRoute($event)"
@@ -19,12 +29,15 @@ import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
         <router-outlet />
       </div>
     </div>
+    <app-toast-container />
   `,
 })
-export class App implements OnInit {
+export class App implements OnInit, OnDestroy {
+  private readonly browserService = inject(BrowserService);
   private readonly navigationService = inject(NavigationService);
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
+  private readonly inAppNotificationService = inject(InAppNotificationService);
 
   sidenavOpen = signal(false);
   iframeUrl = signal<string>('');
@@ -34,12 +47,32 @@ export class App implements OnInit {
     this.themeSwitcher.init();
     this.navigationService.getNavItems().subscribe({
       next: (navItems) => {
+        const vision = navItems.find((item) => item.routeCode === 'vision');
+        if (vision) {
+          vision.requiredBrowser = 'Edge';
+        }
         this.navItems.set(navItems);
       },
     });
+    this.inAppNotificationService.startPolling();
+  }
+
+  ngOnDestroy() {
+    this.inAppNotificationService.stopPolling();
   }
 
   navigateToRoute(code: string) {
+    const navItem = this.navItems().find((item) => item.routeCode === code);
+
+    if (navItem?.requiredBrowser) {
+      const browser = this.browserService.getCurrentBrowser();
+
+      if (browser !== navItem.requiredBrowser) {
+        this.router.navigate(['unsupported-browser']);
+        return;
+      }
+    }
+
     this.router.navigate([this.navigationService.lookUpRoute(code)]);
   }
 }

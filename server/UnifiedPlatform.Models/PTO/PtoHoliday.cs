@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.PTOSchema;
@@ -20,7 +21,7 @@ public partial class PtoHoliday
 
     public string Name { get; set; } = null!;
 
-    public DateOnly Date { get; set; }
+    public long Date { get; set; }
 
     public string? Notes { get; set; }
 }

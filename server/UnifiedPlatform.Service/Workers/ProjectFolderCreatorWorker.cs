@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
@@ -75,6 +76,11 @@ namespace UnifiedPlatform.Service.Workers
 
                                 await CreateProjectHierarchy(projectFolderPath, foldersToCreate, filesToCreate, log);
 
+                                if (!string.IsNullOrWhiteSpace(queuedItem.ScriptPath))
+                                {
+                                    await RunPostCreationScript(queuedItem.ScriptPath, projectFolderPath, log);
+                                }
+
                                 queuedItem.IsCompleted = true;
                                 queuedItem.Log = log.ToString();
                                 await dbContext.SaveChangesAsync(stoppingToken);
@@ -100,6 +106,57 @@ namespace UnifiedPlatform.Service.Workers
         {
             queueEntry.IsErrored = true;
             queueEntry.Log = log.ToString();
+        }
+
+        private async Task RunPostCreationScript(string scriptPath, string projectFolderPath, StringBuilder log)
+        {
+            log.AppendLine($"Executing post-creation script: {scriptPath}");
+
+            if (!File.Exists(scriptPath))
+            {
+                log.AppendLine($"Error: Script file not found at {scriptPath}");
+                return;
+            }
+
+            try
+            {
+                var processStartInfo = new ProcessStartInfo
+                {
+                    FileName = scriptPath.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) ? "powershell.exe" : scriptPath,
+                    Arguments = scriptPath.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) ? $"-ExecutionPolicy Bypass -File \"{scriptPath}\" \"{projectFolderPath}\"" : $"\"{projectFolderPath}\"",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                using var process = new Process { StartInfo = processStartInfo };
+                process.Start();
+
+                string output = await process.StandardOutput.ReadToEndAsync();
+                string error = await process.StandardError.ReadToEndAsync();
+
+                await process.WaitForExitAsync();
+
+                if (!string.IsNullOrWhiteSpace(output))
+                {
+                    log.AppendLine("Script Output:");
+                    log.AppendLine(output);
+                }
+
+                if (!string.IsNullOrWhiteSpace(error))
+                {
+                    log.AppendLine("Script Error:");
+                    log.AppendLine(error);
+                }
+
+                log.AppendLine($"Script exited with code: {process.ExitCode}");
+            }
+            catch (Exception ex)
+            {
+                log.AppendLine($"Error executing script: {ex.Message}");
+                logger.LogError(ex, $"Error executing script '{scriptPath}': {ex.Message}");
+            }
         }
 
         private async Task CreateProjectHierarchy(

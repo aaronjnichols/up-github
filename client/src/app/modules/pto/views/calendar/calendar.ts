@@ -47,32 +47,64 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
             <span class="legend-item bg-secondary-300 text-neutral">Pending PTO</span>
           </div>
 
-          <div id="downstream-toggle" class="flex flex-col items-center">
-            <span>Include Indirect Team</span>
-            <div class="flex items-center">
-              <div class="tabs rounded-md border">
-                <button
-                  type="button"
-                  class="tab rounded-l-md"
-                  [class.tab-active]="!isDownstream()"
-                  [class.bg-base-300]="!isDownstream()"
-                  [class.bg-base-100]="isDownstream()"
-                  (click)="loadDownstreamData()"
-                  [disabled]="store.loadingDownstream()">
-                  <h3>No</h3>
-                </button>
-                <button
-                  type="button"
-                  class="tab rounded-r-md"
-                  [class.tab-active]="isDownstream()"
-                  [class.bg-base-300]="isDownstream()"
-                  [class.bg-base-100]="!isDownstream()"
-                  (click)="loadDownstreamData()"
-                  [disabled]="store.loadingDownstream()">
-                  <h3>Yes</h3>
-                </button>
+          <div class="flex gap-4">
+            <div id="team-events-toggle" class="flex flex-col items-center">
+              <span>View Team Events</span>
+              <div class="flex items-center">
+                <div class="tabs rounded-md border">
+                  <button
+                    type="button"
+                    class="tab rounded-l-md"
+                    [class.tab-active]="!isDownstream()"
+                    [class.bg-base-300]="!isDownstream()"
+                    [class.bg-base-100]="isDownstream()"
+                    (click)="loadDownstreamData()"
+                    [disabled]="store.loading()">
+                    <h3>No</h3>
+                  </button>
+                  <button
+                    type="button"
+                    class="tab rounded-r-md"
+                    [class.tab-active]="isDownstream()"
+                    [class.bg-base-300]="isDownstream()"
+                    [class.bg-base-100]="!isDownstream()"
+                    (click)="loadDownstreamData()"
+                    [disabled]="store.loading()">
+                    <h3>Yes</h3>
+                  </button>
+                </div>
               </div>
             </div>
+
+            @if (this.store.isDirector()) {
+              <div id="director-toggle" class="flex flex-col items-center">
+                <span>View Downstream Events</span>
+                <div class="flex items-center">
+                  <div class="tabs rounded-md border">
+                    <button
+                      type="button"
+                      class="tab rounded-l-md"
+                      [class.tab-active]="!isDirector()"
+                      [class.bg-base-300]="!isDirector()"
+                      [class.bg-base-100]="isDirector()"
+                      (click)="loadDirectorDownstreamData()"
+                      [disabled]="store.loading()">
+                      <h3>No</h3>
+                    </button>
+                    <button
+                      type="button"
+                      class="tab rounded-r-md"
+                      [class.tab-active]="isDirector()"
+                      [class.bg-base-300]="isDirector()"
+                      [class.bg-base-100]="!isDirector()"
+                      (click)="loadDirectorDownstreamData()"
+                      [disabled]="store.loading()">
+                      <h3>Yes</h3>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
           </div>
         </div>
 
@@ -103,7 +135,7 @@ export class Calendar implements OnInit {
   calendar = viewChild.required<FullCalendarComponent>('calendarRef');
   tourDriver = viewChild.required<CalendarTourDriver>('tourDriver');
 
-  currentDataSet = signal<'core' | 'downstream'>('core');
+  currentDataSet = signal<'core' | 'downstream' | 'director'>('core');
   detailsVisible = signal(false);
   selectedRequest = signal<PTORequest | PTOHistory | PTOHoliday | null>(null);
   selectedRequestType = signal<'request' | 'history' | 'holiday' | null>(null);
@@ -121,12 +153,13 @@ export class Calendar implements OnInit {
   });
 
   isDownstream = computed(() => this.currentDataSet() === 'downstream');
+  isDirector = computed(() => this.currentDataSet() === 'director');
 
   private convertRequestsToEvents = (requests: PTORequest[]): EventInput[] =>
     (requests ?? []).map((request) => ({
       title: `PTO - ${request.firstName} ${request.lastName}`,
-      start: this.getLocalDate(request.startDate),
-      end: this.getLocalDate(request.endDate),
+      start: new Date(request.startDate),
+      end: new Date(request.endDate),
       backgroundColor: request.isApproved ? '#EDD0C8' : '#B5B8C4',
       displayEventTime: false,
       displayEventEnd: false,
@@ -136,7 +169,7 @@ export class Calendar implements OnInit {
   private convertHistoriesToEvents = (histories: PTOHistory[]): EventInput[] =>
     (histories ?? []).map((history) => ({
       title: `Past PTO - ${history.firstName} ${history.lastName}`,
-      start: history.transactionDate,
+      start: new Date(history.transactionDate),
       allDay: true,
       backgroundColor: '#9CCDE6',
       displayEventTime: false,
@@ -146,7 +179,7 @@ export class Calendar implements OnInit {
   private convertHolidaysToEvents = (holidays: PTOHoliday[]): EventInput[] =>
     (holidays ?? []).map((holiday) => ({
       title: `Holiday - ${holiday.name ?? ''}`,
-      start: holiday.date,
+      start: new Date(holiday.date),
       allDay: true,
       backgroundColor: '#B0DDB0',
       displayEventTime: false,
@@ -201,12 +234,13 @@ export class Calendar implements OnInit {
   }));
 
   ngOnInit(): void {
+    this.currentDataSet.set('core');
     this.store.loadCalendarData();
   }
 
   loadDownstreamData(): void {
     if (this.store.isSupervisor()) {
-      if (this.currentDataSet() == 'core') {
+      if (this.currentDataSet() == 'core' || this.currentDataSet() == 'director') {
         this.store.loadDownstreamData(this.store.currentEmployee().employeeNumber, 'self');
         this.currentDataSet.set('downstream');
       } else if (this.currentDataSet() == 'downstream') {
@@ -214,8 +248,8 @@ export class Calendar implements OnInit {
         this.currentDataSet.set('core');
       }
     } else {
-      if (this.currentDataSet() == 'core') {
-        this.store.impersonateCoreData(this.store.currentEmployee().supervisorNumber);
+      if (this.currentDataSet() == 'core' || this.currentDataSet() == 'director') {
+        this.store.impersonateCalendarData(this.store.currentEmployee().supervisorNumber);
         this.currentDataSet.set('downstream');
       } else if (this.currentDataSet() == 'downstream') {
         this.store.loadCalendarData();
@@ -224,9 +258,16 @@ export class Calendar implements OnInit {
     }
   }
 
-  getLocalDate(date: Date) {
-    const localDate = new Date(String(date + 'Z')).toLocaleString();
-    return new Date(localDate);
+  loadDirectorDownstreamData(): void {
+    if (this.store.isDirector() || this.store.isAdmin()) {
+      if (this.currentDataSet() == 'core' || this.currentDataSet() == 'downstream') {
+        this.store.loadDownstreamDirectorData();
+        this.currentDataSet.set('director');
+      } else if (this.currentDataSet() == 'director') {
+        this.store.loadCalendarData();
+        this.currentDataSet.set('core');
+      }
+    }
   }
 
   startTour(): void {

@@ -9,11 +9,13 @@ import { ChangeDetectionStrategy, Component, contentChild, TemplateRef } from '@
   imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="grid min-h-0 grid-cols-1 grid-rows-[auto_1fr]">
+    <div class="flex h-full flex-col overflow-hidden">
       @if (navBarTemplate()) {
-        <ng-container [ngTemplateOutlet]="navBarTemplate()" />
+        <div class="shrink-0">
+          <ng-container [ngTemplateOutlet]="navBarTemplate()" />
+        </div>
       }
-      <main class="overflow-auto p-2">
+      <main class="flex h-full min-h-0 flex-1 flex-col overflow-auto p-2">
         <ng-content />
       </main>
     </div>

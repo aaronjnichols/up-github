@@ -84,6 +84,7 @@ export class EsgCategoryManagementComponent {
   private readonly fb = inject(FormBuilder);
 
   readonly categories = input.required<CategoryViewModel[]>();
+  /** Emitted after categories are added, updated, or deleted so the parent can reload data. */
   readonly refresh = output<void>();
 
   protected readonly isModalOpen = signal(false);

@@ -5,6 +5,6 @@ import { Injectable } from '@angular/core';
 })
 export class ElementIdService {
   generateId(): string {
-    return Math.random().toString(36).slice(2, 9);
+    return 'el' + Math.random().toString(36).slice(2, 9);
   }
 }

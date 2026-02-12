@@ -1,5 +1,6 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
@@ -16,10 +17,18 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<FlattenedOrgCode>> GetFlattenedOrgCodesAsync()
+        public async Task<Result<List<FlattenedOrgCode>>> GetFlattenedOrgCodesAsync()
         {
-            var orgCodes = await GetOrgCodesAsync();
-            var organizations = await GetOrganizationsAsync();
+            var orgCodesResult = await GetOrgCodesAsync();
+            if (orgCodesResult.IsFailure)
+                return Result.Failure<List<FlattenedOrgCode>>(orgCodesResult.Error);
+
+            var organizationsResult = await GetOrganizationsAsync();
+            if (organizationsResult.IsFailure)
+                return Result.Failure<List<FlattenedOrgCode>>(organizationsResult.Error);
+
+            var orgCodes = orgCodesResult.Value;
+            var organizations = organizationsResult.Value;
             var flattenedOrgCodes = new List<FlattenedOrgCode>();
 
             foreach (var organization in organizations)
@@ -61,13 +70,16 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 }
             }
 
-            return flattenedOrgCodes;
+            return Result.Success(flattenedOrgCodes);
         }
 
 
         /// <inheritdoc />
-        public List<OrgCodeNode> CreateHierarchy(IEnumerable<FlattenedOrgCode> flattenedOrgCodes)
+        public Result<List<OrgCodeNode>> CreateHierarchy(IEnumerable<FlattenedOrgCode> flattenedOrgCodes)
         {
+            if (!flattenedOrgCodes.Any())
+                return Result.Success(new List<OrgCodeNode>());
+
             var hierarchy = new List<OrgCodeNode>();
             var topLevel = flattenedOrgCodes.Min(x => x.Level);
             var rootNodes = flattenedOrgCodes.Where(x => x.Level == topLevel);
@@ -77,7 +89,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 hierarchy.Add(AddChildren(rootNode, flattenedOrgCodes, level: topLevel));
             }
 
-            return hierarchy;
+            return Result.Success(hierarchy);
         }
 
         private OrgCodeNode AddChildren(FlattenedOrgCode flattedOrgCode, IEnumerable<FlattenedOrgCode> flattenedOrgCodes, int level)
@@ -99,7 +111,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<OrgCode>> GetOrgCodesAsync()
+        public async Task<Result<List<OrgCode>>> GetOrgCodesAsync()
         {
             string sql = """
                 ;WITH OrgLevels AS (
@@ -128,12 +140,13 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             using (var connection = new SqlConnection(_visionConnectionString))
             {
                 await connection.OpenAsync();
-                return (await connection.QueryAsync<OrgCode>(sql)).AsList();
+                var results = (await connection.QueryAsync<OrgCode>(sql)).AsList();
+                return Result.Success(results);
             }
         }
 
         /// <inheritdoc />
-        public async Task<List<Organization>> GetOrganizationsAsync()
+        public async Task<Result<List<Organization>>> GetOrganizationsAsync()
         {
             string sql = """
                 SELECT
@@ -150,12 +163,13 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             using (var connection = new SqlConnection(_visionConnectionString))
             {
                 await connection.OpenAsync();
-                return (await connection.QueryAsync<Organization>(sql)).AsList();
+                var results = (await connection.QueryAsync<Organization>(sql)).AsList();
+                return Result.Success(results);
             }
         }
 
         /// <inheritdoc />
-        public async Task<List<ProjectSummary>> GetProjectSummariesForDayAsync(DateOnly date)
+        public async Task<Result<List<ProjectSummary>>> GetProjectSummariesForDayAsync(DateOnly date)
         {
             string sql = """
                 SELECT
@@ -175,7 +189,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     END AS Location,
                     PR.Fee AS Contract,
                     SUBSTRING(dbo.udf_StripHTML(ISNULL(ProjectCustomTabFields.custProjectInstructions, '')), 0, 200) AS Description,
-                    CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate
+                    CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate,
+                    CONCAT(ISNULL(SVP.LastName, ''), ', ', ISNULL(SVP.PreferredName, SVP.FirstName)) AS SeniorVP,
+                    CONCAT(ISNULL(RVP.LastName, ''), ', ', ISNULL(RVP.PreferredName, RVP.FirstName)) AS RegionalVP,
+                    CONCAT(ISNULL(SrDir.LastName, ''), ', ', ISNULL(SrDir.PreferredName, SrDir.FirstName)) AS SeniorDirector,
+                    CONCAT(ISNULL(Supervisor.LastName, ''), ', ', ISNULL(Supervisor.PreferredName, Supervisor.FirstName)) AS Director
                 FROM
                     PR
                     LEFT JOIN EM ON PR.ProjMgr = EM.Employee
@@ -183,6 +201,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     LEFT JOIN Contacts ON PR.ContactID = Contacts.ContactID
                     LEFT JOIN ProjectCustomTabFields ON PR.WBS1 = ProjectCustomTabFields.WBS1 AND PR.WBS2 = ProjectCustomTabFields.WBS2
                     LEFT JOIN Projects_StageChanges ON PR.WBS1 = Projects_StageChanges.WBS1 AND PR.WBS2 = Projects_StageChanges.WBS2
+                    LEFT JOIN EM AS SVP ON SVP.Employee = ProjectCustomTabFields.custSecCorpDevMgr
+                    LEFT JOIN EM AS RVP ON RVP.Employee = PR.Principal
+                    LEFT JOIN EM AS SrDir ON SrDir.Employee = ProjectCustomTabFields.custVP
+                    LEFT JOIN EM AS Supervisor ON Supervisor.Employee = PR.Supervisor
                 WHERE
                     CONVERT(date, Projects_StageChanges.custStageDate) = @Date
                     AND Projects_StageChanges.custPreviousStage = 'Signed'
@@ -201,13 +223,13 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             using (var connection = new SqlConnection(_visionConnectionString))
             {
                 await connection.OpenAsync();
-
-                return (await connection.QueryAsync<ProjectSummary>(sql, new { Date = date })).AsList();
+                var results = (await connection.QueryAsync<ProjectSummary>(sql, new { Date = date })).AsList();
+                return Result.Success(results);
             }
         }
 
         /// <inheritdoc />
-        public async Task<List<ProjectSummary>> GetProjectSummariesForDateRangeAsync(DateOnly startDate, DateOnly endDate)
+        public async Task<Result<List<ProjectSummary>>> GetProjectSummariesForDateRangeAsync(DateOnly startDate, DateOnly endDate)
         {
             string projectsQuery = """
                 SELECT
@@ -228,7 +250,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     PR.Fee AS Contract,
                     SUBSTRING(dbo.udf_StripHTML(ISNULL(ProjectCustomTabFields.custProjectInstructions, '')), 0, 200) AS Description,
                     CONVERT(date, Projects_StageChanges.custStageDate) AS StageDate,
-                    PR.ChargeType
+                    PR.ChargeType,
+                    CONCAT(ISNULL(SVP.LastName, ''), ', ', ISNULL(SVP.PreferredName, SVP.FirstName)) AS SeniorVP,
+                    CONCAT(ISNULL(RVP.LastName, ''), ', ', ISNULL(RVP.PreferredName, RVP.FirstName)) AS RegionalVP,
+                    CONCAT(ISNULL(SrDir.LastName, ''), ', ', ISNULL(SrDir.PreferredName, SrDir.FirstName)) AS SeniorDirector,
+                    CONCAT(ISNULL(Supervisor.LastName, ''), ', ', ISNULL(Supervisor.PreferredName, Supervisor.FirstName)) AS Director
                 FROM
                     PR
                     LEFT JOIN EM ON PR.ProjMgr = EM.Employee
@@ -236,6 +262,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     LEFT JOIN Contacts ON PR.ContactID = Contacts.ContactID
                     LEFT JOIN ProjectCustomTabFields ON PR.WBS1 = ProjectCustomTabFields.WBS1 AND PR.WBS2 = ProjectCustomTabFields.WBS2
                     LEFT JOIN Projects_StageChanges ON PR.WBS1 = Projects_StageChanges.WBS1 AND PR.WBS2 = Projects_StageChanges.WBS2
+                    LEFT JOIN EM AS SVP ON SVP.Employee = ProjectCustomTabFields.custSecCorpDevMgr
+                    LEFT JOIN EM AS RVP ON RVP.Employee = PR.Principal
+                    LEFT JOIN EM AS SrDir ON SrDir.Employee = ProjectCustomTabFields.custVP
+                    LEFT JOIN EM AS Supervisor ON Supervisor.Employee = PR.Supervisor
                 WHERE
                     CONVERT(date, Projects_StageChanges.custStageDate) >= @StartDate
                     AND CONVERT(date, Projects_StageChanges.custStageDate) <= @EndDate
@@ -271,7 +301,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                                END,
                     Description = CASE WHEN SUBSTRING(dbo.udf_StripHTML(IsNull(ProjectCustomTabFields.custProjectInstructions, ' ')), 0, 100) = '' THEN SUBSTRING(dbo.udf_StripHTML(IsNull(Opportunity.description,' ')),0,100) ELSE SUBSTRING(dbo.udf_StripHTML(IsNull(ProjectCustomTabFields.custProjectInstructions,' ')),0,100) END,
                     PR.CreateDate AS StageDate,
-                    PR.ChargeType
+                    PR.ChargeType,
+                    CONCAT(ISNULL(SVP.LastName, ''), ', ', ISNULL(SVP.PreferredName, SVP.FirstName)) AS SeniorVP,
+                    CONCAT(ISNULL(RVP.LastName, ''), ', ', ISNULL(RVP.PreferredName, RVP.FirstName)) AS RegionalVP,
+                    CONCAT(ISNULL(SrDir.LastName, ''), ', ', ISNULL(SrDir.PreferredName, SrDir.FirstName)) AS SeniorDirector,
+                    CONCAT(ISNULL(Supervisor.LastName, ''), ', ', ISNULL(Supervisor.PreferredName, Supervisor.FirstName)) AS Director
                 FROM
                     PR
                     LEFT JOIN EM ON PR.ProjMgr = EM.Employee
@@ -279,6 +313,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                     LEFT JOIN Contacts ON PR.ContactID = Contacts.ContactID
                     LEFT JOIN ProjectCustomTabFields ON PR.WBS1 = ProjectCustomTabFields.WBS1 AND PR.WBS2 = ProjectCustomTabFields.WBS2
                     LEFT JOIN Opportunity on PR.OpportunityID = Opportunity.OpportunityID
+                    LEFT JOIN EM AS SVP ON SVP.Employee = ProjectCustomTabFields.custSecCorpDevMgr
+                    LEFT JOIN EM AS RVP ON RVP.Employee = PR.Principal
+                    LEFT JOIN EM AS SrDir ON SrDir.Employee = ProjectCustomTabFields.custVP
+                    LEFT JOIN EM AS Supervisor ON Supervisor.Employee = PR.Supervisor
                 WHERE
                     CONVERT(DATE, PR.CreateDate) >= @StartDate
                     AND CONVERT(DATE, PR.CreateDate) <= @EndDate
@@ -298,7 +336,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 var projects = (await connection.QueryAsync<ProjectSummary>(projectsQuery, new { StartDate = startDate, EndDate = endDate })).AsList();
                 var proposals = (await connection.QueryAsync<ProjectSummary>(proposalsQuery, new { StartDate = startDate, EndDate = endDate })).AsList();
 
-                return projects.Concat(proposals).ToList();
+                return Result.Success(projects.Concat(proposals).ToList());
             }
         }
     }

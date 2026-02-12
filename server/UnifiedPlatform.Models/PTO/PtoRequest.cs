@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.PTOSchema;
@@ -30,11 +31,11 @@ public partial class PtoRequest
 
     public string SupervisorLastName { get; set; } = null!;
 
-    public DateTime RequestDate { get; set; }
+    public long RequestDate { get; set; }
 
-    public DateTime StartDate { get; set; }
+    public long StartDate { get; set; }
 
-    public DateTime EndDate { get; set; }
+    public long EndDate { get; set; }
 
     public double TotalHours { get; set; }
 
@@ -44,7 +45,7 @@ public partial class PtoRequest
 
     public string? ApprovedBy { get; set; }
 
-    public DateTime? ApprovedDate { get; set; }
+    public long? ApprovedDate { get; set; }
 
     public string? ApprovedNotes { get; set; }
 
@@ -52,7 +53,7 @@ public partial class PtoRequest
 
     public string? DeletedBy { get; set; }
 
-    public DateTime? DeletedDate { get; set; }
+    public long? DeletedDate { get; set; }
 
     public string? DeletedNotes { get; set; }
 

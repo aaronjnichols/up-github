@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 
 namespace UnifiedPlatform.Models.DataDashboardSchema;
@@ -22,7 +23,9 @@ public partial class DataDashboardDataPoint
 
     public int ValueTypeId { get; set; }
 
-    public decimal NumericValue { get; set; }
+    public decimal? NumericValue { get; set; }
+
+    public string? TextValue { get; set; }
 
     public long EntryDateUtc { get; set; }
 

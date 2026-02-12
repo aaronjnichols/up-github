@@ -86,6 +86,7 @@ describe('StandardDetailsComponent', () => {
         name: 'Server1',
         baseDirectory: '/path',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office1' },
       },
       {
@@ -93,6 +94,7 @@ describe('StandardDetailsComponent', () => {
         name: 'Server2',
         baseDirectory: '/path2',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office1' },
       },
     ];
@@ -115,6 +117,7 @@ describe('StandardDetailsComponent', () => {
         name: 'Server1',
         baseDirectory: '/path',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office1' },
       },
     ];
@@ -124,6 +127,7 @@ describe('StandardDetailsComponent', () => {
         name: 'Server1',
         baseDirectory: '/path',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office1' },
       },
       {
@@ -131,6 +135,7 @@ describe('StandardDetailsComponent', () => {
         name: 'Server2',
         baseDirectory: '/path2',
         officeId: 1,
+        isParentFolderRequired: false,
         office: { id: 1, name: 'Office1' },
       },
     ];

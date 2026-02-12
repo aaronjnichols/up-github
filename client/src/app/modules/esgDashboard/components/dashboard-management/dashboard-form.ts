@@ -24,6 +24,7 @@ type DashboardFormModel = {
   description: FormControl<string>;
   isPublic: FormControl<boolean>;
   columnCount: FormControl<number>;
+  showDateRangePicker: FormControl<boolean>;
 };
 
 export type DashboardFormValue = {
@@ -31,6 +32,7 @@ export type DashboardFormValue = {
   description: string;
   isPublic: boolean;
   columnCount: number;
+  showDateRangePicker: boolean;
 };
 
 @Component({
@@ -44,7 +46,11 @@ export type DashboardFormValue = {
       title="{{ isEditing() ? 'Edit' : 'Add' }} Dashboard"
       width="Medium">
       @if (isOpen()) {
-        <form [formGroup]="dashboardForm" (ngSubmit)="onSubmit()" class="flex flex-col space-y-4">
+        <form
+          id="dashboardForm"
+          [formGroup]="dashboardForm"
+          (ngSubmit)="onSubmit()"
+          class="flex flex-col space-y-4">
           <app-input-text [formControl]="nameControl()" label="Name" placeholder="Dashboard name" />
 
           <app-input-text
@@ -58,6 +64,16 @@ export type DashboardFormValue = {
               <input
                 type="checkbox"
                 [formControl]="isPublicControl()"
+                class="checkbox checkbox-primary" />
+            </label>
+          </div>
+
+          <div class="form-control">
+            <label class="label cursor-pointer">
+              <span class="label-text">Show Date Picker</span>
+              <input
+                type="checkbox"
+                [formControl]="showDateRangePickerControl()"
                 class="checkbox checkbox-primary" />
             </label>
           </div>
@@ -81,32 +97,35 @@ export type DashboardFormValue = {
             </app-dropdown>
           </div>
 
-          <div class="mt-6 flex items-center justify-between">
-            <div>
-              @if (isEditing() && dashboard()) {
+          <ng-template #footer>
+            <div class="mt-6 flex w-full items-center justify-between">
+              <div>
+                @if (isEditing() && dashboard()) {
+                  <app-button
+                    text="Delete"
+                    classes="btn-ghost"
+                    color="Error"
+                    type="button"
+                    icon="delete"
+                    (click)="onDelete()" />
+                }
+              </div>
+              <div class="flex gap-2">
                 <app-button
-                  text="Delete"
-                  classes="btn-ghost"
-                  color="Error"
+                  text="Cancel"
+                  classes="btn-soft"
+                  color="Secondary"
                   type="button"
-                  icon="delete"
-                  (click)="onDelete()" />
-              }
+                  (click)="onCancel()" />
+                <app-button
+                  text="Save"
+                  color="Primary"
+                  type="submit"
+                  form="dashboardForm"
+                  [disabled]="dashboardForm.invalid" />
+              </div>
             </div>
-            <div class="flex gap-2">
-              <app-button
-                text="Cancel"
-                classes="btn-soft"
-                color="Secondary"
-                type="button"
-                (click)="onCancel()" />
-              <app-button
-                text="Save"
-                color="Primary"
-                type="submit"
-                [disabled]="dashboardForm.invalid" />
-            </div>
-          </div>
+          </ng-template>
         </form>
       }
     </app-modal>
@@ -143,6 +162,7 @@ export class DashboardFormComponent {
     description: this.fb.control(''),
     isPublic: this.fb.control(false),
     columnCount: this.fb.control(2),
+    showDateRangePicker: this.fb.control(true),
   });
 
   constructor() {
@@ -160,6 +180,7 @@ export class DashboardFormComponent {
   protected readonly descriptionControl = () => this.getFormControl('description');
   protected readonly isPublicControl = () => this.getFormControl('isPublic');
   protected readonly columnCountControl = () => this.getFormControl('columnCount');
+  protected readonly showDateRangePickerControl = () => this.getFormControl('showDateRangePicker');
 
   protected onSubmit(): void {
     if (this.dashboardForm.invalid) return;
@@ -206,6 +227,7 @@ export class DashboardFormComponent {
       description: '',
       isPublic: false,
       columnCount: 2,
+      showDateRangePicker: true,
     });
     return this.dashboardForm;
   }
@@ -216,6 +238,7 @@ export class DashboardFormComponent {
       description: dashboard.description || '',
       isPublic: dashboard.isPublic,
       columnCount: dashboard.columnCount || 2,
+      showDateRangePicker: dashboard.showDateRangePicker ?? true,
     });
     return this.dashboardForm;
   }

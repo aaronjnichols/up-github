@@ -24,6 +24,9 @@ namespace UnifiedPlatform.Common.Services
         public ProjectLocatorConfig ProjectLocatorConfig { get; init; }
 
         public PDQConnectConfig PDQConnectConfig { get; init; }
+        public NotificationConfig NotificationConfig { get; init; }
+
+        public EntraUserConfig EntraUserConfig { get; init; }
 
         public ConfigurationService(IConfiguration config)
         {
@@ -71,6 +74,18 @@ namespace UnifiedPlatform.Common.Services
                 ApiUrl = config["PDQConnect:ApiUrl"] ?? "https://app.pdq.com/v1/api/",
                 ApiKey = config["PDQConnect:ApiKey"] ?? string.Empty,
                 RequestTimeoutSeconds = int.Parse(config["PDQConnect:RequestTimeoutSeconds"] ?? "30")
+            };
+
+            this.NotificationConfig = new NotificationConfig
+            {
+                SystemSenderEmail = config["Notifications:SystemSenderEmail"] ?? "system@atwell-group.com",
+                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system"
+            };
+
+            this.EntraUserConfig = new EntraUserConfig
+            {
+                PhotoContainerName = config["EntraUser:PhotoContainerName"] ?? "entra-user-photos",
+                StalenessThresholdMs = long.Parse(config["EntraUser:StalenessThresholdMs"] ?? (24 * 60 * 60 * 1000).ToString())
             };
         }
     }

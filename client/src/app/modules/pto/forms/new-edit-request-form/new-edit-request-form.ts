@@ -13,6 +13,7 @@ import { Button } from 'app/components/button/button';
 import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
 import { FileInput } from 'app/components/file-input/file-input';
 import { TextArea } from 'app/components/textarea/textarea';
+import { ToastService } from 'app/components/toast/toast.service';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { Store } from 'app/modules/pto/services/store';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -36,9 +37,9 @@ type IPTORequestForm = {
         <app-date-time-select
           (datesChanged)="formDatesChanged($event)"
           [initialStartDate]="
-            selectedRequestData() ? selectedRequestData()!.startDateUnix : startDate()
+            selectedRequestData() ? selectedRequestData()!.startDate : startDate()
           "
-          [initialEndDate]="selectedRequestData() ? selectedRequestData()!.endDateUnix : endDate()"
+          [initialEndDate]="selectedRequestData() ? selectedRequestData()!.endDate : endDate()"
           [initialStartTime]="startTime()"
           [initialEndTime]="endTime()" />
       </div>
@@ -80,6 +81,7 @@ export class NewEditRequestForm implements OnInit {
   private fb = inject(FormBuilder);
   private requestsService = inject(RequestsService);
   private store = inject(Store);
+  private toastService = inject(ToastService);
 
   selectedRequestData = input<PTORequest | null>(null);
 
@@ -104,17 +106,17 @@ export class NewEditRequestForm implements OnInit {
 
   ngOnInit() {
     if (this.selectedRequestData()) {
-      const startDateUnix = this.selectedRequestData()!.startDateUnix;
-      const endDateUnix = this.selectedRequestData()!.endDateUnix;
+      const startDate = this.selectedRequestData()!.startDate;
+      const endDate = this.selectedRequestData()!.endDate;
 
       this.ptoRequestForm.patchValue({
-        startDate: startDateUnix,
-        endDate: endDateUnix,
+        startDate: startDate,
+        endDate: endDate,
         employeeNotes: this.selectedRequestData()!.employeeNotes ?? '',
       });
 
-      this.startDate.set(startDateUnix);
-      this.endDate.set(endDateUnix);
+      this.startDate.set(startDate);
+      this.endDate.set(endDate);
 
       this.startTime.set(formatDate(new Date(this.startDate()), 'HH:mm', 'en-US'));
       this.endTime.set(formatDate(new Date(this.endDate()), 'HH:mm', 'en-US'));
@@ -189,22 +191,17 @@ export class NewEditRequestForm implements OnInit {
       supervisorNumber: this.store.currentEmployee().supervisorNumber,
       supervisorFirstName: this.store.currentEmployee().supervisorFirstName,
       supervisorLastName: this.store.currentEmployee().supervisorLastName,
-      requestDate: new Date(),
-      requestDateUnix: Date.now(),
-      startDate: new Date(formValue['startDate']!),
-      startDateUnix: formValue['startDate']!,
-      endDate: new Date(formValue['endDate']!),
-      endDateUnix: formValue['endDate']!,
+      requestDate: Date.now(),
+      startDate: formValue['startDate']!,
+      endDate: formValue['endDate']!,
       totalHours: 0,
       employeeNotes: formValue['employeeNotes'] ?? '',
       isApproved: false,
       approvedBy: null,
       approvedDate: null,
-      approvedDateUnix: 0,
       approvedNotes: null,
       isDeleted: false,
       deletedBy: null,
-      deletedDateUnix: 0,
       deletedDate: null,
       deletedNotes: null,
     };
@@ -214,10 +211,8 @@ export class NewEditRequestForm implements OnInit {
       const updatedRequest: PTORequest = {
         ...this.selectedRequestData()!,
         id: exRequestId,
-        startDate: new Date(formValue.startDate!),
-        endDate: new Date(formValue.endDate!),
-        startDateUnix: formValue.startDate!,
-        endDateUnix: formValue.endDate!,
+        startDate: formValue.startDate!,
+        endDate: formValue.endDate!,
         employeeNotes: formValue.employeeNotes as string,
       };
       this.requestRevised.emit(updatedRequest);
@@ -227,21 +222,31 @@ export class NewEditRequestForm implements OnInit {
         .subscribe({
           next: (response) => {
             this.store.updateRequest(response);
+            this.toastService.success(
+              'Request Updated',
+              'Your PTO request has been successfully updated.',
+            );
           },
           error: (e: unknown) => {
             console.log(e);
+            this.toastService.error('Update Failed', 'Failed to update PTO request.');
           },
         });
     } else {
-      request.startDateUnix = formValue.startDate!;
-      request.endDateUnix = formValue.endDate!;
+      request.startDate = formValue.startDate!;
+      request.endDate = formValue.endDate!;
 
       this.requestsService.addPTORequest(request, this.selectedFiles()).subscribe({
         next: (response) => {
           this.store.addNewRequest(response);
+          this.toastService.success(
+            'Request Submitted',
+            'Your PTO request has been successfully submitted.',
+          );
         },
         error: (e: unknown) => {
           console.log(e);
+          this.toastService.error('Submission Failed', 'Failed to submit PTO request.');
         },
       });
     }

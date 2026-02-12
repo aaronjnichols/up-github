@@ -5,6 +5,7 @@ import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-attachment';
 import { environment } from 'environments/environment';
+import { PTOCalendarData } from '../../viewmodels/pto-calendar-data';
 
 @Injectable({
   providedIn: 'root',
@@ -30,8 +31,12 @@ export class RequestsService {
     );
   }
 
-  getAllScheduledRequests() {
-    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests`);
+  // Retrieves all downstream calendar events, for Director+ roles only
+  loadAllDownstreamEvents(ids: string[]) {
+    return {
+      url: this.http.get<PTOCalendarData[]>(`${this.apiBaseUrl}/pto/requests/downstream`),
+      params: ids,
+    };
   }
 
   getApprovedUpcomingEmployeeRequests(id: string) {
@@ -77,8 +82,12 @@ export class RequestsService {
     for (const file of files) {
       formData.append('files', file);
     }
-    for (const file of filesToKeep) {
-      formData.append('existingFileNames', file.fileName);
+    if (filesToKeep.length === 0) {
+      formData.append('existingFileNames', '');
+    } else {
+      for (const file of filesToKeep) {
+        formData.append('existingFileNames', file.fileName);
+      }
     }
     return this.http.put<PTORequest>(`${this.apiBaseUrl}/pto/requests/${request.id}`, formData);
   }
