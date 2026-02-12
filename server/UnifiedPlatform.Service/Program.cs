@@ -35,6 +35,8 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 
 builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
 builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
+builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddAzureClients(clientBuilder =>
@@ -43,6 +45,7 @@ builder.Services.AddAzureClients(clientBuilder =>
 });
 
 builder.Services.AddHostedService<ProjectFolderCreatorWorker>();
+builder.Services.AddHostedService<DueDiligenceWorker>();
 
 var host = builder.Build();
 

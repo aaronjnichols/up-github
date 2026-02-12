@@ -36,5 +36,7 @@ public partial class DueDiligenceServiceOutput
 
     public bool IsDeleted { get; set; }
 
+    public virtual ICollection<DueDiligenceServiceOutputOption> DueDiligenceServiceOutputOptions { get; set; } = new List<DueDiligenceServiceOutputOption>();
+
     public virtual DueDiligenceService Service { get; set; } = null!;
 }

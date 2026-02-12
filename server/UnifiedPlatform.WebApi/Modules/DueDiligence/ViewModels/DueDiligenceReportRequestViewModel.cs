@@ -3,10 +3,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
     public class DueDiligenceReportRequestViewModel
     {
         public int Id { get; set; }
-        public required string FileName { get; set; }
-        public required string FileType { get; set; }
-        public long FileSize { get; set; }
-        public required string FileUrl { get; set; }
+        public List<DueDiligenceReportRequestFileViewModel> Files { get; set; } = [];
         public required string ProjectName { get; set; }
         public required string ProjectNumber { get; set; }
         public required string CompanyName { get; set; }
@@ -18,5 +15,8 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public required string CreatedBy { get; set; }
         public long ModifiedUtc { get; set; }
         public required string ModifiedBy { get; set; }
+        public long? ProcessingStartedUtc { get; set; }
+
+        public long? ProcessingCompletedUtc { get; set; }
     }
 }

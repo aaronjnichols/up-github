@@ -24,6 +24,8 @@ public partial class DueDiligenceService
 
     public string Description { get; set; } = null!;
 
+    public string BaseUrl { get; set; } = null!;
+
     public bool IsActive { get; set; }
 
     public long CreatedUtc { get; set; }
@@ -36,9 +38,9 @@ public partial class DueDiligenceService
 
     public bool IsDeleted { get; set; }
 
-    public virtual ICollection<DueDiligenceServiceOption> DueDiligenceServiceOptions { get; set; } = new List<DueDiligenceServiceOption>();
+    public virtual ICollection<DueDiligenceReportRequestService> DueDiligenceReportRequestServices { get; set; } = new List<DueDiligenceReportRequestService>();
 
-    public virtual ICollection<DueDiligenceServiceOutputOption> DueDiligenceServiceOutputOptions { get; set; } = new List<DueDiligenceServiceOutputOption>();
+    public virtual ICollection<DueDiligenceServiceOption> DueDiligenceServiceOptions { get; set; } = new List<DueDiligenceServiceOption>();
 
     public virtual ICollection<DueDiligenceServiceOutput> DueDiligenceServiceOutputs { get; set; } = new List<DueDiligenceServiceOutput>();
 }

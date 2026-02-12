@@ -23,6 +23,11 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public required string DefaultValue { get; set; }
 
         /// <summary>
+        /// Metadata for the option.
+        /// </summary>
+        public string? Metadata { get; set; }
+
+        /// <summary>
         /// Whether the option is active.
         /// </summary>
         public bool IsActive { get; set; } = true;

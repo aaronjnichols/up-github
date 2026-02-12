@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Storage.Blobs" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.Graph" />
     <PackageReference Include="Moq" />
@@ -22,6 +23,7 @@
     <ProjectReference Include="..\UnifiedPlatform.Common\UnifiedPlatform.Common.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.WebApi\UnifiedPlatform.WebApi.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.DocumentProcessor.Service\UnifiedPlatform.DocumentProcessor.Service.csproj" />
+    <ProjectReference Include="..\UnifiedPlatform.Service\UnifiedPlatform.Service.csproj" />
   </ItemGroup>
 
 </Project>

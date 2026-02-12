@@ -16,5 +16,10 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         /// Whether the output is active.
         /// </summary>
         public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// The options available for this output.
+        /// </summary>
+        public List<DueDiligenceServiceOutputOptionSubmission> Options { get; set; } = [];
     }
 }

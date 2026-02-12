@@ -30,15 +30,15 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 .Accepts<DueDiligenceServiceOutputSubmission>("application/json")
                 .RequireAuthorization();
 
-            var outputOptionsPath = UrlExtensions.CombineUrlPath(servicesPath, "{serviceId:int}", "outputoptions");
+            var outputOptionsPath = UrlExtensions.CombineUrlPath(outputsPath, "{outputId:int}", "options");
 
-            app.MapGet(outputOptionsPath, GetOutputOptionsByServiceIdAsync)
+            app.MapGet(outputOptionsPath, GetOptionsByOutputIdAsync)
                 .WithName("GetDueDiligenceServiceOutputOptions")
                 .WithTags("Due Diligence")
                 .Produces<IEnumerable<DueDiligenceServiceOutputOptionViewModel>>(StatusCodes.Status200OK)
                 .RequireAuthorization();
 
-            app.MapPost(outputOptionsPath, CreateOutputOptionAsync)
+            app.MapPost(outputOptionsPath, CreateOptionAsync)
                 .WithName("CreateDueDiligenceServiceOutputOption")
                 .WithTags("Due Diligence")
                 .Produces<DueDiligenceServiceOutputOptionViewModel>(StatusCodes.Status201Created)
@@ -80,30 +80,26 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             }
         }
 
-        public static async Task<IResult> GetOutputOptionsByServiceIdAsync(int serviceId, IDueDiligenceServiceOutputsService service)
+        public static async Task<IResult> GetOptionsByOutputIdAsync(int outputId, IDueDiligenceServiceOutputsService service)
         {
-            var options = await service.GetOutputOptionsByServiceIdAsync(serviceId);
+            var options = await service.GetOptionsByOutputIdAsync(outputId);
             return Results.Ok(options.Select(ToViewModel));
         }
 
-        public static async Task<IResult> CreateOutputOptionAsync(
-            int serviceId,
+        public static async Task<IResult> CreateOptionAsync(
+            int outputId,
             [FromBody] DueDiligenceServiceOutputOptionSubmission submission,
-            IDueDiligenceServiceOutputsService service,
-            IDueDiligenceServicesService dueDiligenceServicesService)
+            IDueDiligenceServiceOutputsService service)
         {
             try
             {
-                var created = await service.CreateOutputOptionAsync(serviceId, submission);
+                var created = await service.CreateOptionAsync(outputId, submission);
                 if (created == null)
                 {
-                    var serviceExists = await dueDiligenceServicesService.GetServiceByIdAsync(serviceId);
-                    return serviceExists == null
-                        ? Results.NotFound()
-                        : Results.Conflict(new { Message = "A due diligence service output option with the same code already exists." });
+                    return Results.NotFound();
                 }
 
-                return Results.Created($"/duediligence/services/{serviceId}/outputoptions/{created.Id}", ToViewModel(created));
+                return Results.Created($"/outputs/{outputId}/options/{created.Id}", ToViewModel(created));
             }
             catch (ArgumentException ex)
             {
@@ -129,7 +125,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             => new()
             {
                 Id = item.Id,
-                ServiceId = item.ServiceId,
+                ServiceOutputId = item.ServiceOutputId,
                 TypeCode = item.TypeCode,
                 Code = item.Code,
                 Name = item.Name,

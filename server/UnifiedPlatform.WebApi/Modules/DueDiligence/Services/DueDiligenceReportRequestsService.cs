@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DueDiligenceSchema;
@@ -19,6 +20,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
         public async Task<List<DueDiligenceReportRequest>> GetAllAsync()
             => await _dbContext.DueDiligenceReportRequests
+                .Include(r => r.DueDiligenceReportRequestFiles)
                 .AsNoTracking()
                 .Where(r => !r.IsDeleted)
                 .OrderByDescending(r => r.CreatedUtc)
@@ -26,34 +28,17 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
         public async Task<DueDiligenceReportRequest?> GetByIdAsync(int id)
             => await _dbContext.DueDiligenceReportRequests
+                .Include(r => r.DueDiligenceReportRequestFiles)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
 
         public async Task<DueDiligenceReportRequest> CreateAsync(DueDiligenceReportRequestSubmission submission)
         {
-            var fileName = submission.FileName.Trim();
-            var fileType = submission.FileType.Trim();
-            var fileUrl = submission.FileUrl.Trim();
             var projectName = submission.ProjectName.Trim();
             var projectNumber = submission.ProjectNumber.Trim();
             var companyName = submission.CompanyName.Trim();
             var drawnBy = submission.DrawnBy.Trim();
-            var logoUrl = submission.LogoUrl.Trim();
-
-            if (string.IsNullOrWhiteSpace(fileName))
-            {
-                throw new ArgumentException("FileName is required.", nameof(submission));
-            }
-
-            if (string.IsNullOrWhiteSpace(fileType))
-            {
-                throw new ArgumentException("FileType is required.", nameof(submission));
-            }
-
-            if (string.IsNullOrWhiteSpace(fileUrl))
-            {
-                throw new ArgumentException("FileUrl is required.", nameof(submission));
-            }
+            var logoUrl = "https://atwell.com/wp-content/uploads/2024/03/ATWELL-Logo-Color-1.svg";
 
             if (string.IsNullOrWhiteSpace(projectName))
             {
@@ -75,14 +60,9 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                 throw new ArgumentException("DrawnBy is required.", nameof(submission));
             }
 
-            if (string.IsNullOrWhiteSpace(logoUrl))
+            if (submission.Files == null || submission.Files.Count == 0)
             {
-                throw new ArgumentException("LogoUrl is required.", nameof(submission));
-            }
-
-            if (submission.FileSize < 0)
-            {
-                throw new ArgumentException("FileSize must be >= 0.", nameof(submission));
+                throw new ArgumentException("At least one file is required.", nameof(submission));
             }
 
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -90,10 +70,6 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
             var entity = new DueDiligenceReportRequest
             {
-                FileName = fileName,
-                FileType = fileType,
-                FileSize = submission.FileSize,
-                FileUrl = fileUrl,
                 ProjectName = projectName,
                 ProjectNumber = projectNumber,
                 CompanyName = companyName,
@@ -101,6 +77,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                 LogoUrl = logoUrl,
                 MapScale = submission.MapScale,
                 IncludeReport = submission.IncludeReport,
+                Status = "PENDING",
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -108,8 +85,56 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                 IsDeleted = false
             };
 
+            foreach (var fileSub in submission.Files)
+            {
+                var fileEntity = new DueDiligenceReportRequestFile
+                {
+                    FileName = fileSub.FileName.Trim(),
+                    FileType = fileSub.FileType.Trim(),
+                    FileSize = fileSub.FileSize,
+                    FileUrl = fileSub.FileUrl.Trim(),
+                    CreatedUtc = now,
+                    CreatedBy = currentUser,
+                    ModifiedUtc = now,
+                    ModifiedBy = currentUser,
+                    IsDeleted = false
+                };
+
+                if (string.IsNullOrWhiteSpace(fileEntity.FileName)) throw new ArgumentException("File name is required.");
+                if (string.IsNullOrWhiteSpace(fileEntity.FileType)) throw new ArgumentException("File type is required.");
+                if (string.IsNullOrWhiteSpace(fileEntity.FileUrl)) throw new ArgumentException("File URL is required.");
+                if (fileEntity.FileSize < 0) throw new ArgumentException("File size must be >= 0.");
+
+                entity.DueDiligenceReportRequestFiles.Add(fileEntity);
+            }
+
             _dbContext.DueDiligenceReportRequests.Add(entity);
             await _dbContext.SaveChangesAsync();
+
+            if (submission.Services != null && submission.Services.Count > 0)
+            {
+                var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+                foreach (var serviceSub in submission.Services)
+                {
+                    var serviceEntity = new DueDiligenceReportRequestService
+                    {
+                        ReportRequestId = entity.Id,
+                        ServiceId = serviceSub.ServiceId,
+                        ServiceOptionsJson = serviceSub.Options != null ? JsonSerializer.Serialize(serviceSub.Options, jsonOptions) : null,
+                        SelectedOutputsJson = serviceSub.SelectedOutputs != null ? JsonSerializer.Serialize(serviceSub.SelectedOutputs, jsonOptions) : null,
+                        Status = "PENDING",
+                        CreatedUtc = now,
+                        CreatedBy = currentUser,
+                        ModifiedUtc = now,
+                        ModifiedBy = currentUser,
+                        IsDeleted = false
+                    };
+                    _dbContext.DueDiligenceReportRequestServices.Add(serviceEntity);
+                }
+                await _dbContext.SaveChangesAsync();
+            }
+
             return entity;
         }
     }

@@ -26,6 +26,8 @@ public partial class DueDiligenceServiceOption
 
     public string DefaultValue { get; set; } = null!;
 
+    public string? Metadata { get; set; }
+
     public bool IsActive { get; set; }
 
     public int ServiceId { get; set; }

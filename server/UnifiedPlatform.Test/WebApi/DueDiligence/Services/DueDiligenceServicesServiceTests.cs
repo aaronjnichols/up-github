@@ -31,13 +31,14 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateServiceAsync_WhenValid_CreatesServiceWithAuditFields()
         {
             await using var dbContext = CreateDbContext(nameof(CreateServiceAsync_WhenValid_CreatesServiceWithAuditFields));
-            var service = new DueDiligenceServicesService(dbContext, CurrentUserService);
+            var service = new DueDiligenceServicesService(dbContext);
 
             var submission = new DueDiligenceServiceSubmission
             {
                 Code = "ENV",
                 Name = "Environmental",
                 Description = "Environmental due diligence",
+                BaseUrl = "http://localhost",
                 IsActive = true
             };
 
@@ -62,13 +63,14 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateServiceAsync_WhenCodeAlreadyExists_ReturnsNull()
         {
             await using var dbContext = CreateDbContext(nameof(CreateServiceAsync_WhenCodeAlreadyExists_ReturnsNull));
-            var service = new DueDiligenceServicesService(dbContext, CurrentUserService);
+            var service = new DueDiligenceServicesService(dbContext);
 
             var first = await service.CreateServiceAsync(new DueDiligenceServiceSubmission
             {
                 Code = "ENV",
                 Name = "Environmental",
                 Description = "First",
+                BaseUrl = "http://localhost",
                 IsActive = true
             });
 
@@ -79,63 +81,11 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
                 Code = "ENV",
                 Name = "Environmental 2",
                 Description = "Second",
+                BaseUrl = "http://localhost",
                 IsActive = true
             });
 
             Assert.IsNull(second);
-        }
-
-        [TestMethod]
-        public async Task CreateServiceOptionAsync_WhenServiceExists_CreatesOption()
-        {
-            await using var dbContext = CreateDbContext(nameof(CreateServiceOptionAsync_WhenServiceExists_CreatesOption));
-            var service = new DueDiligenceServicesService(dbContext, CurrentUserService);
-
-            var createdService = await service.CreateServiceAsync(new DueDiligenceServiceSubmission
-            {
-                Code = "ENV",
-                Name = "Environmental",
-                Description = "Environmental due diligence",
-                IsActive = true
-            });
-
-            Assert.IsNotNull(createdService);
-
-            var createdOption = await service.CreateServiceOptionAsync(createdService.Id, new DueDiligenceServiceOptionSubmission
-            {
-                TypeCode = "TEXT",
-                Code = "SCOPE",
-                Name = "Scope",
-                DefaultValue = "Phase I",
-                IsActive = true
-            });
-
-            Assert.IsNotNull(createdOption);
-            Assert.AreEqual(createdService.Id, createdOption.ServiceId);
-            Assert.AreEqual("TEXT", createdOption.TypeCode);
-            Assert.AreEqual("SCOPE", createdOption.Code);
-            Assert.AreEqual("Scope", createdOption.Name);
-            Assert.AreEqual("Phase I", createdOption.DefaultValue);
-            Assert.IsFalse(string.IsNullOrWhiteSpace(createdOption.CreatedBy));
-            Assert.IsGreaterThan(0L, createdOption.CreatedUtc);
-        }
-
-        [TestMethod]
-        public async Task CreateServiceOptionAsync_WhenServiceDoesNotExist_ReturnsNull()
-        {
-            await using var dbContext = CreateDbContext(nameof(CreateServiceOptionAsync_WhenServiceDoesNotExist_ReturnsNull));
-            var service = new DueDiligenceServicesService(dbContext, CurrentUserService);
-
-            var createdOption = await service.CreateServiceOptionAsync(999, new DueDiligenceServiceOptionSubmission
-            {
-                TypeCode = "TEXT",
-                Code = "SCOPE",
-                Name = "Scope",
-                DefaultValue = "Phase I",
-                IsActive = true
-            });
-
-            Assert.IsNull(createdOption);
         }
     }
 }

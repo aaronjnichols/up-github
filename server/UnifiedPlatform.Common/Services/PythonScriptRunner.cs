@@ -1,23 +1,24 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace UnifiedPlatform.DocumentProcessor.Service.Services
+namespace UnifiedPlatform.Common.Services
 {
-    public interface IPythonScriptRunner
-    {
-        string GetPythonPath();
-        string GetScriptPath(string scriptName);
-        Task<int> RunAsync(string pythonPath, string scriptPath, string arguments, Action<string> onOutput, Action<string> onError, CancellationToken stoppingToken);
-    }
-
     public class PythonScriptRunner : IPythonScriptRunner
     {
         private readonly IHostEnvironment _env;
+        private readonly ILogger<PythonScriptRunner> _logger;
 
-        public PythonScriptRunner(IHostEnvironment env)
+        public PythonScriptRunner(
+            IHostEnvironment env,
+            ILogger<PythonScriptRunner> logger
+        )
         {
             _env = env;
+            _logger = logger;
         }
+
+        public string GetWorkingDirectory() => Path.Combine(_env.ContentRootPath, "scripts");
 
         public string GetPythonPath()
         {
@@ -55,6 +56,59 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Services
             }
 
             return scriptPath;
+        }
+
+        /// <inheritdoc />
+        public string GetModuleName(string packageName, string moduleName)
+        {
+            var packagePath = Path.Combine(_env.ContentRootPath, "scripts", packageName);
+
+            if (!Directory.Exists(packagePath))
+                throw new FileNotFoundException($"Python package not found: {packageName}", packagePath);
+
+            var moduleFileName = $"{moduleName}.py";
+            var moduleFilePath = Path.Combine(packagePath, moduleFileName);
+
+            if (!File.Exists(moduleFilePath))
+                throw new FileNotFoundException($"Python module not found: {moduleFileName}", moduleFilePath);
+
+            return $"{packageName}.{moduleName}";
+        }
+
+        public async Task<int> RunModuleAsync(PythonModuleOptions options)
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = options.PythonPath,
+                Arguments = $"-m {options.ModuleName} {options.Arguments}",
+                WorkingDirectory = options.WorkingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using var process = new Process { StartInfo = startInfo };
+
+            process.OutputDataReceived += (sender, e) =>
+            {
+                if (e.Data != null) options.OnOutput(e.Data);
+            };
+
+            process.ErrorDataReceived += (sender, e) =>
+            {
+                if (e.Data != null) options.OnError(e.Data);
+            };
+
+            _logger.LogInformation("Running process: {FileName} {Arguments}", startInfo.FileName, startInfo.Arguments);
+
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
+            await process.WaitForExitAsync(options.StoppingToken ?? default);
+
+            return process.ExitCode;
         }
 
         public async Task<int> RunAsync(string pythonPath, string scriptPath, string arguments, Action<string> onOutput, Action<string> onError, CancellationToken stoppingToken)

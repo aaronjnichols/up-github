@@ -8,6 +8,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public required string Code { get; set; }
         public required string Name { get; set; }
         public required string DefaultValue { get; set; }
+        public string? Metadata { get; set; }
         public bool IsActive { get; set; }
         public long CreatedUtc { get; set; }
         public required string CreatedBy { get; set; }

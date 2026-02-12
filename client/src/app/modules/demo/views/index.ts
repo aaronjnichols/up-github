@@ -485,9 +485,7 @@ type DropdownItem = {
           <app-card title="File Input Component">
             <p class="mb-4 text-sm">Custom styled file input</p>
             <div class="max-w-md">
-              <app-file-input
-                [fileCount]="selectedFiles().length"
-                (fileSelected)="onFilesSelected($event)" />
+              <app-file-input (fileSelected)="onFilesSelected($event)" />
               <ul class="mt-2 text-sm">
                 @for (file of selectedFiles(); track file.name) {
                   <li>{{ file.name }}</li>

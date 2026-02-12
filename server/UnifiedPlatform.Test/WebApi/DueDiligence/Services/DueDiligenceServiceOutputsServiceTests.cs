@@ -31,7 +31,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateOutputAsync_WhenValid_CreatesOutputWithAuditFields()
         {
             await using var dbContext = CreateDbContext(nameof(CreateOutputAsync_WhenValid_CreatesOutputWithAuditFields));
-            var servicesService = new DueDiligenceServicesService(dbContext, CurrentUserService);
+            var servicesService = new DueDiligenceServicesService(dbContext);
             var outputsService = new DueDiligenceServiceOutputsService(dbContext, CurrentUserService);
 
             var createdService = await servicesService.CreateServiceAsync(new DueDiligenceServiceSubmission
@@ -39,6 +39,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
                 Code = "ENV",
                 Name = "Environmental",
                 Description = "Environmental due diligence",
+                BaseUrl = "http://localhost",
                 IsActive = true
             });
 
@@ -66,7 +67,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateOutputAsync_WhenCodeAlreadyExists_ReturnsNull()
         {
             await using var dbContext = CreateDbContext(nameof(CreateOutputAsync_WhenCodeAlreadyExists_ReturnsNull));
-            var servicesService = new DueDiligenceServicesService(dbContext, CurrentUserService);
+            var servicesService = new DueDiligenceServicesService(dbContext);
             var outputsService = new DueDiligenceServiceOutputsService(dbContext, CurrentUserService);
 
             var createdService = await servicesService.CreateServiceAsync(new DueDiligenceServiceSubmission
@@ -74,6 +75,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
                 Code = "ENV",
                 Name = "Environmental",
                 Description = "Environmental due diligence",
+                BaseUrl = "http://localhost",
                 IsActive = true
             });
 
@@ -99,10 +101,10 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         }
 
         [TestMethod]
-        public async Task CreateOutputOptionAsync_WhenValid_CreatesOutputOption()
+        public async Task CreateOptionAsync_WhenValid_CreatesOption()
         {
-            await using var dbContext = CreateDbContext(nameof(CreateOutputOptionAsync_WhenValid_CreatesOutputOption));
-            var servicesService = new DueDiligenceServicesService(dbContext, CurrentUserService);
+            await using var dbContext = CreateDbContext(nameof(CreateOptionAsync_WhenValid_CreatesOption));
+            var servicesService = new DueDiligenceServicesService(dbContext);
             var outputsService = new DueDiligenceServiceOutputsService(dbContext, CurrentUserService);
 
             var createdService = await servicesService.CreateServiceAsync(new DueDiligenceServiceSubmission
@@ -110,12 +112,22 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
                 Code = "ENV",
                 Name = "Environmental",
                 Description = "Environmental due diligence",
+                BaseUrl = "http://localhost",
                 IsActive = true
             });
 
             Assert.IsNotNull(createdService);
 
-            var createdOption = await outputsService.CreateOutputOptionAsync(createdService.Id, new DueDiligenceServiceOutputOptionSubmission
+            var createdOutput = await outputsService.CreateOutputAsync(createdService.Id, new DueDiligenceServiceOutputSubmission
+            {
+                Code = "REPORT",
+                Name = "Report",
+                IsActive = true
+            });
+
+            Assert.IsNotNull(createdOutput);
+
+            var createdOption = await outputsService.CreateOptionAsync(createdOutput.Id, new DueDiligenceServiceOutputOptionSubmission
             {
                 TypeCode = "TEXT",
                 Code = "FORMAT",
@@ -125,7 +137,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
             });
 
             Assert.IsNotNull(createdOption);
-            Assert.AreEqual(createdService.Id, createdOption.ServiceId);
+            Assert.AreEqual(createdOutput.Id, createdOption.ServiceOutputId);
             Assert.AreEqual("TEXT", createdOption.TypeCode);
             Assert.AreEqual("FORMAT", createdOption.Code);
             Assert.AreEqual("Format", createdOption.Name);
@@ -135,12 +147,12 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         }
 
         [TestMethod]
-        public async Task CreateOutputOptionAsync_WhenServiceDoesNotExist_ReturnsNull()
+        public async Task CreateOptionAsync_WhenOutputDoesNotExist_ReturnsNull()
         {
-            await using var dbContext = CreateDbContext(nameof(CreateOutputOptionAsync_WhenServiceDoesNotExist_ReturnsNull));
+            await using var dbContext = CreateDbContext(nameof(CreateOptionAsync_WhenOutputDoesNotExist_ReturnsNull));
             var outputsService = new DueDiligenceServiceOutputsService(dbContext, CurrentUserService);
 
-            var createdOption = await outputsService.CreateOutputOptionAsync(999, new DueDiligenceServiceOutputOptionSubmission
+            var createdOption = await outputsService.CreateOptionAsync(999, new DueDiligenceServiceOutputOptionSubmission
             {
                 TypeCode = "TEXT",
                 Code = "FORMAT",

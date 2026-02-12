@@ -1,3 +1,2 @@
-:r
-.\AddUSGSTopography.sql
+:r .\AddUSGSTopography.sql
 GO

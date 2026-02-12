@@ -18,14 +18,6 @@ public partial class DueDiligenceReportRequest
 {
     public int Id { get; set; }
 
-    public string FileName { get; set; } = null!;
-
-    public string FileType { get; set; } = null!;
-
-    public long FileSize { get; set; }
-
-    public string FileUrl { get; set; } = null!;
-
     public string ProjectName { get; set; } = null!;
 
     public string ProjectNumber { get; set; } = null!;
@@ -49,4 +41,16 @@ public partial class DueDiligenceReportRequest
     public string ModifiedBy { get; set; } = null!;
 
     public bool IsDeleted { get; set; }
+
+    public long? ProcessingStartedUtc { get; set; }
+
+    public long? ProcessingCompletedUtc { get; set; }
+
+    public string Status { get; set; } = null!;
+
+    public virtual ICollection<DueDiligenceReportRequestFile> DueDiligenceReportRequestFiles { get; set; } = new List<DueDiligenceReportRequestFile>();
+
+    public virtual ICollection<DueDiligenceReportRequestOutput> DueDiligenceReportRequestOutputs { get; set; } = new List<DueDiligenceReportRequestOutput>();
+
+    public virtual ICollection<DueDiligenceReportRequestService> DueDiligenceReportRequestServices { get; set; } = new List<DueDiligenceReportRequestService>();
 }

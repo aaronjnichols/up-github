@@ -1,10 +1,6 @@
 CREATE TABLE [DueDiligence].[ReportRequests]
 (
   [Id] INT IDENTITY (1, 1) NOT NULL,
-  [FileName] NVARCHAR (4000) NOT NULL,
-  [FileType] NVARCHAR (100) NOT NULL,
-  [FileSize] BIGINT NOT NULL,
-  [FileUrl] NVARCHAR (4000) NOT NULL,
   [ProjectName] NVARCHAR (255) NOT NULL,
   [ProjectNumber] NVARCHAR (255) NOT NULL,
   [CompanyName] NVARCHAR (255) NOT NULL,
@@ -17,5 +13,8 @@ CREATE TABLE [DueDiligence].[ReportRequests]
   [ModifiedUTC] BIGINT NOT NULL,
   [ModifiedBy] NVARCHAR (50) NOT NULL,
   [IsDeleted] BIT DEFAULT (0) NOT NULL,
+  [ProcessingStartedUtc] BIGINT NULL,
+  [ProcessingCompletedUtc] BIGINT NULL,
+  [Status] NVARCHAR (50) NOT NULL DEFAULT 'PENDING',
   CONSTRAINT [PK_ReportRequests] PRIMARY KEY CLUSTERED ([Id] ASC)
 );

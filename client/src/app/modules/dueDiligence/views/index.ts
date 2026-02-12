@@ -1,25 +1,11 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
-import {
-  FormBuilder,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
-import { NavBarItemInternalLink } from 'app/components/nav-bar/internal-link/internal-link';
-import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
+import { Table } from 'app/components/table/table';
 import { DueDiligenceAoiCard } from 'app/modules/dueDiligence/components/due-diligence-aoi-card';
+import { DueDiligenceNavBar } from 'app/modules/dueDiligence/components/due-diligence-nav-bar';
 import { DueDiligenceOutputListCard } from 'app/modules/dueDiligence/components/due-diligence-output-list-card';
 import { DueDiligenceOutputOptionsModal } from 'app/modules/dueDiligence/components/due-diligence-output-options-modal';
 import { DueDiligenceProjectInfoCard } from 'app/modules/dueDiligence/components/due-diligence-project-info-card';
@@ -28,7 +14,13 @@ import { DueDiligenceServiceOptionsModal } from 'app/modules/dueDiligence/compon
 import { DueDiligenceSuccessModal } from 'app/modules/dueDiligence/components/due-diligence-success-modal';
 import { DueDiligenceReportRequestsService } from 'app/modules/dueDiligence/services/due-diligence-report-requests.service';
 import { DueDiligenceServicesService } from 'app/modules/dueDiligence/services/due-diligence-services.service';
-import type { DueDiligenceReportRequestSubmission } from 'app/modules/dueDiligence/viewmodels/due-diligence-report-request';
+import type {
+  DueDiligenceReportRequestFileViewModel,
+  DueDiligenceReportRequestSubmission,
+  DueDiligenceReportRequestViewModel,
+  ReportRequestOutputSubmission,
+  ReportRequestServiceSubmission,
+} from 'app/modules/dueDiligence/viewmodels/due-diligence-report-request';
 import {
   DueDiligenceServiceOptionViewModel,
   DueDiligenceServiceOutputOptionViewModel,
@@ -43,6 +35,7 @@ import { forkJoin } from 'rxjs';
   imports: [
     Button,
     DueDiligenceAoiCard,
+    DueDiligenceNavBar,
     DueDiligenceOutputListCard,
     DueDiligenceOutputOptionsModal,
     DueDiligenceProjectInfoCard,
@@ -50,84 +43,89 @@ import { forkJoin } from 'rxjs';
     DueDiligenceServiceOptionsModal,
     DueDiligenceSuccessModal,
     Icon,
-    NavBar,
-    NavBarItemInternalLink,
     PageComponent,
-    ReactiveFormsModule,
-    RouterLink,
+    Table,
   ],
   template: `
     <app-page>
       <ng-template #navBar>
-        <app-nav-bar pageTitle="Due Diligence">
-          <app-nav-bar-item-internal-link [routerLink]="['/due-diligence']"
-            >Home</app-nav-bar-item-internal-link
-          >
-          <app-nav-bar-item-internal-link [routerLink]="['/due-diligence/admin']"
-            >Admin</app-nav-bar-item-internal-link
-          >
-
-          <app-button
-            icon="refresh"
-            text="Refresh"
-            color="Secondary"
-            size="Small"
-            [loading]="isLoading()"
-            (click)="reload()" />
-        </app-nav-bar>
+        <app-due-diligence-nav-bar [isLoading]="isLoading()" [showRefresh]="false" />
       </ng-template>
 
       <div class="flex h-full flex-col gap-6 overflow-y-auto p-6">
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <app-due-diligence-aoi-card
-            [aoiFile]="aoiFile()"
-            (aoiFileSelected)="onAoiFilesSelected($event)" />
-
-          <app-due-diligence-project-info-card
-            [form]="form"
-            [logoFile]="logoFile()"
-            [isSubmitting]="isSubmitting()"
-            (logoFileSelected)="onLogoFilesSelected($event)"
-            (includeReportToggled)="toggleIncludeReport()" />
+        <div role="tablist" class="tabs-boxed tabs">
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            [class.tab-active]="activeTab() === 'new'"
+            (click)="activeTab.set('new')">
+            New Request
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            [class.tab-active]="activeTab() === 'history'"
+            (click)="switchToHistory()">
+            Request History
+          </button>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <app-due-diligence-service-list-card
-            [services]="services()"
-            [selectedServiceIds]="selectedServiceIds()"
-            [isLoading]="isLoading()"
-            (serviceToggled)="toggleService($event)"
-            (optionsOpened)="openServiceOptions($event)" />
+        @if (activeTab() === 'new') {
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <app-due-diligence-aoi-card (aoiFilesSelected)="onAoiFilesSelected($event)" />
 
-          <app-due-diligence-output-list-card
-            [outputs]="outputs()"
-            [selectedOutputIds]="selectedOutputIds()"
-            [selectedServiceIds]="selectedServiceIds()"
-            [isLoading]="isLoading()"
-            (outputToggled)="toggleOutput($event)"
-            (optionsOpened)="openOutputOptions($event)" />
-        </div>
+            <app-due-diligence-project-info-card [isSubmitting]="isSubmitting()" />
+          </div>
 
-        @if (errorMessage()) {
-          <div class="alert alert-error">
-            <app-icon iconCode="error" />
-            <span>{{ errorMessage() }}</span>
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <app-due-diligence-service-list-card
+              [services]="services()"
+              [selectedServiceIds]="selectedServiceIds()"
+              [isLoading]="isLoading()"
+              (serviceToggled)="toggleService($event)"
+              (optionsOpened)="openServiceOptions($event)" />
+
+            <app-due-diligence-output-list-card
+              [outputs]="outputs()"
+              [selectedOutputIds]="selectedOutputIds()"
+              [selectedServiceIds]="selectedServiceIds()"
+              [isLoading]="isLoading()"
+              (outputToggled)="toggleOutput($event)"
+              (optionsOpened)="openOutputOptions($event)" />
+          </div>
+
+          @if (errorMessage()) {
+            <div class="alert alert-error">
+              <app-icon iconCode="error" />
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
+          <div class="flex items-center justify-between gap-4">
+            <div class="text-sm opacity-70">
+              {{ selectedServiceCount() }} downloads, {{ selectedOutputCount() }} exhibits selected
+            </div>
+
+            <app-button
+              icon="play_arrow"
+              text="Queue for Processing"
+              color="Primary"
+              [disabled]="!canSubmit()"
+              [loading]="isSubmitting()"
+              (click)="startProcessing()" />
+          </div>
+        } @else {
+          <div class="flex h-full flex-col">
+            <app-table
+              class="flex h-full flex-col"
+              [rowData]="reportRequests()"
+              [columnDefs]="columnDefs"
+              [defaultColumnDefs]="defaultColDef"
+              [fullScreen]="true" />
           </div>
         }
-
-        <div class="flex items-center justify-between gap-4">
-          <div class="text-sm opacity-70">
-            {{ selectedServiceCount() }} downloads, {{ selectedOutputCount() }} exhibits selected
-          </div>
-
-          <app-button
-            icon="play_arrow"
-            text="Start Processing"
-            color="Primary"
-            [disabled]="!canSubmit()"
-            [loading]="isSubmitting()"
-            (click)="startProcessing()" />
-        </div>
       </div>
 
       <app-due-diligence-service-options-modal
@@ -149,23 +147,24 @@ import { forkJoin } from 'rxjs';
         [requestId]="createdRequestId()" />
     </app-page>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DueDiligenceIndex implements OnInit {
   private readonly dueDiligenceServicesService = inject(DueDiligenceServicesService);
   private readonly dueDiligenceReportRequestsService = inject(DueDiligenceReportRequestsService);
-  private readonly fb = inject(FormBuilder);
   private readonly fileService = inject(FileService);
+
+  protected readonly projectInfoCard = viewChild(DueDiligenceProjectInfoCard);
 
   protected readonly isLoading = signal(false);
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
+  protected readonly activeTab = signal<'new' | 'history'>('new');
 
   protected readonly services = signal<DueDiligenceServiceViewModel[]>([]);
   protected readonly selectedServiceIds = signal<Set<number>>(new Set<number>());
   protected readonly selectedOutputIds = signal<Set<number>>(new Set<number>());
-  protected readonly aoiFile = signal<File | null>(null);
-  protected readonly logoFile = signal<File | null>(null);
+  protected readonly aoiFiles = signal<File[]>([]);
+  protected readonly reportRequests = signal<DueDiligenceReportRequestViewModel[]>([]);
 
   protected readonly showServiceOptionsModal = signal(false);
   protected readonly serviceOptionsLoading = signal(false);
@@ -180,34 +179,57 @@ export class DueDiligenceIndex implements OnInit {
   protected readonly showSuccessModal = signal(false);
   protected readonly createdRequestId = signal<number | null>(null);
 
-  protected readonly form: FormGroup<{
-    projectName: FormControl<string>;
-    projectNumber: FormControl<string>;
-    companyName: FormControl<string>;
-    drawnBy: FormControl<string>;
-    mapScale: FormControl<string>;
-    includeReport: FormControl<boolean>;
-  }> = this.fb.group({
-    projectName: this.fb.control('', { validators: [Validators.required], nonNullable: true }),
-    projectNumber: this.fb.control('', { validators: [Validators.required], nonNullable: true }),
-    companyName: this.fb.control('', { validators: [Validators.required], nonNullable: true }),
-    drawnBy: this.fb.control('', { validators: [Validators.required], nonNullable: true }),
-    mapScale: this.fb.control('0', { validators: [Validators.required], nonNullable: true }),
-    includeReport: this.fb.control(true, { nonNullable: true }),
-  });
-
   protected readonly selectedServiceCount = computed(() => this.selectedServiceIds().size);
   protected readonly selectedOutputCount = computed(() => this.selectedOutputIds().size);
 
+  protected readonly defaultColDef: ColDef = {
+    sortable: true,
+    filter: true,
+    resizable: true,
+  };
+
+  protected readonly columnDefs: ColDef[] = [
+    { field: 'projectName', headerName: 'Project Name', flex: 1 },
+    { field: 'projectNumber', headerName: 'Project Number', width: 120 },
+    {
+      field: 'createdUtc',
+      headerName: 'Created',
+      width: 150,
+      valueFormatter: (params) => new Date(params.value).toLocaleString(),
+    },
+    {
+      headerName: 'AOI Files',
+      width: 150,
+      valueGetter: (params) => {
+        const files = params.data.files as DueDiligenceReportRequestFileViewModel[];
+        if (!files || files.length === 0) return '';
+        if (files.length === 1) return files[0].fileName;
+        return `${files[0].fileName} (+${files.length - 1} more)`;
+      },
+    },
+    {
+      field: 'processingStartedUtc',
+      headerName: 'Processing Started',
+      width: 150,
+      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleString() : ''),
+    },
+    {
+      field: 'processingCompletedUtc',
+      headerName: 'Processing Completed',
+      width: 150,
+      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleString() : ''),
+    },
+  ];
+
   protected readonly outputs = computed(() => {
     const allServices = this.services();
-    const rows: Array<
-      DueDiligenceServiceOutputViewModel & { serviceName: string; optionCount: number }
-    > = [];
+    const rows: (DueDiligenceServiceOutputViewModel & {
+      serviceName: string;
+      optionCount: number;
+    })[] = [];
     for (const svc of allServices) {
-      const optionCount = svc.outputOptions.length;
       for (const output of svc.outputs) {
-        rows.push({ ...output, serviceName: svc.name, optionCount });
+        rows.push({ ...output, serviceName: svc.name, optionCount: output.options.length });
       }
     }
     rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -221,42 +243,53 @@ export class DueDiligenceIndex implements OnInit {
   protected reload() {
     this.isLoading.set(true);
     this.errorMessage.set('');
-    this.dueDiligenceServicesService.getAllServices().subscribe({
-      next: (services) => {
-        const next = [...services].sort((a, b) => a.name.localeCompare(b.name));
-        this.services.set(next);
 
-        // Default all services and outputs to selected
-        const allServiceIds = new Set(next.map((s) => s.id));
-        this.selectedServiceIds.set(allServiceIds);
+    if (this.activeTab() === 'new') {
+      this.dueDiligenceServicesService.getAllServices().subscribe({
+        next: (services) => {
+          const next = [...services].sort((a, b) => a.name.localeCompare(b.name));
+          this.services.set(next);
 
-        const allOutputIds = new Set<number>();
-        for (const s of next) {
-          for (const o of s.outputs) {
-            allOutputIds.add(o.id);
+          // Default all services and outputs to selected
+          const allServiceIds = new Set(next.map((s) => s.id));
+          this.selectedServiceIds.set(allServiceIds);
+
+          const allOutputIds = new Set<number>();
+          for (const s of next) {
+            for (const o of s.outputs) {
+              allOutputIds.add(o.id);
+            }
           }
-        }
-        this.selectedOutputIds.set(allOutputIds);
+          this.selectedOutputIds.set(allOutputIds);
 
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set('Failed to load Due Diligence configuration.');
-        this.isLoading.set(false);
-      },
-    });
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('Failed to load Due Diligence configuration.');
+          this.isLoading.set(false);
+        },
+      });
+    } else {
+      this.dueDiligenceReportRequestsService.getAll().subscribe({
+        next: (requests) => {
+          this.reportRequests.set(requests);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('Failed to load request history.');
+          this.isLoading.set(false);
+        },
+      });
+    }
   }
 
-  protected onAoiFilesSelected(file: File | null) {
-    this.aoiFile.set(file);
+  protected switchToHistory() {
+    this.activeTab.set('history');
+    this.reload();
   }
 
-  protected onLogoFilesSelected(file: File | null) {
-    this.logoFile.set(file);
-  }
-
-  protected toggleIncludeReport() {
-    this.form.controls.includeReport.setValue(!this.form.controls.includeReport.value);
+  protected onAoiFilesSelected(files: File[]) {
+    this.aoiFiles.set(files);
   }
 
   protected toggleService(serviceId: number) {
@@ -277,6 +310,17 @@ export class DueDiligenceIndex implements OnInit {
         }
       } else {
         next.add(serviceId);
+        // Also select all outputs belonging to this service by default
+        const service = this.services().find((s) => s.id === serviceId);
+        if (service) {
+          this.selectedOutputIds.update((currentOutputs) => {
+            const nextOutputs = new Set(currentOutputs);
+            for (const output of service.outputs) {
+              nextOutputs.add(output.id);
+            }
+            return nextOutputs;
+          });
+        }
       }
       return next;
     });
@@ -327,9 +371,11 @@ export class DueDiligenceIndex implements OnInit {
         this.activeOutputService.set(service);
         this.outputOptionValues.update((current) => {
           const next = { ...current };
-          for (const opt of service.outputOptions) {
-            if (next[opt.id] === undefined) {
-              next[opt.id] = opt.defaultValue;
+          for (const output of service.outputs) {
+            for (const opt of output.options) {
+              if (next[opt.id] === undefined) {
+                next[opt.id] = opt.defaultValue;
+              }
             }
           }
           return next;
@@ -360,31 +406,78 @@ export class DueDiligenceIndex implements OnInit {
   protected startProcessing() {
     if (!this.canSubmit()) return;
 
-    const aoi = this.aoiFile();
-    const logo = this.logoFile();
-    if (!aoi || !logo) return;
+    const info = this.projectInfoCard();
+    if (!info) return;
+
+    const aoiFiles = this.aoiFiles();
+    if (!aoiFiles.length) return;
 
     this.isSubmitting.set(true);
     this.errorMessage.set('');
     this.createdRequestId.set(null);
 
-    forkJoin({
-      aoi: this.fileService.uploadAttachment(aoi),
-      logo: this.fileService.uploadAttachment(logo),
-    }).subscribe({
-      next: (uploaded) => {
+    const uploads = aoiFiles.map((file) => this.fileService.uploadAttachment(file, 'duediligence'));
+
+    forkJoin(uploads).subscribe({
+      next: (responses) => {
+        const selectedServices: ReportRequestServiceSubmission[] = [];
+        const allServices = this.services();
+        const selectedSvcIds = this.selectedServiceIds();
+        const selectedOutIds = this.selectedOutputIds();
+        const optionValues = this.serviceOptionValues();
+        const outputOptionValues = this.outputOptionValues();
+
+        for (const svc of allServices) {
+          // Map Selected Outputs
+          const selectedOutputs: ReportRequestOutputSubmission[] = [];
+          for (const out of svc.outputs) {
+            if (selectedOutIds.has(out.id)) {
+              const outputOptions: Record<string, unknown> = {};
+              for (const opt of out.options) {
+                const val = outputOptionValues[opt.id] ?? opt.defaultValue;
+                outputOptions[opt.code] = val;
+              }
+
+              selectedOutputs.push({
+                code: out.code,
+                options: Object.keys(outputOptions).length > 0 ? outputOptions : null,
+              });
+            }
+          }
+
+          if (!selectedSvcIds.has(svc.id) && selectedOutputs.length === 0) continue;
+
+          // Map Service Options
+          const serviceOptions: Record<string, unknown> = {};
+          if (svc.options) {
+            for (const opt of svc.options) {
+              const val = optionValues[opt.id] ?? opt.defaultValue;
+              serviceOptions[opt.code] = val;
+            }
+          }
+
+          selectedServices.push({
+            serviceId: svc.id,
+            options: Object.keys(serviceOptions).length > 0 ? serviceOptions : null,
+            selectedOutputs: selectedOutputs.length > 0 ? selectedOutputs : null,
+          });
+        }
+
         const submission: DueDiligenceReportRequestSubmission = {
-          fileName: aoi.name,
-          fileType: aoi.type || this.getFileExtension(aoi.name),
-          fileSize: aoi.size,
-          fileUrl: uploaded.aoi.azureUri,
-          projectName: this.form.controls.projectName.value,
-          projectNumber: this.form.controls.projectNumber.value,
-          companyName: this.form.controls.companyName.value,
-          drawnBy: this.form.controls.drawnBy.value,
-          logoUrl: uploaded.logo.azureUri,
-          mapScale: this.toIntOrZero(this.form.controls.mapScale.value),
-          includeReport: this.form.controls.includeReport.value,
+          files: responses.map((r, i) => ({
+            fileName: aoiFiles[i].name,
+            fileType: aoiFiles[i].type || this.getFileExtension(aoiFiles[i].name),
+            fileSize: aoiFiles[i].size,
+            fileUrl: r.azureUri,
+          })),
+          projectName: info.value().projectName,
+          projectNumber: info.value().projectNumber,
+          companyName: info.value().companyName,
+          drawnBy: info.value().drawnBy,
+          logoUrl: '',
+          mapScale: this.toIntOrZero(info.value().mapScale),
+          includeReport: info.value().includeReport,
+          services: selectedServices,
         };
 
         this.dueDiligenceReportRequestsService.create(submission).subscribe({
@@ -407,7 +500,8 @@ export class DueDiligenceIndex implements OnInit {
   }
 
   protected canSubmit() {
-    return this.form.valid && !!this.aoiFile() && !!this.logoFile() && !this.isSubmitting();
+    const info = this.projectInfoCard();
+    return !!info && info.valid() && !!this.aoiFiles().length && !this.isSubmitting();
   }
 
   private toIntOrZero(value: string) {

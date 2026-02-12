@@ -39,7 +39,7 @@ import { DueDiligenceServiceViewModel } from 'app/modules/dueDiligence/viewmodel
                   size="Small"
                   shape="Circle"
                   classes="btn-ghost btn-circle btn-sm"
-                  [disabled]="!service.options.length"
+                  [disabled]="!hasOptions(service)"
                   (click)="onOpenOptions(service.id)" />
               </div>
             </div>
@@ -76,5 +76,9 @@ export class DueDiligenceServiceListCard {
 
   protected onOpenOptions(id: number) {
     this.optionsOpened.emit(id);
+  }
+
+  protected hasOptions(service: DueDiligenceServiceViewModel): boolean {
+    return (service.options?.length ?? 0) > 0;
   }
 }

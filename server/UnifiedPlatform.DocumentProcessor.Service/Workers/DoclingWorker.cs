@@ -5,6 +5,7 @@ using Azure.Storage.Queues.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Models;
 using UnifiedPlatform.DocumentProcessor.Service.Services;
 
@@ -123,7 +124,7 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
 
             try
             {
-                await foreach (var blobItem in containerClient.GetBlobsAsync(prefix: $"{folderName}/", cancellationToken: stoppingToken))
+                await foreach (var blobItem in containerClient.GetBlobsAsync(new Azure.Storage.Blobs.Models.GetBlobsOptions { Prefix = $"{folderName}/" }, cancellationToken: stoppingToken))
                 {
                     var blobClient = containerClient.GetBlobClient(blobItem.Name);
                     var fileName = Path.GetFileName(blobItem.Name);

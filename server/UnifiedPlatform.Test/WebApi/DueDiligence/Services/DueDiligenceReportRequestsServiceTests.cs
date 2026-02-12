@@ -35,10 +35,16 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
             {
-                FileName = "siteplan.pdf",
-                FileType = "pdf",
-                FileSize = 123,
-                FileUrl = "https://example.test/siteplan.pdf",
+                Files = new List<DueDiligenceReportRequestFileSubmission>
+                {
+                    new DueDiligenceReportRequestFileSubmission
+                    {
+                        FileName = "siteplan.pdf",
+                        FileType = "pdf",
+                        FileSize = 123,
+                        FileUrl = "https://example.test/siteplan.pdf"
+                    }
+                },
                 ProjectName = "Project",
                 ProjectNumber = "P-001",
                 CompanyName = "Company",
@@ -49,10 +55,11 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
             });
 
             Assert.IsNotNull(created);
-            Assert.AreEqual("siteplan.pdf", created.FileName);
-            Assert.AreEqual("pdf", created.FileType);
-            Assert.AreEqual(123, created.FileSize);
-            Assert.AreEqual("https://example.test/siteplan.pdf", created.FileUrl);
+            Assert.HasCount(1, created.DueDiligenceReportRequestFiles);
+            Assert.AreEqual("siteplan.pdf", created.DueDiligenceReportRequestFiles.First().FileName);
+            Assert.AreEqual("pdf", created.DueDiligenceReportRequestFiles.First().FileType);
+            Assert.AreEqual(123, created.DueDiligenceReportRequestFiles.First().FileSize);
+            Assert.AreEqual("https://example.test/siteplan.pdf", created.DueDiligenceReportRequestFiles.First().FileUrl);
             Assert.AreEqual("Project", created.ProjectName);
             Assert.AreEqual("P-001", created.ProjectNumber);
             Assert.IsFalse(created.IsDeleted);
@@ -73,10 +80,16 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             var created1 = await service.CreateAsync(new DueDiligenceReportRequestSubmission
             {
-                FileName = "a.pdf",
-                FileType = "pdf",
-                FileSize = 1,
-                FileUrl = "https://example.test/a.pdf",
+                Files = new List<DueDiligenceReportRequestFileSubmission>
+                {
+                    new DueDiligenceReportRequestFileSubmission
+                    {
+                        FileName = "a.pdf",
+                        FileType = "pdf",
+                        FileSize = 1,
+                        FileUrl = "https://example.test/a.pdf"
+                    }
+                },
                 ProjectName = "Project",
                 ProjectNumber = "P-001",
                 CompanyName = "Company",
@@ -88,10 +101,16 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             var created2 = await service.CreateAsync(new DueDiligenceReportRequestSubmission
             {
-                FileName = "b.pdf",
-                FileType = "pdf",
-                FileSize = 1,
-                FileUrl = "https://example.test/b.pdf",
+                Files = new List<DueDiligenceReportRequestFileSubmission>
+                {
+                    new DueDiligenceReportRequestFileSubmission
+                    {
+                        FileName = "b.pdf",
+                        FileType = "pdf",
+                        FileSize = 1,
+                        FileUrl = "https://example.test/b.pdf"
+                    }
+                },
                 ProjectName = "Project",
                 ProjectNumber = "P-001",
                 CompanyName = "Company",

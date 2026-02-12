@@ -91,7 +91,7 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
         {
             try
             {
-                await foreach (var blobItem in containerClient.GetBlobsAsync(prefix: $"{folderName}/", cancellationToken: stoppingToken))
+                await foreach (var blobItem in containerClient.GetBlobsAsync(new Azure.Storage.Blobs.Models.GetBlobsOptions { Prefix = $"{folderName}/" }, cancellationToken: stoppingToken))
                 {
                     if (blobItem.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                     {

@@ -1,0 +1,210 @@
+﻿using System.IO.Compression;
+using System.Text.Json;
+using Azure.Storage.Blobs;
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.DueDiligenceSchema;
+using UnifiedPlatform.Service.Models.DueDiligence;
+
+namespace UnifiedPlatform.Service.Workers;
+
+public class ReportRequestOutputSubmission
+{
+    public string Code { get; set; } = null!;
+    public Dictionary<string, object>? Options { get; set; }
+}
+
+public class DueDiligenceWorker(
+    ILogger<DueDiligenceWorker> logger,
+    IConfiguration configuration,
+    IConfigurationService configurationService,
+    IFileSystem fileSystem,
+    IServiceScopeFactory serviceScopeFactory,
+    IPythonScriptRunner pythonRunner,
+    BlobServiceClient blobServiceClient
+) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("DueDiligenceWorker running at: {time}", DateTimeOffset.Now);
+            }
+
+            using (var scope = serviceScopeFactory.CreateScope())
+            {
+                var tempPath = Path.Combine(fileSystem.GetCurrentDirectory(), "due-diligence-temp");
+                var containerClient = blobServiceClient.GetBlobContainerClient(configuration.GetValue<string>("DueDiligence:ContainerName"));
+                await containerClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+
+                var dbContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
+
+                var pendingReportRequests = await dbContext.DueDiligenceReportRequests
+                    .Include(x => x.DueDiligenceReportRequestServices)
+                        .ThenInclude(x => x.Service)
+                    .Include(x => x.DueDiligenceReportRequestFiles)
+                    .Where(x => x.Status == "PENDING")
+                    .ToListAsync(stoppingToken);
+
+                logger.LogInformation("Found {count} pending reports", pendingReportRequests.Count);
+                var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                var pythonPath = pythonRunner.GetPythonPath();
+                var moduleName = pythonRunner.GetModuleName("due_diligence_agent", "orchestrator");
+
+                foreach (var pendingReportRequest in pendingReportRequests)
+                {
+                    if (pendingReportRequest.DueDiligenceReportRequestFiles.Count == 0)
+                    {
+                        pendingReportRequest.Status = "ERROR";
+                        dbContext.SaveChanges();
+                        logger.LogWarning("No files found for pending report request {id}", pendingReportRequest.Id);
+                        continue;
+                    }
+
+                    var reportRequestFolder = Path.Combine(tempPath, pendingReportRequest.Id.ToString());
+                    if (!fileSystem.DirectoryExists(reportRequestFolder))
+                        fileSystem.CreateDirectory(reportRequestFolder);
+
+                    string firstLocalFilePath = "";
+
+                    foreach (var file in pendingReportRequest.DueDiligenceReportRequestFiles)
+                    {
+                        var blobName = new Uri(file.FileUrl).Segments.Last().TrimEnd('/');
+                        var blobClient = containerClient.GetBlobClient(blobName);
+                        var localFilePath = Path.Combine(reportRequestFolder, file.FileName);
+
+                        if (string.IsNullOrEmpty(firstLocalFilePath))
+                        {
+                            firstLocalFilePath = localFilePath;
+                        }
+
+                        logger.LogInformation("Downloading {blobName} to {localFilePath}", blobName, localFilePath);
+                        blobClient.DownloadTo(localFilePath, stoppingToken);
+                    }
+
+                    var zipFilePath = Path.Combine(tempPath, $"{pendingReportRequest.Id}.zip");
+
+                    if (File.Exists(zipFilePath))
+                        File.Delete(zipFilePath);
+
+                    logger.LogInformation("Creating ZIP file at {zipFilePath}", zipFilePath);
+                    ZipFile.CreateFromDirectory(reportRequestFolder, zipFilePath);
+                    Directory.EnumerateFiles(reportRequestFolder).ToList().ForEach(File.Delete);
+
+                    firstLocalFilePath = zipFilePath;
+
+                    List<Dataset> dataSets = new();
+                    List<Exhibit> exhibits = new();
+
+                    foreach (var reportRequestService in pendingReportRequest.DueDiligenceReportRequestServices)
+                    {
+                        var serviceCode = reportRequestService.Service.Code;
+                        var serviceOptions = reportRequestService.ServiceOptionsJson is null
+                            ? null
+                            : JsonSerializer.Deserialize<Dictionary<string, object>>(reportRequestService.ServiceOptionsJson);
+                        dataSets.Add(new Dataset { Code = serviceCode, Options = serviceOptions });
+
+                        if (reportRequestService.SelectedOutputsJson is not null)
+                        {
+                            var selectedOutputs = JsonSerializer.Deserialize<List<ReportRequestOutputSubmission>>(reportRequestService.SelectedOutputsJson, jsonOptions);
+
+                            foreach (var selectOutput in selectedOutputs!)
+                            {
+                                exhibits.Add(new Exhibit
+                                {
+                                    Code = selectOutput.Code,
+                                    Options = selectOutput.Options
+                                });
+                            }
+                        }
+                    }
+
+                    var requestConfig = new Configuration
+                    {
+                        AoiPath = firstLocalFilePath,
+                        OutputDir = reportRequestFolder,
+                        ProjectName = pendingReportRequest.ProjectName,
+                        ProjectNumber = pendingReportRequest.ProjectNumber,
+                        CompanyName = pendingReportRequest.CompanyName,
+                        DrawnBy = pendingReportRequest.DrawnBy,
+                        LogoUrl = pendingReportRequest.LogoUrl,
+                        MapScale = pendingReportRequest.MapScale,
+                        IncludeReport = pendingReportRequest.IncludeReport,
+                        Datasets = dataSets,
+                        Exhibits = exhibits
+                    };
+
+                    var configFilePath = Path.Combine(reportRequestFolder, "config.json");
+                    var configJson = JsonSerializer.Serialize(requestConfig, new JsonSerializerOptions { WriteIndented = true });
+                    fileSystem.WriteAllText(configFilePath, configJson);
+
+                    pendingReportRequest.ProcessingStartedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    pendingReportRequest.Status = "PROCESSING";
+
+                    dbContext.SaveChanges();
+
+                    await pythonRunner.RunModuleAsync(new PythonModuleOptions
+                    {
+                        WorkingDirectory = pythonRunner.GetWorkingDirectory(),
+                        PythonPath = pythonPath,
+                        ModuleName = moduleName,
+                        Arguments = $"--config \"{configFilePath}\"",
+                        OnOutput = (x) => logger.LogInformation(x),
+                        OnError = (x) => logger.LogError(x),
+                        StoppingToken = stoppingToken
+                    });
+
+                    pendingReportRequest.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    pendingReportRequest.Status = "COMPLETE";
+
+                    var zipOutputFilePath = Path.Combine(tempPath, $"due_diligence_output_{pendingReportRequest.Id}.zip");
+                    ZipFile.CreateFromDirectory(reportRequestFolder, zipOutputFilePath);
+
+                    // Upload output zip to Azure Blob Storage
+                    var outputFileName = $"due_diligence_output_{pendingReportRequest.Id}.zip";
+                    var outputBlobClient = containerClient.GetBlobClient(outputFileName);
+
+                    logger.LogInformation("Uploading output file {outputFileName} to Azure Blob Storage", outputFileName);
+                    await using var uploadStream = File.OpenRead(zipOutputFilePath);
+                    await outputBlobClient.UploadAsync(uploadStream, overwrite: true, stoppingToken);
+
+                    var outputFileInfo = new FileInfo(zipOutputFilePath);
+                    var outputRecord = new DueDiligenceReportRequestOutput
+                    {
+                        ReportRequestId = pendingReportRequest.Id,
+                        FileName = outputFileName,
+                        FileType = "application/zip",
+                        FileSize = outputFileInfo.Length,
+                        FileUrl = outputBlobClient.Uri.ToString(),
+                        CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                        CreatedBy = pendingReportRequest.CreatedBy,
+                        ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                        ModifiedBy = pendingReportRequest.CreatedBy,
+                        IsDeleted = false
+                    };
+
+                    dbContext.DueDiligenceReportRequestOutputs.Add(outputRecord);
+
+                    logger.LogInformation("Cleaning up temporary files for report request {id}", pendingReportRequest.Id);
+
+                    if (File.Exists(zipFilePath))
+                        File.Delete(zipFilePath);
+
+                    if (File.Exists(zipOutputFilePath))
+                        File.Delete(zipOutputFilePath);
+
+                    if (fileSystem.DirectoryExists(reportRequestFolder))
+                        fileSystem.DeleteDirectory(reportRequestFolder, recursive: true);
+
+                    await dbContext.SaveChangesAsync(stoppingToken);
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+        }
+    }
+}
+

@@ -72,17 +72,17 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
             return entity;
         }
 
-        public async Task<List<DueDiligenceServiceOutputOption>> GetOutputOptionsByServiceIdAsync(int serviceId)
+        public async Task<List<DueDiligenceServiceOutputOption>> GetOptionsByOutputIdAsync(int outputId)
             => await _dbContext.DueDiligenceServiceOutputOptions
                 .AsNoTracking()
-                .Where(o => o.ServiceId == serviceId && !o.IsDeleted)
+                .Where(o => o.ServiceOutputId == outputId && !o.IsDeleted)
                 .OrderBy(o => o.Name)
                 .ToListAsync();
 
-        public async Task<DueDiligenceServiceOutputOption?> CreateOutputOptionAsync(int serviceId, DueDiligenceServiceOutputOptionSubmission submission)
+        public async Task<DueDiligenceServiceOutputOption?> CreateOptionAsync(int outputId, DueDiligenceServiceOutputOptionSubmission submission)
         {
-            var serviceExists = await _dbContext.DueDiligenceServices.AnyAsync(s => s.Id == serviceId && !s.IsDeleted);
-            if (!serviceExists)
+            var outputExists = await _dbContext.DueDiligenceServiceOutputs.AnyAsync(s => s.Id == outputId && !s.IsDeleted);
+            if (!outputExists)
             {
                 return null;
             }
@@ -112,7 +112,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                 throw new ArgumentException("DefaultValue is required.", nameof(submission));
             }
 
-            var exists = await _dbContext.DueDiligenceServiceOutputOptions.AnyAsync(o => o.ServiceId == serviceId && o.Code == code && !o.IsDeleted);
+            var exists = await _dbContext.DueDiligenceServiceOutputOptions.AnyAsync(o => o.ServiceOutputId == outputId && o.Code == code && !o.IsDeleted);
             if (exists)
             {
                 return null;
@@ -123,7 +123,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
             var entity = new DueDiligenceServiceOutputOption
             {
-                ServiceId = serviceId,
+                ServiceOutputId = outputId,
                 TypeCode = typeCode,
                 Code = code,
                 Name = name,

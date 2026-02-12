@@ -46,7 +46,10 @@ describe('DueDiligenceServicesService', () => {
       code: 'ENV',
       name: 'Environmental',
       description: 'Environmental due diligence',
+      baseUrl: 'http://env',
       isActive: true,
+      outputs: [],
+      options: [],
     };
 
     service.createService(submission).subscribe();

@@ -21,6 +21,7 @@ describe('DueDiligenceIndex', () => {
       code: 'SVC1',
       name: 'Service 1',
       description: 'desc',
+      baseUrl: 'http://svc1',
       isActive: true,
       createdUtc: 0,
       createdBy: 'test',
@@ -52,21 +53,21 @@ describe('DueDiligenceIndex', () => {
           createdBy: 'test',
           modifiedUtc: 0,
           modifiedBy: 'test',
-        },
-      ],
-      outputOptions: [
-        {
-          id: 30,
-          serviceId: 1,
-          typeCode: 'Text',
-          code: 'OOPT1',
-          name: 'Output Option 1',
-          defaultValue: 'xyz',
-          isActive: true,
-          createdUtc: 0,
-          createdBy: 'test',
-          modifiedUtc: 0,
-          modifiedBy: 'test',
+          options: [
+            {
+              id: 30,
+              serviceOutputId: 20,
+              typeCode: 'Text',
+              code: 'OOPT1',
+              name: 'Output Option 1',
+              defaultValue: 'xyz',
+              isActive: true,
+              createdUtc: 0,
+              createdBy: 'test',
+              modifiedUtc: 0,
+              modifiedBy: 'test',
+            },
+          ],
         },
       ],
     },
@@ -132,6 +133,7 @@ describe('DueDiligenceIndex', () => {
         createdBy: 'test',
         modifiedUtc: 0,
         modifiedBy: 'test',
+        status: 'PENDING',
       }),
     );
 
@@ -151,16 +153,20 @@ describe('DueDiligenceIndex', () => {
 
   it('toggles selected service', () => {
     fixture.detectChanges();
-    component['toggleService'](1);
-    expect(component['selectedServiceCount']()).toBe(1);
+    // Starts with 1 selected by default
     component['toggleService'](1);
     expect(component['selectedServiceCount']()).toBe(0);
+    component['toggleService'](1);
+    expect(component['selectedServiceCount']()).toBe(1);
   });
 
   it('starts processing by uploading files and creating request', () => {
     fixture.detectChanges();
 
-    component['form'].setValue({
+    const infoCard = component['projectInfoCard']();
+    expect(infoCard).toBeTruthy();
+
+    infoCard!['form'].patchValue({
       projectName: 'Project',
       projectNumber: 'PN',
       companyName: 'Company',
@@ -170,14 +176,50 @@ describe('DueDiligenceIndex', () => {
     });
 
     component['aoiFile'].set(new File(['a'], 'AOI.zip', { type: 'application/zip' }));
-    component['logoFile'].set(new File(['b'], 'Logo.png', { type: 'image/png' }));
 
     component['startProcessing']();
 
-    expect(fileService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(fileService.uploadAttachment).toHaveBeenCalledTimes(1);
     expect(dueDiligenceReportRequestsService.create).toHaveBeenCalledTimes(1);
     expect(component['createdRequestId']()).toBe(123);
     expect(component['showSuccessModal']()).toBe(true);
+  });
+
+  it('includes service in payload if it has selected exhibits even if the service itself is not selected', () => {
+    fixture.detectChanges();
+
+    const infoCard = component['projectInfoCard']();
+    infoCard!['form'].patchValue({
+      projectName: 'Project',
+      projectNumber: 'PN',
+      companyName: 'Company',
+      drawnBy: 'AI',
+      mapScale: '0',
+      includeReport: true,
+    });
+
+    component['aoiFile'].set(new File(['a'], 'AOI.zip', { type: 'application/zip' }));
+
+    // Deselect service but keep exhibit selected
+    component['selectedServiceIds'].set(new Set());
+    component['selectedOutputIds'].set(new Set([20])); // OUT1 id is 20
+
+    component['startProcessing']();
+
+    expect(dueDiligenceReportRequestsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        services: expect.arrayContaining([
+          expect.objectContaining({
+            serviceId: 1,
+            selectedOutputs: expect.arrayContaining([
+              expect.objectContaining({
+                code: 'OUT1',
+              }),
+            ]),
+          }),
+        ]),
+      }),
+    );
   });
 
   it('opens service options modal and loads details', () => {

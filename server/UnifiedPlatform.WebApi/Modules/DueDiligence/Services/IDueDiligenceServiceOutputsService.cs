@@ -8,7 +8,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         Task<List<DueDiligenceServiceOutput>> GetOutputsByServiceIdAsync(int serviceId);
         Task<DueDiligenceServiceOutput?> CreateOutputAsync(int serviceId, DueDiligenceServiceOutputSubmission submission);
 
-        Task<List<DueDiligenceServiceOutputOption>> GetOutputOptionsByServiceIdAsync(int serviceId);
-        Task<DueDiligenceServiceOutputOption?> CreateOutputOptionAsync(int serviceId, DueDiligenceServiceOutputOptionSubmission submission);
+        Task<List<DueDiligenceServiceOutputOption>> GetOptionsByOutputIdAsync(int outputId);
+        Task<DueDiligenceServiceOutputOption?> CreateOptionAsync(int outputId, DueDiligenceServiceOutputOptionSubmission submission);
     }
 }

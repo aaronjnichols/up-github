@@ -15,6 +15,10 @@ public partial class UnifiedPlatformDataContext
         _currentUserService = currentUserService;
     }
 
+    partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
+    {
+    }
+
     public override int SaveChanges()
     {
         UpdateTimestamps();

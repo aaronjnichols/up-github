@@ -35,4 +35,8 @@
     <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\UnifiedPlatform.Common\UnifiedPlatform.Common.csproj" />
+  </ItemGroup>
+
 </Project>

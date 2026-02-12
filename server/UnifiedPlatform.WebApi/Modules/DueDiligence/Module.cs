@@ -1,4 +1,5 @@
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.WebApi.Modules.DueDiligence.Security;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.DueDiligence
@@ -17,6 +18,14 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
         {
             base.Initialize(builder, configurationService, moduleSecurityService);
 
+            builder.Services.AddAuthorization(options =>
+            {
+                options.AddPolicy(DueDiligenceAuthorizationPolicies.DueDiligenceUserVerification,
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name], SecurityGroups[ModuleRoleType.Admin.Name]));
+                options.AddPolicy(DueDiligenceAuthorizationPolicies.DueDiligenceAdminVerification,
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
+            });
+
             builder.Services.AddScoped<IDueDiligenceServicesService, DueDiligenceServicesService>();
             builder.Services.AddScoped<IDueDiligenceReportRequestsService, DueDiligenceReportRequestsService>();
             builder.Services.AddScoped<IDueDiligenceServiceOutputsService, DueDiligenceServiceOutputsService>();
@@ -27,6 +36,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             DueDiligenceServicesEndpoints.AddDueDiligenceServicesEndpoints(app, this);
             DueDiligenceServiceOutputsEndpoints.AddDueDiligenceServiceOutputsEndpoints(app, this);
             DueDiligenceReportRequestsEndpoints.AddDueDiligenceReportRequestsEndpoints(app, this);
+            DueDiligenceFilesEndpoints.AddFilesEndpoints(app, this);
         }
     }
 }

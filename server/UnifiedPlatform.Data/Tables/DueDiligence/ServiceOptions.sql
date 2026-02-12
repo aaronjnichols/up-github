@@ -5,6 +5,7 @@ CREATE TABLE [DueDiligence].[ServiceOptions]
     [TypeCode] NVARCHAR (50) NOT NULL,
     [Name] NVARCHAR (255) NOT NULL,
     [DefaultValue] NVARCHAR (255) NOT NULL,
+    [Metadata] NVARCHAR(MAX) NULL,
     [IsActive] BIT DEFAULT (1) NOT NULL,
     [ServiceId] INT NOT NULL,
     [CreatedUTC] BIGINT NOT NULL,

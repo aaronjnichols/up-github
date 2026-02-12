@@ -69,6 +69,9 @@
     <Build Include="Tables\DueDiligence\ReportRequests.sql" />
     <Build Include="Tables\DueDiligence\ServiceOutputOptions.sql" />
     <Build Include="Tables\DueDiligence\ServiceOutputs.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestServices.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestOutputs.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestFiles.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -86,5 +89,6 @@
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />
     <Folder Include="Tables\SoftwareDeployment" />
+    <Folder Include="Scripts\Post-Deployment\DueDiligence\" />
   </ItemGroup>
 </Project>

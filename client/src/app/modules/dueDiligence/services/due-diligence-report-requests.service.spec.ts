@@ -46,6 +46,7 @@ describe('DueDiligenceReportRequestsService', () => {
       logoUrl: 'https://example.test/logo.png',
       mapScale: 0,
       includeReport: true,
+      services: [],
     };
 
     service.create(submission).subscribe();

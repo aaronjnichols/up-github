@@ -34,14 +34,14 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 .Accepts<DueDiligenceServiceSubmission>("application/json")
                 .RequireAuthorization();
 
-            app.MapPost(UrlExtensions.CombineUrlPath(path, "{id:int}", "options"), CreateOptionAsync)
-                .WithName("CreateDueDiligenceServiceOption")
+            app.MapPut(UrlExtensions.CombineUrlPath(path, "{id:int}"), UpdateAsync)
+                .WithName("UpdateDueDiligenceService")
                 .WithTags("Due Diligence")
-                .Produces<DueDiligenceServiceOptionViewModel>(StatusCodes.Status201Created)
+                .Produces<DueDiligenceServiceViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
                 .Produces(StatusCodes.Status409Conflict)
                 .Produces(StatusCodes.Status400BadRequest)
-                .Accepts<DueDiligenceServiceOptionSubmission>("application/json")
+                .Accepts<DueDiligenceServiceSubmission>("application/json")
                 .RequireAuthorization();
         }
 
@@ -77,23 +77,23 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             }
         }
 
-        public static async Task<IResult> CreateOptionAsync(
+        public static async Task<IResult> UpdateAsync(
             int id,
-            [FromBody] DueDiligenceServiceOptionSubmission submission,
+            [FromBody] DueDiligenceServiceSubmission submission,
             IDueDiligenceServicesService service)
         {
             try
             {
-                var created = await service.CreateServiceOptionAsync(id, submission);
-                if (created == null)
+                var updated = await service.UpdateServiceAsync(id, submission);
+                if (updated == null)
                 {
-                    var serviceExists = await service.GetServiceByIdAsync(id);
-                    return serviceExists == null
+                    var existing = await service.GetServiceByIdAsync(id);
+                    return existing == null
                         ? Results.NotFound()
-                        : Results.Conflict(new { Message = "A due diligence service option with the same code already exists." });
+                        : Results.Conflict(new { Message = "A due diligence service with the same code already exists." });
                 }
 
-                return Results.Created($"/duediligence/services/{id}/options/{created.Id}", ToOptionViewModel(created));
+                return Results.Ok(ToViewModel(updated));
             }
             catch (ArgumentException ex)
             {
@@ -108,42 +108,22 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 Code = item.Code,
                 Name = item.Name,
                 Description = item.Description,
+                BaseUrl = item.BaseUrl,
                 IsActive = item.IsActive,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,
                 ModifiedBy = item.ModifiedBy,
-                Options = item.DueDiligenceServiceOptions
-                    .Where(o => !o.IsDeleted)
-                    .OrderBy(o => o.Name)
-                    .Select(ToOptionViewModel)
-                    .ToArray(),
                 Outputs = item.DueDiligenceServiceOutputs
                     .Where(o => !o.IsDeleted)
                     .OrderBy(o => o.Name)
                     .Select(ToOutputViewModel)
                     .ToArray(),
-                OutputOptions = item.DueDiligenceServiceOutputOptions
+                Options = item.DueDiligenceServiceOptions
                     .Where(o => !o.IsDeleted)
                     .OrderBy(o => o.Name)
-                    .Select(ToOutputOptionViewModel)
+                    .Select(ToOptionViewModel)
                     .ToArray()
-            };
-
-        private static DueDiligenceServiceOptionViewModel ToOptionViewModel(DueDiligenceServiceOption item)
-            => new()
-            {
-                Id = item.Id,
-                ServiceId = item.ServiceId,
-                TypeCode = item.TypeCode,
-                Code = item.Code,
-                Name = item.Name,
-                DefaultValue = item.DefaultValue,
-                IsActive = item.IsActive,
-                CreatedUtc = item.CreatedUtc,
-                CreatedBy = item.CreatedBy,
-                ModifiedUtc = item.ModifiedUtc,
-                ModifiedBy = item.ModifiedBy
             };
 
         private static DueDiligenceServiceOutputViewModel ToOutputViewModel(DueDiligenceServiceOutput item)
@@ -157,10 +137,31 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,
                 ModifiedUtc = item.ModifiedUtc,
-                ModifiedBy = item.ModifiedBy
+                ModifiedBy = item.ModifiedBy,
+                Options = item.DueDiligenceServiceOutputOptions
+                    .Where(o => !o.IsDeleted)
+                    .OrderBy(o => o.Name)
+                    .Select(ToOutputOptionViewModel)
+                    .ToArray()
             };
 
         private static DueDiligenceServiceOutputOptionViewModel ToOutputOptionViewModel(DueDiligenceServiceOutputOption item)
+            => new()
+            {
+                Id = item.Id,
+                ServiceOutputId = item.ServiceOutputId,
+                TypeCode = item.TypeCode,
+                Code = item.Code,
+                Name = item.Name,
+                DefaultValue = item.DefaultValue,
+                IsActive = item.IsActive,
+                CreatedUtc = item.CreatedUtc,
+                CreatedBy = item.CreatedBy,
+                ModifiedUtc = item.ModifiedUtc,
+                ModifiedBy = item.ModifiedBy
+            };
+
+        private static DueDiligenceServiceOptionViewModel ToOptionViewModel(DueDiligenceServiceOption item)
             => new()
             {
                 Id = item.Id,
@@ -169,6 +170,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 Code = item.Code,
                 Name = item.Name,
                 DefaultValue = item.DefaultValue,
+                Metadata = item.Metadata,
                 IsActive = item.IsActive,
                 CreatedUtc = item.CreatedUtc,
                 CreatedBy = item.CreatedBy,

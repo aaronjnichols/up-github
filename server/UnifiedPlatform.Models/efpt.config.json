@@ -5,7 +5,7 @@
    "FilterSchemas": false,
    "IncludeConnectionString": false,
    "IrregularWords": null,
-   "MinimumProductVersion": "2.6.1248",
+   "MinimumProductVersion": "2.6.1301",
    "ModelNamespace": null,
    "OutputContextPath": null,
    "OutputPath": "",
@@ -130,7 +130,19 @@
          "ObjectType": 0
       },
       {
+         "Name": "[DueDiligence].[ReportRequestFiles]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DueDiligence].[ReportRequestOutputs]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[DueDiligence].[ReportRequests]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DueDiligence].[ReportRequestServices]",
          "ObjectType": 0
       },
       {

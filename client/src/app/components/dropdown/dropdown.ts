@@ -7,6 +7,7 @@ import {
   contentChild,
   effect,
   ElementRef,
+  forwardRef,
   HostListener,
   inject,
   input,
@@ -15,7 +16,7 @@ import {
   TemplateRef,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Icon } from 'app/components/icon/icon';
 import { ElementIdService } from 'app/services/element-id-service';
 
@@ -26,6 +27,13 @@ import { ElementIdService } from 'app/services/element-id-service';
   host: {
     class: 'flex flex-col items-center',
   },
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => DropDown),
+      multi: true,
+    },
+  ],
   styles: `
     .dropdown-enter {
       animation: dropdownSlideIn 0.15s ease-out forwards;
@@ -67,10 +75,10 @@ import { ElementIdService } from 'app/services/element-id-service';
           [class.pr-16]="showClear()"
           [style.height.px]="itemSize()"
           [style.minHeight.px]="itemSize()"
-          [class.cursor-pointer]="!disabled()"
-          [class.cursor-not-allowed]="disabled()"
-          [class.opacity-50]="disabled()"
-          [disabled]="disabled()"
+          [class.cursor-pointer]="!effectiveDisabled()"
+          [class.cursor-not-allowed]="effectiveDisabled()"
+          [class.opacity-50]="effectiveDisabled()"
+          [disabled]="effectiveDisabled()"
           (click)="onTriggerClick()">
           @if (effectiveSelectedItem() && !open()) {
             <div
@@ -94,12 +102,12 @@ import { ElementIdService } from 'app/services/element-id-service';
               #triggerInput
               type="text"
               class="flex-1 truncate overflow-hidden bg-transparent outline-none"
-              [class.cursor-pointer]="!disabled()"
-              [class.cursor-not-allowed]="disabled()"
+              [class.cursor-pointer]="!effectiveDisabled()"
+              [class.cursor-not-allowed]="effectiveDisabled()"
               [id]="inputId()"
               [placeholder]="placeholder()"
               [title]="placeholder()"
-              [disabled]="disabled()"
+              [disabled]="effectiveDisabled()"
               autocomplete="off"
               (input)="onSearchInput($event)"
               (keydown)="onInputKeydown($event)" />
@@ -110,7 +118,7 @@ import { ElementIdService } from 'app/services/element-id-service';
               <button
                 type="button"
                 class="cursor-pointer"
-                [disabled]="disabled()"
+                [disabled]="effectiveDisabled()"
                 aria-label="Clear selection"
                 title="Clear"
                 (click)="onClearClick($event)">
@@ -170,7 +178,7 @@ import { ElementIdService } from 'app/services/element-id-service';
     </div>
   `,
 })
-export class DropDown<T = unknown> {
+export class DropDown<T = unknown> implements ControlValueAccessor {
   private readonly elementIdService = inject(ElementIdService);
   private readonly elementRef = inject(ElementRef);
 
@@ -196,18 +204,20 @@ export class DropDown<T = unknown> {
   readonly placeholder = input<string>('Select an item');
   readonly itemSize = input<number>(48);
   readonly maxItems = input<number>(6);
-  readonly trackBy = input<(index: number, item: T) => unknown>((index) => index);
+  readonly trackBy = input<(index: number, item: T) => unknown>((index, item) => item);
   readonly filterFn = input<(item: T, filterText: string) => boolean>();
   readonly disabled = input<boolean>(false);
-  readonly selectedItem = input<T | null | undefined>(undefined);
+  readonly selectedItem = input<T | T[] | undefined>(undefined);
   readonly clearable = input<boolean>(false);
+  readonly multiple = input<boolean>(false);
 
-  readonly selectionChange = output<T>();
+  readonly selectionChange = output<T | T[]>();
   readonly cleared = output<void>();
 
   protected readonly open = signal(false);
   protected readonly animating = signal(false);
-  protected readonly internalSelectedItem = signal<T | null>(null);
+  protected readonly internalSelectedItem = signal<T | T[] | null>(null);
+  protected readonly internalDisabled = signal(false);
   protected readonly activeIndex = signal<number | null>(null);
   protected readonly viewportHeight = signal(0);
   protected readonly maxHeight = signal(0);
@@ -218,12 +228,43 @@ export class DropDown<T = unknown> {
   protected readonly popoverLeft = signal(0);
   protected readonly popoverWidth = signal(0);
 
+  private onChange: (value: T | T[] | null) => void = () => {
+    // Intentionally empty
+  };
+
+  private onTouched: () => void = () => {
+    // Intentionally empty
+  };
+
+  writeValue(value: T | T[] | null): void {
+    this.internalSelectedItem.set(value);
+  }
+
+  registerOnChange(fn: (value: T | T[] | null) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(isDisabled: boolean): void {
+    this.internalDisabled.set(isDisabled);
+  }
+
+  protected readonly effectiveDisabled = computed(() => this.disabled() || this.internalDisabled());
+
   protected readonly effectiveSelectedItem = computed(() => {
     const selected = this.selectedItem();
     if (selected !== undefined) {
       if (selected === null) {
         return null;
       }
+
+      if (this.multiple() && Array.isArray(selected)) {
+        return selected;
+      }
+
       const items = this.items();
       const directMatch = items.find((item) => item === selected);
       if (directMatch) {
@@ -235,7 +276,7 @@ export class DropDown<T = unknown> {
   });
 
   protected readonly showClear = computed(() =>
-    Boolean(this.clearable() && this.effectiveSelectedItem() !== null && !this.disabled()),
+    Boolean(this.clearable() && this.effectiveSelectedItem() !== null && !this.effectiveDisabled()),
   );
 
   protected readonly filteredItems = computed(() => {
@@ -378,23 +419,51 @@ export class DropDown<T = unknown> {
   }
 
   protected selectItem(item: T, index: number): void {
-    this.internalSelectedItem.set(item);
+    if (this.multiple()) {
+      const current = Array.isArray(this.internalSelectedItem())
+        ? [...(this.internalSelectedItem() as T[])]
+        : [];
+      const trackByFn = this.trackBy();
+      const itemKey = trackByFn(0, item);
+      const existingIndex = current.findIndex((i) => trackByFn(0, i) === itemKey);
+
+      if (existingIndex !== -1) {
+        current.splice(existingIndex, 1);
+      } else {
+        current.push(item);
+      }
+
+      this.internalSelectedItem.set(current);
+      this.selectionChange.emit(current);
+      this.onChange(current);
+    } else {
+      this.internalSelectedItem.set(item);
+      this.selectionChange.emit(item);
+      this.onChange(item);
+      this.close();
+    }
+
     this.activeIndex.set(index);
-    this.selectionChange.emit(item);
-    this.close();
+    this.onTouched();
   }
 
   protected isSelected(item: T): boolean {
     const effective = this.effectiveSelectedItem();
     if (!effective) return false;
-    if (item === effective) return true;
 
     const trackByFn = this.trackBy();
-    return trackByFn(0, item) === trackByFn(0, effective);
+    const itemKey = trackByFn(0, item);
+
+    if (this.multiple() && Array.isArray(effective)) {
+      return effective.some((i) => trackByFn(0, i) === itemKey);
+    }
+
+    if (item === effective) return true;
+    return trackByFn(0, effective) === itemKey;
   }
 
   protected onTriggerClick(): void {
-    if (!this.disabled()) {
+    if (!this.effectiveDisabled()) {
       this.toggle();
     }
   }
@@ -407,6 +476,8 @@ export class DropDown<T = unknown> {
     this.activeIndex.set(0);
     this.filterText.set('');
     this.cleared.emit();
+    this.onChange(null);
+    this.onTouched();
   }
 
   protected onSearchInput(event: Event): void {

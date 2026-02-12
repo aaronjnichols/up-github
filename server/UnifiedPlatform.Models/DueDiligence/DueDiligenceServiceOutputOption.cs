@@ -28,7 +28,7 @@ public partial class DueDiligenceServiceOutputOption
 
     public bool IsActive { get; set; }
 
-    public int ServiceId { get; set; }
+    public int ServiceOutputId { get; set; }
 
     public long CreatedUtc { get; set; }
 
@@ -40,5 +40,5 @@ public partial class DueDiligenceServiceOutputOption
 
     public bool IsDeleted { get; set; }
 
-    public virtual DueDiligenceService Service { get; set; } = null!;
+    public virtual DueDiligenceServiceOutput ServiceOutput { get; set; } = null!;
 }

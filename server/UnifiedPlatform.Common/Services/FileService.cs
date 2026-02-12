@@ -57,11 +57,11 @@ namespace UnifiedPlatform.Common.Services
             };
         }
 
-        public async Task<FileAttachmentViewModel> UploadAttachment(string containerName, FileContent file)
+        public async Task<FileAttachmentViewModel> UploadAttachment(string containerName, FileContent file, string? folderPath)
         {
             var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
             var uniqueId = Guid.NewGuid();
-            var azureUri = await UploadFileContent(containerClient, uniqueId, file);
+            var azureUri = await UploadFileContent(containerClient, uniqueId, file, folderPath);
 
             var fileAttachment = new UnifiedPlatform.Models.dboSchema.FileAttachment
             {
@@ -79,15 +79,15 @@ namespace UnifiedPlatform.Common.Services
 
 
 
-        public async Task<FileAttachmentViewModel?> UpdateAttachment(string containerName, int id, FileContent file)
+        public async Task<FileAttachmentViewModel?> UpdateAttachment(string containerName, int id, FileContent file, string? folderPath)
         {
             var attachmentToUpdate = await _unifiedPlatformDataContext.FileAttachments.FindAsync(id);
 
             if (attachmentToUpdate == null)
-                return await UploadAttachment(containerName, file);
+                return await UploadAttachment(containerName, file, folderPath);
 
             var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
-            var azureUri = await UploadFileContent(containerClient, attachmentToUpdate.UniqueId, file);
+            var azureUri = await UploadFileContent(containerClient, attachmentToUpdate.UniqueId, file, folderPath);
 
             attachmentToUpdate.FileName = file.FileName;
             attachmentToUpdate.ContentType = file.ContentType;
@@ -160,12 +160,13 @@ namespace UnifiedPlatform.Common.Services
         /// <param name="containerClient">The blob container client</param>
         /// <param name="fileUniqueId">The unique ID of the file</param>
         /// <param name="fileContent">The content of the file</param>
+        /// <param name="folderPath">The folder path within the container</param>
         /// <returns>The Azure URI of the uploaded file</returns>
-        private async Task<string> UploadFileContent(BlobContainerClient containerClient, Guid fileUniqueId, FileContent fileContent)
+        private async Task<string> UploadFileContent(BlobContainerClient containerClient, Guid fileUniqueId, FileContent fileContent, string? folderPath)
         {
             containerClient.CreateIfNotExists();
 
-            var blobClient = containerClient.GetBlobClient(fileUniqueId.ToString());
+            var blobClient = containerClient.GetBlobClient(Path.Combine(folderPath ?? "", fileUniqueId.ToString()));
             await blobClient.DeleteIfExistsAsync();
 
             using (var stream = new MemoryStream(fileContent.Bytes.ToArray()))

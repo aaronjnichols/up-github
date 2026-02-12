@@ -18,8 +18,23 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public required string Description { get; set; }
 
         /// <summary>
+        /// The base URL for the service.
+        /// </summary>
+        public required string BaseUrl { get; set; }
+
+        /// <summary>
         /// Whether the service is active.
         /// </summary>
         public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// The outputs available for this service.
+        /// </summary>
+        public List<DueDiligenceServiceOutputSubmission> Outputs { get; set; } = [];
+
+        /// <summary>
+        /// The options available for this service.
+        /// </summary>
+        public List<DueDiligenceServiceOptionSubmission> Options { get; set; } = [];
     }
 }

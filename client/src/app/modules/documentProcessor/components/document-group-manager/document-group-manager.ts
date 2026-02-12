@@ -151,9 +151,7 @@ import { DocumentGroupSecurityModalComponent } from '../document-group-security-
             <h3 class="mb-4 text-lg font-semibold">Upload New Files</h3>
             <p class="mb-4 text-sm text-base-content/60">Code: {{ group().code }}</p>
 
-            <app-file-input
-              [fileCount]="selectedFiles().length"
-              (fileSelected)="onFilesSelected($event)" />
+            <app-file-input (fileSelected)="onFilesSelected($event)" />
 
             @if (selectedFiles().length > 0) {
               <div class="mt-4">

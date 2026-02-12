@@ -48,9 +48,7 @@ type IPTORequestForm = {
           [formControl]="ptoRequestForm.controls.employeeNotes"
           placeholder="Add some notes! (Optional)" />
       </div>
-      <app-file-input
-        (fileSelected)="onFileSelected($event)"
-        [fileCount]="filesToDisplay().length" />
+      <app-file-input (fileSelected)="onFileSelected($event)" />
       <div class="mb-4">
         @for (file of filesToDisplay(); track file.uniqueId) {
           <div class="my-4 flex items-center justify-between">

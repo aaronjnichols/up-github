@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.EventLog;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Workers;
 

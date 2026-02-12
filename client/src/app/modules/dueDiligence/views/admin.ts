@@ -1,104 +1,36 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
-import { Checkbox } from 'app/components/checkbox/checkbox';
-import { InputText } from 'app/components/input-text/input-text';
-import { NavBarItemInternalLink } from 'app/components/nav-bar/internal-link/internal-link';
-import { NavBar } from 'app/components/nav-bar/nav-bar';
+import { Modal } from 'app/components/modal/modal';
 import { PageComponent } from 'app/components/page/page';
-import { TextArea } from 'app/components/textarea/textarea';
+import { DueDiligenceNavBar } from 'app/modules/dueDiligence/components/due-diligence-nav-bar';
+import { DueDiligenceServiceForm } from 'app/modules/dueDiligence/components/due-diligence-service-form';
 import { DueDiligenceServicesService } from '../services/due-diligence-services.service';
-import {
-  DueDiligenceServiceSubmission,
-  DueDiligenceServiceViewModel,
-} from '../viewmodels/due-diligence-service';
+import { DueDiligenceServiceViewModel } from '../viewmodels/due-diligence-service';
 
 @Component({
   selector: 'app-due-diligence-admin',
-  imports: [
-    Button,
-    Card,
-    Checkbox,
-    InputText,
-    NavBar,
-    NavBarItemInternalLink,
-    PageComponent,
-    ReactiveFormsModule,
-    TextArea,
-  ],
+  imports: [Button, Card, DueDiligenceNavBar, DueDiligenceServiceForm, Modal, PageComponent],
   template: `
     <app-page>
       <ng-template #navBar>
-        <app-nav-bar pageTitle="Due Diligence">
-          <app-nav-bar-item-internal-link [routerLink]="['/due-diligence']"
-            >Home</app-nav-bar-item-internal-link
-          >
-          <app-nav-bar-item-internal-link [routerLink]="['/due-diligence/admin']"
-            >Admin</app-nav-bar-item-internal-link
-          >
-
-          <app-button
-            icon="refresh"
-            text="Refresh"
-            color="Secondary"
-            size="Small"
-            [loading]="isLoading()"
-            (click)="reload()" />
-        </app-nav-bar>
+        <app-due-diligence-nav-bar
+          [isLoading]="isLoading()"
+          (refresh)="reload()"
+          [showRefresh]="false" />
       </ng-template>
 
       <div class="flex h-full flex-col gap-6 overflow-y-auto p-6">
-        <app-card>
-          <div class="flex flex-col gap-4">
-            <div class="text-lg font-semibold">Create Service</div>
-
-            <form
-              class="grid grid-cols-1 gap-4 md:grid-cols-2"
-              [formGroup]="form"
-              (ngSubmit)="createService()">
-              <app-input-text
-                label="code"
-                [formControl]="form.controls.code"
-                placeholder="e.g. ENV" />
-              <app-input-text
-                label="name"
-                [formControl]="form.controls.name"
-                placeholder="e.g. Environmental" />
-
-              <div class="md:col-span-2">
-                <app-textarea
-                  label="description"
-                  [formControl]="form.controls.description"
-                  placeholder="describe the service" />
-              </div>
-
-              <div class="flex items-center justify-between gap-4 md:col-span-2">
-                <app-checkbox label="active" [formControl]="form.controls.isActive" />
-
-                <app-button
-                  type="submit"
-                  icon="add"
-                  text="Create"
-                  color="Primary"
-                  size="Small"
-                  [disabled]="form.invalid || isSubmitting()"
-                  [loading]="isSubmitting()" />
-              </div>
-
-              @if (errorMessage()) {
-                <div class="text-sm text-error md:col-span-2">{{ errorMessage() }}</div>
-              }
-            </form>
-          </div>
-        </app-card>
+        <app-modal
+          [(visible)]="isFormOpen"
+          [title]="editingService() ? 'Edit Service' : 'Create Service'"
+          width="Large">
+          <app-due-diligence-service-form
+            [service]="editingService()"
+            (formCancel)="closeForm()"
+            (created)="onServiceCreated($event)"
+            (updated)="onServiceUpdated($event)" />
+        </app-modal>
 
         <div class="flex items-center justify-between">
           <div class="text-lg font-semibold">Services</div>
@@ -117,13 +49,22 @@ import {
                       <div class="truncate text-base font-semibold">{{ service.name }}</div>
                       <div class="text-sm opacity-70">{{ service.code }}</div>
                     </div>
-                    <div class="text-sm" [class.opacity-60]="!service.isActive">
-                      {{ service.isActive ? 'active' : 'inactive' }}
+                    <div class="flex items-center gap-4">
+                      <div class="text-sm" [class.opacity-60]="!service.isActive">
+                        {{ service.isActive ? 'active' : 'inactive' }}
+                      </div>
+                      <app-button
+                        text=""
+                        title="Edit Service"
+                        icon="edit"
+                        color="Ghost"
+                        size="Small"
+                        (click)="editService(service)" />
                     </div>
                   </div>
                   <div class="text-sm opacity-80">{{ service.description }}</div>
-                  @if (service.options.length) {
-                    <div class="pt-2 text-sm opacity-70">{{ service.options.length }} options</div>
+                  @if (getOptionCount(service) > 0) {
+                    <div class="pt-2 text-sm opacity-70">{{ getOptionCount(service) }} options</div>
                   }
                 </div>
               </app-card>
@@ -135,6 +76,15 @@ import {
           <div class="opacity-70">No services found.</div>
         }
       </div>
+
+      @if (!isFormOpen()) {
+        <app-button
+          text="Add Service"
+          icon="add"
+          color="Primary"
+          [fab]="true"
+          (click)="addService()" />
+      }
     </app-page>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -143,19 +93,11 @@ export class DueDiligenceAdmin implements OnInit {
   private readonly dueDiligenceServicesService = inject(DueDiligenceServicesService);
 
   protected readonly isLoading = signal(false);
-  protected readonly isSubmitting = signal(false);
+  protected readonly isFormOpen = signal(false);
+  protected readonly editingService = signal<DueDiligenceServiceViewModel | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly services = signal<DueDiligenceServiceViewModel[]>([]);
-
-  protected readonly form = new FormGroup({
-    code: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    description: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    isActive: new FormControl(true, { nonNullable: true }),
-  });
-
-  protected readonly canSubmit = computed(() => this.form.valid && !this.isSubmitting());
 
   ngOnInit() {
     this.reload();
@@ -177,37 +119,46 @@ export class DueDiligenceAdmin implements OnInit {
     });
   }
 
-  protected createService() {
-    if (!this.canSubmit()) return;
+  protected addService() {
+    this.editingService.set(null);
+    this.isFormOpen.set(true);
+  }
 
-    this.isSubmitting.set(true);
-    this.errorMessage.set(null);
+  protected editService(service: DueDiligenceServiceViewModel) {
+    this.editingService.set(service);
+    this.isFormOpen.set(true);
+  }
 
-    const submission: DueDiligenceServiceSubmission = {
-      code: this.form.controls.code.value,
-      name: this.form.controls.name.value,
-      description: this.form.controls.description.value,
-      isActive: this.form.controls.isActive.value,
-    };
+  protected closeForm() {
+    this.isFormOpen.set(false);
+    this.editingService.set(null);
+  }
 
-    this.dueDiligenceServicesService.createService(submission).subscribe({
-      next: (created) => {
-        this.services.update((current) => {
-          const next = [created, ...current];
-          next.sort((a, b) => a.name.localeCompare(b.name));
-          return next;
-        });
-        this.form.reset({ code: '', name: '', description: '', isActive: true });
-        this.isSubmitting.set(false);
-      },
-      error: (err) => {
-        this.errorMessage.set(
-          err?.status === 409
-            ? 'A service with that code already exists.'
-            : 'Failed to create service.',
-        );
-        this.isSubmitting.set(false);
-      },
+  protected onServiceCreated(created: DueDiligenceServiceViewModel) {
+    this.services.update((current) => {
+      const next = [created, ...current];
+      next.sort((a, b) => a.name.localeCompare(b.name));
+      return next;
     });
+
+    this.closeForm();
+  }
+
+  protected onServiceUpdated(updated: DueDiligenceServiceViewModel) {
+    this.services.update((current) => {
+      const index = current.findIndex((s) => s.id === updated.id);
+      if (index === -1) return current;
+
+      const next = [...current];
+      next[index] = updated;
+      next.sort((a, b) => a.name.localeCompare(b.name));
+      return next;
+    });
+
+    this.closeForm();
+  }
+
+  protected getOptionCount(service: DueDiligenceServiceViewModel): number {
+    return service.outputs.reduce((acc, out) => acc + out.options.length, 0);
   }
 }
