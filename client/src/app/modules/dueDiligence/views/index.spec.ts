@@ -81,6 +81,7 @@ describe('DueDiligenceIndex', () => {
 
     const dueDiligenceReportRequestsServiceSpy = {
       create: vi.fn(),
+      getAll: vi.fn(),
     };
 
     const fileServiceSpy = {
@@ -133,6 +134,7 @@ describe('DueDiligenceIndex', () => {
         files: [],
       }),
     );
+    dueDiligenceReportRequestsService.getAll.mockReturnValue(of([]));
 
     fixture = TestBed.createComponent(DueDiligenceIndex);
     component = fixture.componentInstance;
@@ -178,8 +180,19 @@ describe('DueDiligenceIndex', () => {
 
     expect(fileService.uploadAttachment).toHaveBeenCalledTimes(1);
     expect(dueDiligenceReportRequestsService.create).toHaveBeenCalledTimes(1);
+    expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(1);
     expect(component['createdRequestId']()).toBe(123);
     expect(component['showSuccessModal']()).toBe(true);
+    expect(component['activeTab']()).toBe('history');
+    expect(component['aoiFiles']()).toEqual([]);
+    expect(infoCard!['form'].getRawValue()).toEqual({
+      projectName: '',
+      projectNumber: '',
+      companyName: 'Atwell',
+      drawnBy: '',
+      mapScale: '0',
+      includeReport: true,
+    });
   });
 
   it('includes service in payload if it has selected exhibits even if the service itself is not selected', () => {
@@ -226,5 +239,19 @@ describe('DueDiligenceIndex', () => {
 
     expect(component['showServiceOptionsModal']()).toBe(true);
     expect(dueDiligenceServicesService.getServiceById).toHaveBeenCalledWith(1);
+  });
+
+  it('refreshes request history', () => {
+    fixture.detectChanges();
+
+    component['switchToHistory']();
+    fixture.detectChanges();
+
+    expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(1);
+
+    component['refreshHistory']();
+    fixture.detectChanges();
+
+    expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(2);
   });
 });

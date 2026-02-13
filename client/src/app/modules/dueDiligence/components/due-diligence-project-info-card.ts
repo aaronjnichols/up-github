@@ -35,7 +35,9 @@ export type DueDiligenceProjectInfo = {
             id="companyName"
             class="mt-1"
             [items]="companyOptions"
-            [formControl]="form.controls.companyName" />
+            [selectedItem]="form.controls.companyName.value"
+            [disabled]="companyOptions.length === 1"
+            (selectionChange)="onCompanyNameChanged($event)" />
         </div>
         <app-input-text label="Drawn By" placeholder="AI" [formControl]="form.controls.drawnBy" />
         <app-input-text
@@ -59,6 +61,14 @@ export class DueDiligenceProjectInfoCard {
   readonly isSubmitting = input(false);
 
   protected readonly companyOptions = ['Atwell'];
+  private readonly initialFormValue: DueDiligenceProjectInfo = {
+    projectName: '',
+    projectNumber: '',
+    companyName: 'Atwell',
+    drawnBy: '',
+    mapScale: '0',
+    includeReport: true,
+  };
 
   protected readonly form = this.fb.group({
     projectName: this.fb.control('', { validators: [Validators.required], nonNullable: true }),
@@ -96,5 +106,13 @@ export class DueDiligenceProjectInfoCard {
         this.form.enable();
       }
     });
+  }
+
+  reset() {
+    this.form.reset(this.initialFormValue);
+  }
+
+  protected onCompanyNameChanged(companyName: string) {
+    this.form.controls.companyName.setValue(companyName);
   }
 }

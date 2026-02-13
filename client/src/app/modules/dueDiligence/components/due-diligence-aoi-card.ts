@@ -46,6 +46,11 @@ export class DueDiligenceAoiCard {
 
   selectedFiles = signal<File[]>([]);
 
+  reset() {
+    this.selectedFiles.set([]);
+    this.aoiFilesSelected.emit([]);
+  }
+
   protected onAoiFilesSelected(files: File[]) {
     this.selectedFiles.set(files);
     this.aoiFilesSelected.emit(files ?? []);

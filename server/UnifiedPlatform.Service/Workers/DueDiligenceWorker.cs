@@ -1,4 +1,4 @@
-﻿using System.IO.Compression;
+using System.IO.Compression;
 using System.Text.Json;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
@@ -168,8 +168,9 @@ public class DueDiligenceWorker(
                     var outputBlobClient = containerClient.GetBlobClient(outputFileName);
 
                     logger.LogInformation("Uploading output file {outputFileName} to Azure Blob Storage", outputFileName);
-                    await using var uploadStream = File.OpenRead(zipOutputFilePath);
-                    await outputBlobClient.UploadAsync(uploadStream, overwrite: true, stoppingToken);
+
+
+                    await UploadFileToBlobAsync(zipOutputFilePath, outputBlobClient, stoppingToken);
 
                     var outputFileInfo = new FileInfo(zipOutputFilePath);
                     var outputRecord = new DueDiligenceReportRequestOutput
@@ -187,24 +188,72 @@ public class DueDiligenceWorker(
                     };
 
                     dbContext.DueDiligenceReportRequestOutputs.Add(outputRecord);
+                    await dbContext.SaveChangesAsync(stoppingToken);
 
                     logger.LogInformation("Cleaning up temporary files for report request {id}", pendingReportRequest.Id);
 
-                    if (File.Exists(zipFilePath))
-                        File.Delete(zipFilePath);
+                    try
+                    {
+                        if (File.Exists(zipFilePath))
+                            File.Delete(zipFilePath);
 
-                    if (File.Exists(zipOutputFilePath))
-                        File.Delete(zipOutputFilePath);
+                        if (File.Exists(zipOutputFilePath))
+                            File.Delete(zipOutputFilePath);
 
-                    if (fileSystem.DirectoryExists(reportRequestFolder))
-                        fileSystem.DeleteDirectory(reportRequestFolder, recursive: true);
+                        if (fileSystem.DirectoryExists(reportRequestFolder))
+                            fileSystem.DeleteDirectory(reportRequestFolder, recursive: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "Failed to clean up temporary files for report request {id}", pendingReportRequest.Id);
+                    }
 
-                    await dbContext.SaveChangesAsync(stoppingToken);
+                    try
+                    {
+                        var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+                        var recipients = new List<string>();
+
+                        if (emailService is IUserService userService)
+                        {
+                            var userDetails = await userService.GetUserDetailsAsync(pendingReportRequest.CreatedBy);
+
+                            if (!string.IsNullOrWhiteSpace(userDetails?.Email))
+                                recipients.Add(userDetails.Value.Email);
+                        }
+
+                        if (recipients.Count == 0)
+                            recipients.Add($"{pendingReportRequest.CreatedBy}@atwell.com");
+
+                        var subject = $"Due diligence report ready: {pendingReportRequest.ProjectNumber} - {pendingReportRequest.ProjectName}";
+                        var body =
+                            $"Your due diligence report is ready.<br/><br/>" +
+                            $"Project Number: {pendingReportRequest.ProjectNumber}<br/>" +
+                            $"Project Name: {pendingReportRequest.ProjectName}<br/>" +
+                            $"Download: <a href=\"{outputBlobClient.Uri}\">{outputFileName}</a>";
+
+                        await emailService.SendEmailAsync(
+                            configurationService.NotificationConfig.SystemSenderEmail,
+                            subject,
+                            body,
+                            recipients,
+                            true);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "Failed to send due diligence completion email for report request {id}", pendingReportRequest.Id);
+                    }
                 }
             }
 
             await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
         }
     }
+
+    private async Task UploadFileToBlobAsync(string filePath, BlobClient blobClient, CancellationToken cancellationToken)
+    {
+        await using var uploadStream = File.OpenRead(filePath);
+        await blobClient.UploadAsync(uploadStream, overwrite: true, cancellationToken);
+    }
 }
+
 

@@ -52,8 +52,8 @@ import { forkJoin } from 'rxjs';
         <app-due-diligence-nav-bar [isLoading]="isLoading()" [showRefresh]="false" />
       </ng-template>
 
-      <div class="flex h-full flex-col gap-6 overflow-y-auto p-6">
-        <div role="tablist" class="tabs-boxed tabs">
+      <div class="flex h-full flex-col gap-6 overflow-y-auto p-6 pb-10">
+        <div role="tablist" class="tabs-box tabs">
           <button
             type="button"
             role="tab"
@@ -112,14 +112,24 @@ import { forkJoin } from 'rxjs';
               icon="play_arrow"
               text="Queue for Processing"
               color="Primary"
+              [fab]="true"
               [disabled]="!canSubmit()"
               [loading]="isSubmitting()"
               (click)="startProcessing()" />
           </div>
         } @else {
           <div class="flex h-full flex-col">
+            <app-button
+              [fab]="true"
+              icon="refresh"
+              text="Refresh"
+              color="Primary"
+              classes="btn-sm"
+              [loading]="isLoading()"
+              [disabled]="isLoading()"
+              (click)="refreshHistory()" />
             <app-table
-              class="flex h-full flex-col"
+              class="flex flex-1 flex-col"
               [rowData]="reportRequests()"
               [columnDefs]="columnDefs"
               [defaultColumnDefs]="defaultColDef"
@@ -153,6 +163,7 @@ export class DueDiligenceIndex implements OnInit {
   private readonly dueDiligenceReportRequestsService = inject(DueDiligenceReportRequestsService);
   private readonly fileService = inject(FileService);
 
+  protected readonly aoiCard = viewChild(DueDiligenceAoiCard);
   protected readonly projectInfoCard = viewChild(DueDiligenceProjectInfoCard);
 
   protected readonly isLoading = signal(false);
@@ -285,6 +296,14 @@ export class DueDiligenceIndex implements OnInit {
 
   protected switchToHistory() {
     this.activeTab.set('history');
+    this.reload();
+  }
+
+  protected refreshHistory() {
+    if (this.activeTab() !== 'history') {
+      return;
+    }
+
     this.reload();
   }
 
@@ -484,6 +503,8 @@ export class DueDiligenceIndex implements OnInit {
           next: (created) => {
             this.createdRequestId.set(created.id);
             this.showSuccessModal.set(true);
+            this.resetNewRequest();
+            this.switchToHistory();
             this.isSubmitting.set(false);
           },
           error: () => {
@@ -512,5 +533,22 @@ export class DueDiligenceIndex implements OnInit {
   private getFileExtension(fileName: string) {
     const idx = fileName.lastIndexOf('.');
     return idx >= 0 ? fileName.slice(idx + 1) : '';
+  }
+
+  private resetNewRequest() {
+    this.projectInfoCard()?.reset();
+    this.aoiCard()?.reset();
+    this.aoiFiles.set([]);
+    this.serviceOptionValues.set({});
+    this.outputOptionValues.set({});
+    const allServiceIds = new Set(this.services().map((service) => service.id));
+    this.selectedServiceIds.set(allServiceIds);
+    const allOutputIds = new Set<number>();
+    for (const service of this.services()) {
+      for (const output of service.outputs) {
+        allOutputIds.add(output.id);
+      }
+    }
+    this.selectedOutputIds.set(allOutputIds);
   }
 }

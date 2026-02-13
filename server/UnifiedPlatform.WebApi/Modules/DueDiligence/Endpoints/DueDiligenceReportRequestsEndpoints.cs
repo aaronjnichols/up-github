@@ -19,8 +19,7 @@ public static class DueDiligenceReportRequestsEndpoints
 
         group.MapGet("", GetAllAsync)
             .WithName("GetAllDueDiligenceReportRequests")
-            .Produces<IEnumerable<DueDiligenceReportRequestViewModel>>(StatusCodes.Status200OK)
-            .RequireAuthorization(DueDiligenceAuthorizationPolicies.DueDiligenceAdminVerification);
+            .Produces<IEnumerable<DueDiligenceReportRequestViewModel>>(StatusCodes.Status200OK);
 
         group.MapGet("/{id:int}", GetByIdAsync)
             .WithName("GetDueDiligenceReportRequestById")
@@ -34,9 +33,17 @@ public static class DueDiligenceReportRequestsEndpoints
             .Accepts<DueDiligenceReportRequestSubmission>("application/json");
     }
 
-    public static async Task<IResult> GetAllAsync(IDueDiligenceReportRequestsService service)
+    public static async Task<IResult> GetAllAsync(
+        IDueDiligenceReportRequestsService service,
+        ICurrentUserService currentUserService,
+        IClaimsService claimsService)
     {
-        var requests = await service.GetAllAsync();
+        var currentUser = currentUserService.GetCurrentUser();
+        var recentFromUtc = DateTimeOffset.UtcNow.AddMonths(-1).ToUnixTimeMilliseconds();
+        var isAdmin = await claimsService.HasClaimAsync(currentUser, "DUEDILIGENCE_ADMIN");
+        var requests = isAdmin
+            ? await service.GetRecentAsync(recentFromUtc)
+            : await service.GetRecentAsync(recentFromUtc, currentUser);
 
         return Results.Ok(requests.Select(ToViewModel));
     }
@@ -56,7 +63,7 @@ public static class DueDiligenceReportRequestsEndpoints
         var currentUser = currentUserService.GetCurrentUser();
         var hasAccess = false;
 
-        if (currentUser == item.ModifiedBy)
+        if (currentUser == item.CreatedBy)
             hasAccess = true;
 
         if (!hasAccess)

@@ -26,6 +26,23 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                 .OrderByDescending(r => r.CreatedUtc)
                 .ToListAsync();
 
+        public async Task<List<DueDiligenceReportRequest>> GetRecentAsync(long createdFromUtc, string? createdBy = null)
+        {
+            var query = _dbContext.DueDiligenceReportRequests
+                .Include(r => r.DueDiligenceReportRequestFiles)
+                .AsNoTracking()
+                .Where(r => !r.IsDeleted && r.CreatedUtc >= createdFromUtc);
+
+            if (!string.IsNullOrWhiteSpace(createdBy))
+            {
+                query = query.Where(r => r.CreatedBy == createdBy);
+            }
+
+            return await query
+                .OrderByDescending(r => r.CreatedUtc)
+                .ToListAsync();
+        }
+
         public async Task<DueDiligenceReportRequest?> GetByIdAsync(int id)
             => await _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)

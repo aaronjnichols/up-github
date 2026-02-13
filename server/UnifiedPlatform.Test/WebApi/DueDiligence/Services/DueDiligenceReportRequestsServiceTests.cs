@@ -129,5 +129,121 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
             Assert.HasCount(1, all);
             Assert.AreEqual(created1.Id, all[0].Id);
         }
+
+        [TestMethod]
+        public async Task GetRecentAsync_ReturnsOnlyRecentNonDeleted()
+        {
+            await using var dbContext = CreateDbContext(nameof(GetRecentAsync_ReturnsOnlyRecentNonDeleted));
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var recentFromUtc = DateTimeOffset.UtcNow.AddMonths(-1).ToUnixTimeMilliseconds();
+
+            dbContext.DueDiligenceReportRequests.AddRange(
+                new Models.DueDiligenceSchema.DueDiligenceReportRequest
+                {
+                    ProjectName = "Recent",
+                    ProjectNumber = "R-001",
+                    CompanyName = "Company",
+                    DrawnBy = "JD",
+                    LogoUrl = "",
+                    MapScale = 100,
+                    IncludeReport = true,
+                    Status = "PENDING",
+                    CreatedUtc = now,
+                    CreatedBy = "AHI\\testuser",
+                    ModifiedUtc = now,
+                    ModifiedBy = "AHI\\testuser",
+                    IsDeleted = false
+                },
+                new Models.DueDiligenceSchema.DueDiligenceReportRequest
+                {
+                    ProjectName = "Old",
+                    ProjectNumber = "O-001",
+                    CompanyName = "Company",
+                    DrawnBy = "JD",
+                    LogoUrl = "",
+                    MapScale = 100,
+                    IncludeReport = true,
+                    Status = "PENDING",
+                    CreatedUtc = DateTimeOffset.UtcNow.AddMonths(-2).ToUnixTimeMilliseconds(),
+                    CreatedBy = "AHI\\testuser",
+                    ModifiedUtc = now,
+                    ModifiedBy = "AHI\\testuser",
+                    IsDeleted = false
+                },
+                new Models.DueDiligenceSchema.DueDiligenceReportRequest
+                {
+                    ProjectName = "DeletedRecent",
+                    ProjectNumber = "D-001",
+                    CompanyName = "Company",
+                    DrawnBy = "JD",
+                    LogoUrl = "",
+                    MapScale = 100,
+                    IncludeReport = true,
+                    Status = "PENDING",
+                    CreatedUtc = now,
+                    CreatedBy = "AHI\\testuser",
+                    ModifiedUtc = now,
+                    ModifiedBy = "AHI\\testuser",
+                    IsDeleted = true
+                });
+
+            await dbContext.SaveChangesAsync();
+
+            var recent = await service.GetRecentAsync(recentFromUtc);
+
+            Assert.HasCount(1, recent);
+            Assert.AreEqual("Recent", recent[0].ProjectName);
+        }
+
+        [TestMethod]
+        public async Task GetRecentAsync_WithCreatedByFilter_ReturnsOnlyMatchingUser()
+        {
+            await using var dbContext = CreateDbContext(nameof(GetRecentAsync_WithCreatedByFilter_ReturnsOnlyMatchingUser));
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var recentFromUtc = DateTimeOffset.UtcNow.AddMonths(-1).ToUnixTimeMilliseconds();
+
+            dbContext.DueDiligenceReportRequests.AddRange(
+                new Models.DueDiligenceSchema.DueDiligenceReportRequest
+                {
+                    ProjectName = "Mine",
+                    ProjectNumber = "M-001",
+                    CompanyName = "Company",
+                    DrawnBy = "JD",
+                    LogoUrl = "",
+                    MapScale = 100,
+                    IncludeReport = true,
+                    Status = "PENDING",
+                    CreatedUtc = now,
+                    CreatedBy = "AHI\\testuser",
+                    ModifiedUtc = now,
+                    ModifiedBy = "AHI\\testuser",
+                    IsDeleted = false
+                },
+                new Models.DueDiligenceSchema.DueDiligenceReportRequest
+                {
+                    ProjectName = "OtherUser",
+                    ProjectNumber = "U-001",
+                    CompanyName = "Company",
+                    DrawnBy = "JD",
+                    LogoUrl = "",
+                    MapScale = 100,
+                    IncludeReport = true,
+                    Status = "PENDING",
+                    CreatedUtc = now,
+                    CreatedBy = "AHI\\otheruser",
+                    ModifiedUtc = now,
+                    ModifiedBy = "AHI\\otheruser",
+                    IsDeleted = false
+                });
+
+            await dbContext.SaveChangesAsync();
+
+            var recentForUser = await service.GetRecentAsync(recentFromUtc, "AHI\\testuser");
+
+            Assert.HasCount(1, recentForUser);
+            Assert.AreEqual("Mine", recentForUser[0].ProjectName);
+        }
     }
 }
