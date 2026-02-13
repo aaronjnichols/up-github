@@ -7,6 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { DropDown } from 'app/components/dropdown/dropdown';
@@ -113,13 +114,22 @@ import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmo
           [formControl]="form.controls.projectNumber"
           placeholder="Enter project number"
           label="Project Number"
-          patternError="Project number must be 8 numeric digits" />
+          [inputClasses]="
+            'input-transition ' + (isProjectNumberEightChars() ? 'input-success-highlight' : '')
+          " />
 
         <app-input-text
           [formControl]="form.controls.projectName"
           placeholder="Enter project name (optional)"
           label="Project Name"
           patternError="Project name must contain only alphanumeric characters and spaces" />
+
+        @if (uncPath()) {
+          <div class="flex flex-col gap-1">
+            <span class="text-xs font-semibold text-base-content/60">Target Path:</span>
+            <span class="text-sm font-bold break-all text-base-content/80">{{ uncPath() }}</span>
+          </div>
+        }
 
         @if (errorMessage()) {
           <div class="alert alert-error">
@@ -178,6 +188,18 @@ import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmo
     </app-modal>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host ::ng-deep .input-success-highlight {
+      background-color: color-mix(
+        in srgb,
+        var(--color-success) 20%,
+        var(--color-base-100)
+      ) !important;
+    }
+    :host ::ng-deep .input-transition {
+      transition: background-color 200ms ease;
+    }
+  `,
 })
 export class ProjectFolderCreateForm {
   private readonly fb = inject(FormBuilder);
@@ -192,14 +214,61 @@ export class ProjectFolderCreateForm {
     office: this.fb.control<{ id: number; name: string } | null>(null, Validators.required),
     standard: this.fb.control<StandardDetailViewModel | null>(null, Validators.required),
     parentFolder: this.fb.control<string | null>(null),
-    projectNumber: this.fb.control({ value: '', disabled: true }, [
-      Validators.required,
-      Validators.pattern(/^\d{8}$/),
-    ]),
+    projectNumber: this.fb.control({ value: '', disabled: true }, [Validators.required]),
     projectName: this.fb.control({ value: '', disabled: true }, [
       Validators.maxLength(35),
       Validators.pattern(/^[a-zA-Z0-9 ]*$/),
     ]),
+  });
+
+  protected readonly projectNumberValue = toSignal(this.form.controls.projectNumber.valueChanges, {
+    initialValue: this.form.controls.projectNumber.value,
+  });
+
+  protected readonly projectNameValue = toSignal(this.form.controls.projectName.valueChanges, {
+    initialValue: this.form.controls.projectName.value,
+  });
+
+  protected readonly parentFolderValue = toSignal(this.form.controls.parentFolder.valueChanges, {
+    initialValue: this.form.controls.parentFolder.value,
+  });
+
+  protected readonly isProjectNumberEightChars = computed(
+    () => (this.projectNumberValue()?.length ?? 0) === 8,
+  );
+
+  protected readonly uncPath = computed(() => {
+    const server = this.selectedServer();
+    const projectNumber = this.projectNumberValue()?.trim() ?? '';
+    if (!server || !projectNumber) return '';
+
+    let path = '';
+    if (server.name && !server.baseDirectory.startsWith('\\\\')) {
+      path = `\\\\${server.name}\\`;
+    }
+
+    path += server.baseDirectory;
+
+    if (!path.endsWith('\\') && !path.endsWith('/')) {
+      path += '\\';
+    }
+
+    const parentFolder = this.parentFolderValue();
+    if (parentFolder) {
+      path += parentFolder;
+      if (!path.endsWith('\\') && !path.endsWith('/')) {
+        path += '\\';
+      }
+    }
+
+    path += projectNumber;
+
+    const projectName = this.projectNameValue()?.trim();
+    if (projectName) {
+      path += ' ' + projectName;
+    }
+
+    return path;
   });
 
   protected readonly newFolderForm = this.fb.group({

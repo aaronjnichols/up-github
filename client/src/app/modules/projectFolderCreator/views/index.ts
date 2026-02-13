@@ -140,16 +140,28 @@ export class ProjectFolderCreatorIndex implements OnInit {
       filter: true,
       minWidth: 150,
     },
-    { field: 'projectName', headerName: 'Project Name', filter: true, minWidth: 150 },
-    { field: 'serverName', headerName: 'Server', filter: true, minWidth: 100 },
     {
-      headerName: 'Path',
-      valueGetter: (p) =>
-        p.data?.parentFolderName
-          ? `${p.data.baseDirectory}\\${p.data.parentFolderName}`
-          : p.data?.baseDirectory,
+      headerName: 'Office',
+      valueGetter: (p) => {
+        return p.data?.officeName || 'Processing...';
+      },
       filter: true,
-      minWidth: 100,
+      minWidth: 150,
+    },
+    {
+      headerName: 'Folder Path',
+      valueGetter: (p) => {
+        const data = p.data;
+        if (!data) return '';
+        let path = `\\\\${data.serverName}\\${data.baseDirectory}`;
+        if (data.parentFolderName) {
+          path += `\\${data.parentFolderName}`;
+        }
+        path += `\\${data.projectNumber} ${data.projectName}`;
+        return path;
+      },
+      filter: true,
+      minWidth: 300,
     },
     {
       headerName: 'Status',

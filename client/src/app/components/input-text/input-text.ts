@@ -43,7 +43,8 @@ import { ElementIdService } from 'app/services/element-id-service';
         [autocomplete]="autocomplete()"
         (input)="handleInput($event)"
         (blur)="handleTouch()"
-        class="input-bordered input w-full" />
+        class="input-bordered input w-full"
+        [class]="inputClasses()" />
       @if (formControl()?.invalid && formControl()?.touched) {
         <div class="text-xs text-error">{{ getErrorMessage() }}</div>
       }
@@ -69,6 +70,7 @@ export class InputText implements ControlValueAccessor {
   placeholder = input('');
   type = input<'text' | 'email' | 'number'>('text');
   containerClasses = input<string>('');
+  inputClasses = input<string>('');
   autocomplete = input<string>('off');
 
   generatedId = output<string>();
