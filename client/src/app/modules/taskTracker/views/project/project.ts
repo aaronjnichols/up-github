@@ -16,13 +16,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
+import { Avatar } from 'app/components/user/avatar/avatar';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
-import { Avatar } from '../../components/avatar/avatar';
 
+import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { BoardCardSettings } from '../../components/board-card-settings/board-card-settings';
 import { CustomFieldManager } from '../../components/custom-field-manager/custom-field-manager';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
-import { MemberPicker } from '../../components/member-picker/member-picker';
 import { ProjectForm } from '../../components/project-form/project-form';
 import { TagManager } from '../../components/tag-manager/tag-manager';
 import { TaskBoard } from '../../components/task-board/task-board';

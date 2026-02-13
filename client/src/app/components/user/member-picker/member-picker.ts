@@ -11,7 +11,7 @@ import {
 
 import { Icon } from 'app/components/icon/icon';
 
-import { UserSearchResult } from '../../viewmodels/task';
+import { UserSearchResult } from 'app/models/user';
 import { UserSearch } from '../user-search/user-search';
 
 import { Avatar } from '../avatar/avatar';
@@ -29,10 +29,23 @@ import { Avatar } from '../avatar/avatar';
           [userOptions]="userOptions()"
           [onlyShowOptions]="onlyShowOptions()"
           [excludeEmails]="excludeEmails()"
+          [modulePath]="modulePath()"
           (userSelected)="onUserSelected($event)" />
       </div>
 
       <div class="flex flex-wrap gap-2">
+        @if (owner(); as ownerUser) {
+          <div
+            class="group flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5">
+            <app-avatar
+              [photoUrl]="ownerUser.photoUrl"
+              [displayName]="ownerUser.displayName"
+              [size]="24" />
+            <span class="text-sm font-medium">{{ ownerUser.displayName }}</span>
+            <div class="divider mx-0 divider-horizontal h-4 self-center"></div>
+            <span class="badge badge-sm badge-primary">Owner</span>
+          </div>
+        }
         @for (member of selectedMembers(); track member.email) {
           <div
             class="group animate-in zoom-in-95 flex items-center gap-2 rounded-full border border-base-300 bg-base-200 px-3 py-1.5 duration-200">
@@ -77,11 +90,22 @@ export class MemberPicker {
     { userId: string; email: string; displayName: string; photoUrl?: string; role?: string }[]
   >([]);
 
+  /** Board owner (displayed separately, cannot be removed) */
+  readonly owner = input<{
+    userId?: string;
+    email: string;
+    displayName: string;
+    photoUrl?: string;
+  } | null>(null);
+
   /** Whether to show the role selector (Admin/User) */
   readonly showRoleSelector = input<boolean>(false);
 
   /** Optional list of users to search locally */
   readonly userOptions = input<UserSearchResult[] | null>(null);
+
+  /** The module path for the API endpoint (e.g., 'task-tracker' or 'whiteboard') */
+  readonly modulePath = input<string>('task-tracker');
 
   /** If true, only search within userOptions and don't call the API. */
   readonly onlyShowOptions = input<boolean>(false);
@@ -134,7 +158,14 @@ export class MemberPicker {
     { userId: string; email: string; displayName: string; photoUrl?: string; role?: string }[]
   >([]);
 
-  protected readonly excludeEmails = computed(() => this.selectedMembers().map((m) => m.email));
+  protected readonly excludeEmails = computed(() => {
+    const emails = this.selectedMembers().map((m) => m.email);
+    const ownerEmail = this.owner()?.email;
+    if (ownerEmail) {
+      emails.push(ownerEmail);
+    }
+    return emails;
+  });
   protected readonly adminCount = computed(
     () => this.selectedMembers().filter((member) => member.role === 'Admin').length,
   );

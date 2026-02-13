@@ -15,6 +15,7 @@ import { InAppNotificationService } from 'app/services/inapp-notification/inapp-
 import { NavigationService } from 'app/services/navigation-service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { BrowserService } from './services/browser-service';
+import { NotificationSignalRService } from './services/signalr/notification-signalr.service';
 
 @Component({
   selector: 'app-root',
@@ -40,6 +41,7 @@ export class App implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly themeSwitcher = inject(ThemeSwitcher);
   private readonly inAppNotificationService = inject(InAppNotificationService);
+  private readonly notificationSignalR = inject(NotificationSignalRService);
 
   sidenavOpen = signal(false);
   iframeUrl = signal<string>('');
@@ -57,7 +59,10 @@ export class App implements OnInit, OnDestroy {
       },
     });
     this.currentUserService.getUser().subscribe({
-      next: () => this.inAppNotificationService.startPolling(),
+      next: () => {
+        this.inAppNotificationService.startPolling();
+        this.notificationSignalR.connect();
+      },
       error: () => undefined,
     });
   }

@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Icon } from 'app/components/icon/icon';
+import { UserSearchResult } from 'app/models/user';
+import { UserSearchService } from 'app/services/user-search/user-search.service';
 import {
   debounceTime,
   distinctUntilChanged,
@@ -21,8 +23,6 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { UserSearchService } from '../../services/user-search-service';
-import { UserSearchResult } from '../../viewmodels/task';
 
 import { Avatar } from '../avatar/avatar';
 
@@ -134,6 +134,9 @@ export class UserSearch {
   /** List of emails to exclude from search results. */
   readonly excludeEmails = input<string[]>([]);
 
+  /** The module path for the API endpoint (e.g., 'task-tracker' or 'whiteboard') */
+  readonly modulePath = input<string>('task-tracker');
+
   /** Emits when a user is selected */
   readonly userSelected = output<UserSearchResult>();
 
@@ -177,7 +180,7 @@ export class UserSearch {
               return of({ results: [], loading: false });
             }
             return this.userSearchService
-              .searchUsers(query!)
+              .searchUsers(query!, this.modulePath())
               .pipe(map((results) => ({ results, loading: false })));
           }
 
@@ -197,7 +200,7 @@ export class UserSearch {
             return of({ results: localResults, loading: false });
           }
 
-          return this.userSearchService.searchUsers(query!).pipe(
+          return this.userSearchService.searchUsers(query!, this.modulePath()).pipe(
             map((apiResults) => {
               const combined = [...localResults];
               const seen = new Set(localResults.map((u) => u.email.toLowerCase()));

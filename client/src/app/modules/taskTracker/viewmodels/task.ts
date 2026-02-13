@@ -1,15 +1,8 @@
+import { UserInfo, UserSearchResult } from 'app/models/user';
 import { CustomFieldDefinition, TaskCustomFieldValue } from './custom-field';
 import { TaskListColumnViewModel } from './task-list-column';
 
-export type UserInfo = {
-  id: string;
-  email: string;
-  displayName: string;
-  jobTitle?: string;
-  department?: string;
-  officeLocation?: string;
-  photoUrl?: string;
-};
+export type { UserInfo, UserSearchResult };
 
 export type Task = {
   id: number;
@@ -66,8 +59,6 @@ export type ProjectMember = {
   role: 'Admin' | 'User';
   createdUtc: number;
 };
-
-export type UserSearchResult = UserInfo;
 
 export type TaskHistory = {
   id: number;

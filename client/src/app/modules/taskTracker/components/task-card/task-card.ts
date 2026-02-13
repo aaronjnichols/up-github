@@ -3,9 +3,9 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { Icon } from 'app/components/icon/icon';
+import { Avatar } from 'app/components/user/avatar/avatar';
 import { BoardCardField } from '../../viewmodels/board-config';
 import { Task } from '../../viewmodels/task';
-import { Avatar } from '../avatar/avatar';
 import { TaskPriorityRenderer } from '../task-priority-renderer/task-priority-renderer';
 
 @Component({

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Icon } from 'app/components/icon/icon';
+import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { finalize } from 'rxjs';
 import { TaskTrackerStore } from '../../services/store';
@@ -19,7 +20,6 @@ import { CreateCustomFieldRequest, CustomFieldDefinition } from '../../viewmodel
 import { ProjectTemplate } from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
 import { CustomFieldManager } from '../custom-field-manager/custom-field-manager';
-import { MemberPicker } from '../member-picker/member-picker';
 import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/task-list-column-settings-modal';
 
 @Component({

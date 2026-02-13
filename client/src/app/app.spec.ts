@@ -7,6 +7,7 @@ import { BrowserService } from 'app/services/browser-service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { NavigationService } from 'app/services/navigation-service';
+import { NotificationSignalRService } from 'app/services/signalr/notification-signalr.service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -35,6 +36,9 @@ describe('App', () => {
   let browserServiceSpy: {
     getCurrentBrowser: ReturnType<typeof vi.fn>;
   };
+  let notificationSignalRServiceSpy: {
+    connect: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     navigationServiceSpy = {
@@ -60,6 +64,9 @@ describe('App', () => {
     browserServiceSpy = {
       getCurrentBrowser: vi.fn().mockReturnValue('Chrome'),
     };
+    notificationSignalRServiceSpy = {
+      connect: vi.fn().mockResolvedValue(undefined),
+    };
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -81,6 +88,10 @@ describe('App', () => {
         { provide: ThemeSwitcher, useValue: themeSwitcherSpy as unknown as ThemeSwitcher },
         { provide: RolesService, useValue: rolesServiceSpy as unknown as RolesService },
         { provide: BrowserService, useValue: browserServiceSpy as unknown as BrowserService },
+        {
+          provide: NotificationSignalRService,
+          useValue: notificationSignalRServiceSpy as unknown as NotificationSignalRService,
+        },
       ],
     }).compileComponents();
   });
@@ -99,6 +110,7 @@ describe('App', () => {
 
     expect(currentUserServiceSpy.getUser).toHaveBeenCalledTimes(1);
     expect(inAppNotificationServiceSpy.startPolling).toHaveBeenCalledTimes(1);
+    expect(notificationSignalRServiceSpy.connect).toHaveBeenCalledTimes(1);
   });
 
   it('should not start notification polling when auth check fails', () => {
@@ -109,5 +121,6 @@ describe('App', () => {
     app.ngOnInit();
 
     expect(inAppNotificationServiceSpy.startPolling).not.toHaveBeenCalled();
+    expect(notificationSignalRServiceSpy.connect).not.toHaveBeenCalled();
   });
 });

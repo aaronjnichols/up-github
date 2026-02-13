@@ -26,6 +26,7 @@
     <Build Include="Security\Schemas\PTO.sql" />
     <Build Include="Security\Schemas\SoftwareDeployment.sql" />
     <Build Include="Security\Schemas\TaskTracker.sql" />
+    <Build Include="Security\Schemas\Whiteboard.sql" />
     <Build Include="Tables\DataDashboard\CardAggregations.sql" />
     <Build Include="Tables\DataDashboard\CardDateRangeFilters.sql" />
     <Build Include="Tables\DataDashboard\Cards.sql" />
@@ -73,6 +74,7 @@
     <Build Include="Tables\TaskTracker\Tasks.sql" />
     <Build Include="Tables\TaskTracker\TaskTags.sql" />
     <Build Include="Tables\TaskTracker\TaskHistory.sql" />
+    <Build Include="Tables\Whiteboard\Boards.sql" />
     <Build Include="Tables\DataDashboard\Sections.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroupSecurityGroups.sql" />
     <Build Include="Tables\dbo\Notifications.sql" />
@@ -85,6 +87,7 @@
     <Build Include="Tables\TaskTracker\ProjectTemplates.sql" />
     <Build Include="Tables\TaskTracker\ProjectTemplateTasks.sql" />
     <Build Include="Tables\TaskTracker\ProjectTemplateMembers.sql" />
+    <Build Include="Tables\Whiteboard\BoardMembers.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -103,5 +106,6 @@
     <Folder Include="Tables\SoftwareDeployment" />
     <Folder Include="Tables\TaskTracker" />
     <Folder Include="Scripts\Post-Deployment\TaskTracker\" />
+    <Folder Include="Tables\Whiteboard" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using Azure.Identity;
 using Dapper;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Caching.Memory;
@@ -9,6 +10,7 @@ using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Hubs;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules;
@@ -21,6 +23,17 @@ builder.Services.AddOpenApi();
 builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
    .AddNegotiate();
 builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddSignalR(options =>
+{
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddSingleton<IUserIdProvider, SignalRUserIdProvider>();
+builder.Services.AddSingleton<IMainHubContext, MainHubContext>();
+builder.Services.AddSingleton<INotificationService, NotificationService>();
 
 var moduleTypes = typeof(IModule).Assembly
     .GetTypes()
@@ -129,6 +142,8 @@ app.UseAuthentication();
 app.UseClaimsMiddleware();
 app.UseAuthorization();
 app.UseClaimsMiddleware();
+
+app.MapHub<MainHub>("/hubs/main");
 
 app.UseMiddleware<UserActivityTrackingMiddleware>();
 

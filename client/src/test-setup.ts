@@ -3,10 +3,12 @@ import {
   BrowserDynamicTestingModule,
   platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
-import { AllEnterpriseModule, ModuleRegistry } from 'ag-grid-enterprise';
+import { AllEnterpriseModule, LicenseManager, ModuleRegistry } from 'ag-grid-enterprise';
 import { vi } from 'vitest';
+import { AG_GRID_LICENSE_KEY } from './app/constants/ag-grid-license-key';
 
 ModuleRegistry.registerModules([AllEnterpriseModule]);
+LicenseManager.setLicenseKey(AG_GRID_LICENSE_KEY);
 
 try {
   getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());

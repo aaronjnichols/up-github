@@ -730,7 +730,7 @@ export class ChartPreviewComponent {
       }
 
       if (node.content && Array.isArray(node.content)) {
-        return node.content.map((child) => extractTextFromNode(child)).join('');
+        return node.content.map((child: JSONContent) => extractTextFromNode(child)).join('');
       }
 
       return '';

@@ -30,6 +30,8 @@ import { Placeholder } from '@tiptap/extension-placeholder';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Underline } from '@tiptap/extension-underline';
+import { type Slice } from '@tiptap/pm/model';
+import { EditorView } from '@tiptap/pm/view';
 import { StarterKit } from '@tiptap/starter-kit';
 import { ElementIdService } from 'app/services/element-id-service';
 import { EditorToolbar } from './editor-toolbar';
@@ -438,9 +440,11 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
       content: this.internalValue() ?? { type: 'doc', content: [] },
       editable: !this.isDisabled() && !this.readOnly(),
       editorProps: {
-        handlePaste: (view, event) => {
+        handlePaste: (view: EditorView, event: ClipboardEvent) => {
           const items = Array.from(event.clipboardData?.items || []);
-          const imageItems = items.filter((item) => item.type.startsWith('image/'));
+          const imageItems = items.filter((item: DataTransferItem) =>
+            item.type.startsWith('image/'),
+          );
 
           if (imageItems.length === 0) {
             return false;
@@ -448,7 +452,7 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
 
           event.preventDefault();
 
-          imageItems.forEach((item) => {
+          imageItems.forEach((item: DataTransferItem) => {
             const file = item.getAsFile();
             if (file) {
               const reader = new FileReader();
@@ -464,7 +468,7 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
 
           return true;
         },
-        handleDrop: (view, event, slice, moved) => {
+        handleDrop: (view: EditorView, event: DragEvent, slice: Slice, moved: boolean) => {
           if (
             !moved &&
             event.dataTransfer &&
@@ -472,13 +476,13 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
             event.dataTransfer.files[0]
           ) {
             const files = Array.from(event.dataTransfer.files);
-            const imageFiles = files.filter((file) => file.type.startsWith('image/'));
+            const imageFiles = files.filter((file: File) => file.type.startsWith('image/'));
 
             if (imageFiles.length > 0) {
               const { schema } = view.state;
               const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
 
-              imageFiles.forEach((file) => {
+              imageFiles.forEach((file: File) => {
                 const reader = new FileReader();
                 reader.onload = (e) => {
                   const base64 = e.target?.result as string;
@@ -499,7 +503,7 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
           return false;
         },
       },
-      onUpdate: ({ editor }) => {
+      onUpdate: ({ editor }: { editor: Editor }) => {
         const json = editor.getJSON();
         this.internalValue.set(json);
         this.onModelChange(json);
