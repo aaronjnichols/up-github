@@ -1,6 +1,5 @@
 using Azure.Identity;
 using Dapper;
-using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +9,7 @@ using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Extensions;
 using UnifiedPlatform.WebApi.Hubs;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Middleware;
@@ -20,8 +20,7 @@ using UnifiedPlatform.WebApi.TypeHandlers;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
-   .AddNegotiate();
+builder.Services.AddNegotiateAuthenticationWithLogging();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddSignalR(options =>
@@ -140,8 +139,8 @@ app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
 app.UseClaimsMiddleware();
+app.UseMiddleware<AuthFailureLoggingMiddleware>();
 app.UseAuthorization();
-app.UseClaimsMiddleware();
 
 app.MapHub<MainHub>("/hubs/main");
 
