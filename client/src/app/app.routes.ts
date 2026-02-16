@@ -113,6 +113,7 @@ export const routes: Routes = [
     path: 'roles',
     loadChildren: () => import('app/modules/roles/roles.routes').then((m) => m.rolesRoutes),
   },
+  { path: 'sharefile', component: IFrameRenderer },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },
   { path: 'unsupported-browser', component: UnsupportedBrowserView },
