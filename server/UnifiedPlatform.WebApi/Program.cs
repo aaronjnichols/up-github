@@ -79,9 +79,9 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddScoped<IGraphServiceClientWrapper, GraphServiceClientWrapper>();
 builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 
-builder.Services.AddScoped<IUserService, GraphService>();
-builder.Services.AddScoped<IEmailService, GraphService>();
-builder.Services.AddScoped<ICalendarService, GraphService>();
+builder.Services.AddScoped<IUserService, GraphUserService>();
+builder.Services.AddScoped<IEmailService, GraphEmailService>();
+builder.Services.AddScoped<ICalendarService, GraphCalendarService>();
 builder.Services.AddScoped<IClaimsService, ClaimsService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 

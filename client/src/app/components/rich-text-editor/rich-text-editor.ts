@@ -171,8 +171,10 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
           [attr.aria-readonly]="readOnly()"
           [attr.tabindex]="isDisabled() || readOnly() ? -1 : 0"
           [attr.role]="'textbox'"
+          (focus)="focusEditor()"
           (click)="focusEditor()"
-          (keydown)="focusEditor()"
+          (keydown.enter)="focusEditor()"
+          (keydown.space)="$event.preventDefault(); focusEditor()"
           (blur)="handleTouch()"></div>
 
         @if (showLinkPopover() && editor(); as editorInstance) {
@@ -440,6 +442,16 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
       content: this.internalValue() ?? { type: 'doc', content: [] },
       editable: !this.isDisabled() && !this.readOnly(),
       editorProps: {
+        handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
+          if (event.key === 'Tab' && event.shiftKey) {
+            const moved = this.focusPreviousTabStop();
+            if (moved) {
+              event.preventDefault();
+              return true;
+            }
+          }
+          return false;
+        },
         handlePaste: (view: EditorView, event: ClipboardEvent) => {
           const items = Array.from(event.clipboardData?.items || []);
           const imageItems = items.filter((item: DataTransferItem) =>
@@ -639,5 +651,38 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
   protected onLinkRemoved(): void {
     this.editor()?.chain().focus().unsetLink().run();
     this.showLinkPopover.set(false);
+  }
+
+  private focusPreviousTabStop(): boolean {
+    const container = this.editorContainer?.nativeElement;
+    if (!container) return false;
+    const doc = container.ownerDocument;
+    const focusableSelector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+      '[contenteditable="true"]',
+    ].join(',');
+    const tabbable = Array.from(doc.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+      (element) => !element.hasAttribute('disabled') && this.isVisible(element),
+    );
+    const activeElement = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
+    if (!activeElement) return false;
+    const currentIndex = tabbable.findIndex((element) => element === activeElement);
+    if (currentIndex <= 0) return false;
+    tabbable[currentIndex - 1]?.focus();
+    return true;
+  }
+
+  private isVisible(element: HTMLElement): boolean {
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  }
+
+  public getHTML(): string {
+    return this.editor()?.getHTML() ?? '';
   }
 }

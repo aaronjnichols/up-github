@@ -1,6 +1,8 @@
+using Azure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Logging.EventLog;
+using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
@@ -36,9 +38,23 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
 builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(sp =>
+{
+    var config = sp.GetRequiredService<IConfigurationService>();
+    var scopes = new[] { "https://graph.microsoft.com/.default" };
+    var clientSecretCredential = new ClientSecretCredential(
+        config.MicrosoftGraphTenantId,
+        config.MicrosoftGraphAppId,
+        config.MicrosoftGraphClientSecret
+    );
+    return new GraphServiceClient(clientSecretCredential, scopes);
+});
+builder.Services.AddScoped<IGraphServiceClientWrapper, GraphServiceClientWrapper>();
 builder.Services.AddScoped<ILoggingService, LoggingService>();
-builder.Services.AddScoped<IEmailService, GraphService>();
+builder.Services.AddScoped<IUserService, GraphUserService>();
+builder.Services.AddScoped<IEmailService, GraphEmailService>();
 builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
@@ -47,8 +63,23 @@ builder.Services.AddAzureClients(clientBuilder =>
     clientBuilder.AddBlobServiceClient(azureConnectionString);
 });
 
-builder.Services.AddHostedService<ProjectFolderCreatorWorker>();
-builder.Services.AddHostedService<NotificationWorker>();
+var projectFolderCreatorWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:ProjectFolderCreatorWorker:Enabled", true);
+if (projectFolderCreatorWorkerEnabled)
+{
+    builder.Services.AddHostedService<ProjectFolderCreatorWorker>();
+}
+
+var notificationWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:NotificationWorker:Enabled", true);
+if (notificationWorkerEnabled)
+{
+    builder.Services.AddHostedService<NotificationWorker>();
+}
+
+var entraUserSyncWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:EntraUserSyncWorker:Enabled", true);
+if (entraUserSyncWorkerEnabled)
+{
+    builder.Services.AddHostedService<EntraUserSyncWorker>();
+}
 
 var host = builder.Build();
 

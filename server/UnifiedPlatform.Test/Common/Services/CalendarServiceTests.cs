@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Graph.Models;
 using Moq;
 using UnifiedPlatform.Common.Models;
@@ -9,25 +9,16 @@ namespace UnifiedPlatform.Test;
 [TestClass]
 public class CalendarServiceTests
 {
-    private Mock<IConfigurationService> _configurationServiceMock = null!;
+    private Mock<IUserService> _userServiceMock = null!;
     private Mock<IGraphServiceClientWrapper> _graphServiceClientWrapperMock = null!;
-    private Mock<IFileService> _fileServiceMock = null!;
-    private MemoryCache _memoryCache = null!;
+    private Mock<ILogger<GraphCalendarService>> _loggerMock = null!;
 
     [TestInitialize]
     public void Setup()
     {
-        _configurationServiceMock = new Mock<IConfigurationService>();
-        _configurationServiceMock.Setup(x => x.MicrosoftGraphAppId)
-            .Returns("9879839d-e65a-4745-b98b-cd68b7165f24");
-        _configurationServiceMock.Setup(x => x.MicrosoftGraphTenantId)
-            .Returns("e30a316f-6658-4c4d-8940-2255dcac397f");
-        _configurationServiceMock.Setup(x => x.MicrosoftGraphClientSecret)
-            .Returns("-3LI8gZUJR2GA9T.wO~8Es599A1HjdR~~c");
-
+        _userServiceMock = new Mock<IUserService>();
         _graphServiceClientWrapperMock = new Mock<IGraphServiceClientWrapper>();
-        _fileServiceMock = new Mock<IFileService>();
-        _memoryCache = new MemoryCache(new MemoryCacheOptions());
+        _loggerMock = new Mock<ILogger<GraphCalendarService>>();
     }
 
     [TestMethod]
@@ -49,12 +40,9 @@ public class CalendarServiceTests
         var start = DateTime.UtcNow.AddDays(-7);
         var end = DateTime.UtcNow.AddDays(7);
 
-        _graphServiceClientWrapperMock
-            .Setup(x => x.GetUsersAsync(It.IsAny<string>()))
-            .ReturnsAsync(new UserCollectionResponse
-            {
-                Value = new List<User> { new User { Id = userId } }
-            });
+        _userServiceMock
+            .Setup(x => x.GetUserIdAsync(username))
+            .ReturnsAsync(userId);
 
         _graphServiceClientWrapperMock
             .Setup(x => x.GetCalendarViewAsync(userId, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
@@ -120,12 +108,9 @@ public class CalendarServiceTests
             Description = "Quarterly team sync"
         };
 
-        _graphServiceClientWrapperMock
-            .Setup(x => x.GetUsersAsync(It.IsAny<string>()))
-            .ReturnsAsync(new UserCollectionResponse
-            {
-                Value = new List<User> { new User { Id = userId } }
-            });
+        _userServiceMock
+            .Setup(x => x.GetUserIdAsync(username))
+            .ReturnsAsync(userId);
 
         _graphServiceClientWrapperMock
             .Setup(x => x.CreateEventAsync(userId, It.IsAny<Event>()))
@@ -170,12 +155,9 @@ public class CalendarServiceTests
             Description = "Updated description"
         };
 
-        _graphServiceClientWrapperMock
-            .Setup(x => x.GetUsersAsync(It.IsAny<string>()))
-            .ReturnsAsync(new UserCollectionResponse
-            {
-                Value = new List<User> { new User { Id = userId } }
-            });
+        _userServiceMock
+            .Setup(x => x.GetUserIdAsync(username))
+            .ReturnsAsync(userId);
 
         _graphServiceClientWrapperMock
             .Setup(x => x.UpdateEventAsync(userId, eventId, It.IsAny<Event>()))
@@ -187,8 +169,8 @@ public class CalendarServiceTests
         _graphServiceClientWrapperMock.Verify(x => x.UpdateEventAsync(userId, eventId, It.IsAny<Event>()), Times.Once);
     }
 
-    private GraphService GetService()
+    private GraphCalendarService GetService()
     {
-        return new GraphService(_configurationServiceMock.Object, _memoryCache, _fileServiceMock.Object, _graphServiceClientWrapperMock.Object);
+        return new GraphCalendarService(_userServiceMock.Object, _graphServiceClientWrapperMock.Object, _loggerMock.Object);
     }
 }

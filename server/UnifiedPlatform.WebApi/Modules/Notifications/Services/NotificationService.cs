@@ -11,15 +11,21 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly INotificationQueueService _notificationQueueService;
         private readonly IConfigurationService _configurationService;
+        private readonly IEntraUserService _entraUserService;
+        private readonly ILogger<NotificationService> _logger;
 
         public NotificationService(
             UnifiedPlatformDataContext dbContext,
             INotificationQueueService notificationQueueService,
-            IConfigurationService configurationService)
+            IConfigurationService configurationService,
+            IEntraUserService entraUserService,
+            ILogger<NotificationService> logger)
         {
             _dbContext = dbContext;
             _notificationQueueService = notificationQueueService;
             _configurationService = configurationService;
+            _entraUserService = entraUserService;
+            _logger = logger;
         }
 
         /// <inheritdoc />
@@ -182,14 +188,34 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
         /// <inheritdoc />
         public async Task CreateNotificationAsync(CreateNotificationRequest request)
         {
+            var recipient = request.Recipient;
+
             if (request.Channel == NotificationType.Email)
             {
+                // If it doesn't look like an email, try to resolve it from EntraUsers
+                if (!recipient.Contains("@"))
+                {
+                    _logger.LogInformation("Attempting to resolve recipient: {Recipient}", recipient);
+                    var resolvedEmail = await _entraUserService.ResolveEmailAsync(recipient);
+
+                    if (!string.IsNullOrEmpty(resolvedEmail))
+                    {
+                        var oldRecipient = recipient;
+                        recipient = resolvedEmail;
+                        _logger.LogInformation("Resolved recipient {Old} to {New}", oldRecipient, recipient);
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Failed to resolve recipient {Recipient} to an email address", recipient);
+                    }
+                }
+
                 await _notificationQueueService.QueueEmailAsync(
                     _configurationService.NotificationConfig.SystemSenderEmail,
                     request.Title,
                     request.Body,
-                    new List<string> { request.Recipient },
-                    false,
+                    new List<string> { recipient },
+                    request.IsHtml,
                     request.ScheduledTimeUtc,
                     request.Priority);
             }
@@ -198,7 +224,7 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
                 await _notificationQueueService.QueueInAppAsync(
                     request.Title,
                     request.Body,
-                    request.Recipient,
+                    recipient,
                     request.Type,
                     request.ScheduledTimeUtc,
                     request.Priority);

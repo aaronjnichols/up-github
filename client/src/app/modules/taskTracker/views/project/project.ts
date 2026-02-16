@@ -14,10 +14,10 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { Avatar } from 'app/components/avatar/avatar';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
-import { Avatar } from 'app/components/user/avatar/avatar';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';

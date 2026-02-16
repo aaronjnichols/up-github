@@ -14,7 +14,7 @@ import { Icon } from 'app/components/icon/icon';
 import { UserSearchResult } from 'app/models/user';
 import { UserSearch } from '../user-search/user-search';
 
-import { Avatar } from '../avatar/avatar';
+import { Avatar } from 'app/components/avatar/avatar';
 
 /**
  * Component for picking team members and assigning roles or adding as task assignees.

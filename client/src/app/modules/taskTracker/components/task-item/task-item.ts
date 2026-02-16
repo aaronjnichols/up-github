@@ -5,7 +5,7 @@ import { Icon } from 'app/components/icon/icon';
 
 import { Task } from '../../viewmodels/task';
 
-import { Avatar } from 'app/components/user/avatar/avatar';
+import { Avatar } from 'app/components/avatar/avatar';
 
 @Component({
   selector: 'app-task-item',

@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  ViewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,6 +19,7 @@ import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { PageComponent } from 'app/components/page/page';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { Table } from 'app/components/table/table';
 import { TextArea } from 'app/components/textarea/textarea';
 import { ToastService } from 'app/components/toast/toast.service';
@@ -44,6 +46,7 @@ import { NotificationsNavBar } from '../components/notifications-nav-bar';
     NotificationsNavBar,
     PageComponent,
     ReactiveFormsModule,
+    RichTextEditor,
     Table,
     TextArea,
   ],
@@ -146,6 +149,21 @@ import { NotificationsNavBar } from '../components/notifications-nav-bar';
         (closed)="onModalClosed()">
         @if (showCreateModal()) {
           <form [formGroup]="createForm" class="flex flex-col gap-4">
+            <app-dropdown
+              label="Channel"
+              [items]="channelOptions"
+              [selectedItem]="selectedChannel()"
+              (selectionChange)="onChannelChange($event)">
+              <ng-template #selected let-item>
+                <span>{{ item.label }}</span>
+              </ng-template>
+              <ng-template #item let-item>
+                <div class="flex items-center gap-2 p-2">
+                  <span>{{ item.label }}</span>
+                </div>
+              </ng-template>
+            </app-dropdown>
+
             <app-input-text
               label="Recipient (Username/Email)"
               [formControl]="createForm.controls.recipient"
@@ -153,24 +171,16 @@ import { NotificationsNavBar } from '../components/notifications-nav-bar';
 
             <app-input-text label="Subject" [formControl]="createForm.controls.title" />
 
-            <app-textarea label="Body" [formControl]="createForm.controls.body" />
+            @if (selectedChannel().value === 'Email') {
+              <app-rich-text-editor
+                #richTextEditor
+                label="Body"
+                [formControl]="createForm.controls.body" />
+            } @else {
+              <app-textarea label="Body" [formControl]="createForm.controls.body" />
+            }
 
             <div class="grid grid-cols-2 gap-4">
-              <app-dropdown
-                label="Channel"
-                [items]="channelOptions"
-                [selectedItem]="selectedChannel()"
-                (selectionChange)="onChannelChange($event)">
-                <ng-template #selected let-item>
-                  <span>{{ item.label }}</span>
-                </ng-template>
-                <ng-template #item let-item>
-                  <div class="flex items-center gap-2 p-2">
-                    <span>{{ item.label }}</span>
-                  </div>
-                </ng-template>
-              </app-dropdown>
-
               <app-dropdown
                 label="Priority"
                 [items]="priorityOptions"
@@ -187,22 +197,20 @@ import { NotificationsNavBar } from '../components/notifications-nav-bar';
               </app-dropdown>
 
               @if (selectedChannel().value === 'InApp') {
-                <div class="col-span-2">
-                  <app-dropdown
-                    label="In-App Level"
-                    [items]="notificationLevelOptions"
-                    [selectedItem]="selectedLevel()"
-                    (selectionChange)="onLevelChange($event)">
-                    <ng-template #selected let-item>
+                <app-dropdown
+                  label="In-App Level"
+                  [items]="notificationLevelOptions"
+                  [selectedItem]="selectedLevel()"
+                  (selectionChange)="onLevelChange($event)">
+                  <ng-template #selected let-item>
+                    <span>{{ item.label }}</span>
+                  </ng-template>
+                  <ng-template #item let-item>
+                    <div class="flex items-center gap-2 p-2">
                       <span>{{ item.label }}</span>
-                    </ng-template>
-                    <ng-template #item let-item>
-                      <div class="flex items-center gap-2 p-2">
-                        <span>{{ item.label }}</span>
-                      </div>
-                    </ng-template>
-                  </app-dropdown>
-                </div>
+                    </div>
+                  </ng-template>
+                </app-dropdown>
               }
             </div>
           </form>
@@ -226,6 +234,7 @@ export class NotificationsAdmin {
   private readonly notificationsService = inject(NotificationsService);
   private readonly currentUserService = inject(CurrentUserService);
   private readonly toastService = inject(ToastService);
+  @ViewChild('richTextEditor') protected readonly richTextEditor?: RichTextEditor;
 
   private readonly user = toSignal(this.currentUserService.getUser());
 
@@ -329,6 +338,7 @@ export class NotificationsAdmin {
       },
       { field: 'recipient', headerName: 'Recipient', width: 200 },
       { field: 'subject', headerName: 'Subject', width: 200 },
+      { field: 'isHtml', headerName: 'HTML', width: 80 },
       { field: 'body', headerName: 'Body', flex: 1, width: 200 },
       { field: 'status', headerName: 'Status', width: 100 },
       { field: 'errorMessage', headerName: 'Error Message', flex: 1, minWidth: 200 },
@@ -415,15 +425,21 @@ export class NotificationsAdmin {
 
     this.isSaving.set(true);
     const formValue = this.createForm.getRawValue();
+    let body = formValue.body;
+
+    if (this.selectedChannel().value === 'Email' && this.richTextEditor) {
+      body = this.richTextEditor.getHTML();
+    }
 
     this.notificationsService
       .createNotification({
         recipient: formValue.recipient,
         title: formValue.title,
-        body: formValue.body,
+        body: body,
         channel: this.selectedChannel().value,
         type: this.selectedLevel().value,
         priority: this.selectedPriority().value,
+        isHtml: this.selectedChannel().value === 'Email',
       })
       .subscribe({
         next: () => {

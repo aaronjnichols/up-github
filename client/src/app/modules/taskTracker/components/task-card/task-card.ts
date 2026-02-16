@@ -2,8 +2,8 @@ import { CdkDrag, CdkDragPlaceholder, DragDropModule } from '@angular/cdk/drag-d
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { Avatar } from 'app/components/avatar/avatar';
 import { Icon } from 'app/components/icon/icon';
-import { Avatar } from 'app/components/user/avatar/avatar';
 import { BoardCardField } from '../../viewmodels/board-config';
 import { Task } from '../../viewmodels/task';
 import { TaskPriorityRenderer } from '../task-priority-renderer/task-priority-renderer';

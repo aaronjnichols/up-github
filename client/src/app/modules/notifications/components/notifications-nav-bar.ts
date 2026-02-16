@@ -18,6 +18,9 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
         <app-nav-bar-item-internal-link [routerLink]="'/notifications/admin'">
           Admin
         </app-nav-bar-item-internal-link>
+        <app-nav-bar-item-internal-link [routerLink]="'/notifications/entra-users'">
+          Entra Users
+        </app-nav-bar-item-internal-link>
       }
       <ng-content />
     </app-nav-bar>
@@ -25,8 +28,8 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
 })
 export class NotificationsNavBar {
   /** Whether the user has admin claims */
-  isAdmin = input.required<boolean>();
+  readonly isAdmin = input.required<boolean>();
 
   /** Whether to show all notifications (admin view) */
-  showAllNotifications = input.required<boolean>();
+  readonly showAllNotifications = input.required<boolean>();
 }

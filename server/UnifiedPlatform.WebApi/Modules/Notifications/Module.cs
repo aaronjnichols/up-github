@@ -17,6 +17,7 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications
 
         public override void Configure(WebApplication app)
         {
+            EntraUserEndpoints.AddEntraUserEndpoints(app, this);
             InAppNotificationEndpoints.AddInAppNotificationEndpoints(app, this);
             NotificationEndpoints.AddNotificationEndpoints(app, this);
         }

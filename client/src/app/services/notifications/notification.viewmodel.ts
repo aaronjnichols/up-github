@@ -33,5 +33,22 @@ export type CreateNotificationRequest = {
   channel: string;
   type: number;
   priority: number;
+  isHtml?: boolean;
   scheduledTimeUtc?: number;
+};
+
+export type EntraUserViewModel = {
+  id: number;
+  entraId: string;
+  email: string;
+  displayName: string;
+  photoUrl?: string;
+  photoBlobUri?: string;
+  userPrincipalName?: string;
+  jobTitle?: string;
+  department?: string;
+  officeLocation?: string;
+  lastSyncedUtc: number;
+  createdUtc: number;
+  modifiedUtc: number;
 };

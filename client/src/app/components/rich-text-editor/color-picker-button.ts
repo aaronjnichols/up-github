@@ -23,6 +23,7 @@ import { ColorOption } from './rich-text-editor.types';
       <button
         #triggerButton
         type="button"
+        tabindex="-1"
         [disabled]="isDisabled()"
         [class]="buttonClass()"
         [attr.aria-label]="'Text Color'"
@@ -39,7 +40,7 @@ import { ColorOption } from './rich-text-editor.types';
       @if (isOpen()) {
         <div
           #dropdownPanel
-          class="fixed z-[80] w-max rounded-lg border border-base-300 bg-base-100 p-2 shadow-lg"
+          class="fixed z-80 w-max rounded-lg border border-base-300 bg-base-100 p-2 shadow-lg"
           [style.top.px]="dropdownPosition().top"
           [style.left.px]="dropdownPosition().left"
           role="presentation"
@@ -49,6 +50,7 @@ import { ColorOption } from './rich-text-editor.types';
             @for (color of colors(); track color.value) {
               <button
                 type="button"
+                tabindex="-1"
                 class="size-6 shrink-0 rounded border border-base-300 transition-transform hover:scale-110"
                 [style.background-color]="color.value"
                 [attr.aria-label]="color.label"
@@ -69,6 +71,7 @@ import { ColorOption } from './rich-text-editor.types';
           </div>
           <button
             type="button"
+            tabindex="-1"
             class="mt-2 w-full rounded border border-base-300 px-2 py-1 text-xs hover:bg-base-200"
             (click)="clearColor()">
             Reset Color

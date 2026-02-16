@@ -18,6 +18,7 @@ public interface IGraphServiceClientWrapper
     Task SendEmailAsync(string userId, Message message);
     Task<DirectoryObject?> GetGroupMemberAsync(string groupId, string userId);
     Task<DirectoryObjectCollectionResponse?> GetUserMemberOfAsync(string userId);
+    Task<DirectoryObjectCollectionResponse?> GetUserMemberOfNextPageAsync(string userId, string nextLink);
     Task<CheckMemberGroupsPostResponse?> CheckMemberGroupsAsync(string userId, CheckMemberGroupsPostRequestBody requestBody);
 }
 
@@ -50,7 +51,7 @@ public class GraphServiceClientWrapper : IGraphServiceClientWrapper
             requestConfiguration.QueryParameters.StartDateTime = startDateTime.ToString("o");
             requestConfiguration.QueryParameters.EndDateTime = endDateTime.ToString("o");
             requestConfiguration.Headers.Add("Prefer", "outlook.timezone=\"Eastern Standard Time\"");
-            requestConfiguration.QueryParameters.Select = new[] { "subject", "body", "start", "end", "organizer", "location", "attendees" };
+            requestConfiguration.QueryParameters.Select = new[] { "subject", "body", "start", "end", "organizer", "location", "attendees", "showAs" };
         });
     }
 
@@ -107,6 +108,13 @@ public class GraphServiceClientWrapper : IGraphServiceClientWrapper
     public async Task<DirectoryObjectCollectionResponse?> GetUserMemberOfAsync(string userId)
     {
         return await _graphClient.Users[userId].MemberOf.GetAsync();
+    }
+
+    public async Task<DirectoryObjectCollectionResponse?> GetUserMemberOfNextPageAsync(string userId, string nextLink)
+    {
+        return await _graphClient.Users[userId].MemberOf
+            .WithUrl(nextLink)
+            .GetAsync();
     }
 
     public async Task<CheckMemberGroupsPostResponse?> CheckMemberGroupsAsync(string userId, CheckMemberGroupsPostRequestBody requestBody)

@@ -24,7 +24,7 @@ import {
   tap,
 } from 'rxjs';
 
-import { Avatar } from '../avatar/avatar';
+import { Avatar } from 'app/components/avatar/avatar';
 
 /**
  * Outlook/Teams-style People Picker for searching users via Microsoft Graph API.

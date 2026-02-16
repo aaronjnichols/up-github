@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { NotificationsAdmin } from './views/admin';
+import { EntraUsersAdmin } from './views/entra-users-admin';
 import { NotificationsIndex } from './views/index';
 
 export const notificationRoutes: Routes = [
@@ -10,5 +11,9 @@ export const notificationRoutes: Routes = [
   {
     path: 'admin',
     component: NotificationsAdmin,
+  },
+  {
+    path: 'entra-users',
+    component: EntraUsersAdmin,
   },
 ];
