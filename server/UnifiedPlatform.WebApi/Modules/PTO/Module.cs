@@ -1,4 +1,5 @@
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.WebApi.Modules.PTO.Security;
 using UnifiedPlatform.WebApi.Modules.PTO.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.PTO
@@ -11,7 +12,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
         public override string DisplayName => "PTO";
 
-        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.Admin];
+        public override ModuleRoleType[] RoleTypes => [ModuleRoleType.User, ModuleRoleType.Admin];
 
         public override void Configure(WebApplication app)
         {
@@ -25,7 +26,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             builder.Services.AddAuthorization(options =>
             {
-                options.AddPolicy("PTOAdminOnly", policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
+                options.AddPolicy(PTOAuthorizationPolicies.PTOAdminOnly, policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
+                options.AddPolicy(PTOAuthorizationPolicies.PTOUser, policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name].Concat(SecurityGroups[ModuleRoleType.Admin.Name])));
                 options.FallbackPolicy = options.DefaultPolicy;
             });
 
