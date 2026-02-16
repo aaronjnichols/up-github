@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -27,9 +28,11 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 return Results.Created($"{module.RootPath}/templates/{result.Id}", result);
             }).WithName("CreateTemplateFromProject");
 
-            group.MapPost("/templates/{id:int}/apply", async (int id, [FromQuery] string name, [FromQuery] string? description, IProjectTemplateService templateService) =>
+            group.MapPost("/templates/{id:int}/apply", async (int id, [FromQuery] string name, [FromQuery] string? description, IProjectTemplateService templateService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
                 var result = await templateService.CreateProjectFromTemplateAsync(id, name, description);
+                var username = currentUserService.GetCurrentUser();
+                await notificationService.NotifyProjectCreatedAsync(result, username);
                 return Results.Ok(result);
             }).WithName("CreateProjectFromTemplate");
 

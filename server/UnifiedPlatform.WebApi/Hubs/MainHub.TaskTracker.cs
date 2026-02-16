@@ -6,6 +6,34 @@ public partial class MainHub
 {
     #region TaskTracker Methods
 
+    public async Task TaskTracker_JoinHome()
+    {
+        await Groups.AddToGroupAsync(Context.ConnectionId, "tasktracker-home");
+    }
+
+    public async Task TaskTracker_LeaveHome()
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, "tasktracker-home");
+    }
+
+    public async Task TaskTracker_JoinAllProjects(List<int> projectIds)
+    {
+        foreach (var projectId in projectIds)
+        {
+            var groupName = $"tasktracker-project-{projectId}";
+            await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+        }
+    }
+
+    public async Task TaskTracker_LeaveAllProjects(List<int> projectIds)
+    {
+        foreach (var projectId in projectIds)
+        {
+            var groupName = $"tasktracker-project-{projectId}";
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
+        }
+    }
+
     public async Task TaskTracker_JoinGroup(int projectId)
     {
         var groupName = $"tasktracker-project-{projectId}";

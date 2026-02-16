@@ -1,5 +1,13 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { finalize, of, switchMap, tap } from 'rxjs';
+import {
+  DestroyRef,
+  Injectable,
+  Injector,
+  computed,
+  inject,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
+import { finalize, map, of, switchMap, tap } from 'rxjs';
 import {
   BoardCardConfig,
   BoardCardField,
@@ -17,7 +25,12 @@ import { ProjectService } from './project-service';
 import { TagService } from './tag-service';
 import { TaskListColumnService } from './task-list-column.service';
 import { TaskService } from './task-service';
+import { DataEventCallbacks, TaskTrackerSignalRService } from './task-tracker-signalr.service';
 import { TemplateService } from './template-service';
+
+type TaskSyncMessage =
+  | { sourceId: string; action: 'task-upsert'; task: Task }
+  | { sourceId: string; action: 'task-delete'; taskId: number };
 
 @Injectable({ providedIn: 'root' })
 export class TaskTrackerStore {
@@ -27,6 +40,12 @@ export class TaskTrackerStore {
   private readonly customFieldService = inject(CustomFieldService);
   private readonly taskListColumnService = inject(TaskListColumnService);
   private readonly templateService = inject(TemplateService);
+  private readonly signalRService = inject(TaskTrackerSignalRService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly syncSourceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  private readonly syncChannel =
+    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('task-tracker-task-sync');
 
   private readonly defaultColumns: TaskListColumnViewModel[] = [
     {
@@ -169,6 +188,14 @@ export class TaskTrackerStore {
     return config?.visibleFields ?? DEFAULT_BOARD_CARD_FIELDS;
   });
 
+  constructor() {
+    this.syncChannel?.addEventListener('message', this.handleTaskSyncMessage);
+    this.destroyRef.onDestroy(() => {
+      this.syncChannel?.removeEventListener('message', this.handleTaskSyncMessage);
+      this.syncChannel?.close();
+    });
+  }
+
   loadMyTasks() {
     this.loadingTasks.set(true);
     this.taskService
@@ -226,6 +253,7 @@ export class TaskTrackerStore {
     return this.taskService.createTask(task).pipe(
       tap((newTask) => {
         this.addLocalTask(newTask);
+        this.publishTaskUpsert(newTask);
         if (newTask.projectId) {
           this.updateProjectCount(
             newTask.projectId,
@@ -244,32 +272,55 @@ export class TaskTrackerStore {
     const mergedTask = oldTask ? { ...oldTask, ...task } : task;
 
     return this.taskService.updateTask(id, mergedTask).pipe(
-      tap((updatedTask) => {
-        this.updateLocalTask(updatedTask);
+      map((updatedTask) => this.resolveUpdatedTask(oldTask, task, updatedTask)),
+      tap((resolvedTask) => {
+        this.updateLocalTask(resolvedTask);
+        this.publishTaskUpsert(resolvedTask);
 
-        if (oldTask && oldTask.projectId !== updatedTask.projectId) {
+        if (oldTask && oldTask.projectId !== resolvedTask.projectId) {
           if (oldTask.projectId) {
             this.updateProjectCount(oldTask.projectId, -1, oldTask.status === 'Completed' ? -1 : 0);
           }
-          if (updatedTask.projectId) {
+          if (resolvedTask.projectId) {
             this.updateProjectCount(
-              updatedTask.projectId,
+              resolvedTask.projectId,
               1,
-              updatedTask.status === 'Completed' ? 1 : 0,
+              resolvedTask.status === 'Completed' ? 1 : 0,
             );
           }
-        } else if (updatedTask.projectId && oldTask && oldTask.status !== updatedTask.status) {
-          const completedDelta = updatedTask.status === 'Completed' ? 1 : -1;
-          this.updateProjectCount(updatedTask.projectId, -completedDelta, completedDelta);
+        } else if (resolvedTask.projectId && oldTask && oldTask.status !== resolvedTask.status) {
+          const completedDelta = resolvedTask.status === 'Completed' ? 1 : -1;
+          this.updateProjectCount(resolvedTask.projectId, -completedDelta, completedDelta);
         }
       }),
     );
+  }
+
+  private resolveUpdatedTask(
+    oldTask: Task | undefined,
+    taskPatch: Partial<Task>,
+    serverTask: Task,
+  ) {
+    if (!oldTask) {
+      return serverTask;
+    }
+
+    return {
+      ...oldTask,
+      ...serverTask,
+      ...taskPatch,
+      customFieldValues:
+        taskPatch.customFieldValues ?? serverTask.customFieldValues ?? oldTask.customFieldValues,
+      assignees: taskPatch.assignees ?? serverTask.assignees ?? oldTask.assignees,
+      tags: taskPatch.tags ?? serverTask.tags ?? oldTask.tags,
+    } satisfies Task;
   }
 
   completeTask(id: number) {
     return this.taskService.completeTask(id).pipe(
       tap((updatedTask) => {
         this.updateLocalTask(updatedTask);
+        this.publishTaskUpsert(updatedTask);
         if (updatedTask.projectId) {
           this.updateProjectCount(updatedTask.projectId, -1, 1);
         }
@@ -281,6 +332,7 @@ export class TaskTrackerStore {
     return this.taskService.uncompleteTask(id).pipe(
       tap((updatedTask) => {
         this.updateLocalTask(updatedTask);
+        this.publishTaskUpsert(updatedTask);
         if (updatedTask.projectId) {
           this.updateProjectCount(updatedTask.projectId, 1, -1);
         }
@@ -300,6 +352,7 @@ export class TaskTrackerStore {
           );
         }
         this.removeLocalTask(id);
+        this.publishTaskDeleted(id);
       }),
     );
   }
@@ -307,9 +360,9 @@ export class TaskTrackerStore {
   private addLocalTask(task: Task) {
     const selectedId = this.selectedProjectId();
     if (!selectedId || selectedId === task.projectId) {
-      this.tasks.update((tasks) => [...tasks, task]);
+      this.tasks.update((tasks) => this.upsertTask(tasks, task));
     }
-    this.myTasks.update((tasks) => [...tasks, task]);
+    this.myTasks.update((tasks) => this.upsertTask(tasks, task));
   }
 
   private updateLocalTask(task: Task) {
@@ -320,6 +373,16 @@ export class TaskTrackerStore {
   private removeLocalTask(id: number) {
     this.tasks.update((tasks) => tasks.filter((t) => t.id !== id));
     this.myTasks.update((tasks) => tasks.filter((t) => t.id !== id));
+  }
+
+  private upsertTask(tasks: Task[], task: Task): Task[] {
+    const index = tasks.findIndex((t) => t.id === task.id);
+    if (index >= 0) {
+      const updated = [...tasks];
+      updated[index] = task;
+      return updated;
+    }
+    return [...tasks, task];
   }
 
   updateTaskStatus(taskId: number, newStatus: string, newIndex?: number) {
@@ -453,6 +516,9 @@ export class TaskTrackerStore {
     this.filterCache.set(this.selectedProjectId(), this.taskFilter());
 
     this.selectedProjectId.set(projectId);
+    if (projectId) {
+      void this.joinNewProjectGroup(projectId);
+    }
 
     if (projectId) {
       this.loadProjectColumns(projectId);
@@ -567,10 +633,78 @@ export class TaskTrackerStore {
 
   createProject(project: Partial<Project>) {
     return this.projectService.createProject(project).pipe(
-      tap((newProject) => {
-        this.projects.update((projects) => [...projects, newProject]);
+      tap(() => {
+        this.loadMyProjects(true);
       }),
     );
+  }
+
+  private publishTaskUpsert(task: Task) {
+    this.syncChannel?.postMessage({
+      sourceId: this.syncSourceId,
+      action: 'task-upsert',
+      task,
+    } satisfies TaskSyncMessage);
+  }
+
+  private publishTaskDeleted(taskId: number) {
+    this.syncChannel?.postMessage({
+      sourceId: this.syncSourceId,
+      action: 'task-delete',
+      taskId,
+    } satisfies TaskSyncMessage);
+  }
+
+  private readonly handleTaskSyncMessage = (event: MessageEvent<unknown>) => {
+    const message = event.data as TaskSyncMessage | undefined;
+    if (!message || message.sourceId === this.syncSourceId) {
+      return;
+    }
+
+    runInInjectionContext(this.injector, () => {
+      if (message.action === 'task-upsert') {
+        this.applySyncedTask(message.task);
+        return;
+      }
+
+      if (message.action === 'task-delete') {
+        this.handleRemoteTaskDeleted(0, message.taskId);
+      }
+    });
+  };
+
+  private applySyncedTask(task: Task) {
+    const oldTask =
+      this.tasks().find((t) => t.id === task.id) || this.myTasks().find((t) => t.id === task.id);
+
+    if (!oldTask) {
+      this.addLocalTask(task);
+      if (task.projectId) {
+        this.updateProjectCount(
+          task.projectId,
+          task.status === 'Completed' ? 0 : 1,
+          task.status === 'Completed' ? 1 : 0,
+        );
+      }
+      return;
+    }
+
+    this.updateLocalTask(task);
+
+    if (oldTask.projectId !== task.projectId) {
+      if (oldTask.projectId) {
+        this.updateProjectCount(oldTask.projectId, -1, oldTask.status === 'Completed' ? -1 : 0);
+      }
+      if (task.projectId) {
+        this.updateProjectCount(task.projectId, 1, task.status === 'Completed' ? 1 : 0);
+      }
+      return;
+    }
+
+    if (task.projectId && oldTask.status !== task.status) {
+      const completedDelta = task.status === 'Completed' ? 1 : -1;
+      this.updateProjectCount(task.projectId, -completedDelta, completedDelta);
+    }
   }
 
   updateProject(id: number, project: Partial<Project>) {
@@ -605,27 +739,19 @@ export class TaskTrackerStore {
         },
         role: member.role,
       })
-      .pipe(
-        tap(() => {
-          this.loadProject(projectId);
-        }),
-      );
+      .pipe(tap(() => this.loadProject(projectId)));
   }
 
   removeProjectMember(projectId: number, email: string) {
-    return this.projectService.removeMember(projectId, email).pipe(
-      tap(() => {
-        this.loadProject(projectId);
-      }),
-    );
+    return this.projectService
+      .removeMember(projectId, email)
+      .pipe(tap(() => this.loadProject(projectId)));
   }
 
   updateMemberRole(projectId: number, email: string, role: string) {
-    return this.projectService.updateMemberRole(projectId, email, role).pipe(
-      tap(() => {
-        this.loadProject(projectId);
-      }),
-    );
+    return this.projectService
+      .updateMemberRole(projectId, email, role)
+      .pipe(tap(() => this.loadProject(projectId)));
   }
 
   loadMyTags(force = false) {
@@ -638,11 +764,11 @@ export class TaskTrackerStore {
 
   createTag(tag: Partial<Tag>) {
     return this.tagService.createTag(tag).pipe(
-      tap(() => {
-        if (tag.projectId) {
-          this.loadProject(tag.projectId);
+      tap((newTag) => {
+        if (newTag.projectId) {
+          this.addLocalProjectTag(newTag.projectId, newTag);
         } else {
-          this.loadMyTags(true);
+          this.myTags.update((tags) => [...tags, newTag]);
         }
       }),
     );
@@ -650,11 +776,11 @@ export class TaskTrackerStore {
 
   updateTag(id: number, tag: Partial<Tag>) {
     return this.tagService.updateTag(id, tag).pipe(
-      tap(() => {
-        if (tag.projectId) {
-          this.loadProject(tag.projectId);
+      tap((updatedTag) => {
+        if (updatedTag.projectId) {
+          this.updateLocalProjectTag(updatedTag.projectId, updatedTag);
         } else {
-          this.loadMyTags(true);
+          this.myTags.update((tags) => tags.map((t) => (t.id === id ? updatedTag : t)));
         }
       }),
     );
@@ -664,11 +790,10 @@ export class TaskTrackerStore {
     return this.tagService.deleteTag(id).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProject(projectId);
+          this.removeLocalProjectTag(projectId, id);
         } else {
-          this.loadMyTags(true);
+          this.myTags.update((tags) => tags.filter((t) => t.id !== id));
         }
-        this.selectProject(this.selectedProjectId());
       }),
     );
   }
@@ -772,6 +897,280 @@ export class TaskTrackerStore {
     );
   }
 
+  // SignalR lifecycle
+  async initSignalR(): Promise<void> {
+    await this.signalRService.joinHome();
+    const projectIds = this.projects().map((p) => p.id);
+    if (projectIds.length > 0) {
+      await this.signalRService.joinAllProjects(projectIds);
+    }
+    this.signalRService.setupDataEventHandlers(this.buildDataEventCallbacks());
+  }
+
+  async disposeSignalR(): Promise<void> {
+    await this.signalRService.leaveAllProjects();
+    await this.signalRService.leaveHome();
+  }
+
+  async handleReconnect(): Promise<void> {
+    await this.signalRService.joinHome();
+    const projectIds = this.projects().map((p) => p.id);
+    if (projectIds.length > 0) {
+      await this.signalRService.joinAllProjects(projectIds);
+    }
+    this.loadMyProjects(true);
+    this.loadMyTasks();
+    this.loadTemplates();
+    this.refreshCurrentTasks();
+  }
+
+  async joinNewProjectGroup(projectId: number): Promise<void> {
+    await this.signalRService.joinAllProjects([projectId]);
+  }
+
+  private buildDataEventCallbacks(): DataEventCallbacks {
+    return {
+      onTaskCreated: (e) => {
+        this.handleRemoteTaskCreated(e.projectId, e.task);
+      },
+      onTaskUpdated: (e) => {
+        this.handleRemoteTaskUpdated(e.task);
+      },
+      onTaskDeleted: (e) => {
+        this.handleRemoteTaskDeleted(e.projectId, e.taskId);
+      },
+      onProjectUpdated: (e) => {
+        this.updateLocalProject(e.project);
+      },
+      onProjectDeleted: (e) => {
+        this.handleRemoteProjectDeleted(e.projectId);
+      },
+      onProjectAccessGranted: (e) => {
+        this.handleRemoteProjectAccessGranted(e.project);
+      },
+      onProjectAccessRevoked: (e) => {
+        this.handleRemoteProjectAccessRevoked(e.projectId);
+      },
+      onProjectMemberAdded: (e) => {
+        this.updateLocalProject(e.project);
+      },
+      onProjectMemberRemoved: (e) => {
+        this.updateLocalProject(e.project);
+      },
+      onProjectMemberRoleUpdated: (e) => {
+        this.updateLocalProject(e.project);
+      },
+      onTagCreated: (e) => {
+        this.addLocalProjectTag(e.projectId, e.tag);
+      },
+      onTagUpdated: (e) => {
+        this.updateLocalProjectTag(e.projectId, e.tag);
+      },
+      onTagDeleted: (e) => {
+        this.removeLocalProjectTag(e.projectId, e.tagId);
+      },
+      onCustomFieldCreated: (e) => {
+        this.addLocalCustomField(e.projectId, e.customField);
+      },
+      onCustomFieldUpdated: (e) => {
+        this.updateLocalCustomField(e.projectId, e.customField);
+      },
+      onCustomFieldDeleted: (e) => {
+        this.removeLocalCustomField(e.projectId, e.customFieldId);
+      },
+      onCustomFieldOptionAdded: (e) => {
+        this.addLocalCustomFieldOption(e.projectId, e.customFieldId, e.option);
+      },
+      onCustomFieldOptionDeleted: (e) => {
+        this.removeLocalCustomFieldOption(e.projectId, e.customFieldId, e.optionId);
+      },
+      onColumnsUpdated: (e) => {
+        this.setProjectColumns(e.projectId, e.columns);
+      },
+    };
+  }
+
+  // Remote event handlers
+  private handleRemoteTaskCreated(projectId: number, task: Task) {
+    if (this.tasks().some((t) => t.id === task.id)) return;
+    this.addLocalTask(task);
+    if (task.projectId) {
+      this.updateProjectCount(
+        task.projectId,
+        task.status === 'Completed' ? 0 : 1,
+        task.status === 'Completed' ? 1 : 0,
+      );
+    }
+  }
+
+  private handleRemoteTaskUpdated(task: Task) {
+    this.updateLocalTask(task);
+  }
+
+  private handleRemoteTaskDeleted(projectId: number, taskId: number) {
+    const task =
+      this.tasks().find((t) => t.id === taskId) || this.myTasks().find((t) => t.id === taskId);
+    if (task?.projectId) {
+      this.updateProjectCount(
+        task.projectId,
+        task.status === 'Completed' ? 0 : -1,
+        task.status === 'Completed' ? -1 : 0,
+      );
+    }
+    this.removeLocalTask(taskId);
+  }
+
+  private handleRemoteProjectDeleted(projectId: number) {
+    this.projects.update((projects) => projects.filter((p) => p.id !== projectId));
+    if (this.selectedProjectId() === projectId) {
+      this.selectProject(null);
+    }
+  }
+
+  private async handleRemoteProjectAccessGranted(project: Project) {
+    this.projects.update((projects) => {
+      if (projects.some((p) => p.id === project.id)) return projects;
+      return [...projects, project];
+    });
+    await this.signalRService.joinAllProjects([project.id]);
+  }
+
+  private handleRemoteProjectAccessRevoked(projectId: number) {
+    this.projects.update((projects) => projects.filter((p) => p.id !== projectId));
+    if (this.selectedProjectId() === projectId) {
+      this.selectProject(null);
+    }
+  }
+
+  private updateLocalProject(project: Project) {
+    this.upsertLocalProject(project);
+  }
+
+  private upsertLocalProject(project: Project) {
+    this.projects.update((projects) => {
+      const index = projects.findIndex((p) => p.id === project.id);
+      if (index >= 0) {
+        const updated = [...projects];
+        updated[index] = project;
+        return updated;
+      }
+      return [...projects, project];
+    });
+  }
+
+  private addLocalProjectTag(projectId: number, tag: Tag) {
+    this.projects.update((projects) =>
+      projects.map((p) => {
+        if (p.id === projectId) {
+          const tags = p.tags ?? [];
+          if (tags.some((t) => t.id === tag.id)) return p;
+          return { ...p, tags: [...tags, tag] };
+        }
+        return p;
+      }),
+    );
+  }
+
+  private updateLocalProjectTag(projectId: number, tag: Tag) {
+    this.projects.update((projects) =>
+      projects.map((p) => {
+        if (p.id === projectId) {
+          return { ...p, tags: (p.tags ?? []).map((t) => (t.id === tag.id ? tag : t)) };
+        }
+        return p;
+      }),
+    );
+  }
+
+  private removeLocalProjectTag(projectId: number, tagId: number) {
+    this.projects.update((projects) =>
+      projects.map((p) => {
+        if (p.id === projectId) {
+          return { ...p, tags: (p.tags ?? []).filter((t) => t.id !== tagId) };
+        }
+        return p;
+      }),
+    );
+  }
+
+  private addLocalCustomField(projectId: number, field: CustomFieldDefinition) {
+    this.projectCustomFields.update((map) => {
+      const newMap = new Map(map);
+      const fields = newMap.get(projectId) ?? [];
+      if (fields.some((f) => f.id === field.id)) return map;
+      newMap.set(projectId, [...fields, field]);
+      return newMap;
+    });
+  }
+
+  private updateLocalCustomField(projectId: number, field: CustomFieldDefinition) {
+    this.projectCustomFields.update((map) => {
+      const fields = map.get(projectId);
+      if (!fields) return map;
+      const newMap = new Map(map);
+      newMap.set(
+        projectId,
+        fields.map((f) => (f.id === field.id ? field : f)),
+      );
+      return newMap;
+    });
+  }
+
+  private removeLocalCustomField(projectId: number, fieldId: number) {
+    this.projectCustomFields.update((map) => {
+      const fields = map.get(projectId);
+      if (!fields) return map;
+      const newMap = new Map(map);
+      newMap.set(
+        projectId,
+        fields.filter((f) => f.id !== fieldId),
+      );
+      return newMap;
+    });
+  }
+
+  private addLocalCustomFieldOption(
+    projectId: number,
+    customFieldId: number,
+    option: { id: number; customFieldDefinitionId: number; value: string; displayOrder: number },
+  ) {
+    this.projectCustomFields.update((map) => {
+      const fields = map.get(projectId);
+      if (!fields) return map;
+      const newMap = new Map(map);
+      newMap.set(
+        projectId,
+        fields.map((f) => {
+          if (f.id === customFieldId) {
+            const options = f.options ?? [];
+            if (options.some((o) => o.id === option.id)) return f;
+            return { ...f, options: [...options, option] };
+          }
+          return f;
+        }),
+      );
+      return newMap;
+    });
+  }
+
+  private removeLocalCustomFieldOption(projectId: number, customFieldId: number, optionId: number) {
+    this.projectCustomFields.update((map) => {
+      const fields = map.get(projectId);
+      if (!fields) return map;
+      const newMap = new Map(map);
+      newMap.set(
+        projectId,
+        fields.map((f) => {
+          if (f.id === customFieldId) {
+            return { ...f, options: (f.options ?? []).filter((o) => o.id !== optionId) };
+          }
+          return f;
+        }),
+      );
+      return newMap;
+    });
+  }
+
   // Templates
   loadTemplates() {
     this.loadingTemplates.set(true);
@@ -800,8 +1199,8 @@ export class TaskTrackerStore {
 
   applyTemplate(templateId: number, name: string, description?: string) {
     return this.templateService.applyTemplate(templateId, name, description).pipe(
-      tap((newProject) => {
-        this.projects.update((projects) => [...projects, newProject]);
+      tap(() => {
+        this.loadMyProjects(true);
       }),
     );
   }

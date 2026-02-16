@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -16,20 +17,26 @@ public static class TaskListColumnEndpoints
             return Results.Ok(new TaskListColumnsResponse { Columns = columns });
         });
 
-        group.MapPut("/projects/{projectId:int}/task-list-columns", async (int projectId, [FromBody] SaveTaskListColumnsRequest request, ITaskListColumnService service) =>
+        group.MapPut("/projects/{projectId:int}/task-list-columns", async (int projectId, [FromBody] SaveTaskListColumnsRequest request, ITaskListColumnService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
         {
             var result = await service.SaveColumnsAsync(projectId, request.Columns);
             if (result.IsSuccess)
             {
+                var username = currentUserService.GetCurrentUser();
+                await notificationService.NotifyColumnsUpdatedAsync(projectId, result.Value!, username);
                 return Results.Ok(new TaskListColumnsResponse { Columns = result.Value! });
             }
 
             return Results.BadRequest(new { error = result.Error.Description });
         });
 
-        group.MapPost("/projects/{projectId:int}/task-list-columns/reset", async (int projectId, ITaskListColumnService service) =>
+        group.MapPost("/projects/{projectId:int}/task-list-columns/reset", async (int projectId, ITaskListColumnService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
         {
             var columns = await service.ResetColumnsAsync(projectId);
+
+            var username = currentUserService.GetCurrentUser();
+            await notificationService.NotifyColumnsUpdatedAsync(projectId, columns, username);
+
             return Results.Ok(new TaskListColumnsResponse { Columns = columns });
         });
 

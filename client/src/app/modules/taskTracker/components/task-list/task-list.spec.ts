@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { Task } from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
-import { TaskList } from './task-list';
+import { TaskList, TaskTextRenderer } from './task-list';
 
 describe('TaskList', () => {
   let component: TaskList;
@@ -71,5 +71,25 @@ describe('TaskList', () => {
   it('should compute column definitions', () => {
     const defs = component['columnDefs']();
     expect(defs.length).toBeGreaterThan(0);
+    const titleColumn = defs.find((d) => `${d.field ?? ''}` === 'system:Title');
+    expect(titleColumn?.cellRenderer).toBe(TaskTextRenderer);
+  });
+
+  it('should refresh grid row data when tasks input changes', () => {
+    const setGridOption = vi.fn();
+    component['gridApi'] = {
+      setGridOption,
+      forEachNodeAfterFilterAndSort: vi.fn(),
+      getRowNode: vi.fn(),
+      ensureIndexVisible: vi.fn(),
+      refreshCells: vi.fn(),
+      redrawRows: vi.fn(),
+    } as never;
+
+    const updatedTasks = [{ ...mockTasks[0], title: 'Task 1 Updated' }];
+    fixture.componentRef.setInput('tasks', updatedTasks);
+    fixture.detectChanges();
+
+    expect(setGridOption).toHaveBeenCalledWith('rowData', updatedTasks);
   });
 });

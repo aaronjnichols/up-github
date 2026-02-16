@@ -1,10 +1,12 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   forwardRef,
   inject,
   input,
+  numberAttribute,
   output,
   signal,
 } from '@angular/core';
@@ -24,9 +26,9 @@ import { ElementIdService } from 'app/services/element-id-service';
   template: `
     <div class="w-full">
       @if (label()) {
-        <label class="label" [for]="id()">
+        <label class="label" [for]="textAreaId()">
           <span>{{ label() }}</span>
-          @if (required()) {
+          @if (isFieldRequired()) {
             <span class="text-error">*</span>
           }
         </label>
@@ -34,6 +36,7 @@ import { ElementIdService } from 'app/services/element-id-service';
       <textarea
         [id]="textAreaId()"
         [name]="name()"
+        [rows]="rows()"
         [disabled]="isDisabled()"
         [value]="value()"
         [placeholder]="placeholder()"
@@ -69,8 +72,9 @@ export class TextArea implements ControlValueAccessor {
   readonly placeholder = input('');
   readonly label = input<string>('');
   readonly title = input<string>('');
-  readonly required = input<boolean>(false);
+  readonly required = input(false, { transform: booleanAttribute });
   readonly patternError = input<string>('Invalid format');
+  readonly rows = input(4, { transform: numberAttribute });
 
   readonly generatedId = output<string>();
 
@@ -81,6 +85,13 @@ export class TextArea implements ControlValueAccessor {
     const id = this.id() ?? this.elementIdService.generateId();
     this.generatedId.emit(id);
     return id;
+  });
+
+  protected isFieldRequired = computed(() => {
+    return (
+      this.required() ||
+      this.formControl()?.hasValidator((c) => (c.errors?.['required'] ? { required: true } : null))
+    );
   });
 
   protected getErrorMessage() {

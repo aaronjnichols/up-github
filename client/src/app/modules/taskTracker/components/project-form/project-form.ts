@@ -4,7 +4,6 @@ import {
   Component,
   computed,
   effect,
-  ElementRef,
   inject,
   input,
   output,
@@ -13,46 +12,32 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Button } from 'app/components/button/button';
+import { InputText } from 'app/components/input-text/input-text';
+import { TextArea } from 'app/components/textarea/textarea';
 import { startWith } from 'rxjs';
 import { TaskTrackerStore } from '../../services/store';
 import { Project } from '../../viewmodels/task';
 
 @Component({
   selector: 'app-project-form',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [Button, CommonModule, InputText, ReactiveFormsModule, TextArea],
   template: `
     <form [formGroup]="projectForm" (ngSubmit)="onSubmit()" class="space-y-6">
-      <div class="form-control">
-        <label class="label" for="projectName">
-          <span class="label-text font-semibold">Project Name</span>
-        </label>
-        <input
-          #nameInput
-          id="projectName"
-          type="text"
-          formControlName="name"
-          placeholder="Team or Project Name"
-          class="input-bordered input w-full focus:input-primary"
-          [class.input-error]="
-            projectForm.get('name')?.invalid && projectForm.get('name')?.touched
-          " />
-        @if (projectForm.get('name')?.invalid && projectForm.get('name')?.touched) {
-          <span class="label mt-1">
-            <span class="label-text-alt text-error">Name is required</span>
-          </span>
-        }
-      </div>
+      <app-input-text
+        #nameInput
+        formControlName="name"
+        label="Project Name"
+        placeholder="Enter project name..."
+        [required]="true"
+        [formControl]="$any(projectForm.get('name'))"
+        inputClasses="text-lg font-bold" />
 
-      <div class="form-control">
-        <label class="label-text mb-2 block font-semibold" for="projectDescription">
-          Description
-        </label>
-        <textarea
-          id="projectDescription"
-          formControlName="description"
-          placeholder="What is this project about?"
-          class="textarea-bordered textarea h-24 w-full focus:textarea-primary"></textarea>
-      </div>
+      <app-textarea
+        formControlName="description"
+        label="Description"
+        placeholder="What is this project about?"
+        [formControl]="$any(projectForm.get('description'))" />
 
       @if (!project()) {
         <div class="form-control">
@@ -78,23 +63,23 @@ import { Project } from '../../viewmodels/task';
         <div>
           @if (project()) {
             <div class="flex gap-2">
-              <button type="button" class="btn btn-outline btn-sm btn-error" (click)="onDelete()">
-                Delete Project
-              </button>
+              <app-button
+                color="Error"
+                size="Small"
+                text="Delete Project"
+                classes="btn-outline"
+                (click)="onDelete()" />
             </div>
           }
         </div>
         <div class="flex gap-3">
-          <button type="button" class="btn btn-ghost" (click)="cancelled.emit()">Cancel</button>
-          <button
+          <app-button color="Ghost" text="Cancel" (click)="cancelled.emit()" />
+          <app-button
             type="submit"
-            class="btn px-8 btn-primary"
-            [disabled]="projectForm.invalid || isSubmitting() || !hasChanges()">
-            @if (isSubmitting()) {
-              <span class="loading loading-xs loading-spinner"></span>
-            }
-            {{ project() ? 'Update Project' : 'Create Project' }}
-          </button>
+            text="{{ project() ? 'Update Project' : 'Create Project' }}"
+            classes="px-8"
+            [disabled]="projectForm.invalid || isSubmitting() || !hasChanges()"
+            [loading]="isSubmitting()" />
         </div>
       </div>
     </form>
@@ -109,31 +94,22 @@ import { Project } from '../../viewmodels/task';
 export class ProjectForm {
   private readonly fb = inject(FormBuilder);
 
-  /** Existing project to edit */
   readonly project = input<Project | null>(null);
 
-  /** Emitted when the form is submitted */
   readonly submitted = output<Partial<Project>>();
-
-  /** Emitted when the form is cancelled */
   readonly cancelled = output<void>();
-
-  /** Emitted when the project is deleted */
   readonly deleted = output<void>();
 
   protected readonly store = inject(TaskTrackerStore);
   protected readonly templates = this.store.templates;
-
-  protected readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  protected readonly nameInput = viewChild<InputText>('nameInput');
 
   protected readonly projectForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
     description: ['', [Validators.maxLength(500)]],
     templateId: [null as number | null],
   });
-
   protected readonly isSubmitting = signal(false);
-
   protected readonly formValue = toSignal(
     this.projectForm.valueChanges.pipe(startWith(this.projectForm.value)),
   );
@@ -154,6 +130,7 @@ export class ProjectForm {
   constructor() {
     effect(() => {
       const p = this.project();
+
       if (p) {
         this.projectForm.patchValue({
           name: p.name,
@@ -163,9 +140,12 @@ export class ProjectForm {
         this.projectForm.reset();
       }
 
-      // Small delay to ensure the modal animation hasn't interfered with focus
       setTimeout(() => {
-        this.nameInput()?.nativeElement.focus();
+        const input = this.nameInput();
+        if (input) {
+          const el = document.getElementById(input.inputId());
+          el?.focus();
+        }
       }, 50);
     });
   }

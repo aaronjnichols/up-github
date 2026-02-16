@@ -41,7 +41,7 @@ import { TaskStatusRenderer } from '../task-status-renderer/task-status-renderer
     <div class="flex h-full flex-col bg-base-100">
       <div class="relative min-h-0 flex-1 overflow-hidden">
         <ag-grid-angular
-          class="h-full w-full"
+          class="task-tracker-grid h-full w-full"
           [rowData]="tasks()"
           [columnDefs]="columnDefs()"
           [gridOptions]="gridOptions"
@@ -91,38 +91,27 @@ import { TaskStatusRenderer } from '../task-status-renderer/task-status-renderer
   },
   styles: [
     `
-      :host ::ng-deep {
-        .ag-row {
-          border-bottom: 1px solid var(--color-base-200) !important;
-          transition: background-color 0.2s;
-        }
-        .ag-row-hover {
-          background-color: color-mix(
-            in srgb,
-            var(--color-base-content) 5%,
-            transparent
-          ) !important;
-        }
-        .ag-row-selected {
-          background-color: color-mix(in srgb, var(--color-primary) 5%, transparent) !important;
-        }
-        .ag-cell {
-          display: flex;
-          align-items: center;
-          border: none !important;
-        }
-        .ag-header {
-          border-bottom: 1px solid var(--color-base-200) !important;
-          background-color: color-mix(in srgb, var(--color-base-100) 95%, transparent) !important;
-          backdrop-filter: blur(12px);
-        }
-        .ag-header-cell-text {
-          font-size: 0.75rem;
-          font-weight: 600;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-          color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
-        }
+      :host ::ng-deep .task-tracker-grid .ag-cell {
+        display: flex !important;
+        align-items: center !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        border: none !important;
+        overflow: hidden !important;
+      }
+      :host ::ng-deep .task-tracker-grid .ag-cell-value:not(.ag-cell) {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        line-height: normal !important;
+      }
+      :host ::ng-deep .task-tracker-grid .ag-row .ag-cell .ag-cell-value {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
       }
     `,
   ],
@@ -202,6 +191,15 @@ export class TaskList {
           sortable: true,
           resizable: true,
           rowDrag: false,
+          comparator:
+            col.columnKey === 'system:Priority'
+              ? (valueA: string, valueB: string) => {
+                  const priorityOrder: Record<string, number> = { High: 3, Medium: 2, Low: 1 };
+                  const a = priorityOrder[valueA] || 0;
+                  const b = priorityOrder[valueB] || 0;
+                  return a - b;
+                }
+              : undefined,
           valueGetter: (params: ValueGetterParams<Task>) =>
             this.getSortableValue(params.data!, col.columnKey),
           valueFormatter: (params: ValueFormatterParams<Task>) => {
@@ -217,7 +215,7 @@ export class TaskList {
                 ? TaskPriorityRenderer
                 : col.columnKey === 'system:AssignedTo'
                   ? TaskAssigneeRenderer
-                  : undefined,
+                  : TaskTextRenderer,
           cellClass: isFirst ? 'font-medium text-sm' : 'text-xs text-base-content/70',
         };
       }),
@@ -258,6 +256,13 @@ export class TaskList {
     } else {
       this.theme.set(themeQuartz);
     }
+  });
+
+  private readonly rowDataEffect = effect(() => {
+    const rowData = this.tasks();
+    this.gridApi?.setGridOption('rowData', rowData);
+    this.gridApi?.refreshCells({ force: true });
+    this.gridApi?.redrawRows();
   });
 
   protected onGridReady(params: GridReadyEvent<Task>): void {
@@ -458,5 +463,31 @@ export class TaskActionBtnRenderer implements ICellRendererAngularComp {
   onToggle(event: MouseEvent) {
     event.stopPropagation();
     (this.params.context.componentParent as TaskList).toggleComplete.emit(this.params.data!);
+  }
+}
+
+@Component({
+  selector: 'app-task-text-renderer',
+  template: `
+    <span class="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+      {{ value }}
+    </span>
+  `,
+  host: {
+    class: 'flex h-full w-full min-w-0 items-center',
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TaskTextRenderer implements ICellRendererAngularComp {
+  protected value = '';
+
+  agInit(params: ICellRendererParams): void {
+    const rawValue = params.valueFormatted ?? params.value;
+    this.value = rawValue === null || rawValue === undefined ? '' : `${rawValue}`;
+  }
+
+  refresh(params: ICellRendererParams): boolean {
+    this.agInit(params);
+    return true;
   }
 }

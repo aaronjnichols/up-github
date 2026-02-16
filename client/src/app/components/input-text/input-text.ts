@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -27,7 +28,7 @@ import { ElementIdService } from 'app/services/element-id-service';
       @if (label()) {
         <label class="label" [for]="inputId()">
           <span>{{ label() }}</span>
-          @if (required()) {
+          @if (isFieldRequired()) {
             <span class="text-error" title="This field is required">*</span>
           }
         </label>
@@ -72,6 +73,7 @@ export class InputText implements ControlValueAccessor {
   containerClasses = input<string>('');
   inputClasses = input<string>('');
   autocomplete = input<string>('off');
+  required = input(false, { transform: booleanAttribute });
 
   generatedId = output<string>();
 
@@ -79,9 +81,7 @@ export class InputText implements ControlValueAccessor {
   protected readonly isDisabled = signal(false);
 
   inputId = computed(() => {
-    if (this.id()) return this.id();
-
-    const id = this.elementIdService.generateId();
+    const id = this.id() ?? this.elementIdService.generateId();
     this.generatedId.emit(id);
     return id;
   });
@@ -90,9 +90,8 @@ export class InputText implements ControlValueAccessor {
     return this.name() ?? this.inputId();
   });
 
-  required = computed(() => {
-    const control = this.formControl();
-    return control?.hasValidator(Validators.required);
+  isFieldRequired = computed(() => {
+    return this.required() || this.formControl()?.hasValidator(Validators.required);
   });
 
   getErrorMessage() {

@@ -11,7 +11,10 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { InputText } from 'app/components/input-text/input-text';
+import { TextArea } from 'app/components/textarea/textarea';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { finalize } from 'rxjs';
@@ -25,12 +28,15 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
 @Component({
   selector: 'app-template-editor',
   imports: [
+    Button,
     CommonModule,
+    CustomFieldManager,
     FormsModule,
     Icon,
+    InputText,
     MemberPicker,
-    CustomFieldManager,
     TaskListColumnSettingsModal,
+    TextArea,
   ],
   template: `
     <div class="flex flex-col">
@@ -67,30 +73,19 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
           <div class="animate-in fade-in slide-in-from-bottom-2 space-y-8 duration-300">
             <!-- General Information -->
             <div class="space-y-4">
-              <div class="form-control w-full">
-                <label class="label pb-1" for="edit-name">
-                  <span class="label-text text-sm font-bold opacity-70">TEMPLATE NAME</span>
-                </label>
-                <input
-                  id="edit-name"
-                  type="text"
-                  [ngModel]="editName()"
-                  (ngModelChange)="editName.set($event)"
-                  class="input-bordered input w-full font-medium transition-colors focus:border-primary focus:outline-none"
-                  placeholder="e.g., Software Development Lifecycle" />
-              </div>
+              <app-input-text
+                label="TEMPLATE NAME"
+                placeholder="e.g., Software Development Lifecycle"
+                [required]="true"
+                [ngModel]="editName()"
+                (ngModelChange)="editName.set($event)" />
 
-              <div class="form-control w-full">
-                <label class="label pb-1" for="edit-description">
-                  <span class="label-text text-sm font-bold opacity-70">DESCRIPTION</span>
-                </label>
-                <textarea
-                  id="edit-description"
-                  [ngModel]="editDescription()"
-                  (ngModelChange)="editDescription.set($event)"
-                  class="textarea-bordered textarea h-32 w-full leading-relaxed transition-colors focus:border-primary focus:outline-none"
-                  placeholder="What kind of projects is this template for?"></textarea>
-              </div>
+              <app-textarea
+                label="DESCRIPTION"
+                placeholder="What kind of projects is this template for?"
+                [rows]="6"
+                [ngModel]="editDescription()"
+                (ngModelChange)="editDescription.set($event)" />
             </div>
           </div>
         } @else if (activeTab() === 'members') {
@@ -188,11 +183,12 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
                   removed.
                 </p>
               </div>
-              <button
-                class="btn font-bold shadow-sm btn-outline btn-sm btn-error"
-                (click)="onDelete()">
-                Delete Template
-              </button>
+              <app-button
+                color="Error"
+                size="Small"
+                text="Delete Template"
+                classes="font-bold btn-outline shadow-sm"
+                (click)="onDelete()" />
             </div>
           </div>
         }
@@ -200,25 +196,23 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
 
       <!-- Footer Actions -->
       <div class="modal-action mt-8 border-t border-base-300 pt-6">
-        <button
-          class="btn px-6 font-bold opacity-60 btn-ghost hover:opacity-100"
-          (click)="cancelled.emit()">
-          Cancel
-        </button>
+        <app-button
+          color="Ghost"
+          text="Cancel"
+          classes="px-6 font-bold opacity-60 hover:opacity-100"
+          (click)="cancelled.emit()" />
 
         @if (activeTab() === 'details' || activeTab() === 'columns') {
-          <button
-            class="btn px-8 font-bold shadow-lg shadow-primary/20 btn-primary"
+          <app-button
+            text="Save Changes"
+            classes="px-8 font-bold shadow-lg shadow-primary/20"
             [disabled]="!editName() || !hasChanges()"
-            (click)="onSave()">
-            Save Changes
-          </button>
+            (click)="onSave()" />
         } @else {
-          <button
-            class="btn px-8 font-bold shadow-lg shadow-primary/20 btn-primary"
-            (click)="saved.emit()">
-            Done
-          </button>
+          <app-button
+            text="Done"
+            classes="px-8 font-bold shadow-lg shadow-primary/20"
+            (click)="saved.emit()" />
         }
       </div>
     </div>

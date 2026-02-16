@@ -12,6 +12,7 @@ export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'rec
 @Injectable({ providedIn: 'root' })
 export class SignalRService {
   private connection: HubConnection | null = null;
+  private connectingPromise: Promise<void> | null = null;
   private readonly eventHandlers = new Map<string, Set<(data: unknown) => void>>();
   private reconnectAttempts = 0;
   private readonly maxReconnectAttempts = 10;
@@ -25,13 +26,36 @@ export class SignalRService {
       return;
     }
 
-    if (this.connection?.state === HubConnectionState.Connecting) {
+    if (this.connectingPromise) {
+      await this.connectingPromise;
       return;
     }
 
-    this.connectionState.set('connecting');
+    this.connectingPromise = this.startConnection();
+    try {
+      await this.connectingPromise;
+    } finally {
+      this.connectingPromise = null;
+    }
+  }
 
-    this.connection = new HubConnectionBuilder()
+  private async startConnection(): Promise<void> {
+    this.connectionState.set('connecting');
+    this.connection = this.buildConnection();
+    this.setupConnectionHandlers();
+    try {
+      await this.connection.start();
+      this.connectionState.set('connected');
+      this.reconnectAttempts = 0;
+    } catch (error) {
+      this.connectionState.set('disconnected');
+      console.error('SignalR connection failed:', error);
+      throw error;
+    }
+  }
+
+  private buildConnection(): HubConnection {
+    return new HubConnectionBuilder()
       .withUrl(`${environment.apiUrl}/hubs/main`, {
         withCredentials: true,
       })
@@ -46,18 +70,6 @@ export class SignalRService {
       })
       .configureLogging(LogLevel.Information)
       .build();
-
-    this.setupConnectionHandlers();
-
-    try {
-      await this.connection.start();
-      this.connectionState.set('connected');
-      this.reconnectAttempts = 0;
-    } catch (error) {
-      this.connectionState.set('disconnected');
-      console.error('SignalR connection failed:', error);
-      throw error;
-    }
   }
 
   async disconnect(): Promise<void> {

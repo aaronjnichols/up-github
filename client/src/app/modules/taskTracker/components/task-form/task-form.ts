@@ -15,7 +15,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin, startWith } from 'rxjs';
 
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { TextArea } from 'app/components/textarea/textarea';
 import { TaskTrackerStore } from '../../services/store';
 import { TaskService } from '../../services/task-service';
 import { resolvePhotoUrl } from '../../utils/photo-utils';
@@ -30,14 +32,16 @@ import { TaskPropertyGrid } from './task-property-grid';
 @Component({
   selector: 'app-task-form',
   imports: [
+    Button,
     CommonModule,
+    CustomFieldInput,
     Icon,
     ReactiveFormsModule,
     TagManager,
     TaskFormHeader,
     TaskHistoryView,
     TaskPropertyGrid,
-    CustomFieldInput,
+    TextArea,
   ],
   providers: [DatePipe],
   styles: [
@@ -93,16 +97,13 @@ import { TaskPropertyGrid } from './task-property-grid';
               " />
           </div>
 
-          <div class="form-control mb-6">
-            <span
-              class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
-              <app-icon iconCode="description" class="text-sm" />
-              Description
-            </span>
-            <textarea
+          <div class="mb-6">
+            <app-textarea
               formControlName="description"
+              label="Description"
               placeholder="Add a detailed description..."
-              class="textarea-bordered textarea h-48 w-full text-sm leading-relaxed focus:textarea-primary"></textarea>
+              [rows]="8"
+              [formControl]="$any(taskForm.get('description'))" />
           </div>
 
           <!-- Custom Fields Section (under Description) -->
@@ -170,23 +171,16 @@ import { TaskPropertyGrid } from './task-property-grid';
             }
           </div>
           <div class="flex gap-3">
-            <button
-              type="button"
-              class="btn font-medium text-base-content/60 btn-ghost btn-sm hover:text-base-content"
-              (click)="cancelled.emit()">
-              Cancel
-            </button>
-            <button
+            <app-button color="Ghost" size="Small" text="Cancel" (click)="cancelled.emit()" />
+            <app-button
               type="submit"
-              class="btn px-6 font-bold shadow-lg shadow-primary/20 btn-sm btn-primary"
+              size="Small"
+              text="{{ task() ? 'Save Changes' : 'Create Task' }}"
+              classes="px-6 shadow-lg shadow-primary/20"
               [disabled]="
                 taskForm.invalid || isSubmitting() || !hasRequiredCustomFields() || !hasChanges()
-              ">
-              @if (isSubmitting()) {
-                <span class="loading loading-xs loading-spinner"></span>
-              }
-              {{ task() ? 'Save Changes' : 'Create Task' }}
-            </button>
+              "
+              [loading]="isSubmitting()" />
           </div>
         </div>
       </form>

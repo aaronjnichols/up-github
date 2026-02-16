@@ -1,6 +1,8 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { TaskTrackerStore } from '../../services/store';
 import { CountBadge } from '../count-badge/count-badge';
@@ -8,7 +10,7 @@ import { RefreshButton } from '../refresh-button/refresh-button';
 
 @Component({
   selector: 'app-task-tracker-sidebar',
-  imports: [CommonModule, CountBadge, Icon, RefreshButton],
+  imports: [Button, CommonModule, CountBadge, Icon, RefreshButton],
   styles: [
     `
       .custom-scrollbar {
@@ -47,12 +49,15 @@ import { RefreshButton } from '../refresh-button/refresh-button';
           </h2>
         }
         <div class="flex items-center gap-1">
-          <button
-            class="btn btn-circle text-base-content/50 btn-ghost btn-sm hover:text-primary"
+          <app-button
+            color="Ghost"
+            shape="Circle"
+            size="Small"
+            [icon]="collapsed() ? 'menu' : 'menu_open'"
+            text=""
+            classes="text-base-content/50 hover:text-primary"
             (click)="collapsed.set(!collapsed())"
-            [title]="collapsed() ? 'Expand Sidebar' : 'Collapse Sidebar'">
-            <app-icon [iconCode]="collapsed() ? 'menu' : 'menu_open'" class="text-lg" />
-          </button>
+            [title]="collapsed() ? 'Expand Sidebar' : 'Collapse Sidebar'" />
         </div>
       </div>
 
@@ -168,12 +173,14 @@ import { RefreshButton } from '../refresh-button/refresh-button';
       <div class="border-t border-base-300" [class.p-2]="collapsed()">
         <div class="flex items-center gap-1 p-2" [class.flex-col]="collapsed()">
           @if (collapsed()) {
-            <button
-              class="flex w-full justify-center rounded-lg py-3 text-primary transition-colors hover:bg-primary/10"
+            <app-button
+              color="Ghost"
+              shape="Square"
+              icon="add"
+              text=""
+              classes="w-full text-primary hover:bg-primary/10"
               (click)="createProject.emit()"
-              title="New Project">
-              <app-icon iconCode="add" class="text-xl" />
-            </button>
+              title="New Project" />
             <app-refresh-button
               [sidebar]="true"
               [collapsed]="true"
@@ -181,19 +188,21 @@ import { RefreshButton } from '../refresh-button/refresh-button';
               tooltip="Refresh Projects"
               (refresh)="store.loadMyProjects(true)" />
           } @else {
-            <button
-              class="flex flex-1 cursor-pointer items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-primary transition-colors hover:bg-primary/10"
-              (click)="createProject.emit()"
-              title="New Project">
-              <app-icon iconCode="add" class="text-sm" />
-              Add Project
-            </button>
-            <app-refresh-button
-              [sidebar]="true"
-              [collapsed]="false"
-              [loading]="store.loadingProjects()"
-              tooltip="Refresh Projects"
-              (refresh)="store.loadMyProjects(true)" />
+            <div class="flex w-full items-center justify-between">
+              <app-button
+                color="Ghost"
+                text="Add Project"
+                icon="add"
+                classes="flex-1 font-bold text-primary hover:bg-primary/10 justify-start px-4 py-6 rounded-xl"
+                (click)="createProject.emit()"
+                title="New Project" />
+              <app-refresh-button
+                [sidebar]="true"
+                [collapsed]="false"
+                [loading]="store.loadingProjects()"
+                tooltip="Refresh Projects"
+                (refresh)="store.loadMyProjects(true)" />
+            </div>
           }
         </div>
       </div>
@@ -201,12 +210,19 @@ import { RefreshButton } from '../refresh-button/refresh-button';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TaskTrackerSidebar {
+export class TaskTrackerSidebar implements OnInit {
   protected readonly store = inject(TaskTrackerStore);
   protected readonly router = inject(Router);
+  protected readonly breakpointObserver = inject(BreakpointObserver);
 
   protected readonly collapsed = signal(false);
 
   /** Emitted when the create project button is clicked */
   readonly createProject = output<void>();
+
+  ngOnInit() {
+    this.breakpointObserver.observe('(max-width: 1024px)').subscribe((result) => {
+      this.collapsed.set(result.matches);
+    });
+  }
 }
