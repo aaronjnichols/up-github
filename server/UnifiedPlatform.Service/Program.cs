@@ -83,7 +83,11 @@ if (entraUserSyncWorkerEnabled)
     builder.Services.AddHostedService<EntraUserSyncWorker>();
 }
 
-builder.Services.AddHostedService<DueDiligenceWorker>();
+var dueDiligenceWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:DueDiligenceWorker:Enabled", true);
+if (dueDiligenceWorkerEnabled)
+{
+    builder.Services.AddHostedService<DueDiligenceWorker>();
+}
 
 var host = builder.Build();
 
