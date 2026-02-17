@@ -117,6 +117,5 @@
     <Folder Include="Tables\TaskTracker" />
     <Folder Include="Scripts\Post-Deployment\TaskTracker\" />
     <Folder Include="Tables\Whiteboard" />
-    <Folder Include="Scripts\Post-Deployment\DueDiligence\" />
   </ItemGroup>
 </Project>
