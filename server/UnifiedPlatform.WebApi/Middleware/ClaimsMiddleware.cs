@@ -6,11 +6,13 @@ namespace UnifiedPlatform.WebApi.Middleware;
 public class ClaimsMiddleware
 {
     private readonly RequestDelegate _next;
+    private readonly ILogger<ClaimsMiddleware> _logger;
     public const string HttpContextClaimsKey = "UserClaims";
 
-    public ClaimsMiddleware(RequestDelegate next)
+    public ClaimsMiddleware(RequestDelegate next, ILogger<ClaimsMiddleware> logger)
     {
         _next = next;
+        _logger = logger;
     }
 
     public async Task InvokeAsync(HttpContext context, IClaimsService claimsService, ICurrentUserService currentUserService)
@@ -19,8 +21,24 @@ public class ClaimsMiddleware
 
         if (!string.IsNullOrWhiteSpace(currentUser))
         {
-            var claims = await claimsService.GetClaimsForUserAsync(currentUser);
-            context.Items[HttpContextClaimsKey] = claims;
+            try
+            {
+                var claims = await claimsService.GetClaimsForUserAsync(currentUser);
+                context.Items[HttpContextClaimsKey] = claims;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Claims lookup failed for authenticated user. TraceId={TraceId}, User={User}, AuthType={AuthType}, Method={Method}, Path={Path}",
+                    context.TraceIdentifier,
+                    currentUser,
+                    context.User.Identity?.AuthenticationType ?? "Unknown",
+                    context.Request.Method,
+                    context.Request.Path.Value ?? string.Empty
+                );
+                throw;
+            }
         }
 
         await _next(context);

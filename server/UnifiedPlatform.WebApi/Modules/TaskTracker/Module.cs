@@ -38,6 +38,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker
             builder.Services.AddScoped<ICustomFieldService, CustomFieldService>();
             builder.Services.AddScoped<ITaskListColumnService, TaskListColumnService>();
             builder.Services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
+            builder.Services.AddScoped<ITaskTrackerNotificationService, TaskTrackerNotificationService>();
         }
     }
 }

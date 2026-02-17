@@ -45,7 +45,7 @@ namespace UnifiedPlatform.Service.Workers
 
                             try
                             {
-                                string projectFolderPath = $"\\\\{queuedItem.ServerName}\\{queuedItem.BaseDirectory}\\{queuedItem.ProjectNumber.Trim()} - {queuedItem.ProjectName.Trim()}";
+                                string projectFolderPath = $"\\\\{queuedItem.ServerName}\\{queuedItem.BaseDirectory}\\{queuedItem.ProjectNumber.Trim()} {queuedItem.ProjectName.Trim()}";
 
                                 if (Directory.Exists(projectFolderPath))
                                 {

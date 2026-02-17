@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Moq;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
@@ -15,6 +16,8 @@ public class InAppNotificationServiceTests
     private NotificationService _service = null!;
     private Mock<INotificationQueueService> _mockQueueService = null!;
     private Mock<IConfigurationService> _mockConfigurationService = null!;
+    private Mock<IEntraUserService> _mockEntraUserService = null!;
+    private Mock<ILogger<NotificationService>> _mockLogger = null!;
 
     [TestInitialize]
     public void Setup()
@@ -31,7 +34,9 @@ public class InAppNotificationServiceTests
             SystemSenderEmail = "system@atwell-group.com",
             InAppSenderIdentifier = "system"
         });
-        _service = new NotificationService(_dbContext, _mockQueueService.Object, _mockConfigurationService.Object);
+        _mockEntraUserService = new Mock<IEntraUserService>();
+        _mockLogger = new Mock<ILogger<NotificationService>>();
+        _service = new NotificationService(_dbContext, _mockQueueService.Object, _mockConfigurationService.Object, _mockEntraUserService.Object, _mockLogger.Object);
     }
 
     [TestCleanup]

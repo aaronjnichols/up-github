@@ -1,5 +1,4 @@
-﻿using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
-using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels;
+﻿using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
 {
@@ -11,7 +10,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         /// <param name="skip">The number of entries to skip before starting to collect the results. Must be greater than or equal to 0.</param>
         /// <param name="take">The maximum number of entries to return. Must be greater than 0.</param>
         /// <returns>A list of recently queued project folder entries. The list may be empty if no entries are available.</returns>
-        Task<List<ProjectFolderCreatorProjectFolderQueueEntry>> GetRecentlyQueuedProjectFolders(int skip = 0, int take = 1000);
+        Task<List<ProjectFolderQueueEntryViewModel>> GetRecentlyQueuedProjectFolders(int skip = 0, int take = 1000);
 
         /// <summary>
         /// Retrieves the log for a specific project folder queue entry by its Id.

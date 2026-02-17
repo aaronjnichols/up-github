@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -10,17 +13,14 @@ public static class CustomFieldEndpoints
     {
         var group = app.MapGroup(module.RootPath).WithTags("CustomFields");
 
-        // GET /task-tracker/projects/{projectId}/custom-fields
         group.MapGet("/projects/{projectId:int}/custom-fields",
             async (int projectId, ICustomFieldService service) =>
                 Results.Ok(await service.GetProjectCustomFieldsAsync(projectId)));
 
-        // GET /task-tracker/custom-fields/personal
         group.MapGet("/custom-fields/personal",
             async (ICustomFieldService service) =>
                 Results.Ok(await service.GetPersonalCustomFieldsAsync()));
 
-        // GET /task-tracker/custom-fields/{id}
         group.MapGet("/custom-fields/{id:int}",
             async (int id, ICustomFieldService service) =>
             {
@@ -28,28 +28,55 @@ public static class CustomFieldEndpoints
                 return field != null ? Results.Ok(field) : Results.NotFound();
             });
 
-        // POST /task-tracker/custom-fields
         group.MapPost("/custom-fields",
-            async ([FromBody] CreateCustomFieldDefinitionRequest request, ICustomFieldService service) =>
+            async ([FromBody] CreateCustomFieldDefinitionRequest request, ICustomFieldService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
                 var result = await service.CreateCustomFieldAsync(request);
+
+                if (result.ProjectId.HasValue)
+                {
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyCustomFieldCreatedAsync(result.ProjectId.Value, result, username);
+                }
+
                 return Results.Created($"{module.RootPath}/custom-fields/{result.Id}", result);
             });
 
-        // PUT /task-tracker/custom-fields/{id}
         group.MapPut("/custom-fields/{id:int}",
-            async (int id, [FromBody] UpdateCustomFieldDefinitionRequest request, ICustomFieldService service) =>
+            async (int id, [FromBody] UpdateCustomFieldDefinitionRequest request, ICustomFieldService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
                 var result = await service.UpdateCustomFieldAsync(id, request);
-                return result != null ? Results.Ok(result) : Results.NotFound();
+                if (result == null) return Results.NotFound();
+
+                if (result.ProjectId.HasValue)
+                {
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyCustomFieldUpdatedAsync(result.ProjectId.Value, result, username);
+                }
+
+                return Results.Ok(result);
             });
 
-        // DELETE /task-tracker/custom-fields/{id}
         group.MapDelete("/custom-fields/{id:int}",
-            async (int id, ICustomFieldService service) =>
-                await service.DeleteCustomFieldAsync(id) ? Results.NoContent() : Results.NotFound());
+            async (int id, ICustomFieldService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService, UnifiedPlatformDataContext dbContext) =>
+            {
+                var field = await dbContext.TaskTrackerCustomFieldDefinitions
+                    .Where(f => f.Id == id && !f.IsDeleted)
+                    .Select(f => new { f.ProjectId })
+                    .FirstOrDefaultAsync();
 
-        // POST /task-tracker/projects/{projectId}/custom-fields/reorder
+                var result = await service.DeleteCustomFieldAsync(id);
+                if (!result) return Results.NotFound();
+
+                if (field?.ProjectId.HasValue == true)
+                {
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyCustomFieldDeletedAsync(field.ProjectId.Value, id, username);
+                }
+
+                return Results.NoContent();
+            });
+
         group.MapPost("/projects/{projectId:int}/custom-fields/reorder",
             async (int projectId, [FromBody] ReorderCustomFieldsRequest request, ICustomFieldService service) =>
             {
@@ -57,7 +84,6 @@ public static class CustomFieldEndpoints
                 return Results.NoContent();
             });
 
-        // POST /task-tracker/custom-fields/personal/reorder
         group.MapPost("/custom-fields/personal/reorder",
             async ([FromBody] ReorderCustomFieldsRequest request, ICustomFieldService service) =>
             {
@@ -65,17 +91,40 @@ public static class CustomFieldEndpoints
                 return Results.NoContent();
             });
 
-        // POST /task-tracker/custom-fields/{fieldId}/options
         group.MapPost("/custom-fields/{fieldId:int}/options",
-            async (int fieldId, [FromBody] AddCustomFieldOptionRequest request, ICustomFieldService service) =>
+            async (int fieldId, [FromBody] AddCustomFieldOptionRequest request, ICustomFieldService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
                 var result = await service.AddOptionAsync(fieldId, request);
+
+                var field = await service.GetCustomFieldByIdAsync(fieldId);
+                if (field?.ProjectId.HasValue == true)
+                {
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyCustomFieldOptionAddedAsync(field.ProjectId.Value, fieldId, result, username);
+                }
+
                 return Results.Created($"{module.RootPath}/custom-fields/{fieldId}/options/{result.Id}", result);
             });
 
-        // DELETE /task-tracker/custom-fields/options/{optionId}
         group.MapDelete("/custom-fields/options/{optionId:int}",
-            async (int optionId, ICustomFieldService service) =>
-                await service.DeleteOptionAsync(optionId) ? Results.NoContent() : Results.NotFound());
+            async (int optionId, ICustomFieldService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService, UnifiedPlatformDataContext dbContext) =>
+            {
+                var option = await dbContext.TaskTrackerCustomFieldOptions
+                    .Include(o => o.CustomFieldDefinition)
+                    .Where(o => o.Id == optionId)
+                    .Select(o => new { o.CustomFieldDefinitionId, o.CustomFieldDefinition.ProjectId })
+                    .FirstOrDefaultAsync();
+
+                var result = await service.DeleteOptionAsync(optionId);
+                if (!result) return Results.NotFound();
+
+                if (option?.ProjectId.HasValue == true)
+                {
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyCustomFieldOptionDeletedAsync(option.ProjectId.Value, option.CustomFieldDefinitionId, optionId, username);
+                }
+
+                return Results.NoContent();
+            });
     }
 }

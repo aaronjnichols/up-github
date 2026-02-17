@@ -1,6 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SignalRService } from 'app/services/signalr/signalr.service';
 
 import { Modal } from 'app/components/modal/modal';
 import { PageComponent } from 'app/components/page/page';
@@ -38,12 +46,57 @@ import { Project } from '../../viewmodels/task';
 })
 export class TaskTrackerLayout {
   protected readonly store = inject(TaskTrackerStore);
+  private readonly signalR = inject(SignalRService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly showProjectModal = signal(false);
+
+  private signalRInitialized = false;
+  private previousProjectIds = new Set<number>();
+  private wasReconnecting = false;
 
   constructor() {
     this.store.loadMyProjects();
     this.store.loadTemplates();
+
+    effect(() => {
+      const projects = this.store.projects();
+      const currentIds = new Set(projects.map((p) => p.id));
+
+      if (!this.signalRInitialized) {
+        this.signalRInitialized = true;
+        void this.store.initSignalR();
+        this.previousProjectIds = currentIds;
+        return;
+      }
+
+      if (this.signalRInitialized) {
+        const newIds = [...currentIds].filter((id) => !this.previousProjectIds.has(id));
+        if (newIds.length > 0) {
+          for (const id of newIds) {
+            void this.store.joinNewProjectGroup(id);
+          }
+        }
+        this.previousProjectIds = currentIds;
+      }
+    });
+
+    effect(() => {
+      const state = this.signalR.connectionState();
+
+      if (state === 'reconnecting') {
+        this.wasReconnecting = true;
+      }
+
+      if (this.wasReconnecting && state === 'connected') {
+        this.wasReconnecting = false;
+        void this.store.handleReconnect();
+      }
+    });
+
+    this.destroyRef.onDestroy(() => {
+      void this.store.disposeSignalR();
+    });
   }
 
   protected onProjectFormSubmit(projectData: Partial<Project> & { templateId?: number | null }) {

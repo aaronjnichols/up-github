@@ -34,7 +34,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
         <app-document-processor-nav-bar [isAdmin]="isAdmin()" />
       </ng-template>
 
-      <div class="mx-auto flex max-w-6xl flex-col gap-6 p-6">
+      <div class="flex flex-col gap-6">
         <app-card [title]="'Document Groups'">
           <app-table
             [rowData]="documentGroups()"

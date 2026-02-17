@@ -10,6 +10,7 @@ using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
 using UnifiedPlatform.Models.TaskTrackerSchema;
+using UnifiedPlatform.Models.WhiteboardSchema;
 
 
 namespace UnifiedPlatform.Models.dboSchema;
@@ -45,6 +46,8 @@ public partial class EntraUser
     public string ModifiedBy { get; set; } = null!;
 
     public bool IsDeleted { get; set; }
+
+    public virtual ICollection<BoardMember> BoardMembers { get; set; } = new List<BoardMember>();
 
     public virtual ICollection<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; } = new List<TaskTrackerCustomFieldDefinition>();
 

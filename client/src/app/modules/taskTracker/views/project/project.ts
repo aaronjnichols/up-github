@@ -14,15 +14,16 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { Avatar } from 'app/components/avatar/avatar';
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
-import { Avatar } from '../../components/avatar/avatar';
 
+import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { BoardCardSettings } from '../../components/board-card-settings/board-card-settings';
 import { CustomFieldManager } from '../../components/custom-field-manager/custom-field-manager';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
-import { MemberPicker } from '../../components/member-picker/member-picker';
 import { ProjectForm } from '../../components/project-form/project-form';
 import { TagManager } from '../../components/tag-manager/tag-manager';
 import { TaskBoard } from '../../components/task-board/task-board';
@@ -38,6 +39,9 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
 @Component({
   selector: 'app-project-view',
   imports: [
+    Avatar,
+    BoardCardSettings,
+    Button,
     CommonModule,
     CustomFieldManager,
     FormsModule,
@@ -51,8 +55,6 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
     TaskBoard,
     TaskList,
     TaskListColumnSettingsModal,
-    Avatar,
-    BoardCardSettings,
   ],
   template: `
     <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-2">
@@ -70,18 +72,22 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
         </div>
 
         <div class="flex items-center gap-2 self-start">
-          <button
-            class="btn btn-circle border border-base-300 bg-base-100 shadow-sm btn-ghost"
+          <app-button
+            color="Ghost"
+            shape="Circle"
+            icon="keyboard"
+            text=""
+            classes="border border-base-300 bg-base-100 shadow-sm"
             (click)="showShortcutsModal.set(true)"
-            title="Keyboard Shortcuts (?)">
-            <app-icon iconCode="keyboard" class="text-xl" />
-          </button>
-          <button
-            class="btn btn-circle border border-base-300 bg-base-100 shadow-sm btn-ghost"
+            title="Keyboard Shortcuts (?)" />
+          <app-button
+            color="Ghost"
+            shape="Circle"
+            icon="settings"
+            text=""
+            classes="border border-base-300 bg-base-100 shadow-sm"
             (click)="onManageSettings()"
-            title="Project Settings">
-            <app-icon iconCode="settings" class="text-xl" />
-          </button>
+            title="Project Settings" />
         </div>
       </header>
 
@@ -142,7 +148,7 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
           @if (projectMembers().length > 0) {
             <div
               class="flex items-center gap-3 rounded-full border border-base-300 bg-base-100 px-3 py-1 shadow-sm">
-              <div class="flex -space-x-2">
+              <div class="flex -space-x-1">
                 @for (member of projectMembers(); track member.email) {
                   <button
                     (click)="toggleAssigneeFilter(member.email)"
@@ -151,7 +157,7 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
                     <app-avatar
                       [photoUrl]="member.photoUrl"
                       [displayName]="member.displayName"
-                      [size]="28"
+                      [size]="30"
                       class="rounded-full ring-2 ring-base-100 transition-all"
                       [class.ring-primary]="selectedAssigneeEmails().has(member.email)"
                       [class.opacity-40]="
@@ -162,12 +168,15 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
                 }
               </div>
               @if (selectedAssigneeEmails().size > 0) {
-                <button
-                  class="btn btn-circle text-error btn-ghost transition-all btn-xs hover:bg-error/10"
+                <app-button
+                  color="Ghost"
+                  shape="Circle"
+                  size="ExtraSmall"
+                  icon="filter_alt_off"
+                  text=""
+                  classes="text-error hover:bg-error/10"
                   (click)="clearAssigneeFilter()"
-                  title="Clear member filter">
-                  <app-icon iconCode="filter_alt_off" class="text-sm" />
-                </button>
+                  title="Clear member filter" />
               }
             </div>
           }
@@ -284,13 +293,13 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
                           Create a template from this project to quickly set up similar projects in
                           the future. This will capture custom fields, tags, and column layouts.
                         </p>
-                        <button
-                          type="button"
-                          class="btn btn-outline btn-sm"
-                          (click)="onSaveAsTemplateFromSettings()">
-                          <app-icon iconCode="auto_awesome" class="mr-1" />
-                          Save as Template
-                        </button>
+                        <app-button
+                          color="Default"
+                          size="Small"
+                          text="Save as Template"
+                          icon="auto_awesome"
+                          classes="btn-outline"
+                          (click)="onSaveAsTemplateFromSettings()" />
                       </div>
                     </div>
                   }

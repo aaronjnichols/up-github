@@ -1,6 +1,7 @@
 export type ProjectFolderQueueEntryViewModel = {
   id: number;
   standardId: number;
+  officeName: string;
   serverName: string;
   baseDirectory: string;
   projectNumber: string;

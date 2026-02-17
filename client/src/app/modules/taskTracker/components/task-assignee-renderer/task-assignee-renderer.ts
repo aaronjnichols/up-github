@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-enterprise';
 
+import { Avatar } from 'app/components/avatar/avatar';
 import { Task } from '../../viewmodels/task';
-import { Avatar } from '../avatar/avatar';
 
 @Component({
   selector: 'app-task-assignee-renderer',

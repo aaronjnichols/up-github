@@ -1,7 +1,7 @@
 using Azure.Identity;
 using Dapper;
-using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Caching.Memory;
@@ -9,6 +9,8 @@ using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Extensions;
+using UnifiedPlatform.WebApi.Hubs;
 using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules;
@@ -18,9 +20,19 @@ using UnifiedPlatform.WebApi.TypeHandlers;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme)
-   .AddNegotiate();
+builder.Services.AddNegotiateAuthenticationWithLogging();
 builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddSignalR(options =>
+{
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddSingleton<IUserIdProvider, SignalRUserIdProvider>();
+builder.Services.AddSingleton<IMainHubContext, MainHubContext>();
+builder.Services.AddSingleton<INotificationService, NotificationService>();
 
 var moduleTypes = typeof(IModule).Assembly
     .GetTypes()
@@ -66,9 +78,9 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddScoped<IGraphServiceClientWrapper, GraphServiceClientWrapper>();
 builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 
-builder.Services.AddScoped<IUserService, GraphService>();
-builder.Services.AddScoped<IEmailService, GraphService>();
-builder.Services.AddScoped<ICalendarService, GraphService>();
+builder.Services.AddScoped<IUserService, GraphUserService>();
+builder.Services.AddScoped<IEmailService, GraphEmailService>();
+builder.Services.AddScoped<ICalendarService, GraphCalendarService>();
 builder.Services.AddScoped<IClaimsService, ClaimsService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
@@ -127,8 +139,10 @@ app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
 app.UseClaimsMiddleware();
+app.UseMiddleware<AuthFailureLoggingMiddleware>();
 app.UseAuthorization();
-app.UseClaimsMiddleware();
+
+app.MapHub<MainHub>("/hubs/main");
 
 app.UseMiddleware<UserActivityTrackingMiddleware>();
 

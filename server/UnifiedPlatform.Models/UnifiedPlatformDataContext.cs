@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Models.WhiteboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
@@ -21,6 +22,10 @@ public partial class UnifiedPlatformDataContext : DbContext
         : base(options)
     {
     }
+
+    public virtual DbSet<Board> Boards { get; set; }
+
+    public virtual DbSet<BoardMember> BoardMembers { get; set; }
 
     public virtual DbSet<ClientLog> ClientLogs { get; set; }
 
@@ -150,6 +155,45 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Board>(entity =>
+        {
+            entity.ToTable("Boards", "Whiteboard");
+
+            entity.HasIndex(e => e.CreatedBy, "IX_Boards_CreatedBy").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_Boards_IsDeleted");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<BoardMember>(entity =>
+        {
+            entity.ToTable("BoardMembers", "Whiteboard");
+
+            entity.HasIndex(e => e.BoardId, "IX_BoardMembers_BoardId");
+
+            entity.HasIndex(e => e.EntraUserId, "IX_BoardMembers_EntraUserId");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(255);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(255);
+            entity.Property(e => e.Role).HasMaxLength(50);
+
+            entity.HasOne(d => d.Board).WithMany(p => p.BoardMembers)
+                .HasForeignKey(d => d.BoardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BoardMembers_Boards");
+
+            entity.HasOne(d => d.EntraUser).WithMany(p => p.BoardMembers)
+                .HasForeignKey(d => d.EntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BoardMembers_EntraUsers");
+        });
+
         modelBuilder.Entity<ClientLog>(entity =>
         {
             entity.HasIndex(e => e.LogLevel, "IX_ClientLogs_LogLevel");

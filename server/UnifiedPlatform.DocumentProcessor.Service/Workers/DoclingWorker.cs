@@ -76,10 +76,17 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
             var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
             var completeContainerClient = _blobServiceClient.GetBlobContainerClient(_completeContainerName);
 
-            await queueClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
-            await embeddingQueueClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
-            await containerClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
-            await completeContainerClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            var queueCreateTask = queueClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            if (queueCreateTask != null) await queueCreateTask;
+
+            var embeddingQueueCreateTask = embeddingQueueClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            if (embeddingQueueCreateTask != null) await embeddingQueueCreateTask;
+
+            var containerCreateTask = containerClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            if (containerCreateTask != null) await containerCreateTask;
+
+            var completeContainerCreateTask = completeContainerClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            if (completeContainerCreateTask != null) await completeContainerCreateTask;
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -124,7 +131,7 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
 
             try
             {
-                await foreach (var blobItem in containerClient.GetBlobsAsync(new Azure.Storage.Blobs.Models.GetBlobsOptions { Prefix = $"{folderName}/" }, cancellationToken: stoppingToken))
+                await foreach (var blobItem in containerClient.GetBlobsAsync(Azure.Storage.Blobs.Models.BlobTraits.None, Azure.Storage.Blobs.Models.BlobStates.None, $"{folderName}/", stoppingToken))
                 {
                     var blobClient = containerClient.GetBlobClient(blobItem.Name);
                     var fileName = Path.GetFileName(blobItem.Name);

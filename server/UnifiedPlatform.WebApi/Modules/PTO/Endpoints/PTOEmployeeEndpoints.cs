@@ -3,6 +3,7 @@ using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.PTO.Security;
 using UnifiedPlatform.WebApi.Modules.PTO.Services;
 using UnifiedPlatform.WebApi.Modules.PTO.ViewModels;
 
@@ -17,7 +18,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 .Produces<IEnumerable<PTOEmployeesViewModel>>(StatusCodes.Status200OK)
                 .Produces<string>(StatusCodes.Status400BadRequest)
                 .Produces<string>(StatusCodes.Status401Unauthorized)
-                .RequireAuthorization("PTOAdminOnly");
+                .RequireAuthorization(PTOAuthorizationPolicies.PTOAdminOnly);
 
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/{id}"), GetEmployeeByIdOrUsername)
                 .WithName("GetPTOEmployeeByIdOrUsername")
@@ -75,7 +76,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden)
-               .RequireAuthorization("PTOAdminOnly");
+               .RequireAuthorization(PTOAuthorizationPolicies.PTOAdminOnly);
 
             app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/delete/{id}"), DeletePTODelegate)
                .WithName("DeletePTODelegate")
@@ -83,7 +84,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden)
-               .RequireAuthorization("PTOAdminOnly");
+               .RequireAuthorization(PTOAuthorizationPolicies.PTOAdminOnly);
         }
 
         public static async Task<IResult> GetEmployees(IEmployeesService employeesService,

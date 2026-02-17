@@ -288,6 +288,14 @@
       {
          "Name": "[TaskTracker].[TaskTags]",
          "ObjectType": 0
+      },
+      {
+         "Name": "[Whiteboard].[BoardMembers]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[Whiteboard].[Boards]",
+         "ObjectType": 0
       }
    ],
    "UiHint": null,

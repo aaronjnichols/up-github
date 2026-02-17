@@ -40,23 +40,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
             {
                 var result = await projectFolderCreatorService.GetRecentlyQueuedProjectFolders(skip, take);
 
-                return Results.Ok(result.Select(x => new ProjectFolderQueueEntryViewModel
-                {
-                    Id = x.Id,
-                    StandardId = x.StandardId,
-                    ServerName = x.ServerName,
-                    BaseDirectory = x.BaseDirectory,
-                    ProjectNumber = x.ProjectNumber,
-                    ProjectName = x.ProjectName,
-                    ParentFolderName = x.ParentFolderName,
-                    ScriptPath = x.ScriptPath,
-                    IsCompleted = x.IsCompleted,
-                    IsErrored = x.IsErrored,
-                    CreatedUtc = x.CreatedUtc,
-                    CreatedBy = x.CreatedBy,
-                    ModifiedUtc = x.ModifiedUtc,
-                    ModifiedBy = x.ModifiedBy
-                }));
+                return Results.Ok(result);
             }
             catch (Exception ex)
             {

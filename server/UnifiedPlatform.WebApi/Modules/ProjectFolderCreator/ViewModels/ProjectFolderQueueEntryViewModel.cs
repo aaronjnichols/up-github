@@ -6,6 +6,8 @@
 
         public int StandardId { get; set; }
 
+        public string OfficeName { get; set; } = null!;
+
         public string ServerName { get; set; } = null!;
 
         public string BaseDirectory { get; set; } = null!;

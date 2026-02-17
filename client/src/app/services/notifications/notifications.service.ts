@@ -4,6 +4,7 @@ import { environment } from 'environments/environment';
 import { Observable } from 'rxjs';
 import {
   CreateNotificationRequest,
+  EntraUserViewModel,
   NotificationFullViewModel,
   NotificationViewModel,
 } from './notification.viewmodel';
@@ -69,5 +70,25 @@ export class NotificationsService {
    */
   createNotification(request: CreateNotificationRequest): Observable<void> {
     return this.http.post<void>(`${environment.apiUrl}/notifications`, request);
+  }
+
+  /**
+   * Retrieves all Entra users. Requires admin privileges.
+   * @returns An Observable containing the list of Entra users.
+   */
+  getEntraUsers(): Observable<EntraUserViewModel[]> {
+    return this.http.get<EntraUserViewModel[]>(`${environment.apiUrl}/notifications/entra-users`);
+  }
+
+  /**
+   * Refreshes a single Entra user's details from Microsoft Graph.
+   * @param id The internal database ID of the user to refresh.
+   * @returns An Observable that completes when the operation is successful.
+   */
+  refreshEntraUser(id: number): Observable<void> {
+    return this.http.post<void>(
+      `${environment.apiUrl}/notifications/entra-users/${id}/refresh`,
+      {},
+    );
   }
 }

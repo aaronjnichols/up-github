@@ -37,6 +37,7 @@ public class DueDiligenceWorker(
             using (var scope = serviceScopeFactory.CreateScope())
             {
                 var tempPath = Path.Combine(fileSystem.GetCurrentDirectory(), "due-diligence-temp");
+                Directory.CreateDirectory(tempPath);
                 var containerClient = blobServiceClient.GetBlobContainerClient(configuration.GetValue<string>("DueDiligence:ContainerName"));
                 await containerClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
 
@@ -67,6 +68,7 @@ public class DueDiligenceWorker(
                     var reportRequestFolder = Path.Combine(tempPath, pendingReportRequest.Id.ToString());
                     if (!fileSystem.DirectoryExists(reportRequestFolder))
                         fileSystem.CreateDirectory(reportRequestFolder);
+                    Directory.CreateDirectory(reportRequestFolder);
 
                     string firstLocalFilePath = "";
 
@@ -161,6 +163,8 @@ public class DueDiligenceWorker(
                     pendingReportRequest.Status = "COMPLETE";
 
                     var zipOutputFilePath = Path.Combine(tempPath, $"due_diligence_output_{pendingReportRequest.Id}.zip");
+                    if (File.Exists(zipOutputFilePath))
+                        File.Delete(zipOutputFilePath);
                     ZipFile.CreateFromDirectory(reportRequestFolder, zipOutputFilePath);
 
                     // Upload output zip to Azure Blob Storage
@@ -179,7 +183,7 @@ public class DueDiligenceWorker(
                         FileName = outputFileName,
                         FileType = "application/zip",
                         FileSize = outputFileInfo.Length,
-                        FileUrl = outputBlobClient.Uri.ToString(),
+                        FileUrl = outputBlobClient.Uri?.ToString() ?? string.Empty,
                         CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                         CreatedBy = pendingReportRequest.CreatedBy,
                         ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
@@ -218,7 +222,7 @@ public class DueDiligenceWorker(
                             var userDetails = await userService.GetUserDetailsAsync(pendingReportRequest.CreatedBy);
 
                             if (!string.IsNullOrWhiteSpace(userDetails?.Email))
-                                recipients.Add(userDetails.Value.Email);
+                                recipients.Add(userDetails.Email);
                         }
 
                         if (recipients.Count == 0)

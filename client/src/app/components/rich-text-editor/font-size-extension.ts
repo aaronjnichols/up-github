@@ -1,4 +1,4 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type ChainedCommands } from '@tiptap/core';
 import '@tiptap/extension-text-style';
 
 declare module '@tiptap/core' {
@@ -33,8 +33,8 @@ export const FontSize = Extension.create({
         attributes: {
           fontSize: {
             default: null,
-            parseHTML: (element) => element.style.fontSize.replace(/['"]+/g, ''),
-            renderHTML: (attributes) => {
+            parseHTML: (element: HTMLElement) => element.style.fontSize.replace(/['"]+/g, ''),
+            renderHTML: (attributes: Record<string, unknown>) => {
               if (!attributes['fontSize']) {
                 return {};
               }
@@ -52,13 +52,13 @@ export const FontSize = Extension.create({
   addCommands() {
     return {
       setFontSize:
-        (fontSize) =>
-        ({ chain }) => {
+        (fontSize: string) =>
+        ({ chain }: { chain: () => ChainedCommands }) => {
           return chain().setMark('textStyle', { fontSize }).run();
         },
       unsetFontSize:
         () =>
-        ({ chain }) => {
+        ({ chain }: { chain: () => ChainedCommands }) => {
           return chain().setMark('textStyle', { fontSize: null }).removeEmptyTextStyle().run();
         },
     };

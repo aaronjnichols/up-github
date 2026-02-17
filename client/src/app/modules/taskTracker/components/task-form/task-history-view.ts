@@ -1,10 +1,10 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { CommonModule, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Avatar } from 'app/components/avatar/avatar';
 import { Icon } from 'app/components/icon/icon';
 import { TaskService } from '../../services/task-service';
 import { TaskHistory } from '../../viewmodels/task';
-import { Avatar } from '../avatar/avatar';
 
 @Component({
   selector: 'app-task-history-view',

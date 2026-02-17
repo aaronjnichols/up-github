@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Moq;
-using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Test.TestUtils;
 using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator;
 using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services;
@@ -23,23 +22,25 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
         [TestMethod]
         public async Task GetProjectFoldersAsync_WhenServiceReturnsData_ReturnsOk()
         {
-            var entries = new List<ProjectFolderCreatorProjectFolderQueueEntry>
+            var entries = new List<ProjectFolderQueueEntryViewModel>
             {
                 new()
                 {
                     Id = 1,
                     StandardId = 2,
+                    OfficeName = "OfficeA",
                     ServerName = "ServerA",
                     BaseDirectory = "C:/Data",
                     ProjectNumber = "12345",
                     ProjectName = "Bridge",
+                    ParentFolderName = "Parent",
+                    ScriptPath = "C:/Scripts/script.ps1",
                     IsCompleted = true,
                     IsErrored = false,
-                    CreatedBy = "user",
                     CreatedUtc = 1,
-                    ModifiedBy = "user",
+                    CreatedBy = "user",
                     ModifiedUtc = 1,
-                    IsDeleted = false
+                    ModifiedBy = "user"
                 }
             };
 
@@ -53,7 +54,7 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
                 0,
                 1000);
 
-            var okResult = result as Ok<IEnumerable<ProjectFolderQueueEntryViewModel>>;
+            var okResult = result as Ok<List<ProjectFolderQueueEntryViewModel>>;
             Assert.IsNotNull(okResult);
             Assert.AreEqual(entries.Count, okResult.Value!.Count());
         }

@@ -2,8 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Icon } from 'app/components/icon/icon';
+import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { Tag, UserSearchResult } from '../../viewmodels/task';
-import { MemberPicker } from '../member-picker/member-picker';
 import { TagPicker } from '../tag-picker/tag-picker';
 
 @Component({

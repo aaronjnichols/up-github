@@ -13,6 +13,9 @@ import { ICellRendererParams } from 'ag-grid-community';
       {{ priorityValue() }}
     </span>
   `,
+  host: {
+    class: 'flex items-center h-full w-full',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskPriorityRenderer implements ICellRendererAngularComp {

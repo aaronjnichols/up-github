@@ -58,7 +58,8 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
             var queueClient = _queueServiceClient.GetQueueClient(_embeddingQueueName);
             var completeContainerClient = _blobServiceClient.GetBlobContainerClient(_completeContainerName);
 
-            await queueClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            var queueCreateTask = queueClient.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            if (queueCreateTask != null) await queueCreateTask;
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -91,7 +92,7 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
         {
             try
             {
-                await foreach (var blobItem in containerClient.GetBlobsAsync(new Azure.Storage.Blobs.Models.GetBlobsOptions { Prefix = $"{folderName}/" }, cancellationToken: stoppingToken))
+                await foreach (var blobItem in containerClient.GetBlobsAsync(Azure.Storage.Blobs.Models.BlobTraits.None, Azure.Storage.Blobs.Models.BlobStates.None, $"{folderName}/", stoppingToken))
                 {
                     if (blobItem.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                     {

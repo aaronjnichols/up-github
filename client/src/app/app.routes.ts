@@ -105,6 +105,11 @@ export const routes: Routes = [
     loadChildren: () =>
       import('app/modules/taskTracker/task-tracker.routes').then((m) => m.taskTrackerRoutes),
   },
+  {
+    path: 'whiteboard',
+    loadChildren: () =>
+      import('app/modules/whiteboard/whiteboard.routes').then((m) => m.whiteboardRoutes),
+  },
   { path: 'pto-dashboard', component: IFrameRenderer },
   { path: 'purchases', component: IFrameRenderer },
   { path: 'review', component: IFrameRenderer },
@@ -113,6 +118,7 @@ export const routes: Routes = [
     path: 'roles',
     loadChildren: () => import('app/modules/roles/roles.routes').then((m) => m.rolesRoutes),
   },
+  { path: 'sharefile', component: IFrameRenderer },
   { path: 'summary', component: IFrameRenderer },
   { path: 'timesheet', component: IFrameRenderer },
   { path: 'unsupported-browser', component: UnsupportedBrowserView },

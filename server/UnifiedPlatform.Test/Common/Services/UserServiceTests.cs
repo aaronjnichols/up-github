@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Graph.Models;
 using Microsoft.Graph.Users.Item.CheckMemberGroups;
 using Moq;
@@ -9,17 +10,15 @@ namespace UnifiedPlatform.Test;
 [TestClass]
 public class UserServiceTests
 {
-    private Mock<IConfigurationService> _configurationServiceMock = null!;
     private Mock<IGraphServiceClientWrapper> _graphClientWrapperMock = null!;
-    private Mock<IFileService> _fileServiceMock = null!;
+    private Mock<ILogger<GraphUserService>> _loggerMock = null!;
     private MemoryCache _memoryCache = null!;
 
     [TestInitialize]
     public void Setup()
     {
-        _configurationServiceMock = new Mock<IConfigurationService>();
         _graphClientWrapperMock = new Mock<IGraphServiceClientWrapper>();
-        _fileServiceMock = new Mock<IFileService>();
+        _loggerMock = new Mock<ILogger<GraphUserService>>();
         _memoryCache = new MemoryCache(new MemoryCacheOptions());
     }
 
@@ -236,6 +235,6 @@ public class UserServiceTests
 
     private IUserService GetUserService()
     {
-        return new GraphService(_configurationServiceMock.Object, _memoryCache, _fileServiceMock.Object, _graphClientWrapperMock.Object);
+        return new GraphUserService(_graphClientWrapperMock.Object, _memoryCache, _loggerMock.Object);
     }
 }

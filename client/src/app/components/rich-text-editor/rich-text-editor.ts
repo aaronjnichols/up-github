@@ -30,6 +30,8 @@ import { Placeholder } from '@tiptap/extension-placeholder';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Underline } from '@tiptap/extension-underline';
+import { type Slice } from '@tiptap/pm/model';
+import { EditorView } from '@tiptap/pm/view';
 import { StarterKit } from '@tiptap/starter-kit';
 import { ElementIdService } from 'app/services/element-id-service';
 import { EditorToolbar } from './editor-toolbar';
@@ -169,8 +171,10 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
           [attr.aria-readonly]="readOnly()"
           [attr.tabindex]="isDisabled() || readOnly() ? -1 : 0"
           [attr.role]="'textbox'"
+          (focus)="focusEditor()"
           (click)="focusEditor()"
-          (keydown)="focusEditor()"
+          (keydown.enter)="focusEditor()"
+          (keydown.space)="$event.preventDefault(); focusEditor()"
           (blur)="handleTouch()"></div>
 
         @if (showLinkPopover() && editor(); as editorInstance) {
@@ -438,9 +442,21 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
       content: this.internalValue() ?? { type: 'doc', content: [] },
       editable: !this.isDisabled() && !this.readOnly(),
       editorProps: {
-        handlePaste: (view, event) => {
+        handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
+          if (event.key === 'Tab' && event.shiftKey) {
+            const moved = this.focusPreviousTabStop();
+            if (moved) {
+              event.preventDefault();
+              return true;
+            }
+          }
+          return false;
+        },
+        handlePaste: (view: EditorView, event: ClipboardEvent) => {
           const items = Array.from(event.clipboardData?.items || []);
-          const imageItems = items.filter((item) => item.type.startsWith('image/'));
+          const imageItems = items.filter((item: DataTransferItem) =>
+            item.type.startsWith('image/'),
+          );
 
           if (imageItems.length === 0) {
             return false;
@@ -448,7 +464,7 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
 
           event.preventDefault();
 
-          imageItems.forEach((item) => {
+          imageItems.forEach((item: DataTransferItem) => {
             const file = item.getAsFile();
             if (file) {
               const reader = new FileReader();
@@ -464,7 +480,7 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
 
           return true;
         },
-        handleDrop: (view, event, slice, moved) => {
+        handleDrop: (view: EditorView, event: DragEvent, slice: Slice, moved: boolean) => {
           if (
             !moved &&
             event.dataTransfer &&
@@ -472,13 +488,13 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
             event.dataTransfer.files[0]
           ) {
             const files = Array.from(event.dataTransfer.files);
-            const imageFiles = files.filter((file) => file.type.startsWith('image/'));
+            const imageFiles = files.filter((file: File) => file.type.startsWith('image/'));
 
             if (imageFiles.length > 0) {
               const { schema } = view.state;
               const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
 
-              imageFiles.forEach((file) => {
+              imageFiles.forEach((file: File) => {
                 const reader = new FileReader();
                 reader.onload = (e) => {
                   const base64 = e.target?.result as string;
@@ -499,7 +515,7 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
           return false;
         },
       },
-      onUpdate: ({ editor }) => {
+      onUpdate: ({ editor }: { editor: Editor }) => {
         const json = editor.getJSON();
         this.internalValue.set(json);
         this.onModelChange(json);
@@ -635,5 +651,38 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
   protected onLinkRemoved(): void {
     this.editor()?.chain().focus().unsetLink().run();
     this.showLinkPopover.set(false);
+  }
+
+  private focusPreviousTabStop(): boolean {
+    const container = this.editorContainer?.nativeElement;
+    if (!container) return false;
+    const doc = container.ownerDocument;
+    const focusableSelector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+      '[contenteditable="true"]',
+    ].join(',');
+    const tabbable = Array.from(doc.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+      (element) => !element.hasAttribute('disabled') && this.isVisible(element),
+    );
+    const activeElement = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
+    if (!activeElement) return false;
+    const currentIndex = tabbable.findIndex((element) => element === activeElement);
+    if (currentIndex <= 0) return false;
+    tabbable[currentIndex - 1]?.focus();
+    return true;
+  }
+
+  private isVisible(element: HTMLElement): boolean {
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  }
+
+  public getHTML(): string {
+    return this.editor()?.getHTML() ?? '';
   }
 }

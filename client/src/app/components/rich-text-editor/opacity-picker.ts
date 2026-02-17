@@ -20,6 +20,7 @@ import { Icon } from '../icon/icon';
     <div class="relative">
       <button
         type="button"
+        tabindex="-1"
         [disabled]="isDisabled()"
         [class]="buttonClass()"
         [attr.aria-label]="'Text Opacity'"
@@ -41,6 +42,7 @@ import { Icon } from '../icon/icon';
           <div class="flex flex-col gap-0.5">
             <button
               type="button"
+              tabindex="-1"
               class="rounded px-2 py-1.5 text-left text-xs hover:bg-base-200"
               (click)="clearOpacity()">
               Default
@@ -49,6 +51,7 @@ import { Icon } from '../icon/icon';
             @for (opacity of opacityOptions(); track opacity.value) {
               <button
                 type="button"
+                tabindex="-1"
                 class="flex items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-base-200"
                 [class.bg-base-200]="currentOpacity() === opacity.value"
                 (click)="selectOpacity(opacity.value)">

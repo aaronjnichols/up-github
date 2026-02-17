@@ -62,17 +62,34 @@ public partial class UnifiedPlatformDataContext
         foreach (var entry in entries)
         {
             var model = (IModel)entry.Entity;
-            model.ModifiedUtc = currentUtc;
-            model.ModifiedBy = currentUser;
 
             if (entry.State == EntityState.Added)
             {
-                model.CreatedUtc = currentUtc;
-                model.CreatedBy = currentUser;
+                if (model.CreatedUtc <= 0)
+                {
+                    model.CreatedUtc = currentUtc;
+                }
+
+                if (string.IsNullOrWhiteSpace(model.CreatedBy))
+                {
+                    model.CreatedBy = currentUser;
+                }
+
+                if (model.ModifiedUtc <= 0)
+                {
+                    model.ModifiedUtc = model.CreatedUtc;
+                }
+
+                if (string.IsNullOrWhiteSpace(model.ModifiedBy))
+                {
+                    model.ModifiedBy = model.CreatedBy;
+                }
             }
 
             if (entry.State == EntityState.Modified)
             {
+                model.ModifiedUtc = currentUtc;
+                model.ModifiedBy = currentUser;
                 // Preserve original CreatedUtc and CreatedBy
                 model.CreatedUtc = entry.OriginalValues.GetValue<long>(nameof(IModel.CreatedUtc));
                 model.CreatedBy = entry.OriginalValues.GetValue<string>(nameof(IModel.CreatedBy)) ?? "System";

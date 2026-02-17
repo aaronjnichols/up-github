@@ -10,6 +10,7 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.ViewModels
         public string Channel { get; set; } = "InApp";
         public InAppNotificationType Type { get; set; } = InAppNotificationType.Info;
         public NotificationPriority Priority { get; set; } = NotificationPriority.Normal;
+        public bool IsHtml { get; set; }
         public long? ScheduledTimeUtc { get; set; }
     }
 }

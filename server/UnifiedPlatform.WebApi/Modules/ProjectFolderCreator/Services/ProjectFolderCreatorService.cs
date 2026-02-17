@@ -15,16 +15,52 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<ProjectFolderCreatorProjectFolderQueueEntry>> GetRecentlyQueuedProjectFolders(int skip = 0, int take = 1000)
+        public async Task<List<ProjectFolderQueueEntryViewModel>> GetRecentlyQueuedProjectFolders(int skip = 0, int take = 1000)
         {
-            return await _dbContext.ProjectFolderCreatorProjectFolderQueueEntries
-                .Where(x =>
-                    x.IsDeleted == false
-                )
+            var entries = await _dbContext.ProjectFolderCreatorProjectFolderQueueEntries
+                .Where(x => x.IsDeleted == false)
                 .OrderByDescending(x => x.Id)
                 .Skip(skip)
                 .Take(take)
                 .ToListAsync();
+
+            var officeMappings = await _dbContext.ProjectFolderCreatorServers
+                .Select(s => new
+                {
+                    Name = s.Name.ToLower(),
+                    Alias = s.Alias != null ? s.Alias.ToLower() : null,
+                    OfficeName = s.Office.Name
+                })
+                .ToListAsync();
+
+            var result = entries.Select(queueEntry =>
+            {
+                var serverShortName = queueEntry.ServerName.TrimStart('\\').Split('.')[0].ToLower();
+                var mapping = officeMappings.FirstOrDefault(m =>
+                    m.Name.TrimStart('\\').Split('.')[0] == serverShortName ||
+                    (m.Alias != null && m.Alias.TrimStart('\\').Split('.')[0] == serverShortName));
+
+                return new ProjectFolderQueueEntryViewModel
+                {
+                    Id = queueEntry.Id,
+                    StandardId = queueEntry.StandardId,
+                    OfficeName = mapping?.OfficeName ?? "Unknown Office",
+                    ServerName = queueEntry.ServerName,
+                    BaseDirectory = queueEntry.BaseDirectory,
+                    ProjectNumber = queueEntry.ProjectNumber,
+                    ProjectName = queueEntry.ProjectName,
+                    ParentFolderName = queueEntry.ParentFolderName,
+                    ScriptPath = queueEntry.ScriptPath,
+                    IsCompleted = queueEntry.IsCompleted,
+                    IsErrored = queueEntry.IsErrored,
+                    CreatedUtc = queueEntry.CreatedUtc,
+                    CreatedBy = queueEntry.CreatedBy,
+                    ModifiedUtc = queueEntry.ModifiedUtc,
+                    ModifiedBy = queueEntry.ModifiedBy
+                };
+            }).ToList();
+
+            return result;
         }
 
         public async Task<string> GetProjectFolderQueueEntryLog(int id)

@@ -14,6 +14,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 
@@ -35,6 +36,7 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
   selector: 'app-task-tracker-index',
   imports: [
     BoardCardSettings,
+    Button,
     CommonModule,
     CustomFieldManager,
     FormsModule,
@@ -58,18 +60,22 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
           <p class="font-medium text-base-content/60">Manage your assigned tasks</p>
         </div>
         <div class="flex items-center gap-2 self-start">
-          <button
-            class="btn btn-circle border border-base-300 bg-base-100 shadow-sm btn-ghost"
+          <app-button
+            color="Ghost"
+            shape="Circle"
+            icon="keyboard"
+            text=""
+            classes="border border-base-300 bg-base-100 shadow-sm"
             (click)="showShortcutsModal.set(true)"
-            title="Keyboard Shortcuts (?)">
-            <app-icon iconCode="keyboard" class="text-xl" />
-          </button>
-          <button
-            class="btn btn-circle border border-base-300 bg-base-100 shadow-sm btn-ghost"
+            title="Keyboard Shortcuts (?)" />
+          <app-button
+            color="Ghost"
+            shape="Circle"
+            icon="settings"
+            text=""
+            classes="border border-base-300 bg-base-100 shadow-sm"
             (click)="onManageSettings()"
-            title="Personal Settings">
-            <app-icon iconCode="settings" class="text-xl" />
-          </button>
+            title="Personal Settings" />
         </div>
       </header>
 
@@ -438,9 +444,7 @@ export class Index implements OnInit {
         ? this.store.uncompleteTask(task.id)
         : this.store.completeTask(task.id);
 
-    operation.subscribe((updatedTask) => {
-      this.taskListComponent()?.updateTask(updatedTask);
-    });
+    operation.subscribe();
   }
 
   protected onDeleteTask(task: Task) {
@@ -461,7 +465,10 @@ export class Index implements OnInit {
           projectId: taskData.projectId || this.store.selectedProjectId() || undefined,
         });
 
-    obs.subscribe(() => {
+    obs.subscribe((updatedTask) => {
+      if (editingTask) {
+        this.taskListComponent()?.updateTask(updatedTask);
+      }
       this.showTaskModal.set(false);
       this.editingTask.set(null);
     });

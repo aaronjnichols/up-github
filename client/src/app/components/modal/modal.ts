@@ -42,7 +42,7 @@ export type ModalWidth =
   template: `
     <dialog #dialog class="modal">
       <div
-        class="modal-box flex max-h-[90vh] flex-col border border-base-200 bg-base-100"
+        class="modal-box flex max-h-[90vh] flex-col border border-base-200 bg-base-100! shadow-2xl"
         [class]="boxClasses()"
         [class.overflow-visible]="overflowVisible()"
         [class.overflow-hidden]="!overflowVisible()">

@@ -8,6 +8,7 @@ import { PDQIcon } from 'app/components/icon/icons/pdq';
 import { PinnacleSeriesIcon } from 'app/components/icon/icons/pinnacle-series';
 import { PowerBIIcon } from 'app/components/icon/icons/power-bi';
 import { VisionIcon } from 'app/components/icon/icons/vision';
+import { SharefileIcon } from './icons/sharefile';
 
 export type IconCode = MaterialIconCodes | AppIcons;
 
@@ -19,6 +20,7 @@ const APP_ICONS = [
   'pdq',
   'pinnacle_series',
   'power-bi',
+  'sharefile',
   'vision',
 ] as const;
 export type AppIcons = (typeof APP_ICONS)[number];
@@ -35,6 +37,7 @@ export type AppIcons = (typeof APP_ICONS)[number];
     PinnacleSeriesIcon,
     PowerBIIcon,
     VisionIcon,
+    SharefileIcon,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -90,6 +93,9 @@ export type AppIcons = (typeof APP_ICONS)[number];
         }
         @case ('power-bi') {
           <app-icon-power-bi />
+        }
+        @case ('sharefile') {
+          <app-icon-sharefile />
         }
         @case ('vision') {
           <app-icon-vision />

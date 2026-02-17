@@ -13,7 +13,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 if (string.IsNullOrWhiteSpace(query)) return Results.BadRequest("Query is required.");
                 var results = await userSearchService.SearchUsersAsync(query);
                 return Results.Ok(results);
-            }).WithName("SearchUsers");
+            }).WithName("SearchTaskTrackerUsers");
         }
     }
 }

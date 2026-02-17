@@ -8,8 +8,11 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
+import { TextArea } from 'app/components/textarea/textarea';
 import { RefreshButton } from '../../components/refresh-button/refresh-button';
 import { TemplateEditor } from '../../components/template-editor/template-editor';
 import { TaskTrackerStore } from '../../services/store';
@@ -17,7 +20,17 @@ import { ProjectTemplate } from '../../viewmodels/task';
 
 @Component({
   selector: 'app-templates-view',
-  imports: [CommonModule, Icon, Modal, FormsModule, TemplateEditor, RefreshButton],
+  imports: [
+    Button,
+    CommonModule,
+    Icon,
+    InputText,
+    Modal,
+    FormsModule,
+    TemplateEditor,
+    RefreshButton,
+    TextArea,
+  ],
   template: `
     <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-4">
       <div class="flex shrink-0 items-center justify-between py-6">
@@ -75,19 +88,20 @@ import { ProjectTemplate } from '../../viewmodels/task';
 
                   <div class="mt-4 card-actions justify-end border-t border-base-300/50 pt-4">
                     @if (template.currentUserRole === 'Admin') {
-                      <button
-                        class="btn gap-2 border border-base-300 font-bold btn-ghost btn-sm hover:bg-base-200"
-                        (click)="onEditTemplate(template)">
-                        <app-icon iconCode="edit" class="text-xs" />
-                        Edit
-                      </button>
+                      <app-button
+                        color="Ghost"
+                        size="Small"
+                        text="Edit"
+                        icon="edit"
+                        classes="border border-base-300 font-bold hover:bg-base-200"
+                        (click)="onEditTemplate(template)" />
                     }
-                    <button
-                      class="btn gap-2 btn-sm btn-primary"
-                      (click)="onApplyTemplate(template)">
-                      <app-icon iconCode="rocket_launch" class="text-xs" />
-                      Use Template
-                    </button>
+                    <app-button
+                      size="Small"
+                      text="Use Template"
+                      icon="rocket_launch"
+                      classes="font-bold"
+                      (click)="onApplyTemplate(template)" />
                   </div>
                 </div>
               </div>
@@ -104,32 +118,23 @@ import { ProjectTemplate } from '../../viewmodels/task';
               This will create a new project based on <strong>{{ selectedTemplate()?.name }}</strong
               >.
             </p>
-            <div class="form-control">
-              <label class="label" for="apply-name">
-                <span class="label-text font-bold">New Project Name</span>
-              </label>
-              <input
-                id="apply-name"
-                type="text"
-                [(ngModel)]="applyName"
-                class="input-bordered input w-full"
-                placeholder="Enter project name..." />
+            <div class="space-y-4">
+              <app-input-text
+                label="New Project Name"
+                placeholder="Enter project name..."
+                [required]="true"
+                [(ngModel)]="applyName" />
+
+              <app-textarea
+                label="Description (Optional)"
+                placeholder="What is this project about?"
+                [rows]="4"
+                [(ngModel)]="applyDescription" />
             </div>
-            <div class="form-control">
-              <label class="label" for="apply-description">
-                <span class="label-text font-bold">Description (Optional)</span>
-              </label>
-              <textarea
-                id="apply-description"
-                [(ngModel)]="applyDescription"
-                class="textarea-bordered textarea h-24"
-                placeholder="What is this project about?"></textarea>
-            </div>
+
             <div class="modal-action">
-              <button class="btn btn-ghost" (click)="showApplyModal.set(false)">Cancel</button>
-              <button class="btn btn-primary" [disabled]="!applyName" (click)="confirmApply()">
-                Create Project
-              </button>
+              <app-button color="Ghost" text="Cancel" (click)="showApplyModal.set(false)" />
+              <app-button text="Create Project" [disabled]="!applyName" (click)="confirmApply()" />
             </div>
           </div>
         }

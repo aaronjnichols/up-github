@@ -1,24 +1,174 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { UserNavViewModel } from 'app/services/current-user/viewmodels/user-nav-viewmodel';
+import { UserViewModel } from 'app/services/current-user/viewmodels/user-viewmodel';
+import { environment } from 'environments/environment';
+import { vi } from 'vitest';
 
 describe('CurrentUserService', () => {
   let service: CurrentUserService;
+  let httpTestingController: HttpTestingController;
+  let toastServiceSpy: { error: ReturnType<typeof vi.fn> };
+  const userUrl = `${environment.apiUrl}/users/current`;
+  const userNavUrl = `${environment.apiUrl}/users/current/nav`;
+
+  const user: UserViewModel = {
+    name: 'AHI\\test.user',
+    claims: ['PTO_ADMIN'],
+  };
+
+  const navItems: NavigationRouteViewModel[] = [
+    {
+      id: 1,
+      name: 'PTO',
+      description: 'PTO route',
+      routeCode: 'pto',
+      iconCode: 'calendar_today',
+      externalURI: '',
+      securityGroups: 'AHI\\PTO Admins',
+      openInNewTab: false,
+      isEnabled: true,
+      isBeta: false,
+      requiredBrowser: null,
+    },
+  ];
+
+  const userNav: UserNavViewModel = {
+    navItems,
+  };
 
   beforeEach(() => {
+    toastServiceSpy = {
+      error: vi.fn(),
+    };
+
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideZonelessChangeDetection(),
+        { provide: ToastService, useValue: toastServiceSpy as unknown as ToastService },
       ],
     });
     service = TestBed.inject(CurrentUserService);
+    httpTestingController = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
   });
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('should cache successful getUser responses', () => {
+    let firstResponse: UserViewModel | undefined;
+    let secondResponse: UserViewModel | undefined;
+
+    service.getUser().subscribe((result) => (firstResponse = result));
+    service.getUser().subscribe((result) => (secondResponse = result));
+
+    const request = httpTestingController.expectOne(userUrl);
+    expect(request.request.method).toBe('GET');
+    request.flush(user);
+
+    expect(firstResponse).toEqual(user);
+    expect(secondResponse).toEqual(user);
+  });
+
+  it('should retry once when getUser fails on the first attempt', () => {
+    let response: UserViewModel | undefined;
+
+    service.getUser().subscribe((result) => (response = result));
+
+    const firstRequest = httpTestingController.expectOne(userUrl);
+    firstRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    const secondRequest = httpTestingController.expectOne(userUrl);
+    secondRequest.flush(user);
+
+    expect(response).toEqual(user);
+    expect(toastServiceSpy.error).not.toHaveBeenCalled();
+  });
+
+  it('should clear cached user when getUser fails after retry exhaustion', () => {
+    let firstError: unknown;
+    let secondResponse: UserViewModel | undefined;
+
+    service.getUser().subscribe({
+      next: () => undefined,
+      error: (error: unknown) => {
+        firstError = error;
+      },
+    });
+
+    const firstRequest = httpTestingController.expectOne(userUrl);
+    firstRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    const secondRequest = httpTestingController.expectOne(userUrl);
+    secondRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    const thirdRequest = httpTestingController.expectOne(userUrl);
+    thirdRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    expect(firstError).toBeTruthy();
+    expect(toastServiceSpy.error).toHaveBeenCalledWith(
+      'Authentication Failed',
+      'Please refresh the page and try again.',
+    );
+
+    service.getUser().subscribe((result) => (secondResponse = result));
+
+    const fourthRequest = httpTestingController.expectOne(userUrl);
+    fourthRequest.flush(user);
+
+    expect(secondResponse).toEqual(user);
+  });
+
+  it('should request user first before requesting user navigation', () => {
+    let response: UserNavViewModel | undefined;
+
+    service.getUserNav().subscribe((result) => (response = result));
+
+    const userRequest = httpTestingController.expectOne(userUrl);
+    userRequest.flush(user);
+
+    const navRequest = httpTestingController.expectOne(userNavUrl);
+    navRequest.flush(userNav);
+
+    expect(response).toEqual(userNav);
+  });
+
+  it('should not request user navigation when user auth fails', () => {
+    let requestError: unknown;
+
+    service.getUserNav().subscribe({
+      next: () => undefined,
+      error: (error: unknown) => {
+        requestError = error;
+      },
+    });
+
+    const firstRequest = httpTestingController.expectOne(userUrl);
+    firstRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    const secondRequest = httpTestingController.expectOne(userUrl);
+    secondRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    const thirdRequest = httpTestingController.expectOne(userUrl);
+    thirdRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
+
+    httpTestingController.expectNone(userNavUrl);
+    expect(requestError).toBeTruthy();
+    expect(toastServiceSpy.error).toHaveBeenCalledWith(
+      'Authentication Failed',
+      'Please refresh the page and try again.',
+    );
   });
 });

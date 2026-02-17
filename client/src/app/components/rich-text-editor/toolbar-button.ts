@@ -7,6 +7,7 @@ import { Icon, type IconCode } from '../icon/icon';
   template: `
     <button
       type="button"
+      tabindex="-1"
       class="btn flex h-6! min-h-0! min-w-6! shrink-0 items-center justify-center rounded p-0! px-1! btn-ghost"
       [class.btn-active]="isActive()"
       [disabled]="isDisabled()"

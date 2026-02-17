@@ -85,7 +85,10 @@ namespace UnifiedPlatform.Common.Services
             this.EntraUserConfig = new EntraUserConfig
             {
                 PhotoContainerName = config["EntraUser:PhotoContainerName"] ?? "entra-user-photos",
-                StalenessThresholdMs = long.Parse(config["EntraUser:StalenessThresholdMs"] ?? (24 * 60 * 60 * 1000).ToString())
+                SyncIntervalHours = int.Parse(config["Workers:EntraUserSyncWorker:SyncIntervalHours"] ?? "4"),
+                StartupDelaySeconds = int.Parse(config["Workers:EntraUserSyncWorker:StartupDelaySeconds"] ?? "10"),
+                MaxBackoffDelayHours = int.Parse(config["Workers:EntraUserSyncWorker:MaxBackoffDelayHours"] ?? "1"),
+                BatchSize = int.Parse(config["Workers:EntraUserSyncWorker:BatchSize"] ?? "50")
             };
         }
     }
