@@ -127,7 +127,10 @@ export class DueDiligenceServiceOptionsModal {
   }
 
   protected onMultiSelectChange(opt: DueDiligenceServiceOptionViewModel, items: string | string[]) {
-    this.valueChanged.emit({ option: opt, value: JSON.stringify(Array.isArray(items) ? items : [items]) });
+    this.valueChanged.emit({
+      option: opt,
+      value: JSON.stringify(Array.isArray(items) ? items : [items]),
+    });
   }
 
   protected getMetadataOptions(opt: DueDiligenceServiceOptionViewModel): string[] {

@@ -153,7 +153,9 @@ describe('DropDown', () => {
 
     expect(dropdownComponent['open']()).toBe(true);
     expect(dropdownComponent['effectiveSelectedItems']()).toEqual(['Apple', 'Banana']);
-    const checkboxes = fixture.nativeElement.querySelectorAll('#dropdown-list input[type="checkbox"]');
+    const checkboxes = fixture.nativeElement.querySelectorAll(
+      '#dropdown-list input[type="checkbox"]',
+    );
     expect((checkboxes[0] as HTMLInputElement).checked).toBe(true);
     expect((checkboxes[1] as HTMLInputElement).checked).toBe(true);
   });

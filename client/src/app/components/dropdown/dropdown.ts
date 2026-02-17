@@ -171,7 +171,7 @@ import { ElementIdService } from 'app/services/element-id-service';
               <span class="flex shrink-0 items-center pl-3">
                 <input
                   type="checkbox"
-                  class="pointer-events-none checkbox checkbox-primary checkbox-sm"
+                  class="pointer-events-none checkbox checkbox-sm checkbox-primary"
                   tabindex="-1"
                   [checked]="isSelected(item)" />
               </span>
@@ -291,7 +291,9 @@ export class DropDown<T = unknown> implements ControlValueAccessor {
     return this.resolveSelectedItems(this.internalSelectedItems());
   });
   protected readonly hasSelection = computed(() =>
-    this.multiple() ? this.effectiveSelectedItems().length > 0 : this.effectiveSelectedItem() !== null,
+    this.multiple()
+      ? this.effectiveSelectedItems().length > 0
+      : this.effectiveSelectedItem() !== null,
   );
   protected readonly selectedItemsLabel = computed(() => {
     const selectedItems = this.effectiveSelectedItems();
@@ -327,8 +329,8 @@ export class DropDown<T = unknown> implements ControlValueAccessor {
     const maxItemCount = Math.min(itemCount, this.maxItems());
     return maxItemCount * this.itemSize();
   });
-  private onChange: (value: T | T[] | null) => void = () => {};
-  private onTouched: () => void = () => {};
+  private onChange: (value: T | T[] | null) => void = () => void 0;
+  private onTouched: () => void = () => void 0;
 
   constructor() {
     effect(() => {
@@ -473,7 +475,9 @@ export class DropDown<T = unknown> implements ControlValueAccessor {
 
   protected isSelected(item: T): boolean {
     if (this.multiple()) {
-      return this.effectiveSelectedItems().some((selectedItem) => this.areItemsEqual(selectedItem, item));
+      return this.effectiveSelectedItems().some((selectedItem) =>
+        this.areItemsEqual(selectedItem, item),
+      );
     }
 
     const effective = this.effectiveSelectedItem();
@@ -637,7 +641,9 @@ export class DropDown<T = unknown> implements ControlValueAccessor {
     const items = this.items();
     const firstIndex = items.findIndex((item) => item === firstItem);
     const secondIndex = items.findIndex((item) => item === secondItem);
-    return trackByFn(firstIndex === -1 ? 0 : firstIndex, firstItem) ===
-      trackByFn(secondIndex === -1 ? 0 : secondIndex, secondItem);
+    return (
+      trackByFn(firstIndex === -1 ? 0 : firstIndex, firstItem) ===
+      trackByFn(secondIndex === -1 ? 0 : secondIndex, secondItem)
+    );
   }
 }
