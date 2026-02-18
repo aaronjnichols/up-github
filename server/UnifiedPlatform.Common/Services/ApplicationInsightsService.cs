@@ -36,12 +36,8 @@ namespace UnifiedPlatform.Common.Services
                 { "Route", route }
             };
 
-            var metrics = new Dictionary<string, double>
-            {
-                { "DurationMilliseconds", durationMs }
-            };
-
-            _telemetryClient.TrackEvent("PageLeave", properties, metrics);
+            _telemetryClient.TrackEvent("PageLeave", properties);
+            _telemetryClient.TrackMetric("DurationMilliseconds", durationMs, properties);
             return Task.CompletedTask;
         }
 
@@ -56,12 +52,8 @@ namespace UnifiedPlatform.Common.Services
                 { "HttpMethod", httpMethod }
             };
 
-            var metrics = new Dictionary<string, double>
-            {
-                { "DurationMilliseconds", durationMs }
-            };
-
-            _telemetryClient.TrackEvent("EndpointUsage", properties, metrics);
+            _telemetryClient.TrackEvent("EndpointUsage", properties);
+            _telemetryClient.TrackMetric("DurationMilliseconds", durationMs, properties);
             return Task.CompletedTask;
         }
 
@@ -100,12 +92,8 @@ namespace UnifiedPlatform.Common.Services
                 }
             }
 
-            var metrics = new Dictionary<string, double>
-            {
-                { "DurationMilliseconds", activity.DurationMilliseconds }
-            };
-
-            _telemetryClient.TrackEvent("UserActivity", properties, metrics);
+            _telemetryClient.TrackEvent("UserActivity", properties);
+            _telemetryClient.TrackMetric("DurationMilliseconds", activity.DurationMilliseconds, properties);
 
             if (!string.IsNullOrEmpty(activity.ErrorMessage))
             {

@@ -333,6 +333,36 @@ type DropdownItem = {
                 <p class="mt-3 text-sm">Selected: {{ selectedDropdownItem()!.name }}</p>
               }
             </div>
+            <div class="divider"></div>
+            <p class="mb-4 text-sm">Multi-select dropdown with checkboxes</p>
+            <div class="max-w-md">
+              <app-dropdown
+                [items]="dropdownItems"
+                [selectedItem]="selectedDropdownItems()"
+                [multiple]="true"
+                [itemSize]="72"
+                [clearable]="true"
+                placeholder="Select one or more items"
+                (selectionChange)="onMultiDropdownChange($event)"
+                (cleared)="onMultiDropdownCleared()">
+                <ng-template #selected let-items>
+                  @if (items.length === 1) {
+                    <span>{{ items[0].name }}</span>
+                  } @else {
+                    <span>{{ items.length }} selected</span>
+                  }
+                </ng-template>
+                <ng-template #item let-item let-selected="selected">
+                  <div class="px-4 py-3">
+                    <div class="font-medium">{{ item.name }}</div>
+                    <div class="text-sm opacity-70">{{ item.description }}</div>
+                  </div>
+                </ng-template>
+              </app-dropdown>
+              @if (selectedDropdownItems().length > 0) {
+                <p class="mt-3 text-sm">Selected: {{ selectedDropdownItemsLabel() }}</p>
+              }
+            </div>
             <details class="mt-4">
               <summary
                 class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
@@ -340,6 +370,14 @@ type DropdownItem = {
               </summary>
               <pre
                 class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dropdownCode" language="xml"></code></pre>
+            </details>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Multi-Select Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="dropdownMultiCode" language="xml"></code></pre>
             </details>
           </app-card>
         </section>
@@ -498,9 +536,7 @@ type DropdownItem = {
           <app-card title="File Input Component">
             <p class="mb-4 text-sm">Custom styled file input</p>
             <div class="max-w-md">
-              <app-file-input
-                [fileCount]="selectedFiles().length"
-                (fileSelected)="onFilesSelected($event)" />
+              <app-file-input (fileSelected)="onFilesSelected($event)" />
               <ul class="mt-2 text-sm">
                 @for (file of selectedFiles(); track file.name) {
                   <li>{{ file.name }}</li>
@@ -817,6 +853,7 @@ export default class Demo implements OnInit, OnDestroy {
   }
 
   protected readonly selectedDropdownItem = signal<DropdownItem | null>(null);
+  protected readonly selectedDropdownItems = signal<DropdownItem[]>([]);
 
   protected readonly buttonColorCode = `<app-button text="Default" color="Default" />
 <app-button text="Neutral" color="Neutral" />
@@ -1049,6 +1086,49 @@ onDropdownChange(item: DropdownItem) {
 
 onDropdownCleared() {
   this.selectedDropdownItem.set(null);
+}`;
+
+  protected readonly dropdownMultiCode = `<app-dropdown
+  [items]="dropdownItems"
+  [selectedItem]="selectedDropdownItems()"
+  [multiple]="true"
+  [itemSize]="72"
+  [clearable]="true"
+  placeholder="Select one or more items"
+  (selectionChange)="onMultiDropdownChange($event)"
+  (cleared)="onMultiDropdownCleared()"
+>
+  <ng-template #selected let-items>
+    @if (items.length === 1) {
+      <span>{{ items[0].name }}</span>
+    } @else {
+      <span>{{ items.length }} selected</span>
+    }
+  </ng-template>
+  <ng-template #item let-item let-selected="selected">
+    <div class="px-4 py-3">
+      <div class="font-medium">{{ item.name }}</div>
+      <div class="text-sm opacity-70">{{ item.description }}</div>
+    </div>
+  </ng-template>
+</app-dropdown>
+@if (selectedDropdownItems().length > 0) {
+  <p class="mt-3 text-sm">Selected: {{ selectedDropdownItemsLabel() }}</p>
+}
+
+// In component class:
+selectedDropdownItems = signal<DropdownItem[]>([]);
+
+onMultiDropdownChange(items: DropdownItem | DropdownItem[]) {
+  this.selectedDropdownItems.set(Array.isArray(items) ? items : [items]);
+}
+
+onMultiDropdownCleared() {
+  this.selectedDropdownItems.set([]);
+}
+
+selectedDropdownItemsLabel() {
+  return this.selectedDropdownItems().map((item) => item.name).join(', ');
 }`;
 
   protected readonly modalCode = `<app-button text="Open Modal" color="Primary" (click)="modalVisible.set(true)" />
@@ -1293,6 +1373,20 @@ this.toastService.dismissAll();`;
 
   onDropdownCleared() {
     this.selectedDropdownItem.set(null);
+  }
+
+  onMultiDropdownChange(items: DropdownItem | DropdownItem[]) {
+    this.selectedDropdownItems.set(Array.isArray(items) ? items : [items]);
+  }
+
+  onMultiDropdownCleared() {
+    this.selectedDropdownItems.set([]);
+  }
+
+  selectedDropdownItemsLabel() {
+    return this.selectedDropdownItems()
+      .map((item) => item.name)
+      .join(', ');
   }
 
   onFormSubmit(): void {

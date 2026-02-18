@@ -48,7 +48,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 await uploadedFile.CopyToAsync(ms);
                 fileContent.Bytes = ms.ToArray();
             }
-            var attachment = await azureFileService.UploadAttachment(containerName, fileContent);
+            var attachment = await azureFileService.UploadAttachment(containerName, fileContent, null);
 
             var file = new ProjectFolderCreatorFile
             {

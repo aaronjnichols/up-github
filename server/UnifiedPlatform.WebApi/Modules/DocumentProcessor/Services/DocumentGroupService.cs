@@ -312,7 +312,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services
             var fileNameWithoutExt = Path.GetFileNameWithoutExtension(document.FileName);
             var subfolderPrefix = $"{code}/{fileNameWithoutExt}/";
 
-            await foreach (var blobItem in completeContainerClient.GetBlobsAsync(prefix: subfolderPrefix))
+            await foreach (var blobItem in completeContainerClient.GetBlobsAsync(new GetBlobsOptions { Prefix = subfolderPrefix }))
             {
                 var blobToDelete = completeContainerClient.GetBlobClient(blobItem.Name);
                 await blobToDelete.DeleteIfExistsAsync();

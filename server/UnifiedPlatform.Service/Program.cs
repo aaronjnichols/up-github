@@ -19,6 +19,15 @@ var builder = Host.CreateApplicationBuilder(settings);
 
 builder.Services.AddWindowsService(opt => opt.ServiceName = "Unified Platform Service");
 
+var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
+{
+    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    {
+        options.ConnectionString = appInsightsConnectionString;
+    }
+});
+
 if (OperatingSystem.IsWindows())
 {
 #pragma warning disable CA1416
@@ -56,6 +65,8 @@ builder.Services.AddScoped<IEmailService, GraphEmailService>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
+builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddAzureClients(clientBuilder =>
@@ -79,6 +90,12 @@ var entraUserSyncWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:E
 if (entraUserSyncWorkerEnabled)
 {
     builder.Services.AddHostedService<EntraUserSyncWorker>();
+}
+
+var dueDiligenceWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:DueDiligenceWorker:Enabled", true);
+if (dueDiligenceWorkerEnabled)
+{
+    builder.Services.AddHostedService<DueDiligenceWorker>();
 }
 
 var host = builder.Build();

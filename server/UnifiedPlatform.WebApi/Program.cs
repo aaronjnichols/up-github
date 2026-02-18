@@ -88,7 +88,15 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 // This avoids having DbContext depend directly on ICurrentUserService
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 
-builder.Services.AddApplicationInsightsTelemetry();
+var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+
+builder.Services.AddApplicationInsightsTelemetry(options =>
+{
+    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    {
+        options.ConnectionString = appInsightsConnectionString;
+    }
+});
 builder.Services.AddSingleton<IApplicationInsightsService, ApplicationInsightsService>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;

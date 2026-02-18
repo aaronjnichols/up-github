@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.EventLog;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Workers;
 
@@ -18,6 +19,15 @@ var builder = Host.CreateApplicationBuilder(settings);
 
 builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
                      .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+
+var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
+{
+    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    {
+        options.ConnectionString = appInsightsConnectionString;
+    }
+});
 
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();

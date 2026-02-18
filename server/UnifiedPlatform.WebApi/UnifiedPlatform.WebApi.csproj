@@ -41,6 +41,9 @@
 
   <ItemGroup>
     <Folder Include="Modules\DocumentProcessor\Security\" />
+    <Folder Include="Modules\DueDiligence\Endpoints\" />
+    <Folder Include="Modules\DueDiligence\ViewModels\" />
+    <Folder Include="Modules\DueDiligence\Services\" />
   </ItemGroup>
 
 </Project>

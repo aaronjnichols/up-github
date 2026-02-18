@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
 
 @Component({
   selector: 'app-file-input',
@@ -14,12 +14,12 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   `,
 })
 export class FileInput {
-  fileCount = input<number>();
-
   fileSelected = output<File[]>();
 
+  selectedFiles = signal<File[]>([]);
+
   displayText = computed(() => {
-    const count = this.fileCount();
+    const count = this.selectedFiles().length;
     return count === 0 ? 'No files chosen' : `${count} file(s) selected`;
   });
 
@@ -27,6 +27,7 @@ export class FileInput {
     const input = event.target as HTMLInputElement;
     if (input.files?.length) {
       const filesArray = Array.from(input.files);
+      this.selectedFiles.set(filesArray);
       this.fileSelected.emit(filesArray);
       input.value = '';
     }

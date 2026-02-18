@@ -53,7 +53,7 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
             var statusResult = result as IStatusCodeHttpResult;
             Assert.IsNotNull(statusResult);
             Assert.AreEqual(StatusCodes.Status400BadRequest, statusResult.StatusCode);
-            _mockAzureFileService.Verify(x => x.UploadAttachment(It.IsAny<string>(), It.IsAny<FileContent>()), Times.Never);
+            _mockAzureFileService.Verify(x => x.UploadAttachment(It.IsAny<string>(), It.IsAny<FileContent>(), It.IsAny<string?>()), Times.Never);
             _mockFileService.Verify(x => x.CreateAsync(It.IsAny<ProjectFolderCreatorFile>()), Times.Never);
         }
 
@@ -73,7 +73,7 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
             var statusResult = result as IStatusCodeHttpResult;
             Assert.IsNotNull(statusResult);
             Assert.AreEqual(StatusCodes.Status400BadRequest, statusResult.StatusCode);
-            _mockAzureFileService.Verify(x => x.UploadAttachment(It.IsAny<string>(), It.IsAny<FileContent>()), Times.Never);
+            _mockAzureFileService.Verify(x => x.UploadAttachment(It.IsAny<string>(), It.IsAny<FileContent>(), It.IsAny<string?>()), Times.Never);
         }
 
         [TestMethod]
@@ -98,7 +98,7 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
                 AzureUri = "https://example.com/spec.pdf"
             };
             _mockAzureFileService
-                .Setup(x => x.UploadAttachment(ContainerName, It.IsAny<FileContent>()))
+                .Setup(x => x.UploadAttachment(ContainerName, It.IsAny<FileContent>(), It.IsAny<string?>()))
                 .ReturnsAsync(attachment);
 
             var createdEntity = new ProjectFolderCreatorFile
@@ -134,7 +134,7 @@ namespace UnifiedPlatform.Test.WebApi.ProjectFolderCreator.Endpoints
             Assert.AreEqual(createdEntity.StandardId, viewModel.StandardId);
             Assert.AreEqual(createdEntity.FolderId, viewModel.FolderId);
 
-            _mockAzureFileService.Verify(x => x.UploadAttachment(ContainerName, It.IsAny<FileContent>()), Times.Once);
+            _mockAzureFileService.Verify(x => x.UploadAttachment(ContainerName, It.IsAny<FileContent>(), It.IsAny<string?>()), Times.Once);
             _mockFileService.Verify(x => x.CreateAsync(It.Is<ProjectFolderCreatorFile>(f => f.StandardId == 5 && f.FileAttachmentId == attachment.Id)), Times.Once);
         }
 

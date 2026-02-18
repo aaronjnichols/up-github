@@ -7,14 +7,14 @@ test.describe('Dropdown Component', () => {
   });
 
   test('should open dropdown and select an item', async ({ page }) => {
-    const dropdown = page.locator('app-dropdown');
+    const dropdown = page.locator('app-dropdown').first();
     const trigger = dropdown.locator('button').first();
 
     // Open dropdown
     await trigger.click();
 
     // Check if dropdown list is visible
-    const list = page.locator('#dropdown-list');
+    const list = dropdown.getByRole('listbox');
     await expect(list).toBeVisible();
 
     // Select "Option 2"
@@ -29,7 +29,7 @@ test.describe('Dropdown Component', () => {
   });
 
   test('should filter items when typing', async ({ page }) => {
-    const dropdown = page.locator('app-dropdown');
+    const dropdown = page.locator('app-dropdown').first();
     const trigger = dropdown.locator('button').first();
     await trigger.click();
 
@@ -37,7 +37,7 @@ test.describe('Dropdown Component', () => {
     await input.pressSequentially('Option 39', { delay: 100 });
 
     // Check if list is visible
-    const list = page.locator('#dropdown-list');
+    const list = dropdown.getByRole('listbox');
     await expect(list).toBeVisible();
 
     // Check that only one option is visible in the list (Option 39 is unique enough)

@@ -1,4 +1,4 @@
-namespace UnifiedPlatform.DocumentProcessor.Service.Services;
+namespace UnifiedPlatform.Common.Services;
 
 public interface IFileSystem
 {

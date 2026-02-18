@@ -95,6 +95,10 @@
       "UseSchemaName": true
    },
    {
+      "SchemaName": "DueDiligence",
+      "UseSchemaName": true
+   },
+   {
       "SchemaName": "ProjectFolderCreator",
       "UseSchemaName": true
    },

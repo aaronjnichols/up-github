@@ -88,6 +88,15 @@
     <Build Include="Tables\TaskTracker\ProjectTemplateTasks.sql" />
     <Build Include="Tables\TaskTracker\ProjectTemplateMembers.sql" />
     <Build Include="Tables\Whiteboard\BoardMembers.sql" />
+    <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
+    <Build Include="Tables\DueDiligence\Services.sql" />
+    <Build Include="Security\Schemas\DueDiligence.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequests.sql" />
+    <Build Include="Tables\DueDiligence\ServiceOutputOptions.sql" />
+    <Build Include="Tables\DueDiligence\ServiceOutputs.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestServices.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestOutputs.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestFiles.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -100,6 +109,7 @@
     <Folder Include="Tables\DataDashboard" />
     <Folder Include="Tables\dbo" />
     <Folder Include="Tables\DocumentProcessing" />
+    <Folder Include="Tables\DueDiligence" />
     <Folder Include="Tables\ProjectFolderCreator" />
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />

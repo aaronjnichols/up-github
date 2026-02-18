@@ -1,0 +1,325 @@
+import os
+import zipfile
+from typing import Dict, Iterable, List, Optional
+
+import geopandas as gpd
+import requests
+from pyproj import Transformer
+from shapely.geometry import GeometryCollection, MultiPolygon, Point, Polygon, mapping
+from shapely.geometry.base import BaseGeometry
+
+_VALID_GEOMETRY_TYPES = {"Polygon", "MultiPolygon"}
+_REQUIRED_SHP_COMPONENTS = {".shp", ".shx", ".dbf", ".prj"}
+_MAX_EXTRACT_BYTES = 500 * 1024 * 1024  # 500 MB limit
+
+_CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
+_TIGER_STATE_COUNTY_URL = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer"
+_TIGER_PLACES_URL = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer"
+_WEB_MERCATOR = 3857
+
+
+def _extract_aoi_zip(zip_path: str, extract_dir: str) -> str:
+    """
+    Extracts a zipped shapefile, validates required components, and returns the path to the .shp file.
+
+    Args:
+        zip_path: Path to the input ZIP file.
+        extract_dir: Directory to extract contents into.
+
+    Returns:
+        str: Absolute path to the resolved .shp file.
+
+    Raises:
+        ValueError: If ZIP is invalid, missing required components, or contains multiple shapefiles.
+    """
+    os.makedirs(extract_dir, exist_ok=True)
+
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            # Check for zip bomb
+            total_size = sum(info.file_size for info in zf.infolist())
+            if total_size > _MAX_EXTRACT_BYTES:
+                raise ValueError(f"ZIP contents exceed {_MAX_EXTRACT_BYTES // (1024 * 1024)} MB limit.")
+
+            # Check for path traversal
+            for member in zf.infolist():
+                # Get the absolute path of the potential extraction target
+                target = os.path.realpath(os.path.join(extract_dir, member.filename))
+                # Get the absolute path of the extraction directory
+                extract_dir_abs = os.path.realpath(extract_dir)
+
+                if not target.startswith(extract_dir_abs):
+                    raise ValueError(f"Path traversal detected in ZIP: {member.filename}")
+
+            zf.extractall(extract_dir)
+    except zipfile.BadZipFile:
+        raise ValueError("The uploaded file is not a valid ZIP archive.")
+    except Exception as e:
+        if isinstance(e, ValueError):
+            raise
+        raise ValueError(f"Failed to extract ZIP archive: {e}")
+
+    # Find the .shp file
+    shp_files = []
+    for root, _, files in os.walk(extract_dir):
+        for f in files:
+            if f.lower().endswith(".shp"):
+                shp_files.append(os.path.join(root, f))
+
+    if not shp_files:
+        raise ValueError("ZIP archive does not contain a .shp file.")
+
+    if len(shp_files) > 1:
+        file_names = [os.path.basename(f) for f in shp_files]
+        raise ValueError(f"ZIP archive contains multiple .shp files: {file_names}. Please provide only one shapefile.")
+
+    shp_path = shp_files[0]
+    base_path = os.path.splitext(shp_path)[0]
+
+    # Validate required components
+    missing = []
+    # Shapefiles commonly have mixed casing, so we check case-insensitively
+    actual_files = os.listdir(os.path.dirname(shp_path))
+    actual_files_lower = [f.lower() for f in actual_files]
+    base_name_lower = os.path.basename(base_path).lower()
+
+    for ext in _REQUIRED_SHP_COMPONENTS:
+        if f"{base_name_lower}{ext}" not in actual_files_lower:
+            missing.append(ext)
+
+    if missing:
+        raise ValueError(f"Invalid Shapefile in ZIP. Missing required component(s): {', '.join(missing)}")
+
+    return shp_path
+
+
+def validate_aoi(aoi_path: str) -> gpd.GeoDataFrame:
+    """
+    Load and validate the AOI file.
+
+    Args:
+        aoi_path: Path to AOI file.
+
+    Returns:
+        GeoDataFrame in WGS84.
+
+    Raises:
+        ValueError: If the file has no CRS or contains non-polygon geometries.
+    """
+    gdf = gpd.read_file(aoi_path)
+
+    if len(gdf) == 0:
+        raise ValueError(f"AOI file is empty: {aoi_path}")
+
+    # Check for missing CRS
+    if gdf.crs is None:
+        raise ValueError(
+            f"AOI file has no coordinate reference system (CRS) defined: {aoi_path}. "
+            "Please define a CRS for the file (e.g., EPSG:4326 for WGS84)."
+        )
+
+    # Check geometry types
+    geom_types = set(gdf.geometry.geom_type)
+    invalid_types = geom_types - _VALID_GEOMETRY_TYPES
+
+    if invalid_types:
+        raise ValueError(
+            f"AOI must contain polygon geometries, but found: {', '.join(sorted(invalid_types))}. "
+            "Please provide a polygon or multipolygon AOI file."
+        )
+
+    # Reproject to WGS84 if needed
+    if gdf.crs.to_epsg() != 4326:
+        gdf = gdf.to_crs("EPSG:4326")
+
+    return gdf
+
+
+def _get_state_from_point(point: Point):
+    """
+    Determine the US state for a given point (WGS84) via Census services.
+
+    Args:
+        point: shapely Point object
+
+    Returns:
+        str: Two-letter state code (e.g. 'AZ', 'CA') or None if not found
+    """
+    location = _get_location_from_point(point)
+    if location:
+        return location.get("state_code")
+    return None
+
+
+def _get_location_from_point(point: Point) -> Optional[Dict[str, str]]:
+    """
+    Get city, county, and state for a given point (WGS84) via Census services.
+
+    Args:
+        point: shapely Point object
+
+    Returns:
+        Dict with city, county, state, and state_code or None if not found
+    """
+    location = _get_location_from_point_census(point)
+    if location:
+        location["source"] = "census_geocoder"
+        return location
+
+    location = _get_location_from_point_tiger(point)
+    if location:
+        location["source"] = "tigerweb"
+        return location
+
+    return None
+
+
+def _get_location_from_point_census(point: Point) -> Optional[Dict[str, str]]:
+    """Lookup location via Census Geocoder."""
+    params = {
+        "x": point.x,
+        "y": point.y,
+        "benchmark": "Public_AR_Current",
+        "vintage": "Current_Current",
+        "format": "json",
+    }
+
+    try:
+        response = requests.get(_CENSUS_GEOCODER_URL, params=params, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        geographies = data.get("result", {}).get("geographies", {})
+
+        state = (geographies.get("States") or [{}])[0]
+        county = (geographies.get("Counties") or [{}])[0]
+
+        place = None
+        for key in ("Incorporated Places", "Census Designated Places", "Census Places", "County Subdivisions"):
+            if geographies.get(key):
+                place = geographies[key][0]
+                break
+
+        state_name = state.get("NAME")
+        state_code = state.get("STUSAB")
+        county_name = county.get("NAME")
+        city_name = None
+
+        if place:
+            city_name = place.get("BASENAME") or place.get("NAME")
+
+        if not state_name and not county_name and not city_name:
+            return None
+
+        return {
+            "city": city_name,
+            "county": county_name,
+            "state": state_name,
+            "state_code": state_code,
+        }
+    except Exception as exc:  # pylint: disable=broad-except
+        print(f"Warning: Could not get location info from Census Geocoder: {exc}")
+        return None
+
+
+def _get_location_from_point_tiger(point: Point) -> Optional[Dict[str, str]]:
+    """Lookup location via TIGERweb services."""
+    try:
+        transformer = Transformer.from_crs(4326, _WEB_MERCATOR, always_xy=True)
+        x, y = transformer.transform(point.x, point.y)
+    except Exception as exc:  # pylint: disable=broad-except
+        print(f"Warning: Could not project point for TIGERweb: {exc}")
+        return None
+
+    def _query_layer(base_url: str, layer_id: int, out_fields: str) -> Optional[Dict[str, str]]:
+        url = f"{base_url}/{layer_id}/query"
+        params = {
+            "geometry": f"{x},{y}",
+            "geometryType": "esriGeometryPoint",
+            "inSR": _WEB_MERCATOR,
+            "spatialRel": "esriSpatialRelIntersects",
+            "outFields": out_fields,
+            "returnGeometry": "false",
+            "f": "json",
+        }
+        try:
+            response = requests.get(url, params=params, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+            if "error" in data:
+                return None
+            features = data.get("features") or []
+            if not features:
+                return None
+            return features[0].get("attributes", {})
+        except Exception:  # pylint: disable=broad-except
+            return None
+
+    state_attrs = _query_layer(_TIGER_STATE_COUNTY_URL, 0, "NAME,STUSAB,STATE")
+    county_attrs = _query_layer(_TIGER_STATE_COUNTY_URL, 1, "NAME,STATE,COUNTY")
+
+    place_attrs = _query_layer(_TIGER_PLACES_URL, 4, "BASENAME,NAME,STATE,PLACE")
+    if not place_attrs:
+        place_attrs = _query_layer(_TIGER_PLACES_URL, 5, "BASENAME,NAME,STATE,PLACE")
+
+    state_name = state_attrs.get("NAME") if state_attrs else None
+    state_code = state_attrs.get("STUSAB") if state_attrs else None
+    county_name = county_attrs.get("NAME") if county_attrs else None
+    city_name = None
+    if place_attrs:
+        city_name = place_attrs.get("BASENAME") or place_attrs.get("NAME")
+
+    if not state_name and not county_name and not city_name:
+        return None
+
+    return {
+        "city": city_name,
+        "county": county_name,
+        "state": state_name,
+        "state_code": state_code,
+    }
+
+
+def _flatten_polygons(geom: BaseGeometry) -> List[Polygon]:
+    """Return a list of Polygon objects extracted from geom."""
+    if isinstance(geom, Polygon):
+        return [geom]
+    if isinstance(geom, MultiPolygon):
+        return list(geom.geoms)
+    if isinstance(geom, GeometryCollection):
+        polys: List[Polygon] = []
+        for part in geom.geoms:
+            polys.extend(_flatten_polygons(part))
+        return polys
+    raise ValueError(f"Unsupported geometry type for query: {geom.geom_type}")
+
+
+def _build_rings(polygons: Iterable[Polygon]) -> List[List[List[float]]]:
+    """Convert polygons into Esri-style rings."""
+    rings: List[List[List[float]]] = []
+    for poly in polygons:
+        coords = mapping(poly)["coordinates"]
+        for ring in coords:
+            rings.append([[pt[0], pt[1]] for pt in ring])
+    return rings
+
+
+def _build_esri_polygon(geom: BaseGeometry) -> Dict:
+    """Build an Esri polygon geometry dict from a shapely geometry."""
+    polygons = _flatten_polygons(geom)
+    return {
+        "rings": _build_rings(polygons),
+        "spatialReference": {"wkid": 4326},
+    }
+
+
+def _load_wgs84_geometry(filepath: str) -> BaseGeometry:
+    """Read a geospatial file and return its unioned geometry in WGS84."""
+    gdf = gpd.read_file(filepath)
+
+    if gdf.crs is None:
+        raise ValueError("File has no CRS defined")
+
+    if gdf.crs.to_epsg() != 4326:
+        gdf = gdf.to_crs("EPSG:4326")
+
+    return gdf.geometry.union_all()

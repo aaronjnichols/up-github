@@ -379,7 +379,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                     await file.CopyToAsync(ms);
                     fileContent.Bytes = ms.ToArray();
                 }
-                FileAttachmentViewModel attachment = await fileService.UploadAttachment(containerName, fileContent);
+                FileAttachmentViewModel attachment = await fileService.UploadAttachment(containerName, fileContent, null);
                 await requestsService.AddAttachmentToRequestAsync(ptoRequest.Id, attachment.Id);
             }
 
@@ -494,7 +494,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                             await file.CopyToAsync(ms);
                             fileContent.Bytes = ms.ToArray();
                         }
-                        FileAttachmentViewModel attachment = await fileService.UploadAttachment(containerName, fileContent);
+                        FileAttachmentViewModel attachment = await fileService.UploadAttachment(containerName, fileContent, null);
                         await requestsService.AddAttachmentToRequestAsync(newRequest.Id, attachment.Id);
                     }
                 }
@@ -516,12 +516,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                         FileAttachmentViewModel? exAttachment = existingAttachments.FirstOrDefault(x => x.FileName.ToUpper() == file.FileName.ToUpper());
                         if (exAttachment != null)
                         {
-                            FileAttachmentViewModel? updatedAttachment = await fileService.UpdateAttachment(containerName, exAttachment!.Id, fileContent);
+                            FileAttachmentViewModel? updatedAttachment = await fileService.UpdateAttachment(containerName, exAttachment!.Id, fileContent, null);
                             await requestsService.AddAttachmentToRequestAsync(newRequest.Id, updatedAttachment!.Id);
                         }
                         else
                         {
-                            FileAttachmentViewModel attachment = await fileService.UploadAttachment(containerName, fileContent);
+                            FileAttachmentViewModel attachment = await fileService.UploadAttachment(containerName, fileContent, null);
                             await requestsService.AddAttachmentToRequestAsync(newRequest.Id, attachment.Id);
                         }
                     }

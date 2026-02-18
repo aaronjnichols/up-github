@@ -6,6 +6,7 @@ using Azure.Storage.Queues.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Moq;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Services;
 using UnifiedPlatform.DocumentProcessor.Service.Workers;
 
@@ -81,7 +82,7 @@ public class DoclingWorkerTests
             .ReturnsAsync(Response.FromValue(new[] { message }, new Mock<Response>().Object))
             .ReturnsAsync(Response.FromValue(Array.Empty<QueueMessage>(), new Mock<Response>().Object));
 
-        var blobItem = BlobsModelFactory.BlobItem("folder/test.pdf");
+        var blobItem = BlobsModelFactory.BlobItem($"{processingId}/test.pdf");
         var blobPage = Page<BlobItem>.FromValues(new[] { blobItem }, null, new Mock<Response>().Object);
         containerClientMock.Setup(c => c.GetBlobsAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(AsyncPageable<BlobItem>.FromPages(new[] { blobPage }));
@@ -92,10 +93,10 @@ public class DoclingWorkerTests
         var completeBlobClientMock = new Mock<BlobClient>();
         completeContainerClientMock.Setup(c => c.GetBlobClient(It.IsAny<string>())).Returns(completeBlobClientMock.Object);
 
-        _fileSystemMock.Setup(f => f.GetCurrentDirectory()).Returns("C:\test");
+        _fileSystemMock.Setup(f => f.GetCurrentDirectory()).Returns("C:\\test");
         _fileSystemMock.SetupSequence(f => f.GetFiles(It.IsAny<string>(), "*.*"))
-            .Returns(new[] { "C:\test\temp\folder\test.pdf" })
-            .Returns(new[] { "C:\test\temp\folder\test.pdf", "C:\test\temp\folder\test.md", "C:\test\temp\folder\test.json", "C:\test\temp\folder\test.html" });
+            .Returns([$"C:\\test\\temp\\{processingId}\\test.pdf"])
+            .Returns([$"C:\\test\\temp\\{processingId}\\test.pdf", $"C:\\test\\temp\\{processingId}\\test.md", $"C:\\test\\temp\\{processingId}\\test.json", $"C:\\test\\temp\\{processingId}\\test.html"]);
         _fileSystemMock.Setup(f => f.OpenRead(It.IsAny<string>())).Returns(new MemoryStream("test"u8.ToArray()));
 
         _pythonRunnerMock.Setup(r => r.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action<string>>(), It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))

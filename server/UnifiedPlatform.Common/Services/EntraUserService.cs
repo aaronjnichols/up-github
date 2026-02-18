@@ -288,12 +288,12 @@ public class EntraUserService : IEntraUserService
                     return true;
                 }
 
-                attachment = await _fileService.UpdateAttachment(containerName, existingAttachmentId.Value, fileContent)
-                    ?? await _fileService.UploadAttachment(containerName, fileContent);
+                attachment = await _fileService.UpdateAttachment(containerName, existingAttachmentId.Value, fileContent, null)
+                    ?? await _fileService.UploadAttachment(containerName, fileContent, null);
             }
             else
             {
-                attachment = await _fileService.UploadAttachment(containerName, fileContent);
+                attachment = await _fileService.UploadAttachment(containerName, fileContent, null);
             }
 
             user.PhotoBlobUri = attachment.AzureUri;
