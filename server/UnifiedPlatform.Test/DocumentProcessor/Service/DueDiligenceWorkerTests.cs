@@ -74,7 +74,7 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             _containerClientMock.Setup(x => x.GetBlobs(It.IsAny<GetBlobsOptions>(), It.IsAny<CancellationToken>())).Returns(pageable);
 
             _pythonRunnerMock.Setup(x => x.GetPythonPath()).Returns("python");
-            _pythonRunnerMock.Setup(x => x.GetModuleName(It.IsAny<string>(), It.IsAny<string>())).Returns("module");
+            _pythonRunnerMock.Setup(x => x.GetWorkingDirectory()).Returns("C:\\scripts");
             _pythonRunnerMock.Setup(x => x.RunModuleAsync(It.IsAny<PythonModuleOptions>()))
                 .ReturnsAsync(0)
                 .Callback(() => cts.Cancel()); // Cancel after first processing to break loop

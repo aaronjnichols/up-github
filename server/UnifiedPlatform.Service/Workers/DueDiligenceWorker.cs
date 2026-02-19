@@ -53,7 +53,8 @@ public class DueDiligenceWorker(
                 logger.LogInformation("Found {count} pending reports", pendingReportRequests.Count);
                 var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                 var pythonPath = pythonRunner.GetPythonPath();
-                var moduleName = pythonRunner.GetModuleName("due_diligence_agent", "orchestrator");
+                var moduleName = "due_diligence_agent.orchestrator";
+                var pythonWorkingDirectory = Path.Combine(pythonRunner.GetWorkingDirectory(), "due_diligence_agent", "src");
 
                 foreach (var pendingReportRequest in pendingReportRequests)
                 {
@@ -148,9 +149,9 @@ public class DueDiligenceWorker(
 
                     dbContext.SaveChanges();
 
-                    await pythonRunner.RunModuleAsync(new PythonModuleOptions
+                    var exitCode = await pythonRunner.RunModuleAsync(new PythonModuleOptions
                     {
-                        WorkingDirectory = pythonRunner.GetWorkingDirectory(),
+                        WorkingDirectory = pythonWorkingDirectory,
                         PythonPath = pythonPath,
                         ModuleName = moduleName,
                         Arguments = $"--config \"{configFilePath}\"",
@@ -158,6 +159,18 @@ public class DueDiligenceWorker(
                         OnError = (x) => logger.LogError(x),
                         StoppingToken = stoppingToken
                     });
+
+                    if (exitCode != 0)
+                    {
+                        pendingReportRequest.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        pendingReportRequest.Status = "ERROR";
+                        await dbContext.SaveChangesAsync(stoppingToken);
+                        logger.LogError(
+                            "Due diligence python run failed for report request {Id} with exit code {ExitCode}",
+                            pendingReportRequest.Id,
+                            exitCode);
+                        continue;
+                    }
 
                     pendingReportRequest.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     pendingReportRequest.Status = "COMPLETE";

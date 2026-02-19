@@ -1,0 +1,113 @@
+{
+  "aoi": {
+    "total_acres": 231.5
+  },
+  "fema": {
+    "firm_panels": [
+      {
+        "panel_id": "08123C0150F",
+        "effective_date": "01/17/2020"
+      }
+    ],
+    "summary": {
+      "aoi_acres": 231.5,
+      "sfha_acres": 35.2,
+      "sfha_pct": 15.2,
+      "non_sfha_acres": 196.3,
+      "non_sfha_pct": 84.8
+    },
+    "zones": [
+      {
+        "zone_code": "AE",
+        "zone_desc": "1% Annual Chance Flood Hazard",
+        "acres": 30.1,
+        "pct": 13.0
+      },
+      {
+        "zone_code": "A",
+        "zone_desc": "1% Annual Chance Flood Hazard (No BFE)",
+        "acres": 5.1,
+        "pct": 2.2
+      },
+      {
+        "zone_code": "X",
+        "zone_desc": "Area of Minimal Flood Hazard",
+        "acres": 196.3,
+        "pct": 84.8
+      }
+    ]
+  },
+  "wetlands": {
+    "summary": {
+      "total_wetland_acres": 23.0,
+      "wetland_pct": 9.9
+    },
+    "types": [
+      {
+        "wetland_type": "PEM",
+        "wetland_desc": "Palustrine Emergent",
+        "acres": 15.5,
+        "pct": 6.7
+      },
+      {
+        "wetland_type": "PSS",
+        "wetland_desc": "Palustrine Scrub-Shrub",
+        "acres": 7.5,
+        "pct": 3.2
+      }
+    ]
+  },
+  "soils": {
+    "hsg_summary": {
+      "A": {"acres": 10.2, "pct": 4.4},
+      "B": {"acres": 41.3, "pct": 17.8},
+      "C": {"acres": 120.5, "pct": 52.1},
+      "D": {"acres": 59.5, "pct": 25.7}
+    },
+    "map_units": [
+      {
+        "mukey": "123456",
+        "muname": "Nunn clay loam",
+        "hsg": "C",
+        "acres": 85.3,
+        "pct": 36.8
+      },
+      {
+        "mukey": "123457",
+        "muname": "Heldt clay",
+        "hsg": "D",
+        "acres": 59.5,
+        "pct": 25.7
+      }
+    ]
+  },
+  "elevation": {
+    "min_ft": 4850.2,
+    "max_ft": 4904.5
+  },
+  "noaa": {
+    "location": {
+      "lat": 40.048,
+      "lon": -104.950,
+      "state": "Colorado"
+    },
+    "quantiles": [
+      {"duration": "1-hour", "return_period": "2-year", "precip_in": 0.91},
+      {"duration": "1-hour", "return_period": "10-year", "precip_in": 1.42},
+      {"duration": "1-hour", "return_period": "100-year", "precip_in": 2.31},
+      {"duration": "24-hour", "return_period": "2-year", "precip_in": 1.58},
+      {"duration": "24-hour", "return_period": "10-year", "precip_in": 2.45},
+      {"duration": "24-hour", "return_period": "100-year", "precip_in": 4.12}
+    ]
+  },
+  "plss": {
+    "sections": [
+      {
+        "township": "T4N",
+        "range": "R67W",
+        "section": "15",
+        "meridian": "6th PM"
+      }
+    ]
+  }
+}

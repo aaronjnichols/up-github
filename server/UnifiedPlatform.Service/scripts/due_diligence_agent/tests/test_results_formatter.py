@@ -1,0 +1,36 @@
+"""
+Tests for results formatting utilities.
+"""
+
+import geopandas as gpd
+from shapely.geometry import box
+
+from due_diligence_agent.utils import results_formatter
+
+
+def test_convert_timestamp_to_date_handles_formats():
+    assert results_formatter._convert_timestamp_to_date("01/31/2024") == "01/31/2024"
+    assert results_formatter._convert_timestamp_to_date("2024-01-31") == "01/31/2024"
+    assert results_formatter._convert_timestamp_to_date("1704067200") == "01/01/2024"
+    assert results_formatter._convert_timestamp_to_date("1704067200000") == "01/01/2024"
+    assert results_formatter._convert_timestamp_to_date("not-a-date") is None
+
+
+def test_format_results_for_report_includes_available_sections():
+    aoi_gdf = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
+    raw_results = {
+        "location": {"city": "Test", "county": "Test", "state": "TS"},
+        "noaa_data": {
+            "location": {"latitude": 1.0, "longitude": 2.0},
+            "durations": ["5-min"],
+            "return_periods": [2],
+            "quantiles": [["1.0"]],
+        },
+        "dem_analysis": {"min_ft": 1, "max_ft": 2},
+    }
+
+    formatted = results_formatter.format_results_for_report(raw_results, aoi_gdf)
+    assert "aoi" in formatted
+    assert "location" in formatted
+    assert "noaa" in formatted
+    assert "elevation" in formatted

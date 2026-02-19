@@ -58,23 +58,6 @@ namespace UnifiedPlatform.Common.Services
             return scriptPath;
         }
 
-        /// <inheritdoc />
-        public string GetModuleName(string packageName, string moduleName)
-        {
-            var packagePath = Path.Combine(_env.ContentRootPath, "scripts", packageName);
-
-            if (!Directory.Exists(packagePath))
-                throw new FileNotFoundException($"Python package not found: {packageName}", packagePath);
-
-            var moduleFileName = $"{moduleName}.py";
-            var moduleFilePath = Path.Combine(packagePath, moduleFileName);
-
-            if (!File.Exists(moduleFilePath))
-                throw new FileNotFoundException($"Python module not found: {moduleFileName}", moduleFilePath);
-
-            return $"{packageName}.{moduleName}";
-        }
-
         public async Task<int> RunModuleAsync(PythonModuleOptions options)
         {
             var startInfo = new ProcessStartInfo
