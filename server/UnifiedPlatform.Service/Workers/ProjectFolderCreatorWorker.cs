@@ -45,7 +45,7 @@ namespace UnifiedPlatform.Service.Workers
 
                             try
                             {
-                                string projectFolderPath = $"\\\\{queuedItem.ServerName}\\{queuedItem.BaseDirectory}\\{queuedItem.ProjectNumber.Trim()} {queuedItem.ProjectName.Trim()}";
+                                string projectFolderPath = BuildProjectFolderPath(queuedItem);
 
                                 if (Directory.Exists(projectFolderPath))
                                 {
@@ -100,6 +100,25 @@ namespace UnifiedPlatform.Service.Workers
 
                 await Task.Delay(60_000, stoppingToken);
             }
+        }
+
+        private static string BuildProjectFolderPath(ProjectFolderCreatorProjectFolderQueueEntry queueEntry)
+        {
+            var basePath = $"\\\\{queueEntry.ServerName}\\{queueEntry.BaseDirectory}";
+            var projectFolderName = queueEntry.ProjectNumber.Trim();
+            var projectName = queueEntry.ProjectName.Trim();
+
+            if (!string.IsNullOrWhiteSpace(projectName))
+            {
+                projectFolderName = $"{projectFolderName} {projectName}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(queueEntry.ParentFolderName))
+            {
+                return Path.Combine(basePath, queueEntry.ParentFolderName.Trim(), projectFolderName);
+            }
+
+            return Path.Combine(basePath, projectFolderName);
         }
 
         private void SetQueueEntryAsErrored(ProjectFolderCreatorProjectFolderQueueEntry queueEntry, StringBuilder log)
