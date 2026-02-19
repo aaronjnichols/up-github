@@ -1,32 +1,120 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { routes } from 'app/app.routes';
+import { Store } from 'app/modules/pto/services/store';
+import { PTOEmployee } from 'app/modules/pto/viewmodels/pto-employee';
+import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
+import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
+import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { Calendar } from 'app/modules/pto/views/calendar/calendar';
+import { vi } from 'vitest';
+
+type StoreMock = {
+  approvedRequests: WritableSignal<PTORequest[]>;
+  currentEmployee: WritableSignal<PTOEmployee>;
+  historicalRequests: WritableSignal<PTOHistory[]>;
+  holidays: WritableSignal<PTOHoliday[]>;
+  isAdmin: WritableSignal<boolean>;
+  isDirector: WritableSignal<boolean>;
+  isSupervisor: WritableSignal<boolean>;
+  loading: WritableSignal<boolean>;
+  pendingRequests: WritableSignal<PTORequest[]>;
+  loadCalendarData: ReturnType<typeof vi.fn>;
+  loadDownstreamDirectorData: ReturnType<typeof vi.fn>;
+  loadTeamCalendarData: ReturnType<typeof vi.fn>;
+};
 
 describe('Calendar', () => {
   let component: Calendar;
   let fixture: ComponentFixture<Calendar>;
+  let storeMock: StoreMock;
+
+  const currentEmployee: PTOEmployee = {
+    employeeNumber: '123',
+    firstName: 'Test',
+    lastName: 'User',
+    email: 'test.user@atwell.com',
+    supervisorNumber: '999',
+    supervisorFirstName: 'Supervisor',
+    supervisorLastName: 'User',
+    status: 'Active',
+    office: 'HQ',
+    ptoAccrualRate: 0,
+    ptoBalance: 0,
+    ytdptoTaken: 0,
+    ytdptoStandard: 0,
+    ytdptoOther: 0,
+    ytdHolidaysTaken: 0,
+    utilizationTarget: 0,
+    utilizationActual: 0,
+    utilizationDelta: 0,
+    ptoPercentOfStandard: 0,
+    ptoScheduled: 0,
+    ptoUsedAndScheduled: 0,
+    ptoRequests: [],
+  };
 
   beforeEach(async () => {
+    storeMock = {
+      approvedRequests: signal([]),
+      currentEmployee: signal(currentEmployee),
+      historicalRequests: signal([]),
+      holidays: signal([]),
+      isAdmin: signal(false),
+      isDirector: signal(false),
+      isSupervisor: signal(false),
+      loading: signal(false),
+      pendingRequests: signal([]),
+      loadCalendarData: vi.fn(),
+      loadDownstreamDirectorData: vi.fn(),
+      loadTeamCalendarData: vi.fn(),
+    };
+
     await TestBed.configureTestingModule({
       imports: [Calendar],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideRouter(routes),
         provideZonelessChangeDetection(),
+        { provide: Store, useValue: storeMock as unknown as Store },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Calendar);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    storeMock.loadCalendarData.mockClear();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should load team events using manager employee number', () => {
+    component.currentDataSet.set('core');
+
+    component.loadDownstreamData();
+
+    expect(storeMock.loadTeamCalendarData).toHaveBeenCalledWith('999');
+    expect(component.currentDataSet()).toBe('downstream');
+  });
+
+  it('should return to core calendar data when team events are toggled off', () => {
+    component.currentDataSet.set('downstream');
+
+    component.loadDownstreamData();
+
+    expect(storeMock.loadCalendarData).toHaveBeenCalledTimes(1);
+    expect(component.currentDataSet()).toBe('core');
+  });
+
+  it('should load downstream events when director toggle is enabled', () => {
+    storeMock.isDirector.set(true);
+    component.currentDataSet.set('core');
+
+    component.loadDirectorDownstreamData();
+
+    expect(storeMock.loadDownstreamDirectorData).toHaveBeenCalledTimes(1);
+    expect(component.currentDataSet()).toBe('director');
   });
 });

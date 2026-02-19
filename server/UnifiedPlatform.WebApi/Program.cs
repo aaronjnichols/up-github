@@ -21,6 +21,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddNegotiateAuthenticationWithLogging();
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = options.DefaultPolicy;
+});
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddSignalR(options =>

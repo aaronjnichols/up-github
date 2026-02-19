@@ -17,27 +17,30 @@ public class ClaimsMiddleware
 
     public async Task InvokeAsync(HttpContext context, IClaimsService claimsService, ICurrentUserService currentUserService)
     {
-        var currentUser = currentUserService.GetCurrentUser();
-
-        if (!string.IsNullOrWhiteSpace(currentUser))
+        if (context.User?.Identity?.IsAuthenticated == true)
         {
-            try
+            var currentUser = currentUserService.GetCurrentUser();
+
+            if (!string.IsNullOrWhiteSpace(currentUser))
             {
-                var claims = await claimsService.GetClaimsForUserAsync(currentUser);
-                context.Items[HttpContextClaimsKey] = claims;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Claims lookup failed for authenticated user. TraceId={TraceId}, User={User}, AuthType={AuthType}, Method={Method}, Path={Path}",
-                    context.TraceIdentifier,
-                    currentUser,
-                    context.User.Identity?.AuthenticationType ?? "Unknown",
-                    context.Request.Method,
-                    context.Request.Path.Value ?? string.Empty
-                );
-                throw;
+                try
+                {
+                    var claims = await claimsService.GetClaimsForUserAsync(currentUser);
+                    context.Items[HttpContextClaimsKey] = claims;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Claims lookup failed for authenticated user. TraceId={TraceId}, User={User}, AuthType={AuthType}, Method={Method}, Path={Path}",
+                        context.TraceIdentifier,
+                        currentUser,
+                        context.User.Identity?.AuthenticationType ?? "Unknown",
+                        context.Request.Method,
+                        context.Request.Path.Value ?? string.Empty
+                    );
+                    throw;
+                }
             }
         }
 

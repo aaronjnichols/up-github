@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
@@ -6,6 +6,8 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-attachment';
 import { environment } from 'environments/environment';
 import { PTOCalendarData } from '../../viewmodels/pto-calendar-data';
+
+type RequestScope = 'self' | 'team';
 
 @Injectable({
   providedIn: 'root',
@@ -39,28 +41,22 @@ export class RequestsService {
     };
   }
 
-  getApprovedUpcomingEmployeeRequests(id: string) {
-    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/approved/${id}`);
+  getApprovedUpcomingEmployeesRequests(ids: string[], scope: RequestScope = 'self') {
+    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/approved`, {
+      params: this.createIdsParams(ids, scope),
+    });
   }
 
-  getPendingUpcomingEmployeeRequests(id: string) {
-    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/pending/${id}`);
+  getPendingUpcomingEmployeesRequests(ids: string[], scope: RequestScope = 'self') {
+    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/pending`, {
+      params: this.createIdsParams(ids, scope),
+    });
   }
 
-  getApprovedUpcomingEmployeesRequests(ids: string[]) {
-    return this.http.post<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/approved`, ids);
-  }
-
-  getPendingUpcomingEmployeesRequests(ids: string[]) {
-    return this.http.post<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/pending`, ids);
-  }
-
-  getPTOUsedYTD(id: string) {
-    return this.http.get<PTOHistory[]>(`${this.apiBaseUrl}/pto/requests/ytd/${id}`);
-  }
-
-  getPTOUsedYTDs(ids: string[]) {
-    return this.http.post<PTOHistory[]>(`${this.apiBaseUrl}/pto/requests/ytd`, ids);
+  getPTOUsedYTDs(ids: string[], scope: RequestScope = 'self') {
+    return this.http.get<PTOHistory[]>(`${this.apiBaseUrl}/pto/requests/ytd`, {
+      params: this.createIdsParams(ids, scope),
+    });
   }
 
   addPTORequest(request: PTORequest, files: File[] = []) {
@@ -106,5 +102,14 @@ export class RequestsService {
 
   addAttendeeToEvent(request: PTORequest) {
     return this.http.post(`${this.apiBaseUrl}/pto/requests/AddAttendee`, request);
+  }
+
+  private createIdsParams(ids: string[], scope: RequestScope): HttpParams {
+    let params = new HttpParams();
+    for (const id of ids) {
+      params = params.append('ids', id);
+    }
+    params = params.set('scope', scope);
+    return params;
   }
 }

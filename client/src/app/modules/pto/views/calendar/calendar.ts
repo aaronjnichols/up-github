@@ -239,22 +239,12 @@ export class Calendar implements OnInit {
   }
 
   loadDownstreamData(): void {
-    if (this.store.isSupervisor()) {
-      if (this.currentDataSet() == 'core' || this.currentDataSet() == 'director') {
-        this.store.loadDownstreamData(this.store.currentEmployee().employeeNumber, 'self');
-        this.currentDataSet.set('downstream');
-      } else if (this.currentDataSet() == 'downstream') {
-        this.store.loadCalendarData();
-        this.currentDataSet.set('core');
-      }
-    } else {
-      if (this.currentDataSet() == 'core' || this.currentDataSet() == 'director') {
-        this.store.impersonateCalendarData(this.store.currentEmployee().supervisorNumber);
-        this.currentDataSet.set('downstream');
-      } else if (this.currentDataSet() == 'downstream') {
-        this.store.loadCalendarData();
-        this.currentDataSet.set('core');
-      }
+    if (this.currentDataSet() == 'core' || this.currentDataSet() == 'director') {
+      this.store.loadTeamCalendarData(this.store.currentEmployee().supervisorNumber);
+      this.currentDataSet.set('downstream');
+    } else if (this.currentDataSet() == 'downstream') {
+      this.store.loadCalendarData();
+      this.currentDataSet.set('core');
     }
   }
 

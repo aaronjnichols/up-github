@@ -268,7 +268,7 @@ export class Projects {
       const shouldReload = this.store.shouldReloadData();
       const hasLoaded = this.hasLoadedData();
 
-      if (active.length > 0 && (shouldReload || !hasLoaded)) {
+      if (active!.length > 0 && (shouldReload || !hasLoaded)) {
         this.loadData();
       }
     });

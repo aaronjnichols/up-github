@@ -31,42 +31,21 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/approved/{id}"), GetApprovedUpcomingEmployeeRequests)
-               .WithName("GetApprovedUpcomingEmployeeRequests")
-               .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
-               .Produces<string>(StatusCodes.Status400BadRequest)
-               .Produces<string>(StatusCodes.Status401Unauthorized)
-               .Produces<string>(StatusCodes.Status403Forbidden);
-
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/pending/{id}"), GetPendingUpcomingEmployeeRequests)
-               .WithName("GetPendingUpcomingEmployeeRequests")
-               .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
-               .Produces<string>(StatusCodes.Status400BadRequest)
-               .Produces<string>(StatusCodes.Status401Unauthorized)
-               .Produces<string>(StatusCodes.Status403Forbidden);
-
-            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/approved"), GetApprovedUpcomingEmployeesRequests)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/approved"), GetApprovedUpcomingEmployeesRequests)
                .WithName("GetApprovedUpcomingEmployeesRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/pending"), GetPendingUpcomingEmployeesRequests)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/pending"), GetPendingUpcomingEmployeesRequests)
                .WithName("GetPendingUpcomingEmployeesRequests")
                .Produces<IEnumerable<PTORequestViewModel>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
 
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/ytd/{id}"), GetPTOUsedYTD)
-               .WithName("GetPTOUsedYTD")
-               .Produces<IEnumerable<PTOHistory>>(StatusCodes.Status200OK)
-               .Produces<string>(StatusCodes.Status400BadRequest)
-               .Produces<string>(StatusCodes.Status401Unauthorized)
-               .Produces<string>(StatusCodes.Status403Forbidden);
-
-            app.MapPost(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/ytd"), GetPTOUsedYTDs)
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/ytd"), GetPTOUsedYTDs)
                .WithName("GetPTOUsedYTDs")
                .Produces<IEnumerable<PTOHistory>>(StatusCodes.Status200OK)
                .Produces<string>(StatusCodes.Status400BadRequest)
@@ -179,9 +158,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 onFailure: error => Results.Problem(error.Description));
         }
 
-        public static async Task<IResult> GetApprovedUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] string[] ids)
+        public static async Task<IResult> GetApprovedUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromQuery] string[] ids, [FromQuery] string scope = "self")
         {
             var username = currentUserService.GetCurrentUser();
+            var isTeamScope = string.Equals(scope, "team", StringComparison.OrdinalIgnoreCase);
 
             var requestsResult = await requestsService.GetApprovedUpcomingEmployeesRequestsAsync(ids);
             if (requestsResult.IsFailure)
@@ -190,7 +170,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var requests = requestsResult.Value;
             if (requests.Any())
             {
-                var authResult = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
+                var authResult = isTeamScope
+                    ? await requestsService.CanUserAccessTeamRequestAsync(requests.First(), username)
+                    : await requestsService.CanUserAccessRequestAsync(requests.First(), username);
                 if (authResult.IsFailure || !authResult.Value)
                     return Results.Unauthorized();
             }
@@ -198,9 +180,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return Results.Ok(requests);
         }
 
-        public static async Task<IResult> GetPendingUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] string[] ids)
+        public static async Task<IResult> GetPendingUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromQuery] string[] ids, [FromQuery] string scope = "self")
         {
             var username = currentUserService.GetCurrentUser();
+            var isTeamScope = string.Equals(scope, "team", StringComparison.OrdinalIgnoreCase);
 
             var requestsResult = await requestsService.GetPendingUpcomingEmployeesRequestsAsync(ids);
             if (requestsResult.IsFailure)
@@ -209,7 +192,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var requests = requestsResult.Value;
             if (requests.Any())
             {
-                var authResult = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
+                var authResult = isTeamScope
+                    ? await requestsService.CanUserAccessTeamRequestAsync(requests.First(), username)
+                    : await requestsService.CanUserAccessRequestAsync(requests.First(), username);
                 if (authResult.IsFailure || !authResult.Value)
                     return Results.Unauthorized();
             }
@@ -217,66 +202,10 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return Results.Ok(requests);
         }
 
-        public static async Task<IResult> GetApprovedUpcomingEmployeeRequests(IRequestsService requestsService, ICurrentUserService currentUserService, string id)
+        public static async Task<IResult> GetPTOUsedYTDs(IRequestsService requestsService, ICurrentUserService currentUserService, [FromQuery] string[] ids, [FromQuery] string scope = "self")
         {
             var username = currentUserService.GetCurrentUser();
-
-            var requestsResult = await requestsService.GetApprovedUpcomingEmployeeRequestsAsync(id);
-            if (requestsResult.IsFailure)
-                return Results.BadRequest(requestsResult.Error.Description);
-
-            var requests = requestsResult.Value;
-            if (requests.Any())
-            {
-                var authResult = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
-                if (authResult.IsFailure || !authResult.Value)
-                    return Results.Unauthorized();
-            }
-
-            return Results.Ok(requests);
-        }
-
-        public static async Task<IResult> GetPendingUpcomingEmployeeRequests(IRequestsService requestsService, ICurrentUserService currentUserService, string id)
-        {
-            var username = currentUserService.GetCurrentUser();
-
-            var requestsResult = await requestsService.GetPendingUpcomingEmployeeRequestsAsync(id);
-            if (requestsResult.IsFailure)
-                return Results.BadRequest(requestsResult.Error.Description);
-
-            var requests = requestsResult.Value;
-            if (requests.Any())
-            {
-                var authResult = await requestsService.CanUserAccessRequestAsync(requests.First(), username);
-                if (authResult.IsFailure || !authResult.Value)
-                    return Results.Unauthorized();
-            }
-
-            return Results.Ok(requests);
-        }
-
-        public static async Task<IResult> GetPTOUsedYTD(IRequestsService requestsService, ICurrentUserService currentUserService, string id)
-        {
-            var username = currentUserService.GetCurrentUser();
-
-            var historiesResult = await requestsService.GetPTOUsedYTDAsync(id);
-            if (historiesResult.IsFailure)
-                return Results.BadRequest(historiesResult.Error.Description);
-
-            var histories = historiesResult.Value;
-            if (histories.Any())
-            {
-                var authResult = await requestsService.CanUserAccessRequestAsync(histories.First(), username);
-                if (authResult.IsFailure || !authResult.Value)
-                    return Results.Unauthorized();
-            }
-
-            return Results.Ok(histories);
-        }
-
-        public static async Task<IResult> GetPTOUsedYTDs(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] string[] ids)
-        {
-            var username = currentUserService.GetCurrentUser();
+            var isTeamScope = string.Equals(scope, "team", StringComparison.OrdinalIgnoreCase);
 
             var historiesResult = await requestsService.GetPTOUsedYTDsAsync(ids);
             if (historiesResult.IsFailure)
@@ -285,7 +214,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var histories = historiesResult.Value;
             if (histories.Any())
             {
-                var authResult = await requestsService.CanUserAccessRequestAsync(histories.First(), username);
+                var authResult = isTeamScope
+                    ? await requestsService.CanUserAccessTeamHistoryAsync(histories.First(), username)
+                    : await requestsService.CanUserAccessHistoryAsync(histories.First(), username);
                 if (authResult.IsFailure || !authResult.Value)
                     return Results.Unauthorized();
             }

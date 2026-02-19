@@ -279,12 +279,12 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         }
 
         [TestMethod]
-        public async Task GetApprovedUpcomingEmployeeRequests_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
+        public async Task GetApprovedUpcomingEmployeesRequests_WithSelfScope_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
         {
             // Arrange
             SetupMockCurrentUserUnauthenticated();
             _mockRequestsService
-                .Setup(x => x.GetApprovedUpcomingEmployeeRequestsAsync(It.IsAny<string>()))
+                .Setup(x => x.GetApprovedUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
                 .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(new List<PTORequestViewModel>
                 {
                     CreateTestPTORequest()
@@ -294,17 +294,18 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
             // Act
-            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeeRequests(
+            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                "12345");
+                ["12345"],
+                "self");
 
             // Assert
             AssertResultContains(result, "Unauthorized");
         }
 
         [TestMethod]
-        public async Task GetApprovedUpcomingEmployeeRequests_WhenUserIsAuthorized_ReturnsApprovedRequests()
+        public async Task GetApprovedUpcomingEmployeesRequests_WithTeamScope_UsesTeamAccessCheck()
         {
             // Arrange
             SetupMockCurrentUser();
@@ -312,16 +313,44 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             approvedRequest.IsApproved = true;
             var requests = new List<PTORequestViewModel> { approvedRequest };
 
-            _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeeRequestsAsync("12345"))
+            _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
+            _mockRequestsService.Setup(x => x.CanUserAccessTeamRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(true));
+
+            // Act
+            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                ["12345"],
+                "team");
+
+            // Assert
+            AssertResultContains(result, "Ok");
+            _mockRequestsService.Verify(x => x.CanUserAccessTeamRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()), Times.Once);
+            _mockRequestsService.Verify(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task GetApprovedUpcomingEmployeesRequests_WithSelfScope_WhenUserIsAuthorized_ReturnsApprovedRequests()
+        {
+            // Arrange
+            SetupMockCurrentUser();
+            var approvedRequest = CreateTestPTORequest(1);
+            approvedRequest.IsApproved = true;
+            var requests = new List<PTORequestViewModel> { approvedRequest };
+
+            _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
                 .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
                 .ReturnsAsync(Result<bool>.Success(true));
 
             // Act
-            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeeRequests(
+            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                "12345");
+                ["12345"],
+                "self");
 
             // Assert
             AssertResultContains(result, "Ok");

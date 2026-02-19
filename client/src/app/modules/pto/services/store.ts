@@ -19,6 +19,7 @@ export class Store {
   private readonly currentUserService = inject(CurrentUserService);
 
   public username = signal<string>('');
+  // current user - updates with impersonation
   public currentUserName = signal<string>('');
   public currentEmployee = signal<PTOEmployee>({
     employeeNumber: '',
@@ -44,6 +45,8 @@ export class Store {
     ptoUsedAndScheduled: 0,
     ptoRequests: [],
   });
+  // current user - does not change with impersonation
+  private currentUserEmployee = signal<PTOEmployee | null>(null);
   public isSupervisor = signal(false);
   public isAdmin = signal(false);
   public isDirector = signal(false);
@@ -82,58 +85,48 @@ export class Store {
       this.approvedRequests.set(this.coreData()!.ptoApproved);
       this.historicalRequests.set(this.coreData()!.ptoHistory);
     } else {
-      this.currentUserService.getUser().subscribe({
-        next: (employee) => {
-          this.username.set(employee.name);
-          this.isAdmin.set(employee.claims.includes('PTO_ADMIN'));
-          this.employeesService.getEmployeeByIdOrUsername(this.username()).subscribe({
-            next: (emp) => {
-              this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
-              this.currentEmployee.set(emp);
-              this.checkIfDirector();
-              this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
-                next: (emps) => {
-                  this.isSupervisor.set(emps.length > 1);
-                  this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
-                    next: (dg) => {
-                      const allEmps = dg.concat(emps);
-                      this.delegates.set(allEmps);
-                      forkJoin({
-                        pending: this.requestsService.getPendingUpcomingEmployeesRequests(
-                          allEmps.map((x) => x.employeeNumber),
-                        ),
-                        approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
-                          allEmps.map((x) => x.employeeNumber),
-                        ),
-                        historical: this.requestsService.getPTOUsedYTDs(
-                          allEmps.map((x) => x.employeeNumber),
-                        ),
-                      }).subscribe({
-                        next: (result) => {
-                          const updatedEmps = this.sumScheduledPTO(allEmps, result.approved);
-                          this.employeeSummaries.set(updatedEmps);
-                          this.pendingRequests.set(result.pending);
-                          this.approvedRequests.set(result.approved);
-                          this.historicalRequests.set(result.historical);
-                          this.coreDataLoaded.set(true);
+      this.withCurrentEmployee((emp) => {
+        this.checkIfDirector();
+        this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
+          next: (emps) => {
+            this.isSupervisor.set(emps.length > 1);
+            this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
+              next: (dg) => {
+                const allEmps = dg.concat(emps);
+                this.delegates.set(allEmps);
+                forkJoin({
+                  pending: this.requestsService.getPendingUpcomingEmployeesRequests(
+                    allEmps.map((x) => x.employeeNumber),
+                  ),
+                  approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
+                    allEmps.map((x) => x.employeeNumber),
+                  ),
+                  historical: this.requestsService.getPTOUsedYTDs(
+                    allEmps.map((x) => x.employeeNumber),
+                  ),
+                }).subscribe({
+                  next: (result) => {
+                    const updatedEmps = this.sumScheduledPTO(allEmps, result.approved);
+                    this.employeeSummaries.set(updatedEmps);
+                    this.pendingRequests.set(result.pending);
+                    this.approvedRequests.set(result.approved);
+                    this.historicalRequests.set(result.historical);
+                    this.coreDataLoaded.set(true);
 
-                          this.loadEmployeesToImpersonate();
+                    this.loadEmployeesToImpersonate();
 
-                          this.coreData.set({
-                            ptoEmployees: allEmps,
-                            ptoPending: result.pending,
-                            ptoApproved: result.approved,
-                            ptoHistory: result.historical,
-                          });
-                        },
-                      });
-                    },
-                  });
-                },
-              });
-            },
-          });
-        },
+                    this.coreData.set({
+                      ptoEmployees: allEmps,
+                      ptoPending: result.pending,
+                      ptoApproved: result.approved,
+                      ptoHistory: result.historical,
+                    });
+                  },
+                });
+              },
+            });
+          },
+        });
       });
     }
     this.loading.set(false);
@@ -273,119 +266,76 @@ export class Store {
       this.pendingRequests.set(this.calendarData()!.requests.filter((x) => !x.isApproved));
       this.approvedRequests.set(this.calendarData()!.requests.filter((x) => x.isApproved));
       this.historicalRequests.set(this.calendarData()!.histories);
+      this.holidays.set(this.calendarData()!.holidays);
     } else {
-      this.currentUserService.getUser().subscribe({
-        next: (employee) => {
-          this.username.set(employee.name);
-          this.isAdmin.set(employee.claims.includes('PTO_ADMIN'));
-          this.employeesService.getEmployeeByIdOrUsername(this.username()).subscribe({
-            next: (emp) => {
-              this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
-              this.currentEmployee.set(emp);
-              this.checkIfDirector();
-              this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
-                next: (emps) => {
-                  this.isSupervisor.set(emps.length > 1);
-                  this.employeesService
-                    .getPTODelegatesByIdForCalendar(emp.employeeNumber)
-                    .subscribe({
-                      next: (dg) => {
-                        const allEmps = dg.concat(emps);
-                        this.delegates.set(allEmps);
-                        forkJoin({
-                          pending: this.requestsService.getPendingUpcomingEmployeesRequests(
-                            allEmps.map((x) => x.employeeNumber),
-                          ),
-                          approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
-                            allEmps.map((x) => x.employeeNumber),
-                          ),
-                          historical: this.requestsService.getPTOUsedYTDs(
-                            allEmps.map((x) => x.employeeNumber),
-                          ),
-                          holidays: this.requestsService.getPTOHolidays(),
-                        }).subscribe({
-                          next: (result) => {
-                            const adjustedHistories = this.adjustHistoryDatesForTimezone(
-                              result.historical,
-                            );
-                            const adjustedHolidays = this.adjustHolidayDatesForTimezone(
-                              result.holidays,
-                            );
-                            this.pendingRequests.set(result.pending);
-                            this.approvedRequests.set(result.approved);
-                            this.historicalRequests.set(adjustedHistories);
-                            this.holidays.set(adjustedHolidays);
-                            this.calendarDataLoaded.set(true);
-
-                            this.calendarData.set({
-                              requests: result.pending.concat(result.approved),
-                              histories: adjustedHistories,
-                              holidays: adjustedHolidays,
-                            });
-                          },
-                        });
-                      },
-                    });
-                },
-              });
-            },
-          });
-        },
+      this.withCurrentEmployee((emp) => {
+        this.checkIfDirector();
+        this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
+          next: (emps) => {
+            this.isSupervisor.set(emps.length > 1);
+            this.employeesService.getPTODelegatesByIdForCalendar(emp.employeeNumber).subscribe({
+              next: (dg) => {
+                const allEmps = dg.concat(emps);
+                this.delegates.set(allEmps);
+                const calendarIds = [
+                  ...new Set([emp.employeeNumber, ...dg.map((x) => x.employeeNumber)]),
+                ];
+                forkJoin({
+                  pending: this.requestsService.getPendingUpcomingEmployeesRequests(
+                    calendarIds,
+                    'self',
+                  ),
+                  approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
+                    calendarIds,
+                    'self',
+                  ),
+                  historical: this.requestsService.getPTOUsedYTDs(calendarIds, 'self'),
+                  holidays: this.requestsService.getPTOHolidays(),
+                }).subscribe({
+                  next: (result) => {
+                    const calendarData = this.buildCalendarDataWithTimezoneAdjustment(result);
+                    this.calendarDataLoaded.set(true);
+                    this.calendarData.set(calendarData);
+                  },
+                });
+              },
+            });
+          },
+        });
       });
     }
     this.loading.set(false);
   }
 
-  impersonateCalendarData(newId: string) {
+  loadTeamCalendarData(managerEmployeeNumber: string) {
     this.loading.set(true);
     if (this.impCalendarDataLoaded()) {
-      this.loadEmployeeById(newId);
       this.pendingRequests.set(this.impCalendarData()!.requests.filter((x) => !x.isApproved));
       this.approvedRequests.set(this.impCalendarData()!.requests.filter((x) => x.isApproved));
       this.historicalRequests.set(this.impCalendarData()!.histories);
+      this.holidays.set(this.impCalendarData()!.holidays);
     } else {
-      this.employeesService.getEmployeeByIdOrUsername(newId).subscribe({
-        next: (emp) => {
-          this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
-          this.currentEmployee.set(emp);
-          this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
-            next: (emps) => {
-              this.isSupervisor.set(emps.length > 1);
-              this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
-                next: (dg) => {
-                  const allEmps = dg.concat(emps);
-                  forkJoin({
-                    pending: this.requestsService.getPendingUpcomingEmployeesRequests(
-                      allEmps.map((x) => x.employeeNumber),
-                    ),
-                    approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
-                      allEmps.map((x) => x.employeeNumber),
-                    ),
-                    historical: this.requestsService.getPTOUsedYTDs(
-                      allEmps.map((x) => x.employeeNumber),
-                    ),
-                    holidays: this.requestsService.getPTOHolidays(),
-                  }).subscribe({
-                    next: (result) => {
-                      const adjustedHistories = this.adjustHistoryDatesForTimezone(
-                        result.historical,
-                      );
-                      const adjustedHolidays = this.adjustHolidayDatesForTimezone(result.holidays);
-                      this.pendingRequests.set(result.pending);
-                      this.approvedRequests.set(result.approved);
-                      this.historicalRequests.set(adjustedHistories);
-                      this.holidays.set(adjustedHolidays);
-                      this.impCalendarDataLoaded.set(true);
-
-                      this.impCalendarData.set({
-                        requests: result.pending.concat(result.approved),
-                        histories: adjustedHistories,
-                        holidays: adjustedHolidays,
-                      });
-                    },
-                  });
-                },
-              });
+      this.employeesService.getDirectlySupervisedEmployees(managerEmployeeNumber).subscribe({
+        next: (emps) => {
+          forkJoin({
+            pending: this.requestsService.getPendingUpcomingEmployeesRequests(
+              emps.map((x) => x.employeeNumber),
+              'team',
+            ),
+            approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
+              emps.map((x) => x.employeeNumber),
+              'team',
+            ),
+            historical: this.requestsService.getPTOUsedYTDs(
+              emps.map((x) => x.employeeNumber),
+              'team',
+            ),
+            holidays: this.requestsService.getPTOHolidays(),
+          }).subscribe({
+            next: (result) => {
+              const calendarData = this.buildCalendarDataWithTimezoneAdjustment(result);
+              this.impCalendarDataLoaded.set(true);
+              this.impCalendarData.set(calendarData);
             },
           });
         },
@@ -401,64 +351,41 @@ export class Store {
       this.pendingRequests.set(this.directorCalendarData()!.requests.filter((x) => !x.isApproved));
       this.approvedRequests.set(this.directorCalendarData()!.requests.filter((x) => x.isApproved));
       this.historicalRequests.set(this.directorCalendarData()!.histories);
+      this.holidays.set(this.directorCalendarData()!.holidays);
     } else {
-      this.currentUserService.getUser().subscribe({
-        next: (employee) => {
-          this.username.set(employee.name);
-          this.isAdmin.set(employee.claims.includes('PTO_ADMIN'));
-          this.employeesService.getEmployeeByIdOrUsername(this.username()).subscribe({
-            next: (emp) => {
-              this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
-              this.currentEmployee.set(emp);
-              this.checkIfDirector();
-              this.employeesService.getDirectlySupervisedEmployees(emp.employeeNumber).subscribe({
-                next: (emps) => {
-                  this.isSupervisor.set(emps.length > 1);
-                  this.employeesService
-                    .getPTODelegatesByIdForCalendar(emp.employeeNumber)
-                    .subscribe({
-                      next: (dg) => {
-                        const allEmps = dg.concat(emps);
-                        this.delegates.set(allEmps);
-                        forkJoin({
-                          pending: this.requestsService.getPendingUpcomingEmployeesRequests(
-                            allEmps.map((x) => x.employeeNumber),
-                          ),
-                          approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
-                            allEmps.map((x) => x.employeeNumber),
-                          ),
-                          historical: this.requestsService.getPTOUsedYTDs(
-                            allEmps.map((x) => x.employeeNumber),
-                          ),
-                          holidays: this.requestsService.getPTOHolidays(),
-                        }).subscribe({
-                          next: (result) => {
-                            const adjustedHistories = this.adjustHistoryDatesForTimezone(
-                              result.historical,
-                            );
-                            const adjustedHolidays = this.adjustHolidayDatesForTimezone(
-                              result.holidays,
-                            );
-                            this.pendingRequests.set(result.pending);
-                            this.approvedRequests.set(result.approved);
-                            this.historicalRequests.set(adjustedHistories);
-                            this.holidays.set(adjustedHolidays);
-                            this.directorCalendarDataLoaded.set(true);
-
-                            this.directorCalendarData.set({
-                              requests: result.pending.concat(result.approved),
-                              histories: adjustedHistories,
-                              holidays: adjustedHolidays,
-                            });
-                          },
-                        });
-                      },
-                    });
-                },
-              });
-            },
-          });
-        },
+      this.withCurrentEmployee((emp) => {
+        this.checkIfDirector();
+        this.employeesService.getEmployeesUnderSupervisor(emp.employeeNumber).subscribe({
+          next: (indirectEmployees) => {
+            this.employeesService.getPTODelegatesByIdForCalendar(emp.employeeNumber).subscribe({
+              next: (dg) => {
+                const allEmployees = dg.concat(indirectEmployees);
+                this.delegates.set(allEmployees);
+                forkJoin({
+                  pending: this.requestsService.getPendingUpcomingEmployeesRequests(
+                    allEmployees.map((x) => x.employeeNumber),
+                    'team',
+                  ),
+                  approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
+                    allEmployees.map((x) => x.employeeNumber),
+                    'team',
+                  ),
+                  historical: this.requestsService.getPTOUsedYTDs(
+                    allEmployees.map((x) => x.employeeNumber),
+                    'team',
+                  ),
+                  holidays: this.requestsService.getPTOHolidays(),
+                }).subscribe({
+                  next: (result) => {
+                    const calendarData = this.buildCalendarDataWithTimezoneAdjustment(result);
+                    this.directorCalendarDataLoaded.set(true);
+                    this.directorCalendarData.set(calendarData);
+                  },
+                });
+              },
+            });
+          },
+        });
       });
     }
     this.loading.set(false);
@@ -528,13 +455,49 @@ export class Store {
     this.pendingRequests.update((x) => x.filter((y) => y.id !== id));
   }
 
+  private withCurrentEmployee(onEmployee: (employee: PTOEmployee) => void): void {
+    this.currentUserService.getUser().subscribe({
+      next: (user) => {
+        this.username.set(user.name);
+        this.isAdmin.set(user.claims.includes('PTO_ADMIN'));
+        const cachedCurrentUserEmployee = this.currentUserEmployee();
+        if (cachedCurrentUserEmployee) {
+          this.currentUserName.set(
+            cachedCurrentUserEmployee.firstName + ' ' + cachedCurrentUserEmployee.lastName,
+          );
+          this.currentEmployee.set(cachedCurrentUserEmployee);
+          onEmployee(cachedCurrentUserEmployee);
+          return;
+        }
+        this.employeesService.getEmployeeByIdOrUsername(this.username()).subscribe({
+          next: (emp) => {
+            this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
+            this.currentEmployee.set(emp);
+            this.currentUserEmployee.set(emp);
+            onEmployee(emp);
+          },
+        });
+      },
+    });
+  }
+
   private loadCurrentUser(): void {
+    const cachedCurrentUserEmployee = this.currentUserEmployee();
+    if (cachedCurrentUserEmployee) {
+      this.currentUserName.set(
+        cachedCurrentUserEmployee.firstName + ' ' + cachedCurrentUserEmployee.lastName,
+      );
+      this.currentEmployee.set(cachedCurrentUserEmployee);
+      return;
+    }
+
     this.currentUserService.getUser().subscribe({
       next: (user) => {
         this.employeesService.getEmployeeByIdOrUsername(user.name).subscribe({
           next: (emp) => {
             this.currentUserName.set(emp.firstName + ' ' + emp.lastName);
             this.currentEmployee.set(emp);
+            this.currentUserEmployee.set(emp);
           },
         });
       },
@@ -548,6 +511,25 @@ export class Store {
         this.currentEmployee.set(emp);
       },
     });
+  }
+
+  private buildCalendarDataWithTimezoneAdjustment(result: {
+    pending: PTORequest[];
+    approved: PTORequest[];
+    historical: PTOHistory[];
+    holidays: PTOHoliday[];
+  }): PTOCalendarData {
+    const adjustedHistories = this.adjustHistoryDatesForTimezone(result.historical);
+    const adjustedHolidays = this.adjustHolidayDatesForTimezone(result.holidays);
+    this.pendingRequests.set(result.pending);
+    this.approvedRequests.set(result.approved);
+    this.historicalRequests.set(adjustedHistories);
+    this.holidays.set(adjustedHolidays);
+    return {
+      requests: result.pending.concat(result.approved),
+      histories: adjustedHistories,
+      holidays: adjustedHolidays,
+    };
   }
 
   private adjustHistoryDatesForTimezone(histories: PTOHistory[]): PTOHistory[] {

@@ -28,7 +28,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             {
                 options.AddPolicy(PTOAuthorizationPolicies.PTOAdminOnly, policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
                 options.AddPolicy(PTOAuthorizationPolicies.PTOUser, policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name].Concat(SecurityGroups[ModuleRoleType.Admin.Name])));
-                options.FallbackPolicy = options.DefaultPolicy;
             });
 
             builder.Services.AddScoped<IEmployeesService, EmployeesService>();

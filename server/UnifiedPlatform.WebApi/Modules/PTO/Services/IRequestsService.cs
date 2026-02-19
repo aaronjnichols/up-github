@@ -15,39 +15,27 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         Task<Result<IEnumerable<PTORequestViewModel>>> GetAllUpcomingEmployeesRequestsAsync(string[] employees);
 
         /// <summary>
-        /// Retrieves approved, upcoming PTO for single Employee. Filters by Start Date for PTO that has not yet expired.
-        /// </summary>
-        /// <param name="empNo"></param>
-        Task<Result<IEnumerable<PTORequestViewModel>>> GetApprovedUpcomingEmployeeRequestsAsync(string empNo);
-
-        /// <summary>
-        /// Retrieves pending, upcoming PTO for single Employee. Filters by Start Date for PTO that has not yet expired.
-        /// </summary>
-        /// <param name="empNo"></param>
-        Task<Result<IEnumerable<PTORequestViewModel>>> GetPendingUpcomingEmployeeRequestsAsync(string empNo);
-
-
-        /// <summary>
-        /// Retrieves approved, upcoming PTO for multiple Employees. Filters by Start Date for PTO that has not yet expired. Excludes self requests.
+        /// Retrieves approved, upcoming PTO for one or more employees. Filters by Start Date for PTO that has not yet expired.
         /// </summary>
         /// <param name="employees"></param>
         /// <returns></returns>
         Task<Result<IEnumerable<PTORequestViewModel>>> GetApprovedUpcomingEmployeesRequestsAsync(string[] employees);
 
         /// <summary>
-        /// Retrieves pending, upcoming PTO for multiple Employees. Filters by Start Date for PTO that has not yet expired. Excludes self requests.
+        /// Retrieves pending, upcoming PTO for one or more employees. Filters by Start Date for PTO that has not yet expired.
         /// </summary>
         /// <param name="employees"></param>
         /// <returns></returns>
         Task<Result<IEnumerable<PTORequestViewModel>>> GetPendingUpcomingEmployeesRequestsAsync(string[] employees);
-        Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDAsync(string empNo);
         Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDsAsync(string[] employees);
         Task<Result<PtoRequest>> AddRequestAsync(PtoRequest request);
         Task<Result> UpdateRequestAsync(PTORequestViewModel oldRequest, PTORequestViewModel newRequest);
         Task<Result> ApproveRequestAsync(PTORequestViewModel request, string approvedBy, string approvedNotes);
         Task<Result> DenyRequestAsync(PTORequestViewModel request, string deletedBy, string deletedNotes);
         Task<Result<bool>> CanUserAccessRequestAsync(PTORequestViewModel request, string username);
-        Task<Result<bool>> CanUserAccessRequestAsync(PTOHistory history, string username);
+        Task<Result<bool>> CanUserAccessTeamRequestAsync(PTORequestViewModel request, string username);
+        Task<Result<bool>> CanUserAccessHistoryAsync(PTOHistory history, string username);
+        Task<Result<bool>> CanUserAccessTeamHistoryAsync(PTOHistory history, string username);
         Task<Result> AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId);
         Task<Result> RemoveAttachmentFromRequestAsync(int ptoRequestId, int fileAttachmentId);
 

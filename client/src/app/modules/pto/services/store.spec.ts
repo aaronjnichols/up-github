@@ -5,6 +5,8 @@ import { EmployeesService } from 'app/modules/pto/services/employees-service/emp
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
 import { Store } from 'app/modules/pto/services/store';
 import { PTOEmployee } from 'app/modules/pto/viewmodels/pto-employee';
+import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
+import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -16,6 +18,7 @@ describe('Store', () => {
     getDirectlySupervisedEmployees: ReturnType<typeof vi.fn>;
     getEmployeeByIdOrUsername: ReturnType<typeof vi.fn>;
     getEmployees: ReturnType<typeof vi.fn>;
+    getEmployeesUnderSupervisor: ReturnType<typeof vi.fn>;
     getPTODelegatesById: ReturnType<typeof vi.fn>;
     getPTODelegatesByIdForCalendar: ReturnType<typeof vi.fn>;
   };
@@ -68,6 +71,20 @@ describe('Store', () => {
       lastName: 'Two',
     },
   ];
+  const indirectReports: PTOEmployee[] = [
+    {
+      ...currentEmployee,
+      employeeNumber: 'C',
+      firstName: 'Indirect',
+      lastName: 'One',
+    },
+    {
+      ...currentEmployee,
+      employeeNumber: 'D',
+      firstName: 'Indirect',
+      lastName: 'Two',
+    },
+  ];
 
   beforeEach(() => {
     employeesServiceSpy = {
@@ -75,6 +92,7 @@ describe('Store', () => {
       getDirectlySupervisedEmployees: vi.fn(),
       getEmployeeByIdOrUsername: vi.fn(),
       getEmployees: vi.fn(),
+      getEmployeesUnderSupervisor: vi.fn(),
       getPTODelegatesById: vi.fn(),
       getPTODelegatesByIdForCalendar: vi.fn(),
     };
@@ -92,6 +110,7 @@ describe('Store', () => {
     employeesServiceSpy.getEmployeeByIdOrUsername.mockReturnValue(of(currentEmployee));
     employeesServiceSpy.employeeIsDirector.mockReturnValue(of(false));
     employeesServiceSpy.getDirectlySupervisedEmployees.mockReturnValue(of(directReports));
+    employeesServiceSpy.getEmployeesUnderSupervisor.mockReturnValue(of(indirectReports));
     employeesServiceSpy.getPTODelegatesById.mockReturnValue(of([]));
     employeesServiceSpy.getPTODelegatesByIdForCalendar.mockReturnValue(of([]));
     requestsServiceSpy.getPendingUpcomingEmployeesRequests.mockReturnValue(of([]));
@@ -125,10 +144,114 @@ describe('Store', () => {
     expect(service.isSupervisor()).toBe(true);
   });
 
+  it('should not refetch current employee when loading cached core data', () => {
+    service.loadCoreData();
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockClear();
+
+    service.loadCoreData();
+
+    expect(employeesServiceSpy.getEmployeeByIdOrUsername).not.toHaveBeenCalled();
+  });
+
   it('should call direct reports once and set supervisor in loadCalendarData', () => {
     service.loadCalendarData();
 
     expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledTimes(1);
+    expect(employeesServiceSpy.getPTODelegatesByIdForCalendar).toHaveBeenCalledWith('123');
+    expect(requestsServiceSpy.getPendingUpcomingEmployeesRequests).toHaveBeenCalledWith(
+      ['123'],
+      'self',
+    );
+    expect(requestsServiceSpy.getApprovedUpcomingEmployeesRequests).toHaveBeenCalledWith(
+      ['123'],
+      'self',
+    );
+    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['123'], 'self');
     expect(service.isSupervisor()).toBe(true);
+  });
+
+  it('should not refetch current employee when loading cached calendar data', () => {
+    service.loadCalendarData();
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockClear();
+
+    service.loadCalendarData();
+
+    expect(employeesServiceSpy.getEmployeeByIdOrUsername).not.toHaveBeenCalled();
+  });
+
+  it('should not refetch current employee when loading calendar after core data', () => {
+    service.loadCoreData();
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockClear();
+
+    service.loadCalendarData();
+
+    expect(employeesServiceSpy.getEmployeeByIdOrUsername).not.toHaveBeenCalled();
+  });
+
+  it('should load team calendar data from direct supervisees of manager', () => {
+    service.loadTeamCalendarData('999');
+
+    expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledWith('999');
+    expect(requestsServiceSpy.getPendingUpcomingEmployeesRequests).toHaveBeenCalledWith(
+      ['A', 'B'],
+      'team',
+    );
+    expect(requestsServiceSpy.getApprovedUpcomingEmployeesRequests).toHaveBeenCalledWith(
+      ['A', 'B'],
+      'team',
+    );
+    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['A', 'B'], 'team');
+    expect(employeesServiceSpy.getEmployeesUnderSupervisor).not.toHaveBeenCalled();
+    expect(employeesServiceSpy.getPTODelegatesById).not.toHaveBeenCalled();
+  });
+
+  it('should load director downstream calendar data from indirect supervisees of current user', () => {
+    service.loadDownstreamDirectorData();
+
+    expect(employeesServiceSpy.getEmployeesUnderSupervisor).toHaveBeenCalledWith('123');
+    expect(employeesServiceSpy.getDirectlySupervisedEmployees).not.toHaveBeenCalled();
+    expect(employeesServiceSpy.getPTODelegatesByIdForCalendar).toHaveBeenCalledWith('123');
+    expect(requestsServiceSpy.getPendingUpcomingEmployeesRequests).toHaveBeenCalledWith(
+      ['C', 'D'],
+      'team',
+    );
+    expect(requestsServiceSpy.getApprovedUpcomingEmployeesRequests).toHaveBeenCalledWith(
+      ['C', 'D'],
+      'team',
+    );
+    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['C', 'D'], 'team');
+  });
+
+  it('should keep timezone-adjusted date values consistent between core and team calendar data', () => {
+    const history: PTOHistory = {
+      id: '1',
+      employeeNumber: 'A',
+      firstName: 'Direct',
+      lastName: 'One',
+      email: 'direct.one@atwell.com',
+      ptoStandard: 8,
+      ptoOther: 0,
+      transactionDate: 1735689600000,
+      timesheetComment: 'Test',
+    };
+    const holiday: PTOHoliday = {
+      id: '1',
+      name: 'Holiday',
+      date: 1735689600000,
+      notes: '',
+    };
+    requestsServiceSpy.getPTOUsedYTDs.mockReturnValue(of([history]));
+    requestsServiceSpy.getPTOHolidays.mockReturnValue(of([holiday]));
+
+    service.loadCalendarData();
+    const coreHistoryDate = service.historicalRequests()[0]?.transactionDate;
+    const coreHolidayDate = service.holidays()[0]?.date;
+
+    service.loadTeamCalendarData('999');
+    const teamHistoryDate = service.historicalRequests()[0]?.transactionDate;
+    const teamHolidayDate = service.holidays()[0]?.date;
+
+    expect(teamHistoryDate).toBe(coreHistoryDate);
+    expect(teamHolidayDate).toBe(coreHolidayDate);
   });
 });

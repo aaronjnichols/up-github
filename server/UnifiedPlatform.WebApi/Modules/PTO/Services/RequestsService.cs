@@ -87,64 +87,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         }
 
         /// <inheritdoc/>
-        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetApprovedUpcomingEmployeeRequestsAsync(string empNo)
-        {
-            if (string.IsNullOrWhiteSpace(empNo))
-                return Error.Validation("Employee number is required.");
-
-            string cacheKey = $"PTO_APPROVED_REQUESTS_{empNo}";
-
-            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
-            {
-                return cachedRequests.ToList();
-            }
-
-            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var requests = await _unifiedPlatformDataContext.PtoRequests
-                .Where(x => !x.IsDeleted
-                    && x.StartDate >= nowUtc
-                    && x.EmployeeNumber == empNo
-                    && x.IsApproved)
-                .OrderBy(x => x.StartDate)
-                .ThenBy(x => x.LastName)
-                .ToListAsync();
-
-            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
-            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
-
-            return requestViewModels;
-        }
-
-        /// <inheritdoc/>
-        public async Task<Result<IEnumerable<PTORequestViewModel>>> GetPendingUpcomingEmployeeRequestsAsync(string empNo)
-        {
-            if (string.IsNullOrWhiteSpace(empNo))
-                return Error.Validation("Employee number is required.");
-
-            string cacheKey = $"PTO_PENDING_REQUESTS_{empNo}";
-
-            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTORequestViewModel>? cachedRequests) && cachedRequests is not null)
-            {
-                return cachedRequests.ToList();
-            }
-
-            var nowUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var requests = await _unifiedPlatformDataContext.PtoRequests
-                .Where(x => !x.IsDeleted
-                    && x.StartDate >= nowUtc
-                    && x.EmployeeNumber == empNo
-                    && !x.IsApproved)
-                .OrderBy(x => x.StartDate)
-                .ThenBy(x => x.LastName)
-                .ToListAsync();
-
-            var requestViewModels = requests.Select(MapToPTORequestViewModel).ToList();
-            _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
-
-            return requestViewModels;
-        }
-
-        /// <inheritdoc/>
         public async Task<Result<IEnumerable<PTORequestViewModel>>> GetApprovedUpcomingEmployeesRequestsAsync(string[] employees)
         {
             if (employees is null || employees.Length == 0)
@@ -202,49 +144,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             _memoryCache.Set(cacheKey, requestViewModels, TimeSpan.FromMinutes(10));
 
             return requestViewModels;
-        }
-
-        public async Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDAsync(string empNo)
-        {
-            if (string.IsNullOrWhiteSpace(empNo))
-                return Error.Validation("Employee number is required.");
-
-            string cacheKey = $"PTO_HISTORY_YTD_{empNo}";
-
-            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOHistory>? cachedHistory) && cachedHistory is not null)
-            {
-                return cachedHistory.ToList();
-            }
-
-            string sql = """
-                         SELECT [EmployeeNumber]
-                               ,[FirstName]
-                               ,[LastName]
-                               ,[Email]
-                               ,DATEDIFF_BIG(MILLISECOND, '1970-01-01 00:00:00', [TransactionDate]) AS [TransactionDate]
-                               ,[TimesheetComment]
-                               ,[PTOHourly]
-                               ,[PTOSalary]
-                               ,[PTOBereavementAndJury]
-                               ,[PTOHoliday]
-                               ,[PTOStandard]
-                               ,[PTOOther]
-                               ,[Id]
-                         FROM PTOHistory
-                         WHERE EmployeeNumber = @EmployeeNumber
-                            AND TransactionDate >= DATEADD(YEAR, -1, GETDATE())
-                            AND TransactionDate <= GETDATE()
-                         ORDER BY TransactionDate DESC, LastName
-                         """;
-
-            using var connection = new SqlConnection(biConnectionString);
-            await connection.OpenAsync();
-            var histList = await connection.QueryAsync<PTOHistory>(sql, new { EmployeeNumber = empNo });
-            var histListResult = histList.ToList();
-
-            _memoryCache.Set(cacheKey, histListResult, TimeSpan.FromMinutes(30));
-
-            return histListResult;
         }
 
         public async Task<Result<IEnumerable<PTOHistory>>> GetPTOUsedYTDsAsync(string[] employees)
@@ -409,17 +308,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             if (string.IsNullOrWhiteSpace(username))
                 return Error.Validation("Username is required.");
 
-            bool isAdmin = await _claimsService.HasClaimAsync(username, ptoAdmin);
-            if (isAdmin) return true;
+            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
+                return true;
 
             var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (currentUserResult.IsFailure)
                 return Error.NotFound("User", username);
 
             var currentUser = currentUserResult.Value;
-
-            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
-                return true;
 
             var supervisorResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(request.SupervisorNumber);
             if (supervisorResult.IsFailure)
@@ -439,16 +335,16 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             return hasAccess;
         }
 
-        public async Task<Result<bool>> CanUserAccessRequestAsync(PTOHistory history, string username)
+        public async Task<Result<bool>> CanUserAccessTeamRequestAsync(PTORequestViewModel request, string username)
         {
-            if (history is null)
-                return Error.Validation("History cannot be null.");
+            if (request is null)
+                return Error.Validation("Request cannot be null.");
 
             if (string.IsNullOrWhiteSpace(username))
                 return Error.Validation("Username is required.");
 
-            bool isAdmin = await _claimsService.HasClaimAsync(username, ptoAdmin);
-            if (isAdmin) return true;
+            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
+                return true;
 
             var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (currentUserResult.IsFailure)
@@ -456,8 +352,33 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var currentUser = currentUserResult.Value;
 
+            var superviseeResult = await _employeesService.GetEmployeesUnderSupervisorAsync(request.SupervisorNumber);
+            if (superviseeResult.IsSuccess)
+            {
+                var supervisees = superviseeResult.Value;
+                if (supervisees.Any(x => x.EmployeeNumber == currentUser.EmployeeNumber))
+                    return true;
+            }
+
+            return false;
+        }
+
+        public async Task<Result<bool>> CanUserAccessHistoryAsync(PTOHistory history, string username)
+        {
+            if (history is null)
+                return Error.Validation("History cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(username))
+                return Error.Validation("Username is required.");
+
             if (await _claimsService.HasClaimAsync(username, ptoAdmin))
                 return true;
+
+            var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUserResult.IsFailure)
+                return Error.NotFound("User", username);
+
+            var currentUser = currentUserResult.Value;
 
             var userResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(history.EmployeeNumber);
             if (userResult.IsFailure)
@@ -481,6 +402,40 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                              assignedDelegates.Any();
 
             return hasAccess;
+        }
+
+        public async Task<Result<bool>> CanUserAccessTeamHistoryAsync(PTOHistory history, string username)
+        {
+            if (history is null)
+                return Error.Validation("History cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(username))
+                return Error.Validation("Username is required.");
+
+            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
+                return true;
+
+            var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUserResult.IsFailure)
+                return Error.NotFound("User", username);
+
+            var currentUser = currentUserResult.Value;
+
+            var userResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(history.EmployeeNumber);
+            if (userResult.IsFailure)
+                return false;
+
+            var user = userResult.Value;
+
+            var superviseeResult = await _employeesService.GetEmployeesUnderSupervisorAsync(user.SupervisorNumber);
+            if (superviseeResult.IsFailure)
+                return false;
+
+            var supervisees = superviseeResult.Value;
+            if (supervisees.Any(x => x.EmployeeNumber == currentUser.EmployeeNumber))
+                return true;
+
+            return false;
         }
 
         #endregion Requests

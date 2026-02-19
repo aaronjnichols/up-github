@@ -36,7 +36,7 @@ describe('LoggingService', () => {
 
     service.log(log).subscribe();
 
-    const req = httpMock.expectOne('/api/log');
+    const req = httpMock.expectOne((request) => request.url.endsWith('/logs'));
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(log);
     req.flush({});

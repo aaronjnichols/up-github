@@ -10,13 +10,13 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
         {
             app.MapPost(module.RootPath, async ([FromBody] ClientLogViewModel log, ILoggingService loggingService, HttpContext context) =>
             {
-                var userName = context.User.Identity?.Name;
-                var source = context.Request.Headers["Referer"].ToString();
+                log.Username = context.User.Identity?.Name ?? "Unauthenticated User";
+                log.Source = context.Request.Headers["Referer"].ToString();
 
                 await loggingService.Log(log);
 
                 return Results.Ok();
-            });
+            }).AllowAnonymous();
         }
     }
 }
