@@ -117,7 +117,7 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Error occurred while polling queue.");
+                    _logger.LogError(ex, "Unexpected error in DoclingWorker loop");
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);

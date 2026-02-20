@@ -20,82 +20,89 @@ namespace UnifiedPlatform.Service.Workers
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                if (logger.IsEnabled(LogLevel.Information))
+                try
                 {
-                    logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
-                }
-
-                using (var scope = serviceScopeFactory.CreateScope())
-                {
-                    var dbContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
-
-                    var queuedItems = await dbContext.ProjectFolderCreatorProjectFolderQueueEntries
-                        .Where(x =>
-                            x.IsCompleted == false &&
-                            x.IsErrored == false &&
-                            x.IsDeleted == false
-                        )
-                        .ToListAsync(stoppingToken);
-
-                    if (queuedItems.Any())
+                    if (logger.IsEnabled(LogLevel.Information))
                     {
-                        foreach (var queuedItem in queuedItems)
+                        logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
+                    }
+
+                    using (var scope = serviceScopeFactory.CreateScope())
+                    {
+                        var dbContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
+
+                        var queuedItems = await dbContext.ProjectFolderCreatorProjectFolderQueueEntries
+                            .Where(x =>
+                                x.IsCompleted == false &&
+                                x.IsErrored == false &&
+                                x.IsDeleted == false
+                            )
+                            .ToListAsync(stoppingToken);
+
+                        if (queuedItems.Any())
                         {
-                            var log = new StringBuilder();
-
-                            try
+                            foreach (var queuedItem in queuedItems)
                             {
-                                string projectFolderPath = BuildProjectFolderPath(queuedItem);
+                                var log = new StringBuilder();
 
-                                if (Directory.Exists(projectFolderPath))
+                                try
                                 {
-                                    log.AppendLine($"'{projectFolderPath} exists. Skipping creation.");
+                                    string projectFolderPath = BuildProjectFolderPath(queuedItem);
+
+                                    if (Directory.Exists(projectFolderPath))
+                                    {
+                                        log.AppendLine($"'{projectFolderPath} exists. Skipping creation.");
+                                        SetQueueEntryAsErrored(queuedItem, log);
+                                        await dbContext.SaveChangesAsync(stoppingToken);
+                                        continue;
+                                    }
+
+                                    Directory.CreateDirectory(projectFolderPath);
+
+                                    var foldersToCreate = await dbContext.ProjectFolderCreatorFolders
+                                        .Where(x =>
+                                            x.IsDeleted == false &&
+                                            x.StandardId == queuedItem.StandardId
+                                        )
+                                        .ToListAsync(stoppingToken);
+
+                                    var filesToCreate = await dbContext.ProjectFolderCreatorFiles
+                                        .Include(x => x.FileAttachment)
+                                        .Where(x =>
+                                            x.IsDeleted == false &&
+                                            x.StandardId == queuedItem.StandardId
+                                        )
+                                        .ToListAsync(stoppingToken);
+
+                                    log.AppendLine($"Creating project hierarchy with {foldersToCreate.Count} folders and {filesToCreate.Count} files");
+
+                                    await CreateProjectHierarchy(projectFolderPath, foldersToCreate, filesToCreate, log);
+
+                                    if (!string.IsNullOrWhiteSpace(queuedItem.ScriptPath))
+                                    {
+                                        await RunPostCreationScript(queuedItem.ScriptPath, projectFolderPath, log);
+                                    }
+
+                                    queuedItem.IsCompleted = true;
+                                    queuedItem.Log = log.ToString();
+                                    await dbContext.SaveChangesAsync(stoppingToken);
+
+                                    logger.LogInformation($"Successfully processed queued item {queuedItem.Id}");
+                                }
+                                catch (Exception ex)
+                                {
+                                    log.AppendLine($"Exception encountered: {ex.Message}");
+                                    logger.LogCritical(ex, $"Exception encountered while processing queued item {queuedItem.Id}: {ex.Message}");
                                     SetQueueEntryAsErrored(queuedItem, log);
                                     await dbContext.SaveChangesAsync(stoppingToken);
-                                    continue;
                                 }
-
-                                Directory.CreateDirectory(projectFolderPath);
-
-                                var foldersToCreate = await dbContext.ProjectFolderCreatorFolders
-                                    .Where(x =>
-                                        x.IsDeleted == false &&
-                                        x.StandardId == queuedItem.StandardId
-                                    )
-                                    .ToListAsync(stoppingToken);
-
-                                var filesToCreate = await dbContext.ProjectFolderCreatorFiles
-                                    .Include(x => x.FileAttachment)
-                                    .Where(x =>
-                                        x.IsDeleted == false &&
-                                        x.StandardId == queuedItem.StandardId
-                                    )
-                                    .ToListAsync(stoppingToken);
-
-                                log.AppendLine($"Creating project hierarchy with {foldersToCreate.Count} folders and {filesToCreate.Count} files");
-
-                                await CreateProjectHierarchy(projectFolderPath, foldersToCreate, filesToCreate, log);
-
-                                if (!string.IsNullOrWhiteSpace(queuedItem.ScriptPath))
-                                {
-                                    await RunPostCreationScript(queuedItem.ScriptPath, projectFolderPath, log);
-                                }
-
-                                queuedItem.IsCompleted = true;
-                                queuedItem.Log = log.ToString();
-                                await dbContext.SaveChangesAsync(stoppingToken);
-
-                                logger.LogInformation($"Successfully processed queued item {queuedItem.Id}");
-                            }
-                            catch (Exception ex)
-                            {
-                                log.AppendLine($"Exception encountered: {ex.Message}");
-                                logger.LogCritical(ex, $"Exception encountered while processing queued item {queuedItem.Id}: {ex.Message}");
-                                SetQueueEntryAsErrored(queuedItem, log);
-                                await dbContext.SaveChangesAsync(stoppingToken);
                             }
                         }
                     }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Unexpected error in ProjectFolderCreatorWorker loop");
                 }
 
                 await Task.Delay(60_000, stoppingToken);

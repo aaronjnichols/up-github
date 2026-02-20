@@ -81,7 +81,7 @@ namespace UnifiedPlatform.DocumentProcessor.Service.Workers
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Error occurred in EmbeddingWorker while polling queue.");
+                    _logger.LogError(ex, "Unexpected error in EmbeddingWorker loop");
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
