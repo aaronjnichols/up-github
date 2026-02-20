@@ -12,6 +12,7 @@ import { Button } from 'app/components/button/button';
 import { DetailItem } from 'app/components/detail-item/detail-item';
 import { Icon } from 'app/components/icon/icon';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
+import { formatPtoDateTime } from 'app/modules/pto/utils/date-utils';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-attachment';
 
@@ -103,18 +104,8 @@ export class RequestDetails implements OnInit {
     });
   }
 
-  getDateString(unixMs: number) {
-    if (!unixMs) {
-      return '';
-    }
-    const date = new Date(unixMs);
-    const timeStr = date.toISOString().split('T')[1];
-    if (timeStr.startsWith('00:00:00')) {
-      return date.toISOString().split('T')[0];
-    }
-    const datePart = date.toLocaleDateString();
-    const timePart = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return `${datePart} ${timePart}`;
+  getDateString(unixMs: number | null | undefined) {
+    return formatPtoDateTime(unixMs);
   }
 
   downloadFile(file: FileAttachmentViewModel) {

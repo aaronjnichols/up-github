@@ -12,6 +12,7 @@ import { Button } from 'app/components/button/button';
 import { DetailItem } from 'app/components/detail-item/detail-item';
 import { Icon } from 'app/components/icon/icon';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
+import { formatPtoDate, formatPtoDateTime } from 'app/modules/pto/utils/date-utils';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -156,23 +157,12 @@ export class CalendarRequestDetails implements OnInit {
     }
   }
 
-  getDateString(unixMs: number) {
-    if (!unixMs) {
-      return '';
-    }
-    const date = new Date(unixMs);
-    const timeStr = date.toISOString().split('T')[1];
-    if (timeStr.startsWith('00:00:00')) {
-      return date.toISOString().split('T')[0];
-    }
-    return date.toLocaleString();
+  getDateString(unixMs: number | null | undefined) {
+    return formatPtoDateTime(unixMs);
   }
 
-  getDateOnly(unixMs: number) {
-    if (!unixMs) {
-      return '';
-    }
-    return new Date(unixMs).toLocaleDateString();
+  getDateOnly(unixMs: number | null | undefined) {
+    return formatPtoDate(unixMs);
   }
 
   addAttendee() {

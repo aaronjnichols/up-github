@@ -27,4 +27,20 @@ describe('RequestDetails', () => {
     fixture.detectChanges();
     expect(component).toBeTruthy();
   });
+
+  it('should format UTC-midnight timestamps as date-only in UTC', () => {
+    const utcMidnight = Date.UTC(2025, 0, 1, 0, 0, 0);
+    const expected = new Date(utcMidnight).toLocaleDateString(undefined, { timeZone: 'UTC' });
+
+    expect(component.getDateString(utcMidnight)).toBe(expected);
+  });
+
+  it('should include local time when timestamp is not UTC-midnight', () => {
+    const timestamp = Date.UTC(2025, 0, 1, 15, 30, 0);
+    const expected = `${new Date(timestamp).toLocaleDateString()} ${new Date(
+      timestamp,
+    ).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+    expect(component.getDateString(timestamp)).toBe(expected);
+  });
 });

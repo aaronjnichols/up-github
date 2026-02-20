@@ -5,6 +5,7 @@ import { RequestActionsRenderer } from 'app/modules/pto/components/request-actio
 import { RequestNameRenderer } from 'app/modules/pto/components/request-name-renderer/request-name-renderer';
 import { RequestOutlookRenderer } from 'app/modules/pto/components/request-outlook-renderer/request-outlook-renderer';
 import { Store } from 'app/modules/pto/services/store';
+import { formatPtoDate, formatPtoTime } from 'app/modules/pto/utils/date-utils';
 import { PTOEmployee } from 'app/modules/pto/viewmodels/pto-employee';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -160,27 +161,24 @@ export class PTOTables {
     {
       headerName: 'Request Date',
       field: 'requestDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
-      tooltipValueGetter: (params) =>
-        `Requested at: ${new Date(params.data!.requestDate).toLocaleTimeString()}`,
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
+      tooltipValueGetter: (params) => `Requested at: ${formatPtoTime(params.data?.requestDate)}`,
       headerTooltip:
         'Date when the PTO request was submitted. Hover the cell to see the exact time.',
     },
     {
       headerName: 'Start Date',
       field: 'startDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
-      tooltipValueGetter: (params) =>
-        `Starts at: ${new Date(params.data!.startDate).toLocaleTimeString()}`,
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
+      tooltipValueGetter: (params) => `Starts at: ${formatPtoTime(params.data?.startDate)}`,
       headerTooltip:
         'Date when the requested PTO event will begin. Hover over the cell to see the exact time.',
     },
     {
       headerName: 'End Date',
       field: 'endDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
-      tooltipValueGetter: (params) =>
-        `Ends at: ${new Date(params.data!.endDate).toLocaleTimeString()}`,
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
+      tooltipValueGetter: (params) => `Ends at: ${formatPtoTime(params.data?.endDate)}`,
       headerTooltip:
         'Date when the requested PTO event will end. Hover over the cell to see the exact time.',
     },
@@ -236,18 +234,16 @@ export class PTOTables {
     {
       headerName: 'Start Date',
       field: 'startDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
-      tooltipValueGetter: (params) =>
-        `Starts at: ${new Date(params.data!.startDate!).toLocaleTimeString()}`,
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
+      tooltipValueGetter: (params) => `Starts at: ${formatPtoTime(params.data?.startDate)}`,
       headerTooltip:
         'Date when the approved PTO event will begin. Hover over the cell to see the exact time.',
     },
     {
       headerName: 'End Date',
       field: 'endDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
-      tooltipValueGetter: (params) =>
-        `Ends at: ${new Date(params.data!.endDate!).toLocaleTimeString()}`,
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
+      tooltipValueGetter: (params) => `Ends at: ${formatPtoTime(params.data?.endDate)}`,
       headerTooltip:
         'Date when the approved PTO event will end. Hover over the cell to see the exact time.',
     },
@@ -262,7 +258,7 @@ export class PTOTables {
     {
       headerName: 'Approved Date',
       field: 'approvedDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
       tooltipValueGetter: (params) => `Approved By: ${params.data?.approvedBy}`,
       headerTooltip:
         'Date when the PTO request was approved. Hover over the cell to see the approving user.',
@@ -288,9 +284,9 @@ export class PTOTables {
       headerTooltip: 'The data within this table has been verified by Vision timesheet data.',
     },
     {
-      headerName: 'Date (Week of)',
+      headerName: 'Date',
       field: 'transactionDate',
-      valueFormatter: (params) => (params.value ? new Date(params.value).toLocaleDateString() : ''),
+      valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
     },
     {
       headerName: 'Vacation/Sick',

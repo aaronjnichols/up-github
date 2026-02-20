@@ -17,6 +17,7 @@ import { CalendarRequestDetails } from 'app/modules/pto/components/calendar-requ
 import { CalendarTourDriver } from 'app/modules/pto/components/calendar-tour-driver/calendar-tour-driver';
 import { PtoNavBar } from 'app/modules/pto/components/nav-bar/nav-bar';
 import { Store } from 'app/modules/pto/services/store';
+import { normalizeUtcMidnightToLocalDate } from 'app/modules/pto/utils/date-utils';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
@@ -158,8 +159,8 @@ export class Calendar implements OnInit {
   private convertRequestsToEvents = (requests: PTORequest[]): EventInput[] =>
     (requests ?? []).map((request) => ({
       title: `PTO - ${request.firstName} ${request.lastName}`,
-      start: new Date(request.startDate),
-      end: new Date(request.endDate),
+      start: new Date(normalizeUtcMidnightToLocalDate(request.startDate)),
+      end: new Date(normalizeUtcMidnightToLocalDate(request.endDate)),
       backgroundColor: request.isApproved ? '#EDD0C8' : '#B5B8C4',
       displayEventTime: false,
       displayEventEnd: false,
@@ -169,7 +170,7 @@ export class Calendar implements OnInit {
   private convertHistoriesToEvents = (histories: PTOHistory[]): EventInput[] =>
     (histories ?? []).map((history) => ({
       title: `Past PTO - ${history.firstName} ${history.lastName}`,
-      start: new Date(history.transactionDate),
+      start: new Date(normalizeUtcMidnightToLocalDate(history.transactionDate)),
       allDay: true,
       backgroundColor: '#9CCDE6',
       displayEventTime: false,
@@ -179,7 +180,7 @@ export class Calendar implements OnInit {
   private convertHolidaysToEvents = (holidays: PTOHoliday[]): EventInput[] =>
     (holidays ?? []).map((holiday) => ({
       title: `Holiday - ${holiday.name ?? ''}`,
-      start: new Date(holiday.date),
+      start: new Date(normalizeUtcMidnightToLocalDate(holiday.date)),
       allDay: true,
       backgroundColor: '#B0DDB0',
       displayEventTime: false,

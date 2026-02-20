@@ -117,4 +117,41 @@ describe('Calendar', () => {
     expect(storeMock.loadDownstreamDirectorData).toHaveBeenCalledTimes(1);
     expect(component.currentDataSet()).toBe('director');
   });
+
+  it('should normalize UTC-midnight request event dates for calendar rendering', () => {
+    const utcMidnightStart = Date.UTC(2025, 0, 1, 0, 0, 0);
+    const utcMidnightEnd = Date.UTC(2025, 0, 2, 0, 0, 0);
+    storeMock.pendingRequests.set([
+      {
+        id: 1,
+        employeeNumber: '123',
+        firstName: 'Test',
+        lastName: 'User',
+        email: 'test.user@atwell.com',
+        supervisorNumber: '999',
+        supervisorFirstName: 'Supervisor',
+        supervisorLastName: 'User',
+        requestDate: utcMidnightStart,
+        startDate: utcMidnightStart,
+        endDate: utcMidnightEnd,
+        totalHours: 8,
+        employeeNotes: '',
+        isApproved: false,
+        approvedBy: null,
+        approvedDate: null,
+        approvedNotes: null,
+        isDeleted: false,
+        deletedBy: null,
+        deletedDate: null,
+        deletedNotes: null,
+      },
+    ]);
+    const events = component.calendarOptions().events as { start: Date; end: Date }[];
+    const requestEvent = events[0];
+    const expectedStart = utcMidnightStart + new Date(utcMidnightStart).getTimezoneOffset() * 60000;
+    const expectedEnd = utcMidnightEnd + new Date(utcMidnightEnd).getTimezoneOffset() * 60000;
+
+    expect(requestEvent.start.getTime()).toBe(expectedStart);
+    expect(requestEvent.end.getTime()).toBe(expectedEnd);
+  });
 });

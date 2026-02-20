@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { EmployeesService } from 'app/modules/pto/services/employees-service/employees-service';
 import { RequestsService } from 'app/modules/pto/services/requests-service/requests-service';
+import { normalizeUtcMidnightToLocalDate } from 'app/modules/pto/utils/date-utils';
 import { PTOData } from 'app/modules/pto/viewmodels/pto-data';
 import { PTOEmployee } from 'app/modules/pto/viewmodels/pto-employee';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
@@ -428,6 +429,23 @@ export class Store {
     this.impDownstreamDataLoaded.set(false);
   }
 
+  invalidateCache() {
+    this.coreDataLoaded.set(false);
+    this.downstreamDataLoaded.set(false);
+    this.impCoreDataLoaded.set(false);
+    this.impDownstreamDataLoaded.set(false);
+    this.calendarDataLoaded.set(false);
+    this.impCalendarDataLoaded.set(false);
+    this.directorCalendarDataLoaded.set(false);
+    this.coreData.set(null);
+    this.coreDownstreamData.set(null);
+    this.impCoreData.set(null);
+    this.impDownstreamData.set(null);
+    this.calendarData.set(null);
+    this.impCalendarData.set(null);
+    this.directorCalendarData.set(null);
+  }
+
   checkIfDirector() {
     this.employeesService.employeeIsDirector(this.currentEmployee().employeeNumber).subscribe({
       next: (result) => {
@@ -438,21 +456,25 @@ export class Store {
 
   addNewRequest(request: PTORequest) {
     this.pendingRequests.update((x) => [...x, request]);
+    this.invalidateCache();
   }
 
   updateRequest(request: PTORequest) {
     this.pendingRequests.update((x) =>
       x.map((y) => (y.id === request.id ? { ...y, ...request } : y)),
     );
+    this.invalidateCache();
   }
 
   approveRequest(request: PTORequest) {
     this.pendingRequests.update((x) => x.filter((y) => y.id !== request.id));
     this.approvedRequests.update((x) => [...x, request]);
+    this.invalidateCache();
   }
 
   removeRequest(id: number) {
     this.pendingRequests.update((x) => x.filter((y) => y.id !== id));
+    this.invalidateCache();
   }
 
   private withCurrentEmployee(onEmployee: (employee: PTOEmployee) => void): void {
@@ -533,18 +555,16 @@ export class Store {
   }
 
   private adjustHistoryDatesForTimezone(histories: PTOHistory[]): PTOHistory[] {
-    const offsetMs = new Date().getTimezoneOffset() * 60000;
     return histories.map((h) => ({
       ...h,
-      transactionDate: h.transactionDate + offsetMs,
+      transactionDate: normalizeUtcMidnightToLocalDate(h.transactionDate),
     }));
   }
 
   private adjustHolidayDatesForTimezone(holidays: PTOHoliday[]): PTOHoliday[] {
-    const offsetMs = new Date().getTimezoneOffset() * 60000;
     return holidays.map((h) => ({
       ...h,
-      date: h.date + offsetMs,
+      date: normalizeUtcMidnightToLocalDate(h.date),
     }));
   }
 }
