@@ -11,7 +11,13 @@ using UnifiedPlatform.Data.Compare.Services;
 
 namespace UnifiedPlatform.Data.Compare.Commands
 {
-    internal sealed class CompareCommand : AsyncCommand
+    internal sealed class CompareCommandSettings : CommandSettings
+    {
+        [CommandOption("--apply")]
+        public bool Apply { get; init; }
+    }
+
+    internal sealed class CompareCommand : AsyncCommand<CompareCommandSettings>
     {
         private readonly AppSettings _settings;
         private readonly IDacpacBuilder _dacpacBuilder;
@@ -30,7 +36,7 @@ namespace UnifiedPlatform.Data.Compare.Commands
             _reportParser = reportParser;
         }
 
-        public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellationToken)
+        public override async Task<int> ExecuteAsync(CommandContext context, CompareCommandSettings settings, CancellationToken cancellationToken)
         {
             RenderHeader();
 
@@ -71,7 +77,7 @@ namespace UnifiedPlatform.Data.Compare.Commands
 
                 RenderChanges(changes);
 
-                var confirmed = ConfirmDeploy(changes);
+                var confirmed = ConfirmDeploy(changes, settings.Apply);
                 if (!confirmed)
                 {
                     AnsiConsole.MarkupLine("\n[grey]Aborted. No changes were made.[/]");
@@ -267,10 +273,20 @@ namespace UnifiedPlatform.Data.Compare.Commands
             AnsiConsole.WriteLine();
         }
 
-        private static bool ConfirmDeploy(IReadOnlyList<SchemaChange> changes)
+        private static bool ConfirmDeploy(IReadOnlyList<SchemaChange> changes, bool applyWithoutPrompt)
         {
             var hasDataLoss = changes.Any(c => c.CausesDataLoss);
             var hasDrops = changes.Any(c => c.ChangeType == ChangeType.Drop);
+
+            if (applyWithoutPrompt)
+            {
+                if (hasDataLoss || hasDrops)
+                {
+                    AnsiConsole.MarkupLine("[yellow]Proceeding with --apply despite potential data loss.[/]");
+                }
+
+                return true;
+            }
 
             if (hasDataLoss || hasDrops)
             {
