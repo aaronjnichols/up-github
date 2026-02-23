@@ -1,5 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { ColDef } from 'ag-grid-enterprise';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { ColDef, GridOptions } from 'ag-grid-enterprise';
+import { Icon } from 'app/components/icon/icon';
+import { Modal } from 'app/components/modal/modal';
 import { Table } from 'app/components/table/table';
 import { RequestActionsRenderer } from 'app/modules/pto/components/request-actions-renderer/request-actions-renderer';
 import { RequestNameRenderer } from 'app/modules/pto/components/request-name-renderer/request-name-renderer';
@@ -12,51 +22,118 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 
 @Component({
   selector: 'app-pto-tables',
-  imports: [Table],
+  imports: [Icon, Modal, Table],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mb-5 flex flex-col">
-      <div class="my-5" id="summaryTable">
-        <h3>
-          YTD PTO Summary For
-          <span class="text-info-700">{{ store.currentUserName() }}</span>
-        </h3>
-        <app-table class="" [rowData]="store.employeeSummaries()" [columnDefs]="summaryColDef" />
-      </div>
-      <div class="my-5" id="pendingTable">
-        <h3>
-          Pending PTO Requests For <span class="text-info-700">{{ store.currentUserName() }}</span>
-        </h3>
+      <div class="my-3" id="summaryTable">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h3>
+            YTD PTO Summary For
+            <span class="text-info-700">{{ store.currentUserName() }}</span>
+          </h3>
+          <button
+            class="btn btn-ghost btn-xs"
+            type="button"
+            title="Expand table"
+            aria-label="Expand table"
+            (click)="openFullScreenTable('summary')">
+            <app-icon iconCode="open_in_full" [size]="18" />
+          </button>
+        </div>
         <app-table
-          class=""
+          class="text-sm"
+          [rowData]="store.employeeSummaries()"
+          [columnDefs]="summaryColDef"
+          [gridOptions]="denseGridOptions" />
+      </div>
+      <div class="my-3" id="pendingTable">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h3>
+            Pending PTO Requests For
+            <span class="text-info-700">{{ store.currentUserName() }}</span>
+          </h3>
+          <button
+            class="btn btn-ghost btn-xs"
+            type="button"
+            title="Expand table"
+            aria-label="Expand table"
+            (click)="openFullScreenTable('pending')">
+            <app-icon iconCode="open_in_full" [size]="18" />
+          </button>
+        </div>
+        <app-table
+          class="text-sm"
           [rowData]="store.pendingRequests()"
           [columnDefs]="pendingColDef"
+          [gridOptions]="denseGridOptions"
           [pinnedData]="pinnedPendingData()"
           (displayedRowsChanged)="refreshPendingFooter($event)" />
       </div>
-      <div class="my-5" id="approvedTable">
-        <h3>
-          Approved PTO Requests For
-          <span class="text-info-700">{{ store.currentUserName() }}</span>
-        </h3>
+      <div class="my-3" id="approvedTable">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h3>
+            Approved PTO Requests For
+            <span class="text-info-700">{{ store.currentUserName() }}</span>
+          </h3>
+          <button
+            class="btn btn-ghost btn-xs"
+            type="button"
+            title="Expand table"
+            aria-label="Expand table"
+            (click)="openFullScreenTable('approved')">
+            <app-icon iconCode="open_in_full" [size]="18" />
+          </button>
+        </div>
         <app-table
-          class=""
+          class="text-sm"
           [rowData]="store.approvedRequests()"
           [columnDefs]="approvedColDef"
+          [gridOptions]="denseGridOptions"
           [pinnedData]="pinnedApprovedData()"
           (displayedRowsChanged)="refreshApprovedFooter($event)" />
       </div>
-      <div class="my-5" id="historyTable">
-        <h3>
-          Recent PTO Taken By <span class="text-info-700">{{ store.currentUserName() }}</span>
-        </h3>
+      <div class="my-3" id="historyTable">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h3>
+            Recent PTO Taken By <span class="text-info-700">{{ store.currentUserName() }}</span>
+          </h3>
+          <button
+            class="btn btn-ghost btn-xs"
+            type="button"
+            title="Expand table"
+            aria-label="Expand table"
+            (click)="openFullScreenTable('historical')">
+            <app-icon iconCode="open_in_full" [size]="18" />
+          </button>
+        </div>
         <app-table
-          class=""
+          class="text-sm"
           [rowData]="store.historicalRequests()"
           [columnDefs]="historicalColDef"
+          [gridOptions]="denseGridOptions"
           [pinnedData]="pinnedHistoricalData()"
           (displayedRowsChanged)="refreshHistoricalFooter($event)" />
       </div>
+
+      <app-modal
+        [(visible)]="fullScreenVisible"
+        [title]="fullScreenTitle()"
+        height="Full"
+        width="Full"
+        (closed)="selectedTable.set(null)">
+        @if (selectedTable() !== null) {
+          <div class="h-[78vh] min-h-0">
+            <app-table
+              class="text-sm"
+              [rowData]="fullScreenRowData()"
+              [columnDefs]="fullScreenColDef()"
+              [pinnedData]="fullScreenPinnedData()"
+              [gridOptions]="denseGridOptions"
+              [fullScreen]="true" />
+          </div>
+        }
+      </app-modal>
     </div>
   `,
 })
@@ -74,6 +151,77 @@ export class PTOTables {
   pinnedPendingData = signal<PTORequest[]>([]);
   pinnedApprovedData = signal<PTORequest[]>([]);
   pinnedHistoricalData = signal<PTOHistory[]>([]);
+  fullScreenVisible = signal(false);
+  selectedTable = signal<'summary' | 'pending' | 'approved' | 'historical' | null>(null);
+
+  fullScreenTitle = computed(() => {
+    switch (this.selectedTable()) {
+      case 'summary':
+        return `YTD PTO Summary For ${this.store.currentUserName()}`;
+      case 'pending':
+        return `Pending PTO Requests For ${this.store.currentUserName()}`;
+      case 'approved':
+        return `Approved PTO Requests For ${this.store.currentUserName()}`;
+      case 'historical':
+        return `Recent PTO Taken By ${this.store.currentUserName()}`;
+      default:
+        return '';
+    }
+  });
+
+  fullScreenRowData = computed(() => {
+    switch (this.selectedTable()) {
+      case 'summary':
+        return this.store.employeeSummaries() as unknown[];
+      case 'pending':
+        return this.store.pendingRequests() as unknown[];
+      case 'approved':
+        return this.store.approvedRequests() as unknown[];
+      case 'historical':
+        return this.store.historicalRequests() as unknown[];
+      default:
+        return [];
+    }
+  });
+
+  fullScreenColDef = computed(() => {
+    switch (this.selectedTable()) {
+      case 'summary':
+        return this.summaryColDef as ColDef<unknown>[];
+      case 'pending':
+        return this.pendingColDef as ColDef<unknown>[];
+      case 'approved':
+        return this.approvedColDef as ColDef<unknown>[];
+      case 'historical':
+        return this.historicalColDef as ColDef<unknown>[];
+      default:
+        return [];
+    }
+  });
+
+  fullScreenPinnedData = computed(() => {
+    switch (this.selectedTable()) {
+      case 'pending':
+        return this.pinnedPendingData() as unknown[];
+      case 'approved':
+        return this.pinnedApprovedData() as unknown[];
+      case 'historical':
+        return this.pinnedHistoricalData() as unknown[];
+      default:
+        return [];
+    }
+  });
+
+  denseGridOptions: GridOptions = {
+    rowHeight: 36,
+    headerHeight: 36,
+    groupHeaderHeight: 36,
+  };
+
+  openFullScreenTable(table: 'summary' | 'pending' | 'approved' | 'historical') {
+    this.selectedTable.set(table);
+    this.fullScreenVisible.set(true);
+  }
 
   summaryColDef: ColDef<PTOEmployee>[] = [
     {

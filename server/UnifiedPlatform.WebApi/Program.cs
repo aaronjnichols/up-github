@@ -93,15 +93,20 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 
 var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+var enableApplicationInsights = !builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(appInsightsConnectionString);
 
-builder.Services.AddApplicationInsightsTelemetry(options =>
+if (enableApplicationInsights)
 {
-    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    builder.Services.AddApplicationInsightsTelemetry(options =>
     {
         options.ConnectionString = appInsightsConnectionString;
-    }
-});
-builder.Services.AddSingleton<IApplicationInsightsService, ApplicationInsightsService>();
+    });
+    builder.Services.AddSingleton<IApplicationInsightsService, ApplicationInsightsService>();
+}
+else
+{
+    builder.Services.AddSingleton<IApplicationInsightsService, NoOpApplicationInsightsService>();
+}
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 

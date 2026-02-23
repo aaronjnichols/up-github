@@ -12,13 +12,13 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
     @if (!isPinnedRow()) {
       @if (isSupervisor() || isAdmin()) {
         <div class="mt-1 flex flex-row gap-2">
-          <button class="btn btn-sm btn-success" (click)="approve()">Approve</button>
-          <button class="btn btn-sm btn-error" (click)="deny()">Deny</button>
-          <button class="btn btn-sm btn-neutral" (click)="delete()">Delete</button>
+          <button class="btn btn-soft btn-xs btn-success" (click)="approve()">Approve</button>
+          <button class="btn btn-soft btn-xs btn-error" (click)="deny()">Deny</button>
+          <button class="btn btn-soft btn-xs btn-neutral" (click)="delete()">Delete</button>
         </div>
       } @else {
         <div class="flex">
-          <button class="btn-danger btn btn-sm" (click)="delete()">Delete</button>
+          <button class="btn-danger btn btn-soft btn-xs" (click)="delete()">Delete</button>
         </div>
       }
     }

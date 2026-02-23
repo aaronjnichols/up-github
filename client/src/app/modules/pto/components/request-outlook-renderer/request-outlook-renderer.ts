@@ -13,9 +13,10 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
     @if (!isPinnedRow()) {
       <div class="mt-1">
         <app-button
-          classes="btn-sm bg-primary"
+          classes="btn-xs btn-soft"
           (click)="addAttendee(requestData()!)"
           text=""
+          title="Add to Outlook"
           icon="calendar_add_on" />
       </div>
     }

@@ -51,4 +51,11 @@ describe('PTOTables', () => {
     expect(formattedDate).toBe(expectedDate);
     expect(tooltip).toBe(`Requested at: ${expectedTime}`);
   });
+
+  it('should set selected table and open fullscreen modal', () => {
+    component.openFullScreenTable('approved');
+
+    expect(component.selectedTable()).toBe('approved');
+    expect(component.fullScreenVisible()).toBe(true);
+  });
 });
