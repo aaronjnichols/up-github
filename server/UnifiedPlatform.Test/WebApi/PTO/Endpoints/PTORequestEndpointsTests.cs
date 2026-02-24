@@ -297,8 +297,11 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                ["12345"],
-                "self");
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "self"
+                });
 
             // Assert
             AssertResultContains(result, "Unauthorized");
@@ -322,8 +325,11 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                ["12345"],
-                "team");
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "team"
+                });
 
             // Assert
             AssertResultContains(result, "Ok");
@@ -349,8 +355,11 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
                 _mockRequestsService.Object,
                 _mockCurrentUserService.Object,
-                ["12345"],
-                "self");
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "self"
+                });
 
             // Assert
             AssertResultContains(result, "Ok");

@@ -28,47 +28,43 @@ describe('RequestsService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should call approved multi endpoint with GET, ids query params, and self scope by default', () => {
+  it('should call approved multi endpoint with POST and self scope by default', () => {
     service.getApprovedUpcomingEmployeesRequests(['123', '456']).subscribe();
 
     const request = httpTestingController.expectOne(
-      (req) => req.url.endsWith('/pto/requests/approved') && req.method === 'GET',
+      (req) => req.url.endsWith('/pto/requests/approved') && req.method === 'POST',
     );
-    expect(request.request.params.getAll('ids')).toEqual(['123', '456']);
-    expect(request.request.params.get('scope')).toBe('self');
+    expect(request.request.body).toEqual({ ids: ['123', '456'], scope: 'self' });
     request.flush([]);
   });
 
-  it('should call pending multi endpoint with GET, ids query params, and team scope when provided', () => {
+  it('should call pending multi endpoint with POST and team scope when provided', () => {
     service.getPendingUpcomingEmployeesRequests(['123', '456'], 'team').subscribe();
 
     const request = httpTestingController.expectOne(
-      (req) => req.url.endsWith('/pto/requests/pending') && req.method === 'GET',
+      (req) => req.url.endsWith('/pto/requests/pending') && req.method === 'POST',
     );
-    expect(request.request.params.getAll('ids')).toEqual(['123', '456']);
-    expect(request.request.params.get('scope')).toBe('team');
+    expect(request.request.body).toEqual({ ids: ['123', '456'], scope: 'team' });
     request.flush([]);
   });
 
-  it('should call pending multi endpoint with GET, ids query params, and self scope by default', () => {
+  it('should call pending multi endpoint with POST and self scope by default', () => {
     service.getPendingUpcomingEmployeesRequests(['123', '456']).subscribe();
 
     const request = httpTestingController.expectOne(
-      (req) => req.url.endsWith('/pto/requests/pending') && req.method === 'GET',
+      (req) => req.url.endsWith('/pto/requests/pending') && req.method === 'POST',
     );
-    expect(request.request.params.getAll('ids')).toEqual(['123', '456']);
-    expect(request.request.params.get('scope')).toBe('self');
+    expect(request.request.body).toEqual({ ids: ['123', '456'], scope: 'self' });
     request.flush([]);
   });
 
-  it('should call ytd multi endpoint with GET, ids query params, and self scope by default', () => {
+  it('should call ytd multi endpoint with POST and self scope by default', () => {
     service.getPTOUsedYTDs(['123', '456']).subscribe();
 
     const request = httpTestingController.expectOne(
-      (req) => req.url.endsWith('/pto/requests/ytd') && req.method === 'GET',
+      (req) => req.url.endsWith('/pto/requests/ytd') && req.method === 'POST',
     );
-    expect(request.request.params.getAll('ids')).toEqual(['123', '456']);
-    expect(request.request.params.get('scope')).toBe('self');
+    expect(request.request.body).toEqual({ ids: ['123', '456'], scope: 'self' });
     request.flush([]);
   });
 });

@@ -34,6 +34,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.ViewModels
         [NotMapped]
         public float PTOUsedAndScheduled => PTOScheduled + YTDPTOTaken;
 
+        public class PTOEmployeeIdsRequestViewModel
+        {
+            public required string[] Ids { get; set; } = [];
+            public string Scope { get; set; } = "self";
+        }
+
         public string NameToString()
         {
             return string.Concat(FirstName, " ", LastName);

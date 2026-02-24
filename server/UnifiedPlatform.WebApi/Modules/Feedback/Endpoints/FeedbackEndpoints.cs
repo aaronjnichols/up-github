@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.Feedback.Services;
 using UnifiedPlatform.WebApi.Modules.Feedback.ViewModels;
 
@@ -19,15 +20,14 @@ namespace UnifiedPlatform.WebApi.Modules.Feedback
 
         private static async Task<IResult> SubmitFeedback(
             [FromBody] FeedbackSubmission feedback,
+            ICurrentUserService currentUserService,
             IFeedbackService feedbackService,
             HttpContext context)
         {
             try
             {
-                var userName = context.User.Identity?.Name;
-
+                var userName = currentUserService.GetCurrentUser();
                 await feedbackService.SubmitFeedback(feedback, userName);
-
                 return Results.Ok();
             }
             catch

@@ -6,6 +6,7 @@ import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { TextArea } from 'app/components/textarea/textarea';
 import { FeedbackService } from 'app/modules/feedback/services/feedback.service';
+import { ElementIdService } from 'app/services/element-id-service';
 
 @Component({
   selector: 'app-nav-bar',
@@ -76,6 +77,7 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
           </ng-template>
         } @else {
           <form
+            [attr.id]="feedbackFormId"
             [formGroup]="feedbackForm"
             (ngSubmit)="onSubmitFeedback()"
             class="flex flex-col gap-4">
@@ -102,7 +104,8 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
                   type="submit"
                   text="Submit"
                   color="Primary"
-                  [disabled]="feedbackForm.invalid || isSubmittingFeedback()" />
+                  [disabled]="feedbackForm.invalid || isSubmittingFeedback()"
+                  [form]="feedbackFormId" />
               </div>
             </ng-template>
           </form>
@@ -112,6 +115,7 @@ import { FeedbackService } from 'app/modules/feedback/services/feedback.service'
   `,
 })
 export class NavBar {
+  private readonly elementIdService = inject(ElementIdService);
   private readonly feedbackService = inject(FeedbackService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -127,6 +131,7 @@ export class NavBar {
   protected readonly isSubmittingFeedback = signal(false);
   protected readonly feedbackSubmissionSuccess = signal(false);
   protected readonly feedbackSubmissionError = signal('');
+  protected readonly feedbackFormId = this.elementIdService.generateId();
   protected readonly feedbackForm = this.fb.group({
     feedback: this.fb.control('', [
       Validators.required,
@@ -149,7 +154,7 @@ export class NavBar {
   protected onSubmitFeedback() {
     if (this.feedbackForm.invalid) return;
 
-    const currentRoute = this.router.url;
+    const currentRoute = this.router.url.replaceAll('/', '');
     const feedbackContent = this.feedbackForm.value.feedback?.toString() ?? '';
     this.isSubmittingFeedback.set(true);
     this.feedbackSubmissionError.set('');

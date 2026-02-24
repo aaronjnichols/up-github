@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
@@ -8,6 +8,10 @@ import { environment } from 'environments/environment';
 import { PTOCalendarData } from '../../viewmodels/pto-calendar-data';
 
 type RequestScope = 'self' | 'team';
+type PTOEmployeeIdsRequest = {
+  ids: string[];
+  scope: RequestScope;
+};
 
 @Injectable({
   providedIn: 'root',
@@ -42,21 +46,24 @@ export class RequestsService {
   }
 
   getApprovedUpcomingEmployeesRequests(ids: string[], scope: RequestScope = 'self') {
-    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/approved`, {
-      params: this.createIdsParams(ids, scope),
-    });
+    return this.http.post<PTORequest[]>(
+      `${this.apiBaseUrl}/pto/requests/approved`,
+      this.createIdsBody(ids, scope),
+    );
   }
 
   getPendingUpcomingEmployeesRequests(ids: string[], scope: RequestScope = 'self') {
-    return this.http.get<PTORequest[]>(`${this.apiBaseUrl}/pto/requests/pending`, {
-      params: this.createIdsParams(ids, scope),
-    });
+    return this.http.post<PTORequest[]>(
+      `${this.apiBaseUrl}/pto/requests/pending`,
+      this.createIdsBody(ids, scope),
+    );
   }
 
   getPTOUsedYTDs(ids: string[], scope: RequestScope = 'self') {
-    return this.http.get<PTOHistory[]>(`${this.apiBaseUrl}/pto/requests/ytd`, {
-      params: this.createIdsParams(ids, scope),
-    });
+    return this.http.post<PTOHistory[]>(
+      `${this.apiBaseUrl}/pto/requests/ytd`,
+      this.createIdsBody(ids, scope),
+    );
   }
 
   addPTORequest(request: PTORequest, files: File[] = []) {
@@ -104,12 +111,10 @@ export class RequestsService {
     return this.http.post(`${this.apiBaseUrl}/pto/requests/AddAttendee`, request);
   }
 
-  private createIdsParams(ids: string[], scope: RequestScope): HttpParams {
-    let params = new HttpParams();
-    for (const id of ids) {
-      params = params.append('ids', id);
-    }
-    params = params.set('scope', scope);
-    return params;
+  private createIdsBody(ids: string[], scope: RequestScope): PTOEmployeeIdsRequest {
+    return {
+      ids,
+      scope,
+    };
   }
 }

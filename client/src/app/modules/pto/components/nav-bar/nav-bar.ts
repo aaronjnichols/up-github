@@ -7,11 +7,7 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
   imports: [NavBar, NavBarItemInternalLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-nav-bar
-      [pageTitle]="'Employee PTO'"
-      [showFeedback]="false"
-      [showHelp]="true"
-      (helpRequested)="startTour.emit()">
+    <app-nav-bar [pageTitle]="'Employee PTO'" [showHelp]="true" (helpRequested)="startTour.emit()">
       <app-nav-bar-item-internal-link [routerLink]="'/pto'">
         Dashboard
       </app-nav-bar-item-internal-link>
