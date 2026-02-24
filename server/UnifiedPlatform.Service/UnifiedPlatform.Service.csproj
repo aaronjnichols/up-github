@@ -29,6 +29,10 @@
     <None Update="scripts\due_diligence_agent\requirements.txt;scripts\due_diligence_agent\src\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\scripts\word-to-pdf.cs" Link="scripts\word-to-pdf.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
     <None Update="scripts\due_diligence_agent\src\**\__pycache__\*;scripts\due_diligence_agent\src\**\*.pyc">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>

@@ -265,6 +265,75 @@ class TestGenerateReport:
         assert os.path.exists(result["pdf"])
         assert result["docx"] is None
 
+    def test_pdf_only_success_cleans_intermediate_files(
+        self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
+    ):
+        """Test that pdf-only success removes intermediate DOCX and report PDF."""
+        mocker.patch(
+            "due_diligence_agent.reporters.call_llm",
+            return_value=mock_llm_response
+        )
+
+        def fake_convert_docx(docx_path, pdf_path):
+            with open(pdf_path, "wb") as f:
+                f.write(b"%PDF-1.4\n%fake")
+            return pdf_path
+
+        def fake_merge_pdfs(paths, output_path):
+            with open(output_path, "wb") as f:
+                f.write(b"%PDF-1.4\n%merged")
+            return output_path
+
+        mocker.patch(
+            "due_diligence_agent.reporters.convert_docx_to_pdf",
+            side_effect=fake_convert_docx
+        )
+        mocker.patch(
+            "due_diligence_agent.reporters.merge_pdfs",
+            side_effect=fake_merge_pdfs
+        )
+
+        result = generate_report(
+            provider="anthropic",
+            model=None,
+            results=sample_results,
+            metadata=sample_metadata,
+            output_dir=temp_dir,
+            formats=["pdf"],
+        )
+
+        assert result["pdf"] == os.path.join(temp_dir, "report_with_exhibits.pdf")
+        assert not os.path.exists(os.path.join(temp_dir, "report.docx"))
+        assert not os.path.exists(os.path.join(temp_dir, "report.pdf"))
+
+    def test_pdf_conversion_failure_returns_docx_and_skips_pdf(
+        self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
+    ):
+        """Test that PDF conversion failure keeps DOCX and does not raise."""
+        mocker.patch(
+            "due_diligence_agent.reporters.call_llm",
+            return_value=mock_llm_response
+        )
+        mocker.patch(
+            "due_diligence_agent.reporters.convert_docx_to_pdf",
+            side_effect=RuntimeError("converter failed")
+        )
+        merge_mock = mocker.patch("due_diligence_agent.reporters.merge_pdfs")
+
+        result = generate_report(
+            provider="anthropic",
+            model=None,
+            results=sample_results,
+            metadata=sample_metadata,
+            output_dir=temp_dir,
+            formats=["pdf"],
+        )
+
+        assert result["pdf"] is None
+        assert result["docx"] == os.path.join(temp_dir, "report.docx")
+        assert os.path.exists(result["docx"])
+        merge_mock.assert_not_called()
+
     def test_returns_output_paths(
         self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
     ):
