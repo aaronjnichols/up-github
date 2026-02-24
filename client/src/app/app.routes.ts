@@ -49,6 +49,7 @@ export const routes: Routes = [
     loadComponent: () => import('app/modules/feedback/views/index').then((m) => m.FeedbackView),
   },
   { path: 'forecast', component: IFrameRenderer },
+  { path: 'greenhouse', component: IFrameRenderer },
   { path: 'lms', component: IFrameRenderer },
   { path: 'locator', component: IFrameRenderer },
   { path: 'mapper', component: IFrameRenderer },

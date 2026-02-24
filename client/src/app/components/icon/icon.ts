@@ -8,6 +8,7 @@ import { PDQIcon } from 'app/components/icon/icons/pdq';
 import { PinnacleSeriesIcon } from 'app/components/icon/icons/pinnacle-series';
 import { PowerBIIcon } from 'app/components/icon/icons/power-bi';
 import { VisionIcon } from 'app/components/icon/icons/vision';
+import { GreenhouseIcon } from './icons/greenhouse';
 import { SharefileIcon } from './icons/sharefile';
 
 export type IconCode = MaterialIconCodes | AppIcons;
@@ -17,6 +18,7 @@ const APP_ICONS = [
   'advisor',
   'brandfolder',
   'concur',
+  'greenhouse',
   'pdq',
   'pinnacle_series',
   'power-bi',
@@ -38,6 +40,7 @@ export type AppIcons = (typeof APP_ICONS)[number];
     PowerBIIcon,
     VisionIcon,
     SharefileIcon,
+    GreenhouseIcon,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -84,6 +87,9 @@ export type AppIcons = (typeof APP_ICONS)[number];
         }
         @case ('concur') {
           <app-icon-concur />
+        }
+        @case ('greenhouse') {
+          <app-icon-greenhouse />
         }
         @case ('pdq') {
           <app-icon-pdq />
