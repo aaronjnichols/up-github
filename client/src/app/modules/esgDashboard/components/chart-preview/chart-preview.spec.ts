@@ -93,6 +93,7 @@ describe('ChartPreviewComponent', () => {
         series: {
           type: string;
           smooth?: boolean;
+          connectNulls?: boolean;
           emphasis?: { lineStyle?: { width: number } };
         }[];
       };
@@ -100,6 +101,7 @@ describe('ChartPreviewComponent', () => {
       expect(option.series.length).toBeGreaterThan(0);
       expect(option.series[0].type).toBe('line');
       expect(option.series[0].smooth).toBe(true);
+      expect(option.series[0].connectNulls).toBe(true);
       expect(option.series[0].emphasis?.lineStyle?.width).toBe(3);
     });
 
@@ -178,6 +180,35 @@ describe('ChartPreviewComponent', () => {
       expect(option.series[1].type).toBe('line');
       expect(option.series[1].smooth).toBe(true);
       expect(option.series[1].emphasis?.lineStyle?.width).toBe(3);
+    });
+
+    it('should handle missing data points as null instead of 0', () => {
+      const now = 1700000000000; // Fixed timestamp for consistency
+      const metric1 = createMetric(1);
+      const metric2 = createMetric(2);
+      const metricNames = new Map([
+        [1, 'Metric 1'],
+        [2, 'Metric 2'],
+      ]);
+
+      const dataPoints: DataPointViewModel[] = [
+        { ...createDataPoint(1, now), numericValue: 10 },
+        { ...createDataPoint(2, now + 86400000), numericValue: 20 },
+      ];
+
+      fixture.componentRef.setInput('chartType', 'line');
+      fixture.componentRef.setInput('metrics', [metric1, metric2]);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        series: { data: (number | null)[] }[];
+      };
+
+      expect(option.series[0].data).toEqual([10, null]);
+      expect(option.series[1].data).toEqual([null, 20]);
     });
   });
 

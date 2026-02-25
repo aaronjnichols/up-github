@@ -10,6 +10,30 @@ import { AG_GRID_LICENSE_KEY } from './app/constants/ag-grid-license-key';
 ModuleRegistry.registerModules([AllEnterpriseModule]);
 LicenseManager.setLicenseKey(AG_GRID_LICENSE_KEY);
 
+vi.mock('pdfjs-dist', () => {
+  return {
+    GlobalWorkerOptions: { workerSrc: '' },
+    getDocument: vi.fn().mockImplementation(() => {
+      return {
+        promise: Promise.resolve({
+          destroy: vi.fn(),
+          numPages: 1,
+          getPage: vi.fn().mockResolvedValue({
+            getViewport: vi.fn().mockReturnValue({
+              height: 100,
+              scale: 1,
+              width: 100,
+            }),
+            render: vi.fn().mockReturnValue({
+              promise: Promise.resolve(),
+            }),
+          }),
+        }),
+      };
+    }),
+  };
+});
+
 try {
   getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
 } catch {
@@ -80,6 +104,37 @@ Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
   configurable: true,
   value: function (this: HTMLElement) {
     this.removeAttribute('popover-open');
+  },
+});
+
+Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+  writable: true,
+  configurable: true,
+  value: function () {
+    return {
+      fillRect: vi.fn(),
+      clearRect: vi.fn(),
+      getImageData: vi.fn(),
+      putImageData: vi.fn(),
+      createImageData: vi.fn(),
+      setTransform: vi.fn(),
+      drawImage: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      clip: vi.fn(),
+      rect: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      measureText: vi.fn().mockReturnValue({ width: 0 }),
+      transform: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      rotate: vi.fn(),
+    };
   },
 });
 
@@ -201,7 +256,8 @@ console.error = (...args: unknown[]) => {
     message.includes('matchMedia') ||
     message.includes('AbortSignal') ||
     message.includes('ResizeObserver') ||
-    message.includes('Not implemented: HTMLFormElement.prototype.requestSubmit')
+    message.includes('Not implemented: HTMLFormElement.prototype.requestSubmit') ||
+    message.includes("Not implemented: HTMLCanvasElement's getContext()")
   ) {
     return;
   }

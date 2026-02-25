@@ -78,4 +78,8 @@ public partial class DataDashboardSection
     public virtual ICollection<DataDashboardCard> DataDashboardCards { get; set; } = new List<DataDashboardCard>();
 
     public virtual ICollection<DataDashboardChart> DataDashboardCharts { get; set; } = new List<DataDashboardChart>();
+
+    public virtual ICollection<DataDashboardDateOption> DataDashboardDateOptions { get; set; } = new List<DataDashboardDateOption>();
+
+    public virtual ICollection<DataDashboardTable> DataDashboardTables { get; set; } = new List<DataDashboardTable>();
 }

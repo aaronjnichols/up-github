@@ -44,7 +44,7 @@ import { DataPointViewModel } from '../../../dataDashboards/viewmodels';
                 [noPadding]="true"
                 [disableContrastHighlight]="true"
                 [minHeight]="0"
-                class="block max-w-full" />
+                [class]="valueClass() + ' block max-w-full font-bold'" />
             } @else {
               <span [class]="valueClass()" class="font-bold">
                 {{ prefix() }}{{ formattedValue() }}{{ suffix() }}
@@ -148,33 +148,36 @@ export class CardPreviewComponent {
 
   protected readonly value = computed(() => {
     const points = this.dataPoints();
-    if (points.length === 0) return 0;
+    const validPoints = points.filter((p) => p.numericValue !== null);
+    if (validPoints.length === 0 && this.aggregationStrategy() !== 'count') return null;
 
     const strategy = this.aggregationStrategy();
     const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
 
     switch (strategy) {
       case 'average': {
-        const sum = points.reduce((acc, p) => acc + (p.numericValue ?? 0), 0);
-        return roundToTwoDecimals(sum / points.length);
+        const sum = validPoints.reduce((acc, p) => acc + (p.numericValue as number), 0);
+        return roundToTwoDecimals(sum / validPoints.length);
       }
       case 'min':
-        return roundToTwoDecimals(Math.min(...points.map((p) => p.numericValue ?? 0)));
+        return roundToTwoDecimals(Math.min(...validPoints.map((p) => p.numericValue as number)));
       case 'max':
-        return roundToTwoDecimals(Math.max(...points.map((p) => p.numericValue ?? 0)));
+        return roundToTwoDecimals(Math.max(...validPoints.map((p) => p.numericValue as number)));
       case 'count':
-        return points.length;
+        return validPoints.length;
       case 'latest': {
-        const sorted = [...points].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+        const sorted = [...validPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
         return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'first': {
-        const sorted = [...points].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+        const sorted = [...validPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
         return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'sum':
       default:
-        return roundToTwoDecimals(points.reduce((acc, p) => acc + (p.numericValue ?? 0), 0));
+        return roundToTwoDecimals(
+          validPoints.reduce((acc, p) => acc + (p.numericValue as number), 0),
+        );
     }
   });
 
@@ -229,6 +232,7 @@ export class CardPreviewComponent {
       return '';
     }
     const val = this.value();
+    if (val === null) return '—';
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(val);
   });
 

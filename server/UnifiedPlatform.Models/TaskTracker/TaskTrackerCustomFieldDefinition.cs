@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
+using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;

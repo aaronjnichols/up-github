@@ -1,5 +1,5 @@
-import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
@@ -45,7 +45,6 @@ export default defineConfig({
     testTimeout: 10000,
     hookTimeout: 10000,
     teardownTimeout: 10000,
-    include: ['src/**/*.spec.ts'],
     exclude: ['node_modules/**', 'dist/**', 'coverage/**'],
     reporters: ['verbose'],
     onConsoleLog: (log: string) => {

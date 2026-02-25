@@ -1,133 +1,148 @@
 ﻿[
-   {
-      "SchemaName": "DataDashboard",
-      "Tables": [
-         {
-            "Columns": [ ],
-            "Name": "CardAggregations",
-            "NewName": "DataDashboardCardAggregations"
-         },
-         {
-            "Columns": [ ],
-            "Name": "CardDateRangeFilters",
-            "NewName": "DataDashboardCardDateRangeFilters"
-         },
-         {
-            "Columns": [ ],
-            "Name": "Cards",
-            "NewName": "DataDashboardCards"
-         },
-         {
-            "Columns": [ ],
-            "Name": "CardTypes",
-            "NewName": "DataDashboardCardTypes"
-         },
-         {
-            "Columns": [ ],
-            "Name": "Categories",
-            "NewName": "DataDashboardCategories"
-         },
-         {
-            "Columns": [ ],
-            "Name": "ChartAggregations",
-            "NewName": "DataDashboardChartAggregations"
-         },
-         {
-            "Columns": [ ],
-            "Name": "ChartDateRangeFilters",
-            "NewName": "DataDashboardChartDateRangeFilters"
-         },
-         {
-            "Columns": [
-               {
-                  "Name": "YAxisId",
-                  "NewName": "YAxisId"
-               }
-            ],
-            "Name": "ChartMetrics",
-            "NewName": "DataDashboardChartMetrics"
-         },
-         {
-            "Columns": [ ],
-            "Name": "Charts",
-            "NewName": "DataDashboardCharts"
-         },
-         {
-            "Columns": [ ],
-            "Name": "ChartTypes",
-            "NewName": "DataDashboardChartTypes"
-         },
-         {
-            "Columns": [ ],
-            "Name": "Dashboards",
-            "NewName": "DataDashboardDashboards"
-         },
-         {
-            "Columns": [ ],
-            "Name": "DataPoints",
-            "NewName": "DataDashboardDataPoints"
-         },
-         {
-            "Columns": [ ],
-            "Name": "Metrics",
-            "NewName": "DataDashboardMetrics"
-         },
-         {
-            "Columns": [ ],
-            "Name": "Sections",
-            "NewName": "DataDashboardSections"
-         },
-         {
-            "Columns": [ ],
-            "Name": "UnitsOfMeasure",
-            "NewName": "DataDashboardUnitsOfMeasure"
-         },
-         {
-            "Columns": [ ],
-            "Name": "ValueTypes",
-            "NewName": "DataDashboardValueTypes"
-         }
-      ],
-      "UseSchemaName": false
-   },
-   {
-      "SchemaName": "DocumentProcessing",
-      "UseSchemaName": true
-   },
-   {
-      "SchemaName": "DueDiligence",
-      "UseSchemaName": true
-   },
-   {
-      "SchemaName": "ProjectFolderCreator",
-      "UseSchemaName": true
-   },
-   {
-      "SchemaName": "ProjectLocator",
-      "UseSchemaName": true
-   },
-   {
-      "SchemaName": "PTO",
-      "UseSchemaName": true
-   },
-   {
-      "SchemaName": "SoftwareDeployment",
-      "Tables": [
-         {
-            "Columns": [
-               {
-                  "Name": "PDQDeploymentId",
-                  "NewName": "PDQDeploymentId"
-               }
-            ],
-            "Name": "Deployments",
-            "NewName": "SoftwareDeploymentDeployments"
-         }
-      ],
-      "UseSchemaName": false
-   },
-   {
-      "SchemaName": "TaskTracker",
-      "UseSchemaName": true
-   }
+  {
+    "SchemaName": "DataDashboard",
+    "Tables": [
+      {
+        "Columns": [],
+        "Name": "CardAggregations",
+        "NewName": "DataDashboardCardAggregations"
+      },
+      {
+        "Columns": [],
+        "Name": "CardDateRangeFilters",
+        "NewName": "DataDashboardCardDateRangeFilters"
+      },
+      {
+        "Columns": [],
+        "Name": "Cards",
+        "NewName": "DataDashboardCards"
+      },
+      {
+        "Columns": [],
+        "Name": "CardTypes",
+        "NewName": "DataDashboardCardTypes"
+      },
+      {
+        "Columns": [],
+        "Name": "Categories",
+        "NewName": "DataDashboardCategories"
+      },
+      {
+        "Columns": [],
+        "Name": "ChartAggregations",
+        "NewName": "DataDashboardChartAggregations"
+      },
+      {
+        "Columns": [],
+        "Name": "ChartDateRangeFilters",
+        "NewName": "DataDashboardChartDateRangeFilters"
+      },
+      {
+        "Columns": [
+          {
+            "Name": "YAxisId",
+            "NewName": "YAxisId"
+          }
+        ],
+        "Name": "ChartMetrics",
+        "NewName": "DataDashboardChartMetrics"
+      },
+      {
+        "Columns": [],
+        "Name": "Charts",
+        "NewName": "DataDashboardCharts"
+      },
+      {
+        "Columns": [],
+        "Name": "ChartTypes",
+        "NewName": "DataDashboardChartTypes"
+      },
+      {
+        "Columns": [],
+        "Name": "Dashboards",
+        "NewName": "DataDashboardDashboards"
+      },
+      {
+        "Columns": [],
+        "Name": "DataPoints",
+        "NewName": "DataDashboardDataPoints"
+      },
+      {
+        "Columns": [],
+        "Name": "Metrics",
+        "NewName": "DataDashboardMetrics"
+      },
+      {
+        "Columns": [],
+        "Name": "DateOptions",
+        "NewName": "DataDashboardDateOptions"
+      },
+      {
+        "Columns": [],
+        "Name": "Sections",
+        "NewName": "DataDashboardSections"
+      },
+      {
+        "Columns": [],
+        "Name": "TableColumns",
+        "NewName": "DataDashboardTableColumns"
+      },
+      {
+        "Columns": [],
+        "Name": "Tables",
+        "NewName": "DataDashboardTables"
+      },
+      {
+        "Columns": [],
+        "Name": "UnitsOfMeasure",
+        "NewName": "DataDashboardUnitsOfMeasure"
+      },
+      {
+        "Columns": [],
+        "Name": "ValueTypes",
+        "NewName": "DataDashboardValueTypes"
+      }
+    ],
+    "UseSchemaName": false
+  },
+  {
+    "SchemaName": "DocumentProcessing",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "DueDiligence",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "ProjectFolderCreator",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "ProjectLocator",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "PTO",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "SoftwareDeployment",
+    "Tables": [
+      {
+        "Columns": [
+          {
+            "Name": "PDQDeploymentId",
+            "NewName": "PDQDeploymentId"
+          }
+        ],
+        "Name": "Deployments",
+        "NewName": "SoftwareDeploymentDeployments"
+      }
+    ],
+    "UseSchemaName": false
+  },
+  {
+    "SchemaName": "TaskTracker",
+    "UseSchemaName": true
+  }
 ]

@@ -16,8 +16,8 @@ describe('Table', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(Table<PTORequest>);
-    fixture.componentRef.setInput('rowData', 'object[]');
-    fixture.componentRef.setInput('columnDefs', 'ColDef[]');
+    fixture.componentRef.setInput('rowData', []);
+    fixture.componentRef.setInput('columnDefs', []);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

@@ -7,9 +7,10 @@ import {
   CardViewModel,
   ChartViewModel,
   SectionViewModel,
+  TableViewModel,
 } from '../../../dataDashboards/viewmodels';
 
-export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
+export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel | TableViewModel;
 
 @Component({
   selector: 'app-dashboard-items-list',
@@ -25,6 +26,7 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
           (click)="addSectionClick.emit()" />
         <app-button text="Add Chart" color="Primary" size="Small" (click)="addChartClick.emit()" />
         <app-button text="Add Card" color="Primary" size="Small" (click)="addCardClick.emit()" />
+        <app-button text="Add Table" color="Primary" size="Small" (click)="addTableClick.emit()" />
       </div>
 
       @if (sortedItems().length === 0) {
@@ -49,7 +51,13 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                 item of sortedItems();
                 track item.id +
                   '-' +
-                  (isSection(item) ? 'section' : isChart(item) ? 'chart' : 'card');
+                  (isSection(item)
+                    ? 'section'
+                    : isChart(item)
+                      ? 'chart'
+                      : isTable(item)
+                        ? 'table'
+                        : 'card');
                 let idx = $index
               ) {
                 <tr
@@ -140,6 +148,8 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                       <span class="font-semibold text-primary">Section</span>
                     } @else if (isChart(item)) {
                       {{ getChartTypeName()(item.chartTypeId) }}
+                    } @else if (isTable(item)) {
+                      Table
                     } @else {
                       {{ getCardTypeName()(item.cardTypeId) }}
                     }
@@ -154,6 +164,8 @@ export type DashboardItem = ChartViewModel | CardViewModel | SectionViewModel;
                       -
                     } @else if (isChart(item)) {
                       {{ getMetricsCount(item.id) }}
+                    } @else if (isTable(item)) {
+                      {{ item.metricId ? 1 : 0 }}
                     } @else {
                       1
                     }
@@ -214,6 +226,8 @@ export class DashboardItemsListComponent {
   readonly addChartClick = output<void>();
   /** Emitted when the user requests creating a new card. */
   readonly addCardClick = output<void>();
+  /** Emitted when the user requests creating a new table. */
+  readonly addTableClick = output<void>();
   /** Emitted when an item should be opened for editing. */
   readonly edit = output<DashboardItem>();
   /** Emitted when a section should be edited directly. */
@@ -296,6 +310,10 @@ export class DashboardItemsListComponent {
 
   protected isChart(item: DashboardItem): item is ChartViewModel {
     return 'chartTypeId' in item;
+  }
+
+  protected isTable(item: DashboardItem): item is TableViewModel {
+    return !this.isSection(item) && !this.isChart(item) && !('cardTypeId' in item);
   }
 
   protected isSection(item: DashboardItem): item is SectionViewModel {

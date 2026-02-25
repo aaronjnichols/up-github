@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -13,16 +14,22 @@ import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import {
   CardViewModel,
   ChartMetricViewModel,
   ChartTypeViewModel,
   ChartViewModel,
   DataPointViewModel,
+  DateOptionViewModel,
   SectionViewModel,
+  TableViewModel,
 } from '../../../dataDashboards/viewmodels';
+import { ResolvedDateRange } from '../../utils/date-option-resolver';
 import { CardPreviewComponent } from '../card-preview/card-preview';
 import { ChartPreviewComponent } from '../chart-preview/chart-preview';
+import { DateOptionDropdownComponent } from '../date-option-dropdown/date-option-dropdown';
+import { TablePreviewComponent } from '../table-preview/table-preview';
 
 @Component({
   selector: 'app-section-preview',
@@ -34,6 +41,8 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
     CommonModule,
     Icon,
     RichTextEditor,
+    TablePreviewComponent,
+    DateOptionDropdownComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col' },
@@ -59,20 +68,32 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
               </div>
             }
           </div>
-          @if (section().isCollapsible) {
-            <button type="button" [class]="buttonClass()" (click)="toggleCollapse()">
-              <app-icon
-                iconCode="expand_more"
-                class="transition-transform duration-300"
-                [class.rotate-180]="!isCollapsed()" />
-            </button>
-          }
+          <div class="flex items-center gap-4">
+            @if (sectionDateOptions().length > 0) {
+              <div class="w-48">
+                <app-date-option-dropdown
+                  [options]="sectionDateOptions()"
+                  (selectionChange)="onDateRangeChange($event)" />
+              </div>
+            }
+            @if (section().isCollapsible) {
+              <button type="button" [class]="buttonClass()" (click)="toggleCollapse()">
+                <app-icon
+                  iconCode="expand_more"
+                  class="transition-transform duration-300"
+                  [class.rotate-180]="!isCollapsed()" />
+              </button>
+            }
+          </div>
         </div>
       }
 
       @if (!isCollapsed()) {
         <div [class]="'grid gap-4 ' + gridColumnsClass()">
-          @for (item of sectionItems(); track item.id + '-' + (isChart(item) ? 'chart' : 'card')) {
+          @for (
+            item of sectionItems();
+            track item.id + '-' + (isChart(item) ? 'chart' : isTable(item) ? 'table' : 'card')
+          ) {
             @if (item.columnOffset > 0) {
               <div [class]="getOffsetSpacerClass(item)"></div>
             }
@@ -94,7 +115,7 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                     [metrics]="getChartMetrics(item.id)"
                     [metricNames]="metricNamesMap()"
                     [unitOfMeasures]="unitOfMeasuresMap()"
-                    [dataPoints]="dataPoints()"
+                    [dataPoints]="effectiveDataPoints()"
                     [gaugeMin]="
                       (getGaugeConfig(item) || { min: 0, max: 100, aggregationStrategy: 'latest' })
                         .min
@@ -127,6 +148,18 @@ import { ChartPreviewComponent } from '../chart-preview/chart-preview';
                       (click)="chartDownload.emit(item)" />
                   </div>
                 </app-card>
+              </div>
+            } @else if (isTable(item)) {
+              <div [class]="getColumnClasses(item)">
+                <app-table-preview
+                  [content]="item.content"
+                  [metricId]="item.metricId"
+                  [dataPoints]="effectiveDataPoints()"
+                  [columns]="item.columns ?? []"
+                  [backgroundColor]="item.backgroundColor ?? 'transparent'"
+                  [borderStyle]="item.borderStyle ?? 'solid'"
+                  [borderColor]="item.borderColor ?? 'border-base-content'"
+                  [showBorder]="item.showBorder" />
               </div>
             } @else {
               <div [class]="getColumnClasses(item)">
@@ -161,6 +194,8 @@ export class SectionPreviewComponent {
   readonly cards = input<CardViewModel[]>([]);
   /** Charts assigned to this section for preview rendering. */
   readonly charts = input<ChartViewModel[]>([]);
+  /** Tables assigned to this section for preview rendering. */
+  readonly tables = input<TableViewModel[]>([]);
   /** Chart type metadata used to resolve chart labels and behavior. */
   readonly chartTypes = input<ChartTypeViewModel[]>([]);
   /** Card type metadata used to determine card rendering mode. */
@@ -180,7 +215,15 @@ export class SectionPreviewComponent {
   /** Emitted when a chart download action is requested. */
   readonly chartDownload = output<ChartViewModel>();
 
+  private readonly dataDashboardService = inject(DataDashboardService);
+
   protected readonly isCollapsed = signal(false);
+  protected readonly sectionDateOptions = signal<DateOptionViewModel[]>([]);
+  protected readonly sectionDataPoints = signal<DataPointViewModel[] | null>(null);
+
+  protected readonly effectiveDataPoints = computed(() => {
+    return this.sectionDataPoints() || this.dataPoints();
+  });
 
   protected readonly parsedContent = computed((): JSONContent => {
     const raw = this.section().content;
@@ -213,7 +256,10 @@ export class SectionPreviewComponent {
   protected readonly sectionItems = computed(() => {
     const sectionCards = this.cards().filter((c) => c.sectionId === this.section().id);
     const sectionCharts = this.charts().filter((c) => c.sectionId === this.section().id);
-    return [...sectionCharts, ...sectionCards].sort((a, b) => a.displayOrder - b.displayOrder);
+    const sectionTables = this.tables().filter((c) => c.sectionId === this.section().id);
+    return [...sectionCharts, ...sectionCards, ...sectionTables].sort(
+      (a, b) => a.displayOrder - b.displayOrder,
+    );
   });
 
   protected readonly containerClasses = computed(() => {
@@ -259,6 +305,23 @@ export class SectionPreviewComponent {
     effect(() => {
       this.isCollapsed.set(this.section().isCollapsedByDefault);
     });
+
+    effect(() => {
+      const id = this.section().id;
+      this.dataDashboardService
+        .getDateOptionsBySection(id)
+        .subscribe((options: DateOptionViewModel[]) => {
+          this.sectionDateOptions.set(options || []);
+        });
+    });
+  }
+
+  protected onDateRangeChange(range: ResolvedDateRange): void {
+    this.dataDashboardService
+      .getDataPoints('ESG', range.startDate, range.endDate)
+      .subscribe((dataPoints: DataPointViewModel[]) => {
+        this.sectionDataPoints.set(dataPoints);
+      });
   }
 
   protected toggleCollapse(): void {
@@ -267,17 +330,30 @@ export class SectionPreviewComponent {
     this.collapseChange.emit(this.isCollapsed());
   }
 
-  protected isChart(item: ChartViewModel | CardViewModel): item is ChartViewModel {
+  protected isChart(item: ChartViewModel | CardViewModel | TableViewModel): item is ChartViewModel {
     return 'chartTypeId' in item;
   }
 
-  protected isCard(item: SectionViewModel | ChartViewModel | CardViewModel): item is CardViewModel {
+  protected isCard(
+    item: SectionViewModel | ChartViewModel | CardViewModel | TableViewModel,
+  ): item is CardViewModel {
     return 'cardTypeId' in item;
   }
 
-  protected getColumnClasses(item: ChartViewModel | CardViewModel): string {
+  protected isTable(
+    item: SectionViewModel | ChartViewModel | CardViewModel | TableViewModel,
+  ): item is TableViewModel {
+    return !('columnCount' in item) && !('chartTypeId' in item) && !('cardTypeId' in item);
+  }
+
+  protected getColumnClasses(item: ChartViewModel | CardViewModel | TableViewModel): string {
     const isChart = 'chartTypeId' in item;
-    const columnSpan = isChart ? item.columnSpan : (item as CardViewModel).columnSpan;
+    const isCard = 'cardTypeId' in item;
+    const columnSpan = isChart
+      ? (item as ChartViewModel).columnSpan
+      : isCard
+        ? (item as CardViewModel).columnSpan
+        : (item as TableViewModel).columnSpan;
     const classes: string[] = [];
 
     if (columnSpan && columnSpan > 1) {
@@ -301,7 +377,9 @@ export class SectionPreviewComponent {
     return classes.join(' ');
   }
 
-  protected getOffsetSpacerClass(item: ChartViewModel | CardViewModel | SectionViewModel): string {
+  protected getOffsetSpacerClass(
+    item: ChartViewModel | CardViewModel | SectionViewModel | TableViewModel,
+  ): string {
     const offset = item.columnOffset;
     if (!offset || offset <= 0) return 'hidden';
 
@@ -349,7 +427,7 @@ export class SectionPreviewComponent {
 
   protected getCardDataPoints(metricId: number | null): DataPointViewModel[] {
     if (metricId === null) return [];
-    return this.dataPoints().filter((dp) => dp.metricId === metricId);
+    return this.effectiveDataPoints().filter((dp) => dp.metricId === metricId);
   }
 
   protected getChartMetrics(chartId: number): ChartMetricViewModel[] {

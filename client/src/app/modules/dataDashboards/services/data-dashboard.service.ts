@@ -26,10 +26,14 @@ import {
   DashboardViewModel,
   DataPointBindingModel,
   DataPointViewModel,
+  DateOptionBindingModel,
+  DateOptionViewModel,
   MetricBindingModel,
   MetricViewModel,
   SectionBindingModel,
   SectionViewModel,
+  TableBindingModel,
+  TableViewModel,
   UnitOfMeasureBindingModel,
   UnitOfMeasureViewModel,
   ValueTypeBindingModel,
@@ -187,6 +191,32 @@ export class DataDashboardService {
 
   removeDashboard(id: number) {
     return this.http.delete(`${this.apiUrl}/dashboards/${id}`);
+  }
+
+  getDateOptionsByDashboard(dashboardId: number) {
+    return this.http.get<DateOptionViewModel[]>(
+      `${this.apiUrl}/dateoptions/dashboard/${dashboardId}`,
+    );
+  }
+
+  getDateOptionsBySection(sectionId: number) {
+    return this.http.get<DateOptionViewModel[]>(`${this.apiUrl}/dateoptions/section/${sectionId}`);
+  }
+
+  getDateOptionById(id: number) {
+    return this.http.get<DateOptionViewModel>(`${this.apiUrl}/dateoptions/${id}`);
+  }
+
+  addDateOption(dateOption: DateOptionBindingModel) {
+    return this.http.post<DateOptionViewModel>(`${this.apiUrl}/dateoptions`, dateOption);
+  }
+
+  updateDateOption(id: number, dateOption: DateOptionBindingModel) {
+    return this.http.put<DateOptionViewModel>(`${this.apiUrl}/dateoptions/${id}`, dateOption);
+  }
+
+  removeDateOption(id: number) {
+    return this.http.delete(`${this.apiUrl}/dateoptions/${id}`);
   }
 
   getSectionsByDashboard(dashboardId: number) {
@@ -417,5 +447,33 @@ export class DataDashboardService {
 
   removeCardDateRangeFilter(id: number) {
     return this.http.delete(`${this.apiUrl}/carddaterangefilters/${id}`);
+  }
+
+  getTablesByDashboard(dashboardId: number) {
+    return this.http.get<TableViewModel[]>(`${this.apiUrl}/tables/dashboard/${dashboardId}`);
+  }
+
+  getTablesBySection(sectionId: number) {
+    return this.http.get<TableViewModel[]>(`${this.apiUrl}/tables/section/${sectionId}`);
+  }
+
+  getTableById(id: number) {
+    return this.http.get<TableViewModel>(`${this.apiUrl}/tables/${id}`);
+  }
+
+  createTable(table: TableBindingModel) {
+    return this.http.post<TableViewModel>(`${this.apiUrl}/tables`, table);
+  }
+
+  updateTable(id: number, table: TableBindingModel) {
+    return this.http.put<TableViewModel>(`${this.apiUrl}/tables/${id}`, table);
+  }
+
+  removeTable(id: number) {
+    return this.http.delete(`${this.apiUrl}/tables/${id}`);
+  }
+
+  duplicateTable(id: number) {
+    return this.http.post<TableViewModel>(`${this.apiUrl}/tables/${id}/duplicate`, {});
   }
 }

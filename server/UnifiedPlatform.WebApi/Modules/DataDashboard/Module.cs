@@ -30,6 +30,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             CardsEndpoints.AddCardsEndpoints(app, RootPath);
             CardDateRangeFiltersEndpoints.AddCardDateRangeFiltersEndpoints(app, RootPath);
             CardAggregationsEndpoints.AddCardAggregationsEndpoints(app, RootPath);
+            DateOptionsEndpoints.AddDateOptionsEndpoints(app, RootPath);
+            TablesEndpoints.AddTablesEndpoints(app, RootPath);
         }
 
         public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
@@ -52,6 +54,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             builder.Services.AddScoped<Services.ICardsService, Services.CardsService>();
             builder.Services.AddScoped<Services.ICardDateRangeFiltersService, Services.CardDateRangeFiltersService>();
             builder.Services.AddScoped<Services.ICardAggregationsService, Services.CardAggregationsService>();
+            builder.Services.AddScoped<Services.IDateOptionsService, Services.DateOptionsService>();
+            builder.Services.AddScoped<Services.ITablesService, Services.TablesService>();
         }
     }
 }

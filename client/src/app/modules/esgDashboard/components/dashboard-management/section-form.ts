@@ -1,3 +1,4 @@
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -18,7 +19,13 @@ import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
 import { Modal } from 'app/components/modal/modal';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
-import { SectionBindingModel, SectionViewModel } from '../../../dataDashboards/viewmodels';
+import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
+import { forkJoin } from 'rxjs';
+import {
+  DateOptionViewModel,
+  SectionBindingModel,
+  SectionViewModel,
+} from '../../../dataDashboards/viewmodels';
 import { SectionPreviewComponent } from '../section-preview/section-preview';
 import {
   BACKGROUND_COLOR_OPTIONS,
@@ -26,6 +33,7 @@ import {
   METRIC_COLOR_OPTIONS,
 } from './color-options';
 import { ColorPickerComponent } from './color-picker';
+import { DateOptionFormComponent, type DateOptionFormValue } from './date-option-form';
 import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
 import {
   BorderStylePickerComponent,
@@ -65,7 +73,9 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
     ColumnOffsetPickerComponent,
     ColumnSpanPickerComponent,
     CommonModule,
+    DragDropModule,
     Icon,
+    DateOptionFormComponent,
     InputText,
     Modal,
     PaddingPickerComponent,
@@ -100,6 +110,16 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                 (click)="activeTab.set('styling')">
                 Styling
               </button>
+              @if (isEditing()) {
+                <button
+                  role="tab"
+                  type="button"
+                  class="tab"
+                  [class.tab-active]="activeTab() === 'date-options'"
+                  (click)="activeTab.set('date-options')">
+                  Date Options
+                </button>
+              }
             </div>
 
             <form
@@ -246,6 +266,72 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                 </div>
               }
 
+              @if (activeTab() === 'date-options') {
+                <div class="flex flex-col gap-4">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold">Section-Specific Date Options</h3>
+                    <app-button
+                      text="Add Option"
+                      icon="add"
+                      classes="btn-sm"
+                      color="Primary"
+                      (click)="openAddDateOptionDialog()" />
+                  </div>
+                  <p class="text-xs opacity-60">
+                    If any date options are defined here, they will override the dashboard-level
+                    options for this section.
+                  </p>
+                  <div
+                    class="flex flex-col gap-2"
+                    cdkDropList
+                    (cdkDropListDropped)="onDrop($event)">
+                    @for (option of sectionDateOptions(); track option.id) {
+                      <div
+                        class="flex items-center justify-between rounded-lg border border-base-300 bg-base-200/30 p-3"
+                        cdkDrag>
+                        <div class="flex items-center gap-3">
+                          <div
+                            class="cursor-grab opacity-40 hover:opacity-100 active:cursor-grabbing"
+                            cdkDragHandle>
+                            <app-icon iconCode="drag_indicator" />
+                          </div>
+                          <div>
+                            <div class="text-sm font-bold">{{ option.label }}</div>
+                            <div class="text-xs opacity-60">
+                              {{ option.dateRangeType }}
+                              @if (option.isDefault) {
+                                (Default)
+                              }
+                            </div>
+                          </div>
+                        </div>
+                        <div class="flex gap-2">
+                          <app-button
+                            text="Edit"
+                            icon="edit"
+                            classes="btn-ghost btn-xs"
+                            (click)="openEditDateOptionDialog(option)" />
+                        </div>
+
+                        <div
+                          class="drag-placeholder rounded-lg bg-base-200/50"
+                          *cdkDragPlaceholder></div>
+                      </div>
+                    }
+                    @if (sectionDateOptions().length === 0) {
+                      <div class="rounded-lg border border-dashed border-base-300 p-8 text-center">
+                        <div class="text-sm opacity-60">
+                          No section-specific date options defined.
+                        </div>
+                        <div class="text-xs opacity-40">
+                          The dashboard-level options will be used.
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+
               <ng-template #footer>
                 <div class="mt-6 flex items-center justify-between">
                   <div>
@@ -298,6 +384,13 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
           </div>
         </div>
       }
+      <app-date-option-form
+        [isOpen]="isDateOptionDialogOpen()"
+        [isEditing]="isEditingDateOption()"
+        [option]="currentDateOption()"
+        (save)="saveDateOption($event)"
+        (delete)="deleteDateOption($event.id); closeDateOptionDialog()"
+        (closeDialog)="closeDateOptionDialog()" />
     </app-modal>
   `,
 })
@@ -323,8 +416,14 @@ export class SectionFormComponent {
   protected readonly metricColorOptions = METRIC_COLOR_OPTIONS;
   protected readonly borderColorOptions = BORDER_COLOR_OPTIONS;
 
-  protected readonly activeTab = signal<'settings' | 'styling'>('settings');
+  protected readonly activeTab = signal<'settings' | 'styling' | 'date-options'>('settings');
   protected readonly previewIsDark = signal(false);
+
+  private readonly dataDashboardService = inject(DataDashboardService);
+  protected readonly sectionDateOptions = signal<DateOptionViewModel[]>([]);
+  protected readonly isDateOptionDialogOpen = signal(false);
+  protected readonly isEditingDateOption = signal(false);
+  protected readonly currentDateOption = signal<DateOptionViewModel | null>(null);
 
   protected readonly sectionForm = this.fb.group<SectionFormModel>({
     title: this.fb.control(''),
@@ -401,6 +500,7 @@ export class SectionFormComponent {
           padding: section.padding || 'p-4',
           isActive: section.isActive,
         });
+        this.loadDateOptions(section.id);
       } else {
         this.sectionForm.reset({
           title: '',
@@ -418,7 +518,143 @@ export class SectionFormComponent {
           padding: 'p-4',
           isActive: true,
         });
+        this.sectionDateOptions.set([]);
       }
+    });
+  }
+
+  private loadDateOptions(sectionId: number): void {
+    this.dataDashboardService.getDateOptionsBySection(sectionId).subscribe({
+      next: (options: DateOptionViewModel[]) => this.sectionDateOptions.set(options || []),
+      error: (error: unknown) => console.error('Failed to load section date options', error),
+    });
+  }
+
+  protected openAddDateOptionDialog(): void {
+    this.isEditingDateOption.set(false);
+    this.currentDateOption.set(null);
+    this.isDateOptionDialogOpen.set(true);
+  }
+
+  protected openEditDateOptionDialog(option: DateOptionViewModel): void {
+    this.isEditingDateOption.set(true);
+    this.currentDateOption.set(option);
+    this.isDateOptionDialogOpen.set(true);
+  }
+
+  protected closeDateOptionDialog(): void {
+    this.isDateOptionDialogOpen.set(false);
+    this.currentDateOption.set(null);
+  }
+
+  protected saveDateOption(value: DateOptionFormValue | DateOptionFormValue[]): void {
+    const section = this.section();
+    if (!section) return;
+
+    const current = this.currentDateOption();
+    const values = Array.isArray(value) ? value : [value];
+
+    if (this.isEditingDateOption() && current) {
+      const formValue = values[0];
+      const bindingModel = {
+        dashboardId: section.dashboardId,
+        sectionId: section.id,
+        label: formValue.label,
+        dateRangeType: formValue.dateRangeType,
+        relativeCode: formValue.relativeCode,
+        year: formValue.year,
+        month: formValue.month,
+        quarter: formValue.quarter,
+        customStartDate: formValue.customStartDate,
+        customEndDate: formValue.customEndDate,
+        displayOrder: current.displayOrder,
+        isDefault: formValue.isDefault,
+      };
+
+      this.dataDashboardService.updateDateOption(current.id, bindingModel).subscribe({
+        next: () => {
+          this.loadDateOptions(section.id);
+          this.closeDateOptionDialog();
+        },
+        error: (error: unknown) => console.error('Failed to update date option', error),
+      });
+    } else {
+      const baseDisplayOrder =
+        Math.max(0, ...this.sectionDateOptions().map((o) => o.displayOrder), -1) + 1;
+      const requests = values.map((val, index) => {
+        const bindingModel = {
+          dashboardId: section.dashboardId,
+          sectionId: section.id,
+          label: val.label,
+          dateRangeType: val.dateRangeType,
+          relativeCode: val.relativeCode,
+          year: val.year,
+          month: val.month,
+          quarter: val.quarter,
+          customStartDate: val.customStartDate,
+          customEndDate: val.customEndDate,
+          displayOrder: baseDisplayOrder + index,
+          isDefault: val.isDefault,
+        };
+        return this.dataDashboardService.addDateOption(bindingModel);
+      });
+
+      forkJoin(requests).subscribe({
+        next: () => {
+          this.loadDateOptions(section.id);
+          this.closeDateOptionDialog();
+        },
+        error: (error: unknown) => console.error('Failed to create date option(s)', error),
+      });
+    }
+  }
+
+  protected onDrop(event: CdkDragDrop<DateOptionViewModel[]>): void {
+    const section = this.section();
+    if (!section) return;
+
+    const options = [...this.sectionDateOptions()];
+    moveItemInArray(options, event.previousIndex, event.currentIndex);
+
+    const updateRequests = options.map((option, index) => {
+      const bindingModel = {
+        dashboardId: option.dashboardId,
+        sectionId: option.sectionId,
+        label: option.label,
+        dateRangeType: option.dateRangeType,
+        relativeCode: option.relativeCode,
+        year: option.year,
+        month: option.month,
+        quarter: option.quarter,
+        customStartDate: option.customStartDate,
+        customEndDate: option.customEndDate,
+        displayOrder: index,
+        isDefault: option.isDefault,
+      };
+      return this.dataDashboardService.updateDateOption(option.id, bindingModel);
+    });
+
+    import('rxjs').then(({ forkJoin }) => {
+      forkJoin(updateRequests).subscribe({
+        next: () => {
+          this.sectionDateOptions.set(options.map((o, i) => ({ ...o, displayOrder: i })));
+        },
+        error: (error) => console.error('Failed to update date option order', error),
+      });
+    });
+  }
+
+  protected deleteDateOption(id: number): void {
+    if (!confirm('Are you sure you want to delete this date option?')) {
+      return;
+    }
+
+    this.dataDashboardService.removeDateOption(id).subscribe({
+      next: () => {
+        const section = this.section();
+        if (section) this.loadDateOptions(section.id);
+      },
+      error: (error: unknown) => console.error('Failed to delete date option', error),
     });
   }
 

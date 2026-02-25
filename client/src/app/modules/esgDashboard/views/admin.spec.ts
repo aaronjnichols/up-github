@@ -94,7 +94,7 @@ describe('EsgDashboardAdminView', () => {
   });
 
   it('should handle load data error', () => {
-    vi.spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mockDataDashboardService.getCategories!.mockReturnValue(
       throwError(() => new Error('Test error')),
     );

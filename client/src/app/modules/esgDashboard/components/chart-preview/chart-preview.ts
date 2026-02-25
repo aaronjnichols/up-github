@@ -447,11 +447,11 @@ export class ChartPreviewComponent {
     const seriesData = effectiveMetrics.map((metric, index) => {
       const metricDataPoints = effectiveDataPoints.filter((dp) => dp.metricId === metric.metricId);
 
-      let data: number[];
+      let data: (number | null)[];
       if (metricDataPoints.length > 0 && allDates.length > 0) {
         data = allDates.map((date) => {
           const point = metricDataPoints.find((dp) => dp.entryDateUtc === date);
-          return point ? (point.numericValue ?? 0) : 0;
+          return point ? point.numericValue : null;
         });
       } else {
         data = [];
@@ -477,6 +477,7 @@ export class ChartPreviewComponent {
 
       if (specificCharType === 'line') {
         series['smooth'] = true;
+        series['connectNulls'] = true;
         series['lineStyle'] = {
           color: resolvedColor,
         };
@@ -610,6 +611,10 @@ export class ChartPreviewComponent {
     const leftAxisLabel = this.getAxisLabel(leftAxisMetrics);
     const rightAxisLabel = this.getAxisLabel(rightAxisMetrics);
 
+    const hasLeftAxis = leftAxisMetrics.length > 0;
+    const hasRightAxis = rightAxisMetrics.length > 0;
+    const shouldAlignTicks = hasLeftAxis && hasRightAxis;
+
     const commonOption = {
       backgroundColor,
       tooltip: {
@@ -664,7 +669,7 @@ export class ChartPreviewComponent {
         {
           type: 'value',
           position: 'left',
-          alignTicks: true,
+          alignTicks: shouldAlignTicks,
           name: leftAxisLabel,
           nameLocation: 'middle',
           nameGap: 40,
@@ -688,8 +693,9 @@ export class ChartPreviewComponent {
         },
         {
           type: 'value',
+          show: hasRightAxis,
           position: 'right',
-          alignTicks: true,
+          alignTicks: shouldAlignTicks,
           name: rightAxisLabel,
           nameLocation: 'middle',
           nameGap: 40,
@@ -804,51 +810,53 @@ export class ChartPreviewComponent {
   }
 
   private aggregatePieData(metricDataPoints: DataPointViewModel[]): number {
-    if (metricDataPoints.length === 0) return 0;
+    const validPoints = metricDataPoints.filter((dp) => dp.numericValue !== null);
+    if (validPoints.length === 0) return 0;
     const strategy = this.pieAggregationStrategy();
     const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
     switch (strategy) {
       case 'average': {
-        const sum = metricDataPoints.reduce((acc, dp) => acc + (dp.numericValue ?? 0), 0);
-        return roundToTwoDecimals(sum / metricDataPoints.length);
+        const sum = validPoints.reduce((acc, dp) => acc + (dp.numericValue as number), 0);
+        return roundToTwoDecimals(sum / validPoints.length);
       }
       case 'latest': {
-        const sorted = [...metricDataPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+        const sorted = [...validPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
         return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'first': {
-        const sortedAsc = [...metricDataPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+        const sortedAsc = [...validPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
         return roundToTwoDecimals(sortedAsc[0]?.numericValue ?? 0);
       }
       case 'sum':
       default:
         return roundToTwoDecimals(
-          metricDataPoints.reduce((acc, dp) => acc + (dp.numericValue ?? 0), 0),
+          validPoints.reduce((acc, dp) => acc + (dp.numericValue as number), 0),
         );
     }
   }
 
   private aggregateGaugeData(metricDataPoints: DataPointViewModel[]): number {
-    if (metricDataPoints.length === 0) return 0;
+    const validPoints = metricDataPoints.filter((dp) => dp.numericValue !== null);
+    if (validPoints.length === 0) return 0;
     const strategy = this.gaugeAggregationStrategy();
     const roundToTwoDecimals = (value: number): number => Math.round(value * 100) / 100;
     switch (strategy) {
       case 'average': {
-        const sum = metricDataPoints.reduce((acc, dp) => acc + (dp.numericValue ?? 0), 0);
-        return roundToTwoDecimals(sum / metricDataPoints.length);
+        const sum = validPoints.reduce((acc, dp) => acc + (dp.numericValue as number), 0);
+        return roundToTwoDecimals(sum / validPoints.length);
       }
       case 'latest': {
-        const sorted = [...metricDataPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
+        const sorted = [...validPoints].sort((a, b) => b.entryDateUtc - a.entryDateUtc);
         return roundToTwoDecimals(sorted[0]?.numericValue ?? 0);
       }
       case 'first': {
-        const sortedAsc = [...metricDataPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
+        const sortedAsc = [...validPoints].sort((a, b) => a.entryDateUtc - b.entryDateUtc);
         return roundToTwoDecimals(sortedAsc[0]?.numericValue ?? 0);
       }
       case 'sum':
       default:
         return roundToTwoDecimals(
-          metricDataPoints.reduce((acc, dp) => acc + (dp.numericValue ?? 0), 0),
+          validPoints.reduce((acc, dp) => acc + (dp.numericValue as number), 0),
         );
     }
   }

@@ -47,5 +47,7 @@ public partial class DataDashboardMetric
 
     public virtual ICollection<DataDashboardDataPoint> DataDashboardDataPoints { get; set; } = new List<DataDashboardDataPoint>();
 
+    public virtual ICollection<DataDashboardTable> DataDashboardTables { get; set; } = new List<DataDashboardTable>();
+
     public virtual DataDashboardUnitsOfMeasure? UnitOfMeasure { get; set; }
 }

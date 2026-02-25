@@ -24,9 +24,12 @@ import {
   DashboardBindingModel,
   DashboardViewModel,
   DataPointViewModel,
+  DateOptionViewModel,
   MetricViewModel,
   SectionBindingModel,
   SectionViewModel,
+  TableBindingModel,
+  TableViewModel,
   UnitOfMeasureViewModel,
 } from '../../../dataDashboards/viewmodels';
 import { CardFormComponent, type CardFormValue } from './card-form';
@@ -35,7 +38,9 @@ import { ChartMetricsComponent, type ChartMetricFormValue } from './chart-metric
 import { DashboardFormComponent, type DashboardFormValue } from './dashboard-form';
 import { DashboardItemsListComponent, type DashboardItem } from './dashboard-items-list';
 import { DashboardListComponent } from './dashboard-list';
+import { DateOptionFormComponent, type DateOptionFormValue } from './date-option-form';
 import { SectionFormComponent, type SectionFormValue } from './section-form';
+import { TableFormComponent, type TableFormValue } from './table-form';
 
 @Component({
   selector: 'app-esg-dashboard-management',
@@ -48,6 +53,8 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
     DashboardFormComponent,
     DashboardItemsListComponent,
     SectionFormComponent,
+    TableFormComponent,
+    DateOptionFormComponent,
     CommonModule,
     Modal,
   ],
@@ -65,8 +72,12 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         [isOpen]="isDashboardDialogOpen()"
         [isEditing]="isEditingDashboard()"
         [dashboard]="currentDashboard()"
+        [dateOptions]="dashboardDateOptions()"
         (save)="saveDashboard($event)"
         (delete)="deleteDashboard($event.id); closeDashboardDialog()"
+        (addDateOption)="openAddDateOptionDialog()"
+        (editDateOption)="openEditDateOptionDialog($event)"
+        (reorderDateOptions)="reorderDateOptions($event)"
         (closeDialog)="closeDashboardDialog()" />
 
       <app-modal
@@ -84,12 +95,14 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
             [getCardTypeName]="getCardTypeName"
             (addChartClick)="openAddChartDialog()"
             (addCardClick)="openAddCardDialog()"
+            (addTableClick)="openAddTableDialog()"
             (addSectionClick)="openAddSectionDialog()"
             (edit)="editItem($event)"
             (editSection)="openEditSectionDialog($event)"
             (metrics)="openMetricsDialog($event)"
             (duplicate)="duplicateItem($event)"
             (reorder)="reorderItems($event)" />
+
           <ng-template #footer>
             <div class="mt-4 flex w-full justify-end">
               <app-button
@@ -146,6 +159,19 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         (reorderMetrics)="reorderChartMetrics($event)"
         (closeDialog)="closeMetricsDialog()" />
 
+      <app-table-form
+        [isOpen]="isTableDialogOpen()"
+        [isEditing]="isEditingTable()"
+        [tableObj]="currentTable()"
+        [metrics]="availableMetrics()"
+        [dataPoints]="dataPoints()"
+        [dashboardColumnCount]="currentDashboard()?.columnCount || 2"
+        [sectionId]="currentSectionIdForNewItem()"
+        [sections]="dashboardSections()"
+        (save)="saveTable($event)"
+        (delete)="deleteTable($event.id); closeTableDialog()"
+        (closeDialog)="closeTableDialog()" />
+
       <app-section-form
         [isOpen]="isSectionDialogOpen()"
         [isEditing]="isEditingSection()"
@@ -154,6 +180,14 @@ import { SectionFormComponent, type SectionFormValue } from './section-form';
         (save)="saveSection($event)"
         (delete)="deleteSection($event.id); closeSectionDialog()"
         (closeDialog)="closeSectionDialog()" />
+
+      <app-date-option-form
+        [isOpen]="isDateOptionDialogOpen()"
+        [isEditing]="isEditingDateOption()"
+        [option]="currentDateOption()"
+        (save)="saveDateOption($event)"
+        (delete)="deleteDateOption($event.id); closeDateOptionDialog()"
+        (closeDialog)="closeDateOptionDialog()" />
     </div>
   `,
 })
@@ -175,17 +209,21 @@ export class EsgDashboardManagementComponent {
   protected readonly isChartsDialogOpen = signal(false);
   protected readonly isChartDialogOpen = signal(false);
   protected readonly isCardDialogOpen = signal(false);
+  protected readonly isTableDialogOpen = signal(false);
   protected readonly isMetricsDialogOpen = signal(false);
   protected readonly isEditingDashboard = signal(false);
   protected readonly isEditingChart = signal(false);
   protected readonly isEditingCard = signal(false);
+  protected readonly isEditingTable = signal(false);
   protected readonly currentDashboard = signal<DashboardViewModel | null>(null);
   protected readonly currentChart = signal<ChartViewModel | null>(null);
   protected readonly currentCard = signal<CardViewModel | null>(null);
+  protected readonly currentTable = signal<TableViewModel | null>(null);
   protected readonly currentCardAggregationStrategy = signal<string | null>(null);
 
   protected readonly dashboardCharts = signal<ChartViewModel[]>([]);
   protected readonly dashboardCards = signal<CardViewModel[]>([]);
+  protected readonly dashboardTables = signal<TableViewModel[]>([]);
   protected readonly dashboardSections = signal<SectionViewModel[]>([]);
   protected readonly cardTypes = signal<CardTypeViewModel[]>([]);
   protected readonly chartMetrics = signal<ChartMetricViewModel[]>([]);
@@ -196,10 +234,16 @@ export class EsgDashboardManagementComponent {
   protected readonly currentSection = signal<SectionViewModel | null>(null);
   protected readonly currentSectionIdForNewItem = signal<number | null>(null);
 
+  protected readonly isDateOptionDialogOpen = signal(false);
+  protected readonly isEditingDateOption = signal(false);
+  protected readonly currentDateOption = signal<DateOptionViewModel | null>(null);
+  protected readonly dashboardDateOptions = signal<DateOptionViewModel[]>([]);
+
   protected readonly dashboardItems = computed(() => {
     const charts = this.dashboardCharts();
     const cards = this.dashboardCards();
-    return [...charts, ...cards].sort((a, b) => a.displayOrder - b.displayOrder);
+    const tables = this.dashboardTables();
+    return [...charts, ...cards, ...tables].sort((a, b) => a.displayOrder - b.displayOrder);
   });
 
   protected openAddDashboardDialog(): void {
@@ -211,7 +255,18 @@ export class EsgDashboardManagementComponent {
   protected openEditDashboardDialog(dashboard: DashboardViewModel): void {
     this.isEditingDashboard.set(true);
     this.currentDashboard.set(dashboard);
-    this.isDashboardDialogOpen.set(true);
+
+    this.dataDashboardService.getDateOptionsByDashboard(dashboard.id).subscribe({
+      next: (options) => {
+        this.dashboardDateOptions.set(options || []);
+        this.isDashboardDialogOpen.set(true);
+      },
+      error: (error) => {
+        console.error('Failed to load date options', error);
+        this.dashboardDateOptions.set([]);
+        this.isDashboardDialogOpen.set(true);
+      },
+    });
   }
 
   protected closeDashboardDialog(): void {
@@ -271,13 +326,17 @@ export class EsgDashboardManagementComponent {
       cardTypes: this.dataDashboardService.getCardTypes(),
       cards: this.dataDashboardService.getCardsByDashboard(dashboard.id),
       charts: this.dataDashboardService.getChartsByDashboard(dashboard.id),
+      tables: this.dataDashboardService.getTablesByDashboard(dashboard.id),
       sections: this.dataDashboardService.getSectionsByDashboard(dashboard.id),
+      dateOptions: this.dataDashboardService.getDateOptionsByDashboard(dashboard.id),
     }).subscribe({
-      next: ({ cardTypes, cards, charts, sections }) => {
+      next: ({ cardTypes, cards, charts, tables, sections, dateOptions }) => {
         this.cardTypes.set(cardTypes || []);
         this.dashboardCards.set(cards || []);
         this.dashboardCharts.set(charts || []);
+        this.dashboardTables.set(tables || []);
         this.dashboardSections.set(sections || []);
+        this.dashboardDateOptions.set(dateOptions || []);
         this.loadMetricsCountsForCharts(charts || []);
         this.isChartsDialogOpen.set(true);
       },
@@ -287,11 +346,15 @@ export class EsgDashboardManagementComponent {
 
   protected closeChartsDialog(): void {
     this.isChartsDialogOpen.set(false);
+
     this.currentDashboard.set(null);
     this.dashboardCharts.set([]);
     this.dashboardCards.set([]);
+    this.dashboardTables.set([]);
     this.dashboardSections.set([]);
+    this.dashboardDateOptions.set([]);
     this.isCardDialogOpen.set(false);
+    this.isTableDialogOpen.set(false);
     this.chartMetricsCount.set(new Map());
   }
 
@@ -378,6 +441,105 @@ export class EsgDashboardManagementComponent {
           this.saveCardAggregation(createdCard.id, formValue.aggregationStrategy);
         },
         error: (error) => console.error('Failed to save card', error),
+      });
+    }
+  }
+
+  protected openAddTableDialog(sectionId?: number): void {
+    this.isEditingTable.set(false);
+    this.currentTable.set(null);
+    this.availableMetrics.set(this.metrics());
+    this.currentSectionIdForNewItem.set(sectionId ?? null);
+    this.isTableDialogOpen.set(true);
+  }
+
+  protected openEditTableDialog(table: TableViewModel): void {
+    this.isEditingTable.set(true);
+    this.availableMetrics.set(this.metrics());
+    this.dataDashboardService
+      .getTableById(table.id)
+      .pipe(catchError(() => of(table)))
+      .subscribe({
+        next: (detailedTable) => {
+          this.currentTable.set(detailedTable);
+          this.isTableDialogOpen.set(true);
+        },
+        error: () => {
+          this.currentTable.set(table);
+          this.isTableDialogOpen.set(true);
+        },
+      });
+  }
+
+  protected closeTableDialog(): void {
+    this.isTableDialogOpen.set(false);
+    this.currentTable.set(null);
+    this.currentSectionIdForNewItem.set(null);
+  }
+
+  protected saveTable(formValue: TableFormValue): void {
+    const dashboard = this.currentDashboard();
+    if (!dashboard) return;
+
+    const current = this.currentTable();
+    const displayOrder = current
+      ? current.displayOrder
+      : Math.max(0, ...this.dashboardTables().map((t) => t.displayOrder), -1) + 1;
+
+    const tableData: TableBindingModel = {
+      dashboardId: dashboard.id,
+      metricId: formValue.metricId ?? undefined,
+      sectionId: formValue.sectionId ?? undefined,
+      title: formValue.title,
+      description: formValue.description || undefined,
+      displayOrder: displayOrder,
+      isActive: formValue.isActive,
+      backgroundColor: formValue.backgroundColor,
+      borderStyle: formValue.borderStyle,
+      borderColor: formValue.borderColor,
+      showBorder: formValue.showBorder,
+      columnSpan: formValue.columnSpan || 1,
+      columnOffset: formValue.columnOffset || 0,
+      content: formValue.content,
+      columns: formValue.columns,
+    };
+
+    if (this.isEditingTable() && current) {
+      this.dataDashboardService.updateTable(current.id, tableData).subscribe({
+        next: () => {
+          this.loadTablesForCurrentDashboard();
+          this.closeTableDialog();
+        },
+        error: (error) => console.error('Failed to update table', error),
+      });
+    } else {
+      this.dataDashboardService.createTable(tableData).subscribe({
+        next: () => {
+          this.loadTablesForCurrentDashboard();
+          this.closeTableDialog();
+        },
+        error: (error) => console.error('Failed to create table', error),
+      });
+    }
+  }
+
+  protected deleteTable(id: number): void {
+    if (!confirm('Are you sure you want to delete this table?')) {
+      return;
+    }
+
+    this.dataDashboardService.removeTable(id).subscribe({
+      next: () => this.loadTablesForCurrentDashboard(),
+      error: (error) => console.error('Failed to delete table', error),
+    });
+  }
+
+  private loadTablesForCurrentDashboard(): void {
+    const dashboard = this.currentDashboard();
+    if (dashboard) {
+      this.dataDashboardService.getTablesByDashboard(dashboard.id).subscribe({
+        next: (tables) => this.dashboardTables.set(tables || []),
+        error: (error) => console.error('Failed to load tables', error),
       });
     }
   }
@@ -675,17 +837,117 @@ export class EsgDashboardManagementComponent {
     });
   }
 
+  protected openAddDateOptionDialog(): void {
+    this.isEditingDateOption.set(false);
+    this.currentDateOption.set(null);
+    this.isDateOptionDialogOpen.set(true);
+  }
+
+  protected openEditDateOptionDialog(option: DateOptionViewModel): void {
+    this.isEditingDateOption.set(true);
+    this.currentDateOption.set(option);
+    this.isDateOptionDialogOpen.set(true);
+  }
+
+  protected closeDateOptionDialog(): void {
+    this.isDateOptionDialogOpen.set(false);
+    this.currentDateOption.set(null);
+  }
+
+  protected saveDateOption(value: DateOptionFormValue | DateOptionFormValue[]): void {
+    const dashboard = this.currentDashboard();
+    if (!dashboard) return;
+
+    const current = this.currentDateOption();
+    const values = Array.isArray(value) ? value : [value];
+
+    if (this.isEditingDateOption() && current) {
+      const formValue = values[0];
+      const bindingModel = {
+        dashboardId: dashboard.id,
+        sectionId: null,
+        label: formValue.label,
+        dateRangeType: formValue.dateRangeType,
+        relativeCode: formValue.relativeCode,
+        year: formValue.year,
+        month: formValue.month,
+        quarter: formValue.quarter,
+        customStartDate: formValue.customStartDate,
+        customEndDate: formValue.customEndDate,
+        displayOrder: current.displayOrder,
+        isDefault: formValue.isDefault,
+      };
+
+      this.dataDashboardService.updateDateOption(current.id, bindingModel).subscribe({
+        next: () => {
+          this.loadDateOptionsForCurrentDashboard();
+          this.closeDateOptionDialog();
+        },
+        error: (error: unknown) => console.error('Failed to update date option', error),
+      });
+    } else {
+      const baseDisplayOrder =
+        Math.max(0, ...this.dashboardDateOptions().map((o) => o.displayOrder), -1) + 1;
+      const requests = values.map((val, index) => {
+        const bindingModel = {
+          dashboardId: dashboard.id,
+          sectionId: null,
+          label: val.label,
+          dateRangeType: val.dateRangeType,
+          relativeCode: val.relativeCode,
+          year: val.year,
+          month: val.month,
+          quarter: val.quarter,
+          customStartDate: val.customStartDate,
+          customEndDate: val.customEndDate,
+          displayOrder: baseDisplayOrder + index,
+          isDefault: val.isDefault,
+        };
+        return this.dataDashboardService.addDateOption(bindingModel);
+      });
+
+      forkJoin(requests).subscribe({
+        next: () => {
+          this.loadDateOptionsForCurrentDashboard();
+          this.closeDateOptionDialog();
+        },
+        error: (error: unknown) => console.error('Failed to create date option(s)', error),
+      });
+    }
+  }
+
+  protected deleteDateOption(id: number): void {
+    if (!confirm('Are you sure you want to delete this date option?')) {
+      return;
+    }
+
+    this.dataDashboardService.removeDateOption(id).subscribe({
+      next: () => this.loadDateOptionsForCurrentDashboard(),
+      error: (error: unknown) => console.error('Failed to delete date option', error),
+    });
+  }
+
+  private loadDateOptionsForCurrentDashboard(): void {
+    const dashboard = this.currentDashboard();
+    if (dashboard) {
+      this.dataDashboardService.getDateOptionsByDashboard(dashboard.id).subscribe({
+        next: (options: DateOptionViewModel[]) => this.dashboardDateOptions.set(options || []),
+        error: (error: unknown) => console.error('Failed to load date options', error),
+      });
+    }
+  }
+
   private loadMetricsForCurrentChart(): void {
     const chart = this.currentChart();
     if (chart) {
       this.dataDashboardService.getChartMetrics(chart.id).subscribe({
-        next: (metrics) => {
+        next: (metrics: ChartMetricViewModel[]) => {
           this.chartMetrics.set(metrics || []);
           const countsMap = new Map(this.chartMetricsCount());
           countsMap.set(chart.id, (metrics || []).length);
           this.chartMetricsCount.set(countsMap);
         },
-        error: (error) => console.error('Failed to load chart metrics', error),
+        error: (error: unknown) => console.error('Failed to load chart metrics', error),
       });
     }
   }
@@ -695,6 +957,8 @@ export class EsgDashboardManagementComponent {
       this.openEditChartDialog(item as ChartViewModel);
     } else if ('cardTypeId' in item) {
       this.openEditCardDialog(item as CardViewModel);
+    } else if (!('columnCount' in item)) {
+      this.openEditTableDialog(item as TableViewModel);
     }
   }
 
@@ -712,7 +976,18 @@ export class EsgDashboardManagementComponent {
   protected duplicateItem(item: DashboardItem): void {
     if ('cardTypeId' in item) {
       this.duplicateCard(item.id);
+    } else if (!('columnCount' in item) && !('chartTypeId' in item)) {
+      this.duplicateTable(item.id);
     }
+  }
+
+  protected duplicateTable(id: number): void {
+    this.dataDashboardService.duplicateTable(id).subscribe({
+      next: () => {
+        this.loadTablesForCurrentDashboard();
+      },
+      error: (error) => console.error('Failed to duplicate table', error),
+    });
   }
 
   protected duplicateCard(id: number): void {
@@ -770,6 +1045,34 @@ export class EsgDashboardManagementComponent {
           content: card.content,
         };
         return this.dataDashboardService.updateCard(card.id, cardData);
+      } else if (!('columnCount' in item)) {
+        const table = item as TableViewModel;
+        const tableData: TableBindingModel = {
+          dashboardId: table.dashboardId,
+          metricId: table.metricId || undefined,
+          sectionId: table.sectionId || undefined,
+          title: table.title || undefined,
+          description: table.description || undefined,
+          displayOrder: table.displayOrder,
+          isActive: table.isActive,
+          backgroundColor: table.backgroundColor || undefined,
+          borderStyle: table.borderStyle || undefined,
+          borderColor: table.borderColor || undefined,
+          showBorder: table.showBorder,
+          columnSpan: table.columnSpan,
+          columnOffset: table.columnOffset,
+          content: table.content || undefined,
+          columns: table.columns
+            ? table.columns.map((c) => ({
+                propertyName: c.propertyName,
+                headerName: c.headerName,
+                valueFormatter: c.valueFormatter || undefined,
+                displayOrder: c.displayOrder,
+                width: c.width || undefined,
+              }))
+            : [],
+        };
+        return this.dataDashboardService.updateTable(table.id, tableData);
       } else {
         const section = item as SectionViewModel;
         const sectionData: SectionBindingModel = {
@@ -803,11 +1106,17 @@ export class EsgDashboardManagementComponent {
       next: () => {
         const charts = event.items.filter((i): i is ChartViewModel => 'chartTypeId' in i);
         const cards = event.items.filter((i): i is CardViewModel => 'cardTypeId' in i);
+        const tables = event.items.filter(
+          (i): i is TableViewModel =>
+            !('chartTypeId' in i) && !('cardTypeId' in i) && !('columnCount' in i),
+        );
         const sections = event.items.filter(
-          (i): i is SectionViewModel => !('chartTypeId' in i) && !('cardTypeId' in i),
+          (i): i is SectionViewModel =>
+            !('chartTypeId' in i) && !('cardTypeId' in i) && 'columnCount' in i,
         );
         this.dashboardCharts.set(charts);
         this.dashboardCards.set(cards);
+        this.dashboardTables.set(tables);
         this.dashboardSections.set(sections);
       },
       error: (error) => console.error('Failed to update item order', error),
@@ -854,6 +1163,36 @@ export class EsgDashboardManagementComponent {
     forkJoin(updateRequests).subscribe({
       next: () => this.chartMetrics.set(event.metrics),
       error: (error) => console.error('Failed to update metric order', error),
+    });
+  }
+
+  protected reorderDateOptions(options: DateOptionViewModel[]): void {
+    const dashboard = this.currentDashboard();
+    if (!dashboard) return;
+
+    const updateRequests = options.map((option, index) => {
+      const bindingModel = {
+        dashboardId: option.dashboardId,
+        sectionId: option.sectionId,
+        label: option.label,
+        dateRangeType: option.dateRangeType,
+        relativeCode: option.relativeCode,
+        year: option.year,
+        month: option.month,
+        quarter: option.quarter,
+        customStartDate: option.customStartDate,
+        customEndDate: option.customEndDate,
+        displayOrder: index,
+        isDefault: option.isDefault,
+      };
+      return this.dataDashboardService.updateDateOption(option.id, bindingModel);
+    });
+
+    forkJoin(updateRequests).subscribe({
+      next: () => {
+        this.dashboardDateOptions.set(options.map((o, i) => ({ ...o, displayOrder: i })));
+      },
+      error: (error) => console.error('Failed to update date option order', error),
     });
   }
 

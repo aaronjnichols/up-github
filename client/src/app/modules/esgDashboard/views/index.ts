@@ -19,14 +19,19 @@ import {
   ChartViewModel,
   DashboardViewModel,
   DataPointViewModel,
+  DateOptionViewModel,
   MetricViewModel,
   SectionViewModel,
+  TableViewModel,
   UnitOfMeasureViewModel,
 } from '../../dataDashboards/viewmodels';
 import { CardPreviewComponent } from '../components/card-preview/card-preview';
 import { ChartPreviewComponent } from '../components/chart-preview/chart-preview';
+import { DateOptionDropdownComponent } from '../components/date-option-dropdown/date-option-dropdown';
 import { EsgDashboardNavBar } from '../components/nav-bar';
 import { SectionPreviewComponent } from '../components/section-preview/section-preview';
+import { TablePreviewComponent } from '../components/table-preview/table-preview';
+import { ResolvedDateRange } from '../utils/date-option-resolver';
 
 @Component({
   selector: 'app-esg-dashboard',
@@ -41,6 +46,8 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
     PageComponent,
     RouterLink,
     SectionPreviewComponent,
+    TablePreviewComponent,
+    DateOptionDropdownComponent,
   ],
   template: `
     <app-page>
@@ -85,7 +92,21 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
             </div>
 
             @if (selectedDashboard()) {
-              @if (selectedDashboard()?.showDateRangePicker) {
+              @if (dashboardDateOptions().length > 0) {
+                <div class="flex justify-end pt-2">
+                  <div class="w-full max-w-xs">
+                    <label
+                      for="dashboard-date-range"
+                      class="mb-1 block text-xs font-medium opacity-60"
+                      >Date Range</label
+                    >
+                    <app-date-option-dropdown
+                      id="dashboard-date-range"
+                      [options]="dashboardDateOptions()"
+                      (selectionChange)="onDateRangeChange($event)" />
+                  </div>
+                </div>
+              } @else if (selectedDashboard()?.showDateRangePicker) {
                 <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
                   <div class="md:col-start-3">
                     <label for="startDate" class="mb-2 block text-sm font-medium">Start Date</label>
@@ -124,7 +145,13 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                     item of allDashboardContent();
                     track item.id +
                       '-' +
-                      (isSection(item) ? 'section' : isChart(item) ? 'chart' : 'card')
+                      (isSection(item)
+                        ? 'section'
+                        : isChart(item)
+                          ? 'chart'
+                          : isTable(item)
+                            ? 'table'
+                            : 'card')
                   ) {
                     @if (!isSection(item) && item.columnOffset > 0) {
                       <div [class]="getOffsetSpacerClass(item)"></div>
@@ -136,6 +163,7 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                           [section]="item"
                           [cards]="cards()"
                           [charts]="charts()"
+                          [tables]="tables()"
                           [chartTypes]="chartTypes()"
                           [cardTypes]="cardTypes()"
                           [chartMetrics]="chartMetrics()"
@@ -145,6 +173,18 @@ import { SectionPreviewComponent } from '../components/section-preview/section-p
                           [unitOfMeasuresMap]="unitOfMeasuresMap()"
                           (cardDownload)="downloadCardCsv($event)"
                           (chartDownload)="downloadChartCsv($event)" />
+                      </div>
+                    } @else if (isTable(item)) {
+                      <div [class]="getColumnClasses(item)">
+                        <app-table-preview
+                          [content]="item.content"
+                          [metricId]="item.metricId"
+                          [dataPoints]="dataPoints()"
+                          [columns]="item.columns ?? []"
+                          [backgroundColor]="item.backgroundColor || 'bg-base-100'"
+                          [borderStyle]="item.borderStyle ?? 'solid'"
+                          [borderColor]="item.borderColor ?? 'border-base-content'"
+                          [showBorder]="item.showBorder" />
                       </div>
                     } @else if (isChart(item)) {
                       <div [class]="getColumnClasses(item)">
@@ -259,7 +299,9 @@ export class EsgDashboardIndex implements OnInit {
   protected readonly selectedDashboardId = signal<number | null>(null);
   protected readonly charts = signal<ChartViewModel[]>([]);
   protected readonly cards = signal<CardViewModel[]>([]);
+  protected readonly tables = signal<TableViewModel[]>([]);
   protected readonly sections = signal<SectionViewModel[]>([]);
+  protected readonly dashboardDateOptions = signal<DateOptionViewModel[]>([]);
   protected readonly cardAggregations = signal<Map<number, string>>(new Map());
   protected readonly chartTypes = signal<ChartTypeViewModel[]>([]);
   protected readonly cardTypes = signal<CardTypeViewModel[]>([]);
@@ -282,16 +324,19 @@ export class EsgDashboardIndex implements OnInit {
   protected readonly dashboardItems = computed(() => {
     const charts = this.charts();
     const cards = this.cards();
-    return [...charts, ...cards].sort((a, b) => a.displayOrder - b.displayOrder);
+    const tables = this.tables();
+    return [...charts, ...cards, ...tables].sort((a, b) => a.displayOrder - b.displayOrder);
   });
 
   protected readonly allDashboardContent = computed(() => {
     const charts = this.charts();
     const cards = this.cards();
+    const tables = this.tables();
     const sections = this.sections();
     const rootLevelCharts = charts.filter((c) => c.sectionId === null);
     const rootLevelCards = cards.filter((c) => c.sectionId === null);
-    const allContent = [...rootLevelCharts, ...rootLevelCards, ...sections];
+    const rootLevelTables = tables.filter((t) => t.sectionId === null);
+    const allContent = [...rootLevelCharts, ...rootLevelCards, ...rootLevelTables, ...sections];
     return allContent.sort((a, b) => a.displayOrder - b.displayOrder);
   });
 
@@ -392,18 +437,26 @@ export class EsgDashboardIndex implements OnInit {
       cards: this.dataDashboardService
         .getCardsByDashboard(dashboardId)
         .pipe(catchError(() => of([]))),
+      tables: this.dataDashboardService
+        .getTablesByDashboard(dashboardId)
+        .pipe(catchError(() => of([]))),
       sections: this.dataDashboardService
         .getSectionsByDashboard(dashboardId)
         .pipe(catchError(() => of([]))),
+      dateOptions: this.dataDashboardService
+        .getDateOptionsByDashboard(dashboardId)
+        .pipe(catchError(() => of([]))),
     })
       .pipe(
-        switchMap(({ charts, cards, sections }) => {
+        switchMap(({ charts, cards, tables, sections, dateOptions }) => {
           const activeCharts = (charts || [])
             .filter((c) => c.isActive)
             .sort((a, b) => a.displayOrder - b.displayOrder);
           this.charts.set(activeCharts);
           this.cards.set(cards || []);
+          this.tables.set(tables || []);
           this.sections.set(sections || []);
+          this.dashboardDateOptions.set(dateOptions || []);
 
           const requests: Observable<ChartMetricViewModel[] | CardAggregationViewModel | null>[] =
             [];
@@ -457,7 +510,13 @@ export class EsgDashboardIndex implements OnInit {
 
   protected selectDashboard(dashboardId: number): void {
     this.selectedDashboardId.set(dashboardId);
+    this.dashboardDateOptions.set([]); // Reset date options until loaded
     this.loadDashboardItems(dashboardId);
+  }
+
+  protected onDateRangeChange(range: ResolvedDateRange): void {
+    this.selectedStartDate.set(this.formatDateToISO(range.startDate));
+    this.selectedEndDate.set(this.formatDateToISO(range.endDate));
   }
 
   protected getChartTypeCode(chartTypeId: number): string {
@@ -475,23 +534,36 @@ export class EsgDashboardIndex implements OnInit {
     return 'bar';
   }
 
-  protected isChart(item: ChartViewModel | CardViewModel): item is ChartViewModel {
+  protected isChart(item: ChartViewModel | CardViewModel | TableViewModel): item is ChartViewModel {
     return 'chartTypeId' in item;
   }
 
-  protected isCard(item: SectionViewModel | ChartViewModel | CardViewModel): item is CardViewModel {
+  protected isCard(
+    item: SectionViewModel | ChartViewModel | CardViewModel | TableViewModel,
+  ): item is CardViewModel {
     return 'cardTypeId' in item;
   }
 
+  protected isTable(
+    item: SectionViewModel | ChartViewModel | CardViewModel | TableViewModel,
+  ): item is TableViewModel {
+    return !('columnCount' in item) && !('chartTypeId' in item) && !('cardTypeId' in item);
+  }
+
   protected isSection(
-    item: SectionViewModel | ChartViewModel | CardViewModel,
+    item: SectionViewModel | ChartViewModel | CardViewModel | TableViewModel,
   ): item is SectionViewModel {
     return 'columnCount' in item && 'isCollapsible' in item;
   }
 
-  protected getColumnClasses(item: ChartViewModel | CardViewModel): string {
+  protected getColumnClasses(item: ChartViewModel | CardViewModel | TableViewModel): string {
     const isChart = 'chartTypeId' in item;
-    const columnSpan = isChart ? item.columnSpan : (item as CardViewModel).columnSpan;
+    const isCard = 'cardTypeId' in item;
+    const columnSpan = isChart
+      ? (item as ChartViewModel).columnSpan
+      : isCard
+        ? (item as CardViewModel).columnSpan
+        : (item as TableViewModel).columnSpan;
     const classes: string[] = [];
 
     if (columnSpan && columnSpan > 1) {
@@ -515,7 +587,9 @@ export class EsgDashboardIndex implements OnInit {
     return classes.join(' ');
   }
 
-  protected getOffsetSpacerClass(item: ChartViewModel | CardViewModel | SectionViewModel): string {
+  protected getOffsetSpacerClass(
+    item: ChartViewModel | CardViewModel | SectionViewModel | TableViewModel,
+  ): string {
     const offset = item.columnOffset;
     if (!offset || offset <= 0) return 'hidden';
 
@@ -673,7 +747,7 @@ export class EsgDashboardIndex implements OnInit {
         if (value !== undefined) {
           return value;
         }
-        return metricHasTextValues.get(m.metricId) ? '' : '0';
+        return '';
       });
       lines.push(this.toCsvLine([dateLabel, ...rowValues]));
     }
@@ -767,7 +841,7 @@ export class EsgDashboardIndex implements OnInit {
     if (typeof dataPoint.textValue === 'string' && dataPoint.textValue.trim().length > 0) {
       return TiptapUtils.getPlainText(dataPoint.textValue);
     }
-    return dataPoint.numericValue != null ? String(dataPoint.numericValue) : '0';
+    return dataPoint.numericValue != null ? String(dataPoint.numericValue) : '';
   }
 
   protected getGaugeConfig(chart: ChartViewModel): {

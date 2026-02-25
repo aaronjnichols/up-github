@@ -50,4 +50,8 @@ public partial class DataDashboardDashboard
     public virtual ICollection<DataDashboardChart> DataDashboardCharts { get; set; } = new List<DataDashboardChart>();
 
     public virtual ICollection<DataDashboardSection> DataDashboardSections { get; set; } = new List<DataDashboardSection>();
+
+    public virtual ICollection<DataDashboardDateOption> DataDashboardDateOptions { get; set; } = new List<DataDashboardDateOption>();
+
+    public virtual ICollection<DataDashboardTable> DataDashboardTables { get; set; } = new List<DataDashboardTable>();
 }

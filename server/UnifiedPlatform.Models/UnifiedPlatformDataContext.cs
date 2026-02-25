@@ -62,6 +62,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DataDashboardValueType> DataDashboardValueTypes { get; set; }
 
+    public virtual DbSet<DataDashboardDateOption> DataDashboardDateOptions { get; set; }
+
     public virtual DbSet<DocumentProcessingDocument> DocumentProcessingDocuments { get; set; }
 
     public virtual DbSet<DocumentProcessingDocumentChunk> DocumentProcessingDocumentChunks { get; set; }
@@ -69,8 +71,6 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<DocumentProcessingDocumentGroup> DocumentProcessingDocumentGroups { get; set; }
 
     public virtual DbSet<DocumentProcessingDocumentGroupSecurityGroup> DocumentProcessingDocumentGroupSecurityGroups { get; set; }
-
-    public virtual DbSet<EntraUser> EntraUsers { get; set; }
 
     public virtual DbSet<DueDiligenceReportRequest> DueDiligenceReportRequests { get; set; }
 
@@ -87,6 +87,8 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<DueDiligenceServiceOutput> DueDiligenceServiceOutputs { get; set; }
 
     public virtual DbSet<DueDiligenceServiceOutputOption> DueDiligenceServiceOutputOptions { get; set; }
+
+    public virtual DbSet<EntraUser> EntraUsers { get; set; }
 
     public virtual DbSet<FeedbackEntry> FeedbackEntries { get; set; }
 
@@ -127,6 +129,10 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<SoftwareDeploymentDeployment> SoftwareDeploymentDeployments { get; set; }
+
+    public virtual DbSet<DataDashboardTable> DataDashboardTables { get; set; }
+
+    public virtual DbSet<DataDashboardTableColumn> DataDashboardTableColumns { get; set; }
 
     public virtual DbSet<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; }
 
@@ -567,6 +573,28 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.TypeName).HasMaxLength(255);
         });
 
+        modelBuilder.Entity<DataDashboardDateOption>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_DataDashboard_DateOptions");
+
+            entity.ToTable("DateOptions", "DataDashboard");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(256);
+            entity.Property(e => e.DateRangeType).HasMaxLength(20);
+            entity.Property(e => e.Label).HasMaxLength(100);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(256);
+            entity.Property(e => e.RelativeCode).HasMaxLength(30);
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardDateOptions)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DataDashboard_DateOptions_Dashboards");
+
+            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardDateOptions)
+                .HasForeignKey(d => d.SectionId)
+                .HasConstraintName("FK_DataDashboard_DateOptions_Sections");
+        });
+
         modelBuilder.Entity<DocumentProcessingDocument>(entity =>
         {
             entity.ToTable("Documents", "DocumentProcessing");
@@ -666,33 +694,6 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.DocumentGroupId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_DocumentGroupSecurityGroups_DocumentGroupId");
-        });
-
-        modelBuilder.Entity<EntraUser>(entity =>
-        {
-            entity.HasIndex(e => e.Email, "IX_EntraUsers_Email");
-
-            entity.HasIndex(e => e.EntraId, "IX_EntraUsers_EntraId");
-
-            entity.HasIndex(e => e.UserPrincipalName, "IX_EntraUsers_UserPrincipalName");
-
-            entity.HasIndex(e => e.EntraId, "UQ_EntraUsers_EntraId").IsUnique();
-
-            entity.Property(e => e.CreatedBy)
-                .HasMaxLength(50)
-                .HasDefaultValue("");
-            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
-            entity.Property(e => e.Department).HasMaxLength(100);
-            entity.Property(e => e.DisplayName).HasMaxLength(200);
-            entity.Property(e => e.Email).HasMaxLength(256);
-            entity.Property(e => e.EntraId).HasMaxLength(100);
-            entity.Property(e => e.JobTitle).HasMaxLength(100);
-            entity.Property(e => e.LastSyncedUtc).HasColumnName("LastSyncedUTC");
-            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
-            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
-            entity.Property(e => e.OfficeLocation).HasMaxLength(100);
-            entity.Property(e => e.PhotoBlobUri).HasMaxLength(500);
-            entity.Property(e => e.UserPrincipalName).HasMaxLength(256);
         });
 
         modelBuilder.Entity<DueDiligenceReportRequest>(entity =>
@@ -848,6 +849,33 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.ServiceOutputId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ServiceOutputOptions_ServiceOutputs");
+        });
+
+        modelBuilder.Entity<EntraUser>(entity =>
+        {
+            entity.HasIndex(e => e.Email, "IX_EntraUsers_Email");
+
+            entity.HasIndex(e => e.EntraId, "IX_EntraUsers_EntraId");
+
+            entity.HasIndex(e => e.UserPrincipalName, "IX_EntraUsers_UserPrincipalName");
+
+            entity.HasIndex(e => e.EntraId, "UQ_EntraUsers_EntraId").IsUnique();
+
+            entity.Property(e => e.CreatedBy)
+                .HasMaxLength(50)
+                .HasDefaultValue("");
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Department).HasMaxLength(100);
+            entity.Property(e => e.DisplayName).HasMaxLength(200);
+            entity.Property(e => e.Email).HasMaxLength(256);
+            entity.Property(e => e.EntraId).HasMaxLength(100);
+            entity.Property(e => e.JobTitle).HasMaxLength(100);
+            entity.Property(e => e.LastSyncedUtc).HasColumnName("LastSyncedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.OfficeLocation).HasMaxLength(100);
+            entity.Property(e => e.PhotoBlobUri).HasMaxLength(500);
+            entity.Property(e => e.UserPrincipalName).HasMaxLength(256);
         });
 
         modelBuilder.Entity<FeedbackEntry>(entity =>
@@ -1294,6 +1322,62 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasMaxLength(128)
                 .HasComment("Package version from PDQ");
             entity.Property(e => e.ScheduledDate).HasComment("NULL for immediate, datetime for scheduled");
+        });
+
+        modelBuilder.Entity<DataDashboardTable>(entity =>
+        {
+            entity.ToTable("Tables", "DataDashboard");
+
+            entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Tables_DashboardId_DisplayOrder").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.MetricId, "IX_Tables_MetricId").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.BackgroundColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("bg-base-100");
+            entity.Property(e => e.BorderColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("border-base-content");
+            entity.Property(e => e.BorderStyle)
+                .HasMaxLength(50)
+                .HasDefaultValue("solid");
+            entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ShowBorder).HasDefaultValue(true);
+            entity.Property(e => e.Title).HasMaxLength(255);
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardTables)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Tables_Dashboards");
+
+            entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardTables)
+                .HasForeignKey(d => d.MetricId)
+                .HasConstraintName("FK_Tables_Metrics");
+
+            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardTables)
+                .HasForeignKey(d => d.SectionId)
+                .HasConstraintName("FK_Tables_Sections");
+        });
+
+        modelBuilder.Entity<DataDashboardTableColumn>(entity =>
+        {
+            entity.ToTable("TableColumns", "DataDashboard");
+
+            entity.HasIndex(e => new { e.TableId, e.DisplayOrder }, "IX_TableColumns_TableId_DisplayOrder");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.HeaderName).HasMaxLength(255);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.PropertyName).HasMaxLength(255);
+            entity.Property(e => e.ValueFormatter).HasMaxLength(50);
+
+            entity.HasOne(d => d.Table).WithMany(p => p.DataDashboardTableColumns)
+                .HasForeignKey(d => d.TableId)
+                .HasConstraintName("FK_TableColumns_Tables");
         });
 
         modelBuilder.Entity<TaskTrackerCustomFieldDefinition>(entity =>

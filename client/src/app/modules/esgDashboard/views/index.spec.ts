@@ -35,8 +35,11 @@ describe('EsgDashboardIndex', () => {
       getDataPoints: vi.fn().mockReturnValue(of([])),
       getChartsByDashboard: vi.fn().mockReturnValue(of([])),
       getCardsByDashboard: vi.fn().mockReturnValue(of([])),
+      getTablesByDashboard: vi.fn().mockReturnValue(of([])),
       getSectionsByDashboard: vi.fn().mockReturnValue(of([])),
       getChartMetrics: vi.fn().mockReturnValue(of([])),
+      getDateOptionsByDashboard: vi.fn().mockReturnValue(of([])),
+      getDateOptionsBySection: vi.fn().mockReturnValue(of([])),
     } as Partial<MockedObject<DataDashboardService>>;
 
     await TestBed.configureTestingModule({
@@ -58,7 +61,10 @@ describe('EsgDashboardIndex', () => {
     mockDataDashboardService.getDataPoints!.mockReturnValue(of([]));
     mockDataDashboardService.getChartsByDashboard!.mockReturnValue(of([]));
     mockDataDashboardService.getCardsByDashboard!.mockReturnValue(of([]));
+    mockDataDashboardService.getTablesByDashboard!.mockReturnValue(of([]));
     mockDataDashboardService.getChartMetrics!.mockReturnValue(of([]));
+    mockDataDashboardService.getDateOptionsByDashboard!.mockReturnValue(of([]));
+    mockDataDashboardService.getDateOptionsBySection!.mockReturnValue(of([]));
   });
 
   it('should create', () => {
@@ -177,7 +183,7 @@ describe('EsgDashboardIndex', () => {
   });
 
   it('should handle load dashboards error', () => {
-    vi.spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mockDataDashboardService.getDashboards!.mockReturnValue(
       throwError(() => new Error('Test error')),
     );
@@ -345,6 +351,32 @@ describe('EsgDashboardIndex', () => {
     expect((component as any).getChartTypeCode(1)).toBe('bar');
     expect((component as any).getChartTypeCode(2)).toBe('line');
     expect((component as any).getChartTypeCode(999)).toBe('bar');
+  });
+
+  it('should identify table items without columns property', () => {
+    const tableItem = {
+      id: 7,
+      dashboardId: 1,
+      sectionId: null,
+      metricId: null,
+      title: 'Table item',
+      description: null,
+      displayOrder: 0,
+      isActive: true,
+      columnSpan: 1,
+      columnOffset: 0,
+      backgroundColor: 'bg-base-100',
+      borderStyle: 'solid',
+      borderColor: 'border-base-content',
+      showBorder: true,
+      content: null,
+      createdUtc: 0,
+      createdBy: '',
+      modifiedUtc: 0,
+      modifiedBy: '',
+    };
+
+    expect((component as any).isTable(tableItem)).toBe(true);
   });
 
   it('should get chart metrics for chart id', () => {

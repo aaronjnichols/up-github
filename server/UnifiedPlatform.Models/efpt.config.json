@@ -5,7 +5,7 @@
    "FilterSchemas": false,
    "IncludeConnectionString": false,
    "IrregularWords": null,
-   "MinimumProductVersion": "2.6.1301",
+   "MinimumProductVersion": "2.6.1378",
    "ModelNamespace": null,
    "OutputContextPath": null,
    "OutputPath": "",
@@ -67,11 +67,23 @@
          "ObjectType": 0
       },
       {
+         "Name": "[DataDashboard].[DateOptions]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[DataDashboard].[Metrics]",
          "ObjectType": 0
       },
       {
          "Name": "[DataDashboard].[Sections]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[TableColumns]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[DataDashboard].[Tables]",
          "ObjectType": 0
       },
       {
@@ -328,5 +340,6 @@
    "UseSchemaNamespaces": true,
    "UseSpatial": false,
    "UseT4": false,
-   "UseT4Split": false
+   "UseT4Split": false,
+   "UseTypedTvpParameters": true
 }

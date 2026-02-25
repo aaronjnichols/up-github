@@ -38,10 +38,13 @@
     <Build Include="Tables\DataDashboard\Charts.sql" />
     <Build Include="Tables\DataDashboard\ChartTypes.sql" />
     <Build Include="Tables\DataDashboard\Dashboards.sql" />
+    <Build Include="Tables\DataDashboard\DateOptions.sql" />
     <Build Include="Tables\DataDashboard\DataPoints.sql" />
     <Build Include="Tables\DataDashboard\Metrics.sql" />
     <Build Include="Tables\DataDashboard\UnitsOfMeasure.sql" />
     <Build Include="Tables\DataDashboard\ValueTypes.sql" />
+    <Build Include="Tables\DataDashboard\Tables.sql" />
+    <Build Include="Tables\DataDashboard\TableColumns.sql" />
     <Build Include="Tables\dbo\ClientLogs.sql" />
     <Build Include="Tables\dbo\FeedbackEntries.sql" />
     <Build Include="Tables\dbo\FileAttachments.sql" />

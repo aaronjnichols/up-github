@@ -1,0 +1,231 @@
+using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.DataDashboardSchema;
+using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
+
+namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
+{
+    public class TablesService : ITablesService
+    {
+        private readonly UnifiedPlatformDataContext _dbContext;
+        private readonly ICurrentUserService _currentUserService;
+
+        public TablesService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService)
+        {
+            _dbContext = dbContext;
+            _currentUserService = currentUserService;
+        }
+
+        public async Task<List<DataDashboardTable>> GetAllTables()
+            => await _dbContext.DataDashboardTables
+                .Where(t => !t.IsDeleted)
+                .Include(t => t.Dashboard)
+                .Include(t => t.Metric)
+                .Include(t => t.DataDashboardTableColumns.OrderBy(c => c.DisplayOrder))
+                .ToListAsync();
+
+        public async Task<DataDashboardTable?> GetTableById(int id)
+            => await _dbContext.DataDashboardTables
+                .Include(t => t.Dashboard)
+                .Include(t => t.Metric)
+                .Include(t => t.DataDashboardTableColumns.OrderBy(c => c.DisplayOrder))
+                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
+
+        public async Task<List<DataDashboardTable>> GetTablesByDashboard(int dashboardId)
+            => await _dbContext.DataDashboardTables
+                .Where(t => t.DashboardId == dashboardId && !t.IsDeleted)
+                .Include(t => t.Metric)
+                .Include(t => t.DataDashboardTableColumns.OrderBy(c => c.DisplayOrder))
+                .OrderBy(t => t.DisplayOrder)
+                .ToListAsync();
+
+        public async Task<List<DataDashboardTable>> GetTablesBySection(int sectionId)
+            => await _dbContext.DataDashboardTables
+                .Where(t => t.SectionId == sectionId && !t.IsDeleted)
+                .Include(t => t.Metric)
+                .Include(t => t.DataDashboardTableColumns.OrderBy(c => c.DisplayOrder))
+                .OrderBy(t => t.DisplayOrder)
+                .ToListAsync();
+
+        public async Task<DataDashboardTable> CreateTable(TableBindingModel table)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var currentUser = _currentUserService.GetCurrentUser();
+
+            var entity = new DataDashboardTable
+            {
+                DashboardId = table.DashboardId,
+                SectionId = table.SectionId,
+                MetricId = table.MetricId,
+                Title = table.Title,
+                Description = table.Description,
+                DisplayOrder = table.DisplayOrder,
+                IsActive = table.IsActive,
+                ColumnSpan = table.ColumnSpan > 0 ? table.ColumnSpan : 1,
+                ColumnOffset = table.ColumnOffset,
+                BackgroundColor = table.BackgroundColor,
+                BorderStyle = table.BorderStyle,
+                BorderColor = table.BorderColor,
+                ShowBorder = table.ShowBorder,
+                Content = table.Content,
+                CreatedUtc = now,
+                CreatedBy = currentUser,
+                ModifiedUtc = now,
+                ModifiedBy = currentUser
+            };
+
+            foreach (var col in table.Columns?.OrderBy(c => c.DisplayOrder) ?? new List<TableColumnBindingModel>().OrderBy(c => c.DisplayOrder))
+            {
+                entity.DataDashboardTableColumns.Add(new DataDashboardTableColumn
+                {
+                    PropertyName = col.PropertyName,
+                    HeaderName = col.HeaderName,
+                    ValueFormatter = col.ValueFormatter,
+                    DisplayOrder = col.DisplayOrder,
+                    Width = col.Width,
+                    CreatedUtc = now,
+                    CreatedBy = currentUser,
+                    ModifiedUtc = now,
+                    ModifiedBy = currentUser
+                });
+            }
+
+            _dbContext.DataDashboardTables.Add(entity);
+            await _dbContext.SaveChangesAsync();
+            return entity;
+        }
+
+        public async Task<DataDashboardTable?> UpdateTable(TableBindingModel table)
+        {
+            var entity = await _dbContext.DataDashboardTables
+                .Include(t => t.DataDashboardTableColumns)
+                .FirstOrDefaultAsync(t => t.Id == table.Id && !t.IsDeleted);
+
+            if (entity == null) return null;
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var currentUser = _currentUserService.GetCurrentUser();
+
+            entity.DashboardId = table.DashboardId;
+            entity.SectionId = table.SectionId;
+            entity.MetricId = table.MetricId;
+            entity.Title = table.Title;
+            entity.Description = table.Description;
+            entity.DisplayOrder = table.DisplayOrder;
+            entity.IsActive = table.IsActive;
+            entity.ColumnSpan = table.ColumnSpan > 0 ? table.ColumnSpan : entity.ColumnSpan;
+            entity.ColumnOffset = table.ColumnOffset;
+            entity.BackgroundColor = table.BackgroundColor;
+            entity.BorderStyle = table.BorderStyle;
+            entity.BorderColor = table.BorderColor;
+            entity.ShowBorder = table.ShowBorder;
+            entity.Content = table.Content;
+            entity.ModifiedUtc = now;
+            entity.ModifiedBy = currentUser;
+
+            // Update columns
+            _dbContext.DataDashboardTableColumns.RemoveRange(entity.DataDashboardTableColumns); // Remove old columns
+            foreach (var col in table.Columns?.OrderBy(c => c.DisplayOrder) ?? new List<TableColumnBindingModel>().OrderBy(c => c.DisplayOrder))
+            {
+                entity.DataDashboardTableColumns.Add(new DataDashboardTableColumn
+                {
+                    TableId = entity.Id,
+                    PropertyName = col.PropertyName,
+                    HeaderName = col.HeaderName,
+                    ValueFormatter = col.ValueFormatter,
+                    DisplayOrder = col.DisplayOrder,
+                    Width = col.Width,
+                    CreatedUtc = now,
+                    CreatedBy = currentUser,
+                    ModifiedUtc = now,
+                    ModifiedBy = currentUser
+                });
+            }
+
+            await _dbContext.SaveChangesAsync();
+            return entity;
+        }
+
+        public async Task<bool> SoftDeleteTable(int id)
+        {
+            var table = await _dbContext.DataDashboardTables.FindAsync(id);
+            if (table == null || table.IsDeleted) return false;
+
+            table.IsDeleted = true;
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<DataDashboardTable?> DuplicateTable(int tableId)
+        {
+            var originalTable = await _dbContext.DataDashboardTables
+                .Include(t => t.DataDashboardTableColumns)
+                .FirstOrDefaultAsync(t => t.Id == tableId && !t.IsDeleted);
+
+            if (originalTable == null) return null;
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var currentUser = _currentUserService.GetCurrentUser();
+
+            var tablesToShift = await _dbContext.DataDashboardTables
+                .Where(t => t.DashboardId == originalTable.DashboardId
+                         && t.DisplayOrder > originalTable.DisplayOrder
+                         && !t.IsDeleted)
+                .ToListAsync();
+
+            foreach (var table in tablesToShift)
+            {
+                table.DisplayOrder += 1;
+            }
+
+            var newTitle = string.IsNullOrWhiteSpace(originalTable.Title)
+                ? "(Copy)"
+                : $"{originalTable.Title} (Copy)";
+
+            var duplicateTable = new DataDashboardTable
+            {
+                DashboardId = originalTable.DashboardId,
+                SectionId = originalTable.SectionId,
+                MetricId = originalTable.MetricId,
+                Title = newTitle,
+                Description = originalTable.Description,
+                DisplayOrder = originalTable.DisplayOrder + 1,
+                IsActive = false,
+                ColumnSpan = originalTable.ColumnSpan,
+                ColumnOffset = originalTable.ColumnOffset,
+                BackgroundColor = originalTable.BackgroundColor,
+                BorderStyle = originalTable.BorderStyle,
+                BorderColor = originalTable.BorderColor,
+                ShowBorder = originalTable.ShowBorder,
+                Content = originalTable.Content,
+                CreatedUtc = now,
+                CreatedBy = currentUser,
+                ModifiedUtc = now,
+                ModifiedBy = currentUser,
+                IsDeleted = false
+            };
+
+            foreach (var col in originalTable.DataDashboardTableColumns)
+            {
+                duplicateTable.DataDashboardTableColumns.Add(new DataDashboardTableColumn
+                {
+                    PropertyName = col.PropertyName,
+                    HeaderName = col.HeaderName,
+                    ValueFormatter = col.ValueFormatter,
+                    DisplayOrder = col.DisplayOrder,
+                    Width = col.Width,
+                    CreatedUtc = now,
+                    CreatedBy = currentUser,
+                    ModifiedUtc = now,
+                    ModifiedBy = currentUser
+                });
+            }
+
+            _dbContext.DataDashboardTables.Add(duplicateTable);
+            await _dbContext.SaveChangesAsync();
+
+            return duplicateTable;
+        }
+    }
+}

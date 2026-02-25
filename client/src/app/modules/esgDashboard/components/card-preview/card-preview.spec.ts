@@ -85,6 +85,29 @@ describe('CardPreviewComponent', () => {
     expect(component['value']()).toBe(30);
   });
 
+  it('should return null (showing "—") when there are no data points', () => {
+    fixture.componentRef.setInput('dataPoints', []);
+    fixture.detectChanges();
+
+    expect(component['value']()).toBeNull();
+    expect(component['formattedValue']()).toBe('—');
+  });
+
+  it('should filter out null numeric values during aggregation', () => {
+    const now = Date.now();
+    const dataPoints = [
+      createDataPoint(1, 10, now),
+      { ...createDataPoint(1, 0, now), numericValue: null },
+      createDataPoint(1, 20, now),
+    ];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'average');
+    fixture.detectChanges();
+
+    expect(component['value']()).toBe(15);
+  });
+
   it('should display latest text value for text metric datapoints', () => {
     const now = Date.now();
     const dataPoints = [
@@ -176,5 +199,19 @@ describe('CardPreviewComponent', () => {
     fixture.detectChanges();
 
     expect(component['contentContainerClass']()).toContain('justify-end');
+  });
+
+  it('should apply valueClass to text metric editor', () => {
+    const dataPoints = [createTextDataPoint(1, 'Styled Text', Date.now())];
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('metricTextSize', 'text-6xl');
+    fixture.componentRef.setInput('metricTextColor', 'text-primary');
+    fixture.detectChanges();
+
+    const editor = fixture.nativeElement.querySelector('app-rich-text-editor');
+    expect(editor).toBeTruthy();
+    expect(editor.className).toContain('text-6xl');
+    expect(editor.className).toContain('text-primary');
+    expect(editor.className).toContain('font-bold');
   });
 });
