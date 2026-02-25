@@ -70,6 +70,11 @@ export const routes: Routes = [
     path: 'new-projects',
     loadComponent: () => import('app/modules/newProjects/views/index/index').then((m) => m.default),
   },
+  {
+    path: 'observatory',
+    loadChildren: () =>
+      import('app/modules/observatory/observatory.routes').then((m) => m.observatoryRoutes),
+  },
   { path: 'pinnacle-series', component: IFrameRenderer },
   {
     path: 'project-folder-creator',

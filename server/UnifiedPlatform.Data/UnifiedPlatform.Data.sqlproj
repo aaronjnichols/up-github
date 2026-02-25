@@ -97,6 +97,8 @@
     <Build Include="Tables\DueDiligence\ReportRequestServices.sql" />
     <Build Include="Tables\DueDiligence\ReportRequestOutputs.sql" />
     <Build Include="Tables\DueDiligence\ReportRequestFiles.sql" />
+    <Build Include="Security\Schemas\Observatory.sql" />
+    <Build Include="Tables\Observatory\ObservatoryActivity.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -117,5 +119,6 @@
     <Folder Include="Tables\TaskTracker" />
     <Folder Include="Scripts\Post-Deployment\TaskTracker\" />
     <Folder Include="Tables\Whiteboard" />
+    <Folder Include="Tables\Observatory" />
   </ItemGroup>
 </Project>

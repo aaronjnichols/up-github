@@ -7,6 +7,7 @@ using UnifiedPlatform.Models.WhiteboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
+using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
@@ -97,6 +98,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
+    public virtual DbSet<ObservatoryActivity> ObservatoryActivities { get; set; }
+
     public virtual DbSet<ProjectFolderCreatorFile> ProjectFolderCreatorFiles { get; set; }
 
     public virtual DbSet<ProjectFolderCreatorFolder> ProjectFolderCreatorFolders { get; set; }
@@ -175,9 +178,9 @@ public partial class UnifiedPlatformDataContext : DbContext
         {
             entity.ToTable("BoardMembers", "Whiteboard");
 
-            entity.HasIndex(e => e.BoardId, "IX_BoardMembers_BoardId");
+            entity.HasIndex(e => new { e.BoardId, e.EntraUserId }, "IX_BoardMembers_BoardId_EntraUserId_Active").HasFilter("[IsDeleted] = 0");
 
-            entity.HasIndex(e => e.EntraUserId, "IX_BoardMembers_EntraUserId");
+            entity.HasIndex(e => new { e.EntraUserId, e.BoardId }, "IX_BoardMembers_EntraUserId_BoardId_Active").HasFilter("[IsDeleted] = 0");
 
             entity.Property(e => e.CreatedBy).HasMaxLength(255);
             entity.Property(e => e.ModifiedBy).HasMaxLength(255);
@@ -223,9 +226,11 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasMaxLength(50)
                 .HasDefaultValue("solid");
             entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
+            entity.Property(e => e.ContentVerticalAlign).HasMaxLength(50);
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.MetricContentJustify).HasMaxLength(50);
             entity.Property(e => e.MetricTextColor).HasMaxLength(50);
             entity.Property(e => e.MetricTextSize).HasMaxLength(50);
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
@@ -532,8 +537,6 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.TitleSize)
                 .HasMaxLength(50)
                 .HasDefaultValue("text-lg");
-
-            entity.Property(e => e.Content);
 
             entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardSections)
                 .HasForeignKey(d => d.DashboardId)
@@ -969,6 +972,21 @@ public partial class UnifiedPlatformDataContext : DbContext
                         j.ToTable("NotificationAttachments");
                         j.HasIndex(new[] { "FileAttachmentId" }, "IX_NotificationAttachments_FileAttachmentId");
                     });
+        });
+
+        modelBuilder.Entity<ObservatoryActivity>(entity =>
+        {
+            entity.ToTable("ObservatoryActivity", "Observatory");
+
+            entity.HasIndex(e => new { e.Ended, e.LastSeen, e.ModuleCode }, "IX_ObservatoryActivity_History");
+
+            entity.HasIndex(e => new { e.Username, e.ModuleCode, e.Ended, e.LastSeen }, "IX_ObservatoryActivity_User_Module_Active");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("NEWSEQUENTIALID()");
+            entity.Property(e => e.EndReason).HasMaxLength(32);
+            entity.Property(e => e.ModuleCode).HasMaxLength(100);
+            entity.Property(e => e.Route).HasMaxLength(1000);
+            entity.Property(e => e.Username).HasMaxLength(100);
         });
 
         modelBuilder.Entity<ProjectFolderCreatorFile>(entity =>
