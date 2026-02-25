@@ -858,6 +858,7 @@ def run_pipeline(
 
             # Default to both formats if not specified
             formats = report_formats or ["markdown", "docx", "pdf"]
+            requested_formats = {fmt.lower() for fmt in formats}
 
             report_outputs = _generate_report(
                 provider=report_provider,
@@ -890,6 +891,14 @@ def run_pipeline(
                 if manifest:
                     manifest.add_entry("reports", "narrative_report_pdf",
                                        report_outputs["pdf"], "pdf", True)
+            elif "pdf" in requested_formats:
+                warning_message = (
+                    "PDF report was requested but DOCX to PDF conversion failed. "
+                    "Word document output was retained."
+                )
+                output.warning(warning_message, step="llm_report_pdf_conversion")
+                if manifest:
+                    manifest.add_warning("llm_report_pdf_conversion", warning_message)
 
             output.progress("llm_report", StepStatus.COMPLETED, "Narrative report generated")
 

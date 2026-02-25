@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 from typing import Generator
 from unittest.mock import MagicMock, patch
 
@@ -238,6 +239,66 @@ class TestReportInPipeline:
             errors.append("llm_report")
 
         assert "llm_report" in errors
+
+    def test_pdf_requested_but_missing_adds_warning(self, temp_dir, monkeypatch):
+        """Test that missing PDF output is recorded as a warning, not an error."""
+        from due_diligence_agent import orchestrator
+
+        class _DummyGeometry:
+            @staticmethod
+            def union_all():
+                return type("CentroidHolder", (), {"centroid": object()})()
+
+        class _DummyAoi:
+            geometry = _DummyGeometry()
+
+        def fake_generate_report(**kwargs):
+            with open(output_path, "w", encoding="utf-8") as f:
+                f.write("docx")
+            return {"markdown": None, "docx": output_path, "pdf": None}
+
+        output_path = os.path.join(temp_dir, "report.docx")
+        fake_reporters_module = types.ModuleType("due_diligence_agent.reporters")
+        fake_reporters_module.generate_report = fake_generate_report
+
+        monkeypatch.setattr(orchestrator, "validate_aoi", lambda *_: _DummyAoi())
+        monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+        monkeypatch.setattr(orchestrator, "format_results_for_report", lambda *args, **kwargs: {"ok": True})
+        monkeypatch.setitem(sys.modules, "due_diligence_agent.reporters", fake_reporters_module)
+
+        orchestrator.run_pipeline(
+            aoi_path="dummy.shp",
+            output_dir=temp_dir,
+            include_plss=False,
+            include_fema=False,
+            include_noaa=False,
+            include_dem=False,
+            include_nwi=False,
+            include_roads=False,
+            include_ssurgo=False,
+            include_endangered_species=False,
+            generate_vicinity_map=False,
+            generate_location_map=False,
+            generate_soils_exhibit=False,
+            generate_wetlands_exhibit=False,
+            generate_fema_exhibit=False,
+            generate_fema_flood_zones_exhibit=False,
+            generate_contour_exhibit=False,
+            generate_endangered_species_exhibit=False,
+            generate_report=True,
+            report_formats=["pdf"],
+            write_manifest=True,
+        )
+
+        manifest_path = os.path.join(temp_dir, "manifest.json")
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+
+        warning_steps = [warning["step"] for warning in manifest["warnings"]]
+        error_steps = [error["step"] for error in manifest["errors"]]
+        assert "llm_report_pdf_conversion" in warning_steps
+        assert "llm_report_pdf_conversion" not in error_steps
+        assert manifest["success"] is True
 
 
 # ============================================================================

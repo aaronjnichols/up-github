@@ -111,20 +111,25 @@ def generate_report(
 
         report_pdf_path = os.path.join(output_dir, "report.pdf")
         combined_pdf_path = os.path.join(output_dir, "report_with_exhibits.pdf")
-        convert_docx_to_pdf(docx_path, report_pdf_path)
-        merged_paths = [report_pdf_path] + _get_exhibit_pdf_paths(output_dir)
-        noaa_pdf_path = _get_noaa_pdf_path(output_dir)
-        if noaa_pdf_path:
-            merged_paths.append(noaa_pdf_path)
-        merge_pdfs(merged_paths, combined_pdf_path)
-        outputs["pdf"] = combined_pdf_path
-        logger.info(f"Saved combined PDF report to {combined_pdf_path}")
+        try:
+            convert_docx_to_pdf(docx_path, report_pdf_path)
+            merged_paths = [report_pdf_path] + _get_exhibit_pdf_paths(output_dir)
+            noaa_pdf_path = _get_noaa_pdf_path(output_dir)
+            if noaa_pdf_path:
+                merged_paths.append(noaa_pdf_path)
+            merge_pdfs(merged_paths, combined_pdf_path)
+            outputs["pdf"] = combined_pdf_path
+            logger.info(f"Saved combined PDF report to {combined_pdf_path}")
 
-        if os.path.exists(report_pdf_path) and report_pdf_path != combined_pdf_path:
-            os.remove(report_pdf_path)
+            if os.path.exists(report_pdf_path) and report_pdf_path != combined_pdf_path:
+                os.remove(report_pdf_path)
 
-        if not docx_requested and os.path.exists(docx_path):
-            os.remove(docx_path)
+            if not docx_requested and os.path.exists(docx_path):
+                os.remove(docx_path)
+        except Exception as exc:  # pylint: disable=broad-except
+            outputs["pdf"] = None
+            outputs["docx"] = docx_path
+            logger.warning(f"Skipping PDF output because conversion failed: {exc}")
 
     return outputs
 
