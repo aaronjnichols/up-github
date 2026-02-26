@@ -279,7 +279,7 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         }
 
         [TestMethod]
-        public async Task GetApprovedUpcomingEmployeesRequests_WithSelfScope_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
+        public async Task GetApprovedUpcomingEmployeesRequests_WithSelfScope_WhenUserIsNotAuthenticated_ReturnsForbidden()
         {
             // Arrange
             SetupMockCurrentUserUnauthenticated();
@@ -304,7 +304,7 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 });
 
             // Assert
-            AssertResultContains(result, "Unauthorized");
+            AssertResultContains(result, "Forbid");
         }
 
         [TestMethod]
@@ -363,6 +363,151 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
 
             // Assert
             AssertResultContains(result, "Ok");
+        }
+
+        [TestMethod]
+        public async Task GetApprovedUpcomingEmployeesRequests_WithTeamScope_UsesAnyAuthorizedRequest()
+        {
+            SetupMockCurrentUser();
+            var firstRequest = CreateTestPTORequest(1);
+            firstRequest.IsApproved = true;
+            var secondRequest = CreateTestPTORequest(2);
+            secondRequest.EmployeeNumber = "67890";
+            secondRequest.IsApproved = true;
+            var requests = new List<PTORequestViewModel> { firstRequest, secondRequest };
+
+            _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
+            _mockRequestsService.Setup(x => x.CanUserAccessTeamRequestAsync(It.Is<PTORequestViewModel>(r => r.Id == 1), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(false));
+            _mockRequestsService.Setup(x => x.CanUserAccessTeamRequestAsync(It.Is<PTORequestViewModel>(r => r.Id == 2), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(true));
+
+            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345", "67890"],
+                    Scope = "team"
+                });
+
+            AssertResultContains(result, "Ok");
+            _mockRequestsService.Verify(x => x.CanUserAccessTeamRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()), Times.Exactly(2));
+        }
+
+        [TestMethod]
+        public async Task GetApprovedUpcomingEmployeesRequests_WithTeamScope_WhenNoRequestsAreAuthorized_ReturnsForbidden()
+        {
+            SetupMockCurrentUser();
+            var approvedRequest = CreateTestPTORequest(1);
+            approvedRequest.IsApproved = true;
+            var requests = new List<PTORequestViewModel> { approvedRequest };
+
+            _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
+            _mockRequestsService.Setup(x => x.CanUserAccessTeamRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(false));
+
+            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "team"
+                });
+
+            AssertResultContains(result, "Forbid");
+        }
+
+        [TestMethod]
+        public async Task GetApprovedUpcomingEmployeesRequests_WithDirectorScope_UsesDirectorAccessCheck()
+        {
+            SetupMockCurrentUser();
+            var approvedRequest = CreateTestPTORequest(1);
+            approvedRequest.IsApproved = true;
+            var requests = new List<PTORequestViewModel> { approvedRequest };
+
+            _mockRequestsService.Setup(x => x.GetApprovedUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
+            _mockRequestsService.Setup(x => x.CanDirectorAccessEmployeesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(true));
+
+            var result = await PTORequestEndpoints.GetApprovedUpcomingEmployeesRequests(
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "director"
+                });
+
+            AssertResultContains(result, "Ok");
+            _mockRequestsService.Verify(x => x.CanDirectorAccessEmployeesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<string>()), Times.Once);
+            _mockRequestsService.Verify(x => x.CanUserAccessTeamRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()), Times.Never);
+            _mockRequestsService.Verify(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task GetPendingUpcomingEmployeesRequests_WithTeamScope_WhenNoRequestsAreAuthorized_ReturnsForbidden()
+        {
+            SetupMockCurrentUser();
+            var pendingRequest = CreateTestPTORequest(1);
+            pendingRequest.IsApproved = false;
+            var requests = new List<PTORequestViewModel> { pendingRequest };
+
+            _mockRequestsService.Setup(x => x.GetPendingUpcomingEmployeesRequestsAsync(It.IsAny<string[]>()))
+                .ReturnsAsync(Result<IEnumerable<PTORequestViewModel>>.Success(requests));
+            _mockRequestsService.Setup(x => x.CanUserAccessTeamRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(false));
+
+            var result = await PTORequestEndpoints.GetPendingUpcomingEmployeesRequests(
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "team"
+                });
+
+            AssertResultContains(result, "Forbid");
+        }
+
+        [TestMethod]
+        public async Task GetPTOUsedYTDs_WithTeamScope_WhenNoHistoriesAreAuthorized_ReturnsForbidden()
+        {
+            SetupMockCurrentUser();
+            var histories = new List<PTOHistory>
+            {
+                new PTOHistory
+                {
+                    Id = "1",
+                    EmployeeNumber = "12345",
+                    FirstName = "John",
+                    LastName = "Doe",
+                    Email = "john.doe@example.com",
+                    TransactionDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    TimesheetComment = "Comment",
+                    PTOStandard = 8
+                }
+            };
+
+            _mockRequestsService.Setup(x => x.GetPTOUsedYTDsAsync(It.IsAny<string[]>()))
+                .ReturnsAsync(Result<IEnumerable<PTOHistory>>.Success(histories));
+            _mockRequestsService.Setup(x => x.CanUserAccessTeamHistoryAsync(It.IsAny<PTOHistory>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(false));
+
+            var result = await PTORequestEndpoints.GetPTOUsedYTDs(
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                new PTOEmployee.PTOEmployeeIdsRequestViewModel
+                {
+                    Ids = ["12345"],
+                    Scope = "team"
+                });
+
+            AssertResultContains(result, "Forbid");
         }
 
         [TestMethod]

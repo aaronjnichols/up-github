@@ -365,15 +365,15 @@ export class Store {
                 forkJoin({
                   pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                     allEmployees.map((x) => x.employeeNumber),
-                    'team',
+                    'director',
                   ),
                   approved: this.requestsService.getApprovedUpcomingEmployeesRequests(
                     allEmployees.map((x) => x.employeeNumber),
-                    'team',
+                    'director',
                   ),
                   historical: this.requestsService.getPTOUsedYTDs(
                     allEmployees.map((x) => x.employeeNumber),
-                    'team',
+                    'director',
                   ),
                   holidays: this.requestsService.getPTOHolidays(),
                 }).subscribe({

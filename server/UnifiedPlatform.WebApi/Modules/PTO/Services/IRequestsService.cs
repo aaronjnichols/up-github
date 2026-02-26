@@ -34,6 +34,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         Task<Result> DenyRequestAsync(PTORequestViewModel request, string deletedBy, string deletedNotes);
         Task<Result<bool>> CanUserAccessRequestAsync(PTORequestViewModel request, string username);
         Task<Result<bool>> CanUserAccessTeamRequestAsync(PTORequestViewModel request, string username);
+        Task<Result<bool>> CanDirectorAccessEmployeesAsync(IEnumerable<string> employeeNumbers, string username);
         Task<Result<bool>> CanUserAccessHistoryAsync(PTOHistory history, string username);
         Task<Result<bool>> CanUserAccessTeamHistoryAsync(PTOHistory history, string username);
         Task<Result> AddAttachmentToRequestAsync(int ptoRequestId, int fileAttachmentId);

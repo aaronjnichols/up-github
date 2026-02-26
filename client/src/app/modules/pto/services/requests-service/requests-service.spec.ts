@@ -67,4 +67,14 @@ describe('RequestsService', () => {
     expect(request.request.body).toEqual({ ids: ['123', '456'], scope: 'self' });
     request.flush([]);
   });
+
+  it('should call approved multi endpoint with POST and director scope when provided', () => {
+    service.getApprovedUpcomingEmployeesRequests(['123', '456'], 'director').subscribe();
+
+    const request = httpTestingController.expectOne(
+      (req) => req.url.endsWith('/pto/requests/approved') && req.method === 'POST',
+    );
+    expect(request.request.body).toEqual({ ids: ['123', '456'], scope: 'director' });
+    request.flush([]);
+  });
 });

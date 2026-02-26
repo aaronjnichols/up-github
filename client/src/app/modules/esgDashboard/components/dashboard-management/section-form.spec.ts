@@ -1,10 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
-import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
-import { of } from 'rxjs';
-import { vi } from 'vitest';
 import { DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG } from './rich-text-toolbar-config';
 import { SectionFormComponent } from './section-form';
 describe('SectionFormComponent', () => {
@@ -12,15 +11,12 @@ describe('SectionFormComponent', () => {
   let fixture: ComponentFixture<SectionFormComponent>;
 
   beforeEach(async () => {
-    const mockDataDashboardService = {
-      getDateOptionsBySection: vi.fn().mockReturnValue(of([])),
-    };
-
     await TestBed.configureTestingModule({
       imports: [SectionFormComponent],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: DataDashboardService, useValue: mockDataDashboardService },
+        provideHttpClient(),
+        provideHttpClientTesting(),
       ],
     }).compileComponents();
 

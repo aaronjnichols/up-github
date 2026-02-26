@@ -92,13 +92,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                .Produces<string>(StatusCodes.Status400BadRequest)
                .Produces<string>(StatusCodes.Status401Unauthorized)
                .Produces<string>(StatusCodes.Status403Forbidden);
-
-            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/requests/downstream"), LoadAllDownstreamEvents)
-               .WithName("LoadAllDownstreamEvents")
-               .Produces<PTORequestViewModel>(StatusCodes.Status200OK)
-               .Produces<string>(StatusCodes.Status400BadRequest)
-               .Produces<string>(StatusCodes.Status401Unauthorized)
-               .Produces<string>(StatusCodes.Status403Forbidden);
         }
 
         public static async Task<IResult> GetPTORequestById(IRequestsService requestsService, ICurrentUserService currentUserService, int id)
@@ -161,20 +154,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         public static async Task<IResult> GetApprovedUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] PTOEmployee.PTOEmployeeIdsRequestViewModel request)
         {
             var username = currentUserService.GetCurrentUser();
-            var isTeamScope = string.Equals(request.Scope, "team", StringComparison.OrdinalIgnoreCase);
 
             var requestsResult = await requestsService.GetApprovedUpcomingEmployeesRequestsAsync(request.Ids);
             if (requestsResult.IsFailure)
                 return Results.BadRequest(requestsResult.Error.Description);
 
             var requests = requestsResult.Value;
-            if (requests.Any())
+            if (requests.Any() && !await HasAnyRequestAccessAsync(requestsService, requests, username, request.Scope))
             {
-                var authResult = isTeamScope
-                    ? await requestsService.CanUserAccessTeamRequestAsync(requests.First(), username)
-                    : await requestsService.CanUserAccessRequestAsync(requests.First(), username);
-                if (authResult.IsFailure || !authResult.Value)
-                    return Results.Unauthorized();
+                return Results.Forbid();
             }
 
             return Results.Ok(requests);
@@ -183,20 +171,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         public static async Task<IResult> GetPendingUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] PTOEmployee.PTOEmployeeIdsRequestViewModel request)
         {
             var username = currentUserService.GetCurrentUser();
-            var isTeamScope = string.Equals(request.Scope, "team", StringComparison.OrdinalIgnoreCase);
 
             var requestsResult = await requestsService.GetPendingUpcomingEmployeesRequestsAsync(request.Ids);
             if (requestsResult.IsFailure)
                 return Results.BadRequest(requestsResult.Error.Description);
 
             var requests = requestsResult.Value;
-            if (requests.Any())
+            if (requests.Any() && !await HasAnyRequestAccessAsync(requestsService, requests, username, request.Scope))
             {
-                var authResult = isTeamScope
-                    ? await requestsService.CanUserAccessTeamRequestAsync(requests.First(), username)
-                    : await requestsService.CanUserAccessRequestAsync(requests.First(), username);
-                if (authResult.IsFailure || !authResult.Value)
-                    return Results.Unauthorized();
+                return Results.Forbid();
             }
 
             return Results.Ok(requests);
@@ -205,23 +188,102 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         public static async Task<IResult> GetPTOUsedYTDs(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] PTOEmployee.PTOEmployeeIdsRequestViewModel request)
         {
             var username = currentUserService.GetCurrentUser();
-            var isTeamScope = string.Equals(request.Scope, "team", StringComparison.OrdinalIgnoreCase);
 
             var historiesResult = await requestsService.GetPTOUsedYTDsAsync(request.Ids);
             if (historiesResult.IsFailure)
                 return Results.BadRequest(historiesResult.Error.Description);
 
             var histories = historiesResult.Value;
-            if (histories.Any())
+            if (histories.Any() && !await HasAnyHistoryAccessAsync(requestsService, histories, username, request.Scope))
             {
-                var authResult = isTeamScope
-                    ? await requestsService.CanUserAccessTeamHistoryAsync(histories.First(), username)
-                    : await requestsService.CanUserAccessHistoryAsync(histories.First(), username);
-                if (authResult.IsFailure || !authResult.Value)
-                    return Results.Unauthorized();
+                return Results.Forbid();
             }
 
             return Results.Ok(histories);
+        }
+
+        private static async Task<bool> HasAnyRequestAccessAsync(
+            IRequestsService requestsService,
+            IEnumerable<PTORequestViewModel> requests,
+            string username,
+            string scope)
+        {
+            var normalizedScope = string.IsNullOrWhiteSpace(scope) ? "self" : scope.ToLowerInvariant();
+            if (normalizedScope == "director")
+            {
+                var requestedEmployees = requests.Select(x => x.EmployeeNumber);
+                var authResult = await requestsService.CanDirectorAccessEmployeesAsync(requestedEmployees, username);
+                return authResult.IsSuccess && authResult.Value;
+            }
+
+            var uniqueRequests = requests
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber))
+                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.First());
+
+            foreach (var ptoRequest in uniqueRequests)
+            {
+                var authResult = await CheckRequestAccessByScopeAsync(requestsService, ptoRequest, username, normalizedScope);
+                if (authResult.IsSuccess && authResult.Value)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static async Task<bool> HasAnyHistoryAccessAsync(
+            IRequestsService requestsService,
+            IEnumerable<PTOHistory> histories,
+            string username,
+            string scope)
+        {
+            var normalizedScope = string.IsNullOrWhiteSpace(scope) ? "self" : scope.ToLowerInvariant();
+            if (normalizedScope == "director")
+            {
+                var requestedEmployees = histories.Select(x => x.EmployeeNumber);
+                var authResult = await requestsService.CanDirectorAccessEmployeesAsync(requestedEmployees, username);
+                return authResult.IsSuccess && authResult.Value;
+            }
+
+            var uniqueHistories = histories
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber))
+                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.First());
+
+            foreach (var history in uniqueHistories)
+            {
+                var authResult = await CheckHistoryAccessByScopeAsync(requestsService, history, username, normalizedScope);
+                if (authResult.IsSuccess && authResult.Value)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static Task<Result<bool>> CheckRequestAccessByScopeAsync(
+            IRequestsService requestsService,
+            PTORequestViewModel ptoRequest,
+            string username,
+            string scope)
+        {
+            return scope switch
+            {
+                "team" => requestsService.CanUserAccessTeamRequestAsync(ptoRequest, username),
+                _ => requestsService.CanUserAccessRequestAsync(ptoRequest, username),
+            };
+        }
+
+        private static Task<Result<bool>> CheckHistoryAccessByScopeAsync(
+            IRequestsService requestsService,
+            PTOHistory history,
+            string username,
+            string scope)
+        {
+            return scope switch
+            {
+                "team" => requestsService.CanUserAccessTeamHistoryAsync(history, username),
+                _ => requestsService.CanUserAccessHistoryAsync(history, username),
+            };
         }
 
         public static async Task<IResult> AddPTORequest(IFileService fileService,
@@ -586,86 +648,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return holidaysResult.Match(
                 onSuccess: holidays => Results.Ok(holidays),
                 onFailure: error => Results.Problem(error.Description));
-        }
-
-        public static async Task<IResult> LoadAllDownstreamEvents(IEmployeesService employeesService,
-                                                                  IRequestsService requestsService,
-                                                                  ICurrentUserService currentUserService,
-                                                                  string[] ids)
-        {
-            var username = currentUserService.GetCurrentUser();
-            var employeeResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
-            if (employeeResult.IsFailure)
-                return Results.NotFound(employeeResult.Error.Description);
-            PTOEmployee currentEmployee = employeeResult.Value;
-
-            PTOEmployee emp = employeeResult.Value;
-            var directorResult = await employeesService.EmployeeIsDirectorAsync(emp.EmployeeNumber);
-            if (directorResult.IsFailure)
-                return Results.NotFound(directorResult.Error.Description);
-            if (directorResult.Value == false)
-                return Results.Unauthorized();
-
-            var employeesListResult = await employeesService.GetEmployeesUnderSupervisorAsync(emp.SupervisorNumber);
-            if (employeesListResult.IsFailure)
-                return Results.NotFound(employeesListResult.Error.Description);
-
-            List<PTOEmployee> employees = employeesListResult.Value.ToList();
-
-            var delegatesResult = await employeesService.GetDelegatesAsync();
-            if (delegatesResult.IsFailure)
-                return Results.NotFound(delegatesResult.Error.Description);
-
-            IEnumerable<PTODelegate> delegates = delegatesResult.Value;
-
-            if (delegates.Any(x => x.SupervisorNumber == emp.EmployeeNumber))
-            {
-                List<string> delegateEmpNos = new List<string>();
-                foreach (PTODelegate dg in delegates)
-                {
-                    if (dg.SupervisorNumber == emp.EmployeeNumber && dg.IsNotified) { delegateEmpNos.Add(dg.EmployeeNumber); }
-                }
-
-                var delegateEmployeesResult = await employeesService.GetEmployeesByIdAsync(delegateEmpNos);
-                if (delegateEmployeesResult.IsFailure)
-                    return Results.NotFound(delegateEmployeesResult.Error.Description);
-
-                List<PTOEmployee> delegateEmployees = delegateEmployeesResult.Value.ToList();
-                foreach (PTOEmployee em in delegateEmployees)
-                {
-                    employees.Add(em);
-                }
-            }
-
-            var requests = new List<PTORequestViewModel>();
-            var histories = new List<PTOHistory>();
-
-            if (employees.Any(x => x.EmployeeNumber != emp.EmployeeNumber))
-            {
-                var requestsResult = await requestsService.GetAllUpcomingEmployeesRequestsAsync(employees.Select(x => x.EmployeeNumber).ToArray());
-                if (requestsResult.IsFailure)
-                    return Results.NotFound(requestsResult.Error.Description);
-                requests = requestsResult.Value.ToList();
-
-                var historiesResult = await requestsService.GetPTOUsedYTDsAsync(employees.Select(x => x.EmployeeNumber).ToArray());
-                if (historiesResult.IsFailure)
-                    return Results.NotFound(historiesResult.Error.Description);
-                histories = historiesResult.Value.ToList();
-            }
-            else
-            {
-                var requestsResult = await requestsService.GetAllUpcomingEmployeesRequestsAsync(new[] { currentEmployee.EmployeeNumber.ToString() });
-                if (requestsResult.IsFailure)
-                    return Results.NotFound(requestsResult.Error.Description);
-                requests = requestsResult.Value.ToList();
-
-                var historiesResult = await requestsService.GetPTOUsedYTDsAsync(new[] { currentEmployee.EmployeeNumber.ToString() });
-                if (historiesResult.IsFailure)
-                    return Results.NotFound(historiesResult.Error.Description);
-                histories = historiesResult.Value.ToList();
-            }
-
-            return Results.Ok(new PTOCalendarViewModel() { Histories = histories, Requests = requests });
         }
 
         public static async Task<IResult> AddAttendeeToEvent(IRequestsService requestsService,

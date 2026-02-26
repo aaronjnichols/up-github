@@ -4,7 +4,7 @@ import {
   platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { AllEnterpriseModule, LicenseManager, ModuleRegistry } from 'ag-grid-enterprise';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { AG_GRID_LICENSE_KEY } from './app/constants/ag-grid-license-key';
 
 ModuleRegistry.registerModules([AllEnterpriseModule]);
@@ -39,6 +39,16 @@ try {
 } catch {
   // Already initialized by Angular CLI
 }
+
+afterEach(() => {
+  try {
+    getTestBed().resetTestingModule();
+  } catch {
+    // No-op if no active testing module
+  }
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -242,6 +252,37 @@ Object.defineProperty(window, 'IntersectionObserver', {
     }
   },
 });
+
+type XHROpen = XMLHttpRequest['open'];
+const originalXmlHttpRequestOpen: XHROpen = XMLHttpRequest.prototype.open;
+XMLHttpRequest.prototype.open = function (
+  method: string,
+  url: string | URL,
+  async?: boolean,
+  username?: string | null,
+  password?: string | null,
+): void {
+  const requestUrl = typeof url === 'string' ? url : url.toString();
+  if (requestUrl.startsWith('https://localhost:7188/')) {
+    throw new Error(`Unexpected real HTTP request in unit tests: ${requestUrl}`);
+  }
+  return originalXmlHttpRequestOpen.call(this, method, url, async ?? true, username, password);
+};
+
+const originalFetch = globalThis.fetch;
+if (originalFetch) {
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const requestUrl =
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (
+      requestUrl.startsWith('https://localhost:7188/') ||
+      requestUrl.startsWith('http://localhost:7188/')
+    ) {
+      throw new Error(`Unexpected real HTTP request in unit tests: ${requestUrl}`);
+    }
+    return originalFetch(input, init);
+  };
+}
 
 if (typeof window.CSS === 'undefined') {
   (window as unknown as { CSS: { supports: () => boolean } }).CSS = {

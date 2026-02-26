@@ -213,13 +213,13 @@ describe('Store', () => {
     expect(employeesServiceSpy.getPTODelegatesByIdForCalendar).toHaveBeenCalledWith('123');
     expect(requestsServiceSpy.getPendingUpcomingEmployeesRequests).toHaveBeenCalledWith(
       ['C', 'D'],
-      'team',
+      'director',
     );
     expect(requestsServiceSpy.getApprovedUpcomingEmployeesRequests).toHaveBeenCalledWith(
       ['C', 'D'],
-      'team',
+      'director',
     );
-    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['C', 'D'], 'team');
+    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['C', 'D'], 'director');
   });
 
   it('should keep timezone-adjusted date values consistent between core and team calendar data', () => {

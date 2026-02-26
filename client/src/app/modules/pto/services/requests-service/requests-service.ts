@@ -7,7 +7,7 @@ import { FileAttachmentViewModel } from 'app/services/files/viewmodels/file-atta
 import { environment } from 'environments/environment';
 import { PTOCalendarData } from '../../viewmodels/pto-calendar-data';
 
-type RequestScope = 'self' | 'team';
+type RequestScope = 'self' | 'team' | 'director';
 type PTOEmployeeIdsRequest = {
   ids: string[];
   scope: RequestScope;

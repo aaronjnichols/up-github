@@ -336,6 +336,41 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             return false;
         }
 
+        public async Task<Result<bool>> CanDirectorAccessEmployeesAsync(IEnumerable<string> employeeNumbers, string username)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+                return Error.Validation("Username is required.");
+
+            var requestedEmployees = employeeNumbers
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (requestedEmployees.Length == 0)
+                return Error.Validation("At least one employee number is required.");
+
+            if (await _claimsService.HasClaimAsync(username, ptoAdmin))
+                return true;
+
+            var currentUserResult = await _employeesService.GetEmployeeByIdOrUsernameAsync(username);
+            if (currentUserResult.IsFailure)
+                return Error.NotFound("User", username);
+
+            var directorResult = await _employeesService.EmployeeIsDirectorAsync(currentUserResult.Value.EmployeeNumber);
+            if (directorResult.IsFailure || !directorResult.Value)
+                return false;
+
+            var downstreamEmployeesResult = await _employeesService.GetEmployeesUnderSupervisorAsync(currentUserResult.Value.EmployeeNumber);
+            if (downstreamEmployeesResult.IsFailure)
+                return false;
+
+            var downstreamEmployees = downstreamEmployeesResult.Value
+                .Select(x => x.EmployeeNumber)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return requestedEmployees.Any(x => downstreamEmployees.Contains(x));
+        }
+
         public async Task<Result<bool>> CanUserAccessHistoryAsync(PTOHistory history, string username)
         {
             if (history is null)

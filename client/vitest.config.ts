@@ -40,7 +40,7 @@ export default defineConfig({
       },
     },
     pool: 'threads',
-    isolate: false,
+    isolate: true,
     maxThreads: 8,
     testTimeout: 10000,
     hookTimeout: 10000,
