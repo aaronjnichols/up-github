@@ -16,8 +16,14 @@ CREATE TABLE [TaskTracker].[CustomFieldDefinitions]
     CONSTRAINT [PK_CustomFieldDefinitions] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_CustomFieldDefinitions_Projects] FOREIGN KEY ([ProjectId]) REFERENCES [TaskTracker].[Projects] ([Id]),
     CONSTRAINT [FK_CustomFieldDefinitions_EntraUsers] FOREIGN KEY ([OwnerEntraUserId]) REFERENCES [dbo].[EntraUsers] ([Id]),
-    CONSTRAINT [CK_CustomFieldDefinitions_FieldType] CHECK ([FieldType] IN ('Boolean', 'Text', 'Number', 'Dropdown')),
-    CONSTRAINT [CK_CustomFieldDefinitions_OwnerOrProject] CHECK (([OwnerEntraUserId] IS NOT NULL AND [ProjectId] IS NULL) OR ([OwnerEntraUserId] IS NULL AND [ProjectId] IS NOT NULL))
+    CONSTRAINT [CK_CustomFieldDefinitions_FieldType] CHECK ([FieldType] = N'Dropdown'
+                                                            OR [FieldType] = N'Number'
+                                                            OR [FieldType] = N'Text'
+                                                            OR [FieldType] = N'Boolean'),
+    CONSTRAINT [CK_CustomFieldDefinitions_OwnerOrProject] CHECK (([OwnerEntraUserId] IS NOT NULL
+                                                                  AND [ProjectId] IS NULL)
+                                                                 OR ([OwnerEntraUserId] IS NULL
+                                                                     AND [ProjectId] IS NOT NULL))
 );
 
 

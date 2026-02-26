@@ -1,4 +1,4 @@
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,18 +13,21 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { JSONContent } from '@tiptap/core';
 import { forkJoin, startWith } from 'rxjs';
 
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
-import { TextArea } from 'app/components/textarea/textarea';
+import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
 import { TaskTrackerStore } from '../../services/store';
 import { TaskService } from '../../services/task-service';
+import { normalizeDateOnlyString, toNoonIsoDateString } from '../../utils/date-utils';
 import { resolvePhotoUrl } from '../../utils/photo-utils';
 import { TaskCustomFieldValue } from '../../viewmodels/custom-field';
-import { Tag, Task, TaskAssignee, UserSearchResult } from '../../viewmodels/task';
+import { StatusDefinition, Tag, Task, TaskAssignee, UserSearchResult } from '../../viewmodels/task';
 import { CustomFieldInput } from '../custom-field-input/custom-field-input';
 import { TagManager } from '../tag-manager/tag-manager';
+import { TaskCommentFeed } from '../task-comment-feed/task-comment-feed';
 import { TaskFormHeader } from './task-form-header';
 import { TaskHistoryView } from './task-history-view';
 import { TaskPropertyGrid } from './task-property-grid';
@@ -37,13 +40,13 @@ import { TaskPropertyGrid } from './task-property-grid';
     CustomFieldInput,
     Icon,
     ReactiveFormsModule,
+    RichTextEditor,
     TagManager,
+    TaskCommentFeed,
     TaskFormHeader,
     TaskHistoryView,
     TaskPropertyGrid,
-    TextArea,
   ],
-  providers: [DatePipe],
   styles: [
     `
       .custom-scrollbar {
@@ -72,18 +75,47 @@ import { TaskPropertyGrid } from './task-property-grid';
     `,
   ],
   template: `
-    <div class="flex h-full flex-col overflow-hidden bg-base-100 p-2 text-base-content">
+    <div class="flex h-full flex-col overflow-hidden bg-base-100 text-base-content">
       <form [formGroup]="taskForm" (ngSubmit)="onSubmit()" class="flex h-full flex-col">
-        <div class="no-scrollbar flex-1 overflow-y-auto px-6 py-4">
+        <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-6 py-4">
           <app-task-form-header
             [task]="task()"
             [status]="taskForm.get('status')?.value ?? 'To Do'"
             [projectName]="currentProjectName()"
             [canChangeProject]="canChangeProject()"
             [isSubmitting]="isSubmitting()"
+            [readOnly]="readOnly()"
+            [subTasksEnabled]="subTasksEnabled()"
+            [hasSubTasks]="(task()?.subTasks?.length ?? 0) > 0"
+            [parentTaskOptions]="parentTaskOptions()"
+            [currentParentTaskId]="formValue()?.parentTaskId ?? null"
             (statusToggle)="toggleStatus()"
             (moveProject)="onMoveToProject($event)"
+            (parentTaskChanged)="taskForm.patchValue({ parentTaskId: $event })"
             (delete)="deleted.emit(task()!)" />
+
+          @if (!task() && destinationSelectionRequired()) {
+            <div class="mb-4">
+              <label
+                for="newTaskDestination"
+                class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
+                <app-icon iconCode="folder" class="text-sm" />
+                Task Destination
+              </label>
+              <select
+                id="newTaskDestination"
+                class="select-bordered select w-full transition-all focus:select-primary"
+                [value]="newTaskDestination()"
+                [disabled]="readOnly()"
+                (change)="onNewTaskDestinationChanged($event)">
+                <option value="">Select destination (Project or Personal)</option>
+                <option value="personal">Personal Task</option>
+                @for (project of destinationProjects(); track project.id) {
+                  <option [value]="'project:' + project.id">Project: {{ project.name }}</option>
+                }
+              </select>
+            </div>
+          }
 
           <div class="mb-4">
             <input
@@ -97,13 +129,38 @@ import { TaskPropertyGrid } from './task-property-grid';
               " />
           </div>
 
+          <div class="mb-4 flex items-center gap-3">
+            <span class="text-xs font-bold tracking-wider text-base-content/50 uppercase"
+              >Status</span
+            >
+            <div class="flex flex-wrap gap-1.5">
+              @for (status of availableStatuses(); track status.id) {
+                @if (!status.isSystem || status.name !== 'Completed') {
+                  <button
+                    type="button"
+                    class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all"
+                    [class.border-primary]="taskForm.get('status')?.value === status.name"
+                    [class.bg-primary/10]="taskForm.get('status')?.value === status.name"
+                    [class.border-base-300]="taskForm.get('status')?.value !== status.name"
+                    [class.hover:bg-base-200]="taskForm.get('status')?.value !== status.name"
+                    (click)="taskForm.patchValue({ status: status.name })">
+                    <span
+                      class="inline-block h-2 w-2 rounded-full"
+                      [style.background-color]="status.color"></span>
+                    {{ status.name }}
+                  </button>
+                }
+              }
+            </div>
+          </div>
+
           <div class="mb-6">
-            <app-textarea
+            <app-rich-text-editor
               formControlName="description"
               label="Description"
               placeholder="Add a detailed description..."
-              [rows]="8"
-              [formControl]="$any(taskForm.get('description'))" />
+              [minHeight]="200"
+              [control]="$any(taskForm.get('description'))" />
           </div>
 
           <!-- Custom Fields Section (under Description) -->
@@ -142,6 +199,7 @@ import { TaskPropertyGrid } from './task-property-grid';
                   [selectedAssignees]="selectedAssignees()"
                   [projectMembers]="projectUserOptions() || []"
                   [isProjectBound]="!!projectIdSignal()"
+                  [showAssignees]="showAssigneeField()"
                   [selectedTags]="selectedTags()"
                   [availableTags]="availableTags()"
                   [showCreateNewTag]="false"
@@ -156,15 +214,73 @@ import { TaskPropertyGrid } from './task-property-grid';
             }
           </div>
 
+          <!-- Sub-tasks Section -->
+          @if (task() && subTasksEnabled() && !task()?.parentTaskId) {
+            <div
+              class="mb-8 overflow-hidden rounded-xl border border-base-content/10 bg-base-200/5">
+              <div
+                class="flex items-center justify-between border-b border-base-content/10 bg-base-200/30 px-4 py-2">
+                <div class="flex items-center gap-2">
+                  <app-icon iconCode="checklist" class="text-sm text-base-content/50" />
+                  <span class="text-[10px] font-bold tracking-widest text-base-content/60 uppercase"
+                    >Sub-tasks ({{ task()?.subTasks?.length || 0 }})</span
+                  >
+                </div>
+                <button
+                  type="button"
+                  class="btn h-7 gap-1 text-[10px] font-bold text-primary uppercase btn-ghost btn-xs hover:bg-primary/10"
+                  (click)="onAddSubTask()">
+                  <app-icon iconCode="add" class="text-[14px]" />
+                  Add
+                </button>
+              </div>
+
+              <div class="custom-scrollbar max-h-48 divide-y divide-base-content/5 overflow-y-auto">
+                @for (subTask of task()?.subTasks; track subTask.id) {
+                  <div
+                    class="group flex cursor-pointer items-center justify-between px-4 py-2.5 transition-colors hover:bg-base-200/50"
+                    role="button"
+                    tabindex="0"
+                    (click)="onSubTaskClick(subTask.id)"
+                    (keydown.enter)="onSubTaskClick(subTask.id)">
+                    <div class="flex items-center gap-3">
+                      <app-icon
+                        [iconCode]="subTask.completedAt ? 'check_circle' : 'circle'"
+                        [class.text-success]="!!subTask.completedAt"
+                        [class.text-base-content/20]="!subTask.completedAt"
+                        class="text-sm" />
+                      <span
+                        class="text-sm transition-colors group-hover:text-primary"
+                        [class.text-base-content/40]="!!subTask.completedAt"
+                        [class.line-through]="!!subTask.completedAt"
+                        >{{ subTask.title }}</span
+                      >
+                    </div>
+                    <app-icon
+                      iconCode="chevron_right"
+                      class="text-sm opacity-0 transition-opacity group-hover:opacity-40" />
+                  </div>
+                } @empty {
+                  <div class="px-4 py-6 text-center">
+                    <p class="text-[11px] font-medium text-base-content/30 italic">
+                      No sub-tasks yet. Break this task into smaller pieces.
+                    </p>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
           <!-- Task History at the bottom -->
           @if (task()) {
-            <div>
+            <div class="mt-8 border-t border-base-content/5 pt-8">
+              <app-task-comment-feed [taskId]="task()!.id" [projectId]="projectIdSignal()" />
               <app-task-history-view [taskId]="task()!.id" />
             </div>
           }
         </div>
 
-        <div class="mt-4 flex items-center justify-between border-t border-base-200 pt-5">
+        <div class="flex shrink-0 items-center justify-between border-t border-base-200 px-6 py-4">
           <div class="text-[10px] font-bold tracking-widest text-base-content/30 uppercase">
             @if (task()) {
               Created by {{ task()?.createdBy }}
@@ -172,15 +288,21 @@ import { TaskPropertyGrid } from './task-property-grid';
           </div>
           <div class="flex gap-3">
             <app-button color="Ghost" size="Small" text="Cancel" (click)="cancelled.emit()" />
-            <app-button
-              type="submit"
-              size="Small"
-              text="{{ task() ? 'Save Changes' : 'Create Task' }}"
-              classes="px-6 shadow-lg shadow-primary/20"
-              [disabled]="
-                taskForm.invalid || isSubmitting() || !hasRequiredCustomFields() || !hasChanges()
-              "
-              [loading]="isSubmitting()" />
+            @if (!readOnly()) {
+              <app-button
+                type="submit"
+                size="Small"
+                text="{{ task() ? 'Save Changes' : 'Create Task' }}"
+                classes="px-6 shadow-lg shadow-primary/20"
+                [disabled]="
+                  taskForm.invalid ||
+                  isSubmitting() ||
+                  !hasRequiredCustomFields() ||
+                  !hasChanges() ||
+                  !hasRequiredDestinationSelection()
+                "
+                [loading]="isSubmitting()" />
+            }
           </div>
         </div>
       </form>
@@ -214,7 +336,6 @@ import { TaskPropertyGrid } from './task-property-grid';
 })
 export class TaskForm {
   private readonly fb = inject(FormBuilder);
-  private readonly datePipe = inject(DatePipe);
   private readonly taskService = inject(TaskService);
   protected readonly store = inject(TaskTrackerStore);
 
@@ -223,6 +344,15 @@ export class TaskForm {
 
   /** Pre-selected project ID */
   readonly projectId = input<number | null>(null);
+
+  /** Pre-selected parent task ID */
+  readonly parentTaskId = input<number | null>(null);
+
+  /** Whether form should be rendered in read-only mode */
+  readonly readOnly = input(false);
+
+  /** Whether new-task destination selection is required */
+  readonly destinationSelectionRequired = input(false);
 
   /** Emitted when the form is submitted */
   readonly submitted = output<Partial<Task>>();
@@ -233,15 +363,22 @@ export class TaskForm {
   /** Emitted when the task is deleted */
   readonly deleted = output<Task>();
 
+  /** Emitted when a sub-task is clicked */
+  readonly subTaskClicked = output<number>();
+
+  /** Emitted when the user wants to add a sub-task to this parent */
+  readonly addSubTask = output<number>();
+
   protected readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
 
   protected readonly taskForm = this.fb.group({
     title: ['', [Validators.required, Validators.maxLength(200)]],
-    description: [''],
+    description: [null as JSONContent | string | null],
     dueDate: [''],
     priority: ['Medium', Validators.required],
     projectId: [null as number | null],
     status: ['To Do'],
+    parentTaskId: [null as number | null],
   });
 
   protected readonly isSubmitting = signal(false);
@@ -260,6 +397,48 @@ export class TaskForm {
   );
 
   protected readonly showTagManager = signal(false);
+  protected readonly newTaskDestination = signal('');
+
+  protected readonly subTasksEnabled = computed(() => {
+    const projectId = this.projectIdSignal();
+    if (projectId) {
+      const project = this.store.projects().find((p) => p.id === Number(projectId));
+      return project?.subTasksEnabled ?? false;
+    }
+    return true;
+  });
+  protected readonly subTaskAssigneesEnabled = computed(() => {
+    const projectId = this.projectIdSignal();
+    if (!projectId) {
+      return true;
+    }
+    const project = this.store.projects().find((p) => p.id === Number(projectId));
+    return project?.subTaskAssigneesEnabled ?? true;
+  });
+  protected readonly showAssigneeField = computed(() => {
+    if (!this.projectIdSignal()) {
+      return false;
+    }
+    const parentTaskId = this.formValue()?.parentTaskId ?? this.task()?.parentTaskId ?? null;
+    if (!parentTaskId) {
+      return true;
+    }
+    return this.subTaskAssigneesEnabled();
+  });
+
+  protected readonly parentTaskOptions = computed(() => {
+    const currentTask = this.task();
+    const projectId = this.projectIdSignal();
+
+    return this.store
+      .tasks()
+      .filter(
+        (t) =>
+          t.id !== currentTask?.id &&
+          !t.parentTaskId &&
+          (projectId ? t.projectId === Number(projectId) : !t.projectId),
+      );
+  });
 
   protected readonly hasChanges = computed(() => {
     const task = this.task();
@@ -269,15 +448,21 @@ export class TaskForm {
     if (!currentForm) return false;
 
     const titleChanged = currentForm.title !== task.title;
-    const descChanged = (currentForm.description || '') !== (task.description || '');
+    const currentDescValue = currentForm.description;
+    const currentDesc =
+      typeof currentDescValue === 'string'
+        ? currentDescValue || ''
+        : currentDescValue
+          ? JSON.stringify(currentDescValue)
+          : '';
+    const initialDesc = task.description || '';
+    const descChanged = currentDesc !== initialDesc;
     const priorityChanged = currentForm.priority !== task.priority;
     const projectChanged = (currentForm.projectId ?? null) !== (task.projectId ?? null);
     const statusChanged = currentForm.status !== task.status;
 
-    const date1 = currentForm.dueDate
-      ? this.datePipe.transform(currentForm.dueDate, 'yyyy-MM-dd')
-      : '';
-    const date2 = task.dueDate ? this.datePipe.transform(task.dueDate, 'yyyy-MM-dd') : '';
+    const date1 = normalizeDateOnlyString(currentForm.dueDate);
+    const date2 = normalizeDateOnlyString(task.dueDate);
     const dateChanged = date1 !== date2;
 
     const initialAssigneeEmails = new Set(
@@ -404,6 +589,31 @@ export class TaskForm {
     });
   });
 
+  protected readonly availableStatuses = computed(() => {
+    const projectId = this.projectIdSignal();
+    let statuses: StatusDefinition[];
+
+    if (projectId) {
+      statuses = [...(this.store.projectStatuses().get(Number(projectId)) ?? [])];
+    } else {
+      statuses = [...this.store.personalStatuses()];
+    }
+
+    statuses.sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const completedIndex = statuses.findIndex((s) => s.name === 'Completed');
+    if (completedIndex !== -1 && completedIndex !== statuses.length - 1) {
+      const [completed] = statuses.splice(completedIndex, 1);
+      statuses.push(completed);
+    }
+
+    return statuses;
+  });
+  protected readonly destinationProjects = computed(() => this.store.projects());
+  protected readonly hasRequiredDestinationSelection = computed(
+    () => !this.destinationSelectionRequired() || !!this.newTaskDestination(),
+  );
+
   private tagsLoaded = false;
 
   constructor() {
@@ -430,18 +640,15 @@ export class TaskForm {
       if (task) {
         this.taskForm.patchValue({
           title: task.title,
-          description: task.description,
-          dueDate: task.dueDate ? this.datePipe.transform(task.dueDate, 'yyyy-MM-dd') : '',
+          description: this.parseDescription(task.description),
+          dueDate: normalizeDateOnlyString(task.dueDate),
           priority: task.priority,
           projectId: task.projectId ?? null,
           status: task.status,
+          parentTaskId: task.parentTaskId ?? null,
         });
 
-        if (!this.canChangeProject()) {
-          this.taskForm.get('projectId')?.disable();
-        } else {
-          this.taskForm.get('projectId')?.enable();
-        }
+        this.newTaskDestination.set(task.projectId ? `project:${task.projectId}` : 'personal');
 
         this.selectedAssignees.set(
           task.assignees?.map((a) => ({
@@ -460,12 +667,28 @@ export class TaskForm {
           priority: 'Medium',
           status: 'To Do',
           projectId: this.projectId() ?? null,
+          parentTaskId: this.parentTaskId() ?? null,
         });
-        this.taskForm.get('projectId')?.enable();
+        if (this.destinationSelectionRequired()) {
+          this.newTaskDestination.set('');
+        } else {
+          this.newTaskDestination.set(
+            this.projectId() ? `project:${this.projectId()}` : 'personal',
+          );
+        }
         this.selectedAssignees.set([]);
         this.selectedTags.set([]);
         this.customFieldValues.set([]);
         this.customFieldsTouched.set(new Set());
+      }
+
+      if (this.readOnly()) {
+        this.taskForm.disable({ emitEvent: false });
+      } else if (task && !this.canChangeProject()) {
+        this.taskForm.enable({ emitEvent: false });
+        this.taskForm.get('projectId')?.disable({ emitEvent: false });
+      } else {
+        this.taskForm.enable({ emitEvent: false });
       }
 
       setTimeout(() => {
@@ -474,12 +697,27 @@ export class TaskForm {
     });
   }
 
+  private parseDescription(description: string | undefined): JSONContent | string | null {
+    if (!description) return null;
+    if (description.startsWith('{')) {
+      try {
+        return JSON.parse(description);
+      } catch {
+        return description;
+      }
+    }
+    return description;
+  }
+
   protected onAssigneeAdded(member: {
     userId: string;
     email: string;
     displayName: string;
     photoUrl?: string;
   }) {
+    if (this.readOnly()) {
+      return;
+    }
     this.selectedAssignees.update((assignees) => [
       ...assignees,
       {
@@ -492,18 +730,30 @@ export class TaskForm {
   }
 
   protected onAssigneeRemoved(email: string) {
+    if (this.readOnly()) {
+      return;
+    }
     this.selectedAssignees.update((assignees) => assignees.filter((a) => a.email !== email));
   }
 
   protected onTagAdded(tag: Tag) {
+    if (this.readOnly()) {
+      return;
+    }
     this.selectedTags.update((tags) => [...tags, tag]);
   }
 
   protected onTagRemoved(tagId: number) {
+    if (this.readOnly()) {
+      return;
+    }
     this.selectedTags.update((tags) => tags.filter((t) => t.id !== tagId));
   }
 
   protected onTagCreated(name: string) {
+    if (this.readOnly()) {
+      return;
+    }
     this.tagError.set(null);
     const lowerName = name.trim().toLowerCase();
     const projectId = this.taskForm.get('projectId')?.value;
@@ -538,6 +788,9 @@ export class TaskForm {
   }
 
   protected onTagColorChanged(event: { id: number; color: string }) {
+    if (this.readOnly()) {
+      return;
+    }
     this.store.updateTag(event.id, { color: event.color });
     this.selectedTags.update((tags) =>
       tags.map((t) => (t.id === event.id ? { ...t, color: event.color } : t)),
@@ -545,6 +798,9 @@ export class TaskForm {
   }
 
   protected onMoveToProject(projectId: number | null, event?: Event) {
+    if (this.readOnly()) {
+      return;
+    }
     if (event) event.stopPropagation();
     this.closeDropdown();
     setTimeout(() => {
@@ -552,7 +808,22 @@ export class TaskForm {
     }, 100);
   }
 
+  protected onAddSubTask() {
+    if (this.readOnly()) {
+      return;
+    }
+    const task = this.task();
+    if (task) {
+      this.addSubTask.emit(task.id);
+    }
+  }
+
+  protected onSubTaskClick(subTaskId: number) {
+    this.subTaskClicked.emit(subTaskId);
+  }
+
   protected moveTaskToProject(projectId: number | null) {
+    if (this.readOnly()) return;
     if (!this.canChangeProject()) return;
 
     if (this.taskForm.get('projectId')?.value === projectId) {
@@ -639,12 +910,20 @@ export class TaskForm {
   }
 
   protected toggleStatus() {
+    if (this.readOnly()) {
+      return;
+    }
     const currentStatus = this.taskForm.get('status')?.value;
-    const newStatus = currentStatus === 'Completed' ? 'To Do' : 'Completed';
+    const firstStatus =
+      this.availableStatuses().find((s) => s.name !== 'Completed')?.name ?? 'To Do';
+    const newStatus = currentStatus === 'Completed' ? firstStatus : 'Completed';
     this.taskForm.patchValue({ status: newStatus });
   }
 
   protected onCustomFieldValueChange(definitionId: number, value: TaskCustomFieldValue | null) {
+    if (this.readOnly()) {
+      return;
+    }
     if (!value) return;
 
     this.customFieldValues.update((values) => {
@@ -673,6 +952,9 @@ export class TaskForm {
   }
 
   protected onAddCustomFieldOption(definitionId: number, optionValue: string) {
+    if (this.readOnly()) {
+      return;
+    }
     const projectId = this.projectIdSignal();
     this.store
       .addCustomFieldOption(definitionId, projectId ? Number(projectId) : null, optionValue)
@@ -709,6 +991,12 @@ export class TaskForm {
   }
 
   protected onSubmit() {
+    if (this.readOnly()) {
+      return;
+    }
+    if (this.destinationSelectionRequired() && !this.newTaskDestination()) {
+      return;
+    }
     if (this.taskForm.invalid || !this.hasRequiredCustomFields()) {
       this.projectCustomFields().forEach((f) => {
         if (f.isRequired) {
@@ -727,21 +1015,29 @@ export class TaskForm {
 
     const result: Partial<Task> = {
       title: formValue.title!,
-      description: formValue.description ?? undefined,
-      dueDate: formValue.dueDate ? new Date(formValue.dueDate).toISOString() : undefined,
+      description:
+        typeof formValue.description === 'string'
+          ? formValue.description
+          : formValue.description
+            ? JSON.stringify(formValue.description)
+            : undefined,
+      dueDate: toNoonIsoDateString(formValue.dueDate) ?? undefined,
       priority: formValue.priority as Task['priority'],
       projectId: formValue.projectId ?? undefined,
       status: formValue.status as Task['status'],
-      assignees: this.selectedAssignees().map(
-        (a) =>
-          ({
-            user: {
-              id: a.userId,
-              email: a.email,
-              displayName: a.displayName,
-            },
-          }) as TaskAssignee,
-      ),
+      parentTaskId: formValue.parentTaskId ?? undefined,
+      assignees: formValue.projectId
+        ? this.selectedAssignees().map(
+            (a) =>
+              ({
+                user: {
+                  id: a.userId,
+                  email: a.email,
+                  displayName: a.displayName,
+                },
+              }) as TaskAssignee,
+          )
+        : [],
       tags: this.selectedTags(),
       customFieldValues: this.customFieldValues(),
     };
@@ -754,12 +1050,18 @@ export class TaskForm {
   }
 
   protected onTagCreatedFromManager(tag: Partial<Tag>) {
+    if (this.readOnly()) {
+      return;
+    }
     this.store.createTag(tag).subscribe((newTag) => {
       this.selectedTags.update((tags) => [...tags, newTag]);
     });
   }
 
   protected onTagUpdated(id: number, tag: Partial<Tag>) {
+    if (this.readOnly()) {
+      return;
+    }
     this.store.updateTag(id, tag).subscribe((updatedTag) => {
       this.selectedTags.update((tags) =>
         tags.map((t) => (t.id === updatedTag.id ? updatedTag : t)),
@@ -768,9 +1070,32 @@ export class TaskForm {
   }
 
   protected onTagDeleted(tagId: number) {
+    if (this.readOnly()) {
+      return;
+    }
     const projectId = this.projectIdSignal();
     this.store.deleteTag(tagId, projectId ? Number(projectId) : undefined).subscribe(() => {
       this.selectedTags.update((tags) => tags.filter((t) => t.id !== tagId));
+    });
+  }
+
+  protected onNewTaskDestinationChanged(event: Event) {
+    if (this.readOnly()) {
+      return;
+    }
+    const value = (event.target as HTMLSelectElement).value;
+    this.newTaskDestination.set(value);
+    if (!value) {
+      this.taskForm.patchValue({ projectId: null });
+      return;
+    }
+    if (value === 'personal') {
+      this.taskForm.patchValue({ projectId: null });
+      return;
+    }
+    const projectIdValue = Number(value.replace('project:', ''));
+    this.taskForm.patchValue({
+      projectId: Number.isNaN(projectIdValue) ? null : projectIdValue,
     });
   }
 }

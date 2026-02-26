@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, signal } f
   host: {
     class:
       'relative inline-flex flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-base-300 transition-all',
+    '[style.vertical-align]': "'middle'",
     '[style.width.px]': 'size()',
     '[style.height.px]': 'size()',
     '[style.min-width.px]': 'size()',

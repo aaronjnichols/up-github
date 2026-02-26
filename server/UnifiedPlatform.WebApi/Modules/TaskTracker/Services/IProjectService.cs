@@ -13,5 +13,6 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         Task AddMemberAsync(int projectId, ProjectMemberViewModel member);
         Task UpdateMemberRoleAsync(int projectId, string email, string role);
         Task RemoveMemberAsync(int projectId, string email);
+        Task ReorderProjectsAsync(List<int> projectIds);
     }
 }

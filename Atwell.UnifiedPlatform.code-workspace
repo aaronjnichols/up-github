@@ -3,6 +3,9 @@
     {
       "path": "client"
     },
+	{
+	  "path": "docs"
+	},
     {
       "path": "server"
     }

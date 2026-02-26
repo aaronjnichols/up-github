@@ -25,6 +25,8 @@ public partial class TaskTrackerProjectTaskListColumnConfig
 
     public int? OwnerEntraUserId { get; set; }
 
+    public string? ViewScope { get; set; }
+
     public string ColumnKey { get; set; } = null!;
 
     public bool IsVisible { get; set; }

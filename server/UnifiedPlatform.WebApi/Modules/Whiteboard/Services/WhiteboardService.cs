@@ -35,13 +35,13 @@ public class WhiteboardService : IWhiteboardService
     public async Task<List<WhiteboardBoardViewModel>> GetBoardsAsync(string userEmail)
     {
         var userAccess = await ResolveUserAccessAsync(userEmail);
-        var boards = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var boards = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .Where(b => !b.IsDeleted && (
                 b.CreatedBy.ToLower() == userAccess.Identity ||
                 b.CreatedBy.ToLower() == userAccess.Username ||
                 b.CreatedBy.ToLower().StartsWith(userAccess.Username + "@") ||
-                b.BoardMembers.Any(m => !m.IsDeleted && (
+                b.WhiteboardBoardMembers.Any(m => !m.IsDeleted && (
                     (userAccess.EntraUserId.HasValue && m.EntraUserId == userAccess.EntraUserId.Value) ||
                     m.EntraUser.Email.ToLower() == userAccess.Identity ||
                     (m.EntraUser.UserPrincipalName != null && m.EntraUser.UserPrincipalName.ToLower() == userAccess.Identity) ||
@@ -63,13 +63,13 @@ public class WhiteboardService : IWhiteboardService
     public async Task<WhiteboardBoardViewModel?> GetBoardAsync(int id, string userEmail)
     {
         var userAccess = await ResolveUserAccessAsync(userEmail);
-        var board = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var board = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .FirstOrDefaultAsync(b => b.Id == id && !b.IsDeleted && (
                 b.CreatedBy.ToLower() == userAccess.Identity ||
                 b.CreatedBy.ToLower() == userAccess.Username ||
                 b.CreatedBy.ToLower().StartsWith(userAccess.Username + "@") ||
-                b.BoardMembers.Any(m => !m.IsDeleted && (
+                b.WhiteboardBoardMembers.Any(m => !m.IsDeleted && (
                     (userAccess.EntraUserId.HasValue && m.EntraUserId == userAccess.EntraUserId.Value) ||
                     m.EntraUser.Email.ToLower() == userAccess.Identity ||
                     (m.EntraUser.UserPrincipalName != null && m.EntraUser.UserPrincipalName.ToLower() == userAccess.Identity) ||
@@ -84,7 +84,7 @@ public class WhiteboardService : IWhiteboardService
     public async Task<WhiteboardBoardViewModel> CreateBoardAsync(WhiteboardBoardViewModel boardVm, string userEmail)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var board = new Board
+        var board = new WhiteboardBoard
         {
             Name = boardVm.Name,
             ElementsJson = boardVm.ElementsJson,
@@ -96,7 +96,7 @@ public class WhiteboardService : IWhiteboardService
             IsDeleted = false
         };
 
-        _context.Boards.Add(board);
+        _context.WhiteboardBoards.Add(board);
         await _context.SaveChangesAsync();
 
         return await MapToViewModelAsync(board, userEmail);
@@ -105,15 +105,15 @@ public class WhiteboardService : IWhiteboardService
     public async Task<WhiteboardBoardViewModel?> UpdateBoardAsync(int id, WhiteboardBoardViewModel boardVm, string userEmail)
     {
         Console.WriteLine($"[DEBUG] UpdateBoardAsync called for ID: {id}, User: {userEmail}");
-        var board = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var board = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .FirstOrDefaultAsync(b => b.Id == id && !b.IsDeleted);
 
         if (board == null) return null;
 
         // Only Admin or Creator can update board settings
         bool isAdmin = board.CreatedBy == userEmail ||
-                       board.BoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, userEmail) && m.Role == "Admin" && !m.IsDeleted);
+                       board.WhiteboardBoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, userEmail) && m.Role == "Admin" && !m.IsDeleted);
 
         if (!isAdmin) throw new UnauthorizedAccessException("Only admins can update board settings");
 
@@ -137,15 +137,15 @@ public class WhiteboardService : IWhiteboardService
 
     public async Task<bool> DeleteBoardAsync(int id, string userEmail)
     {
-        var board = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var board = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .FirstOrDefaultAsync(b => b.Id == id && !b.IsDeleted);
 
         if (board == null) return false;
 
         // Only Admin or Creator can delete boards
         bool isAdmin = board.CreatedBy == userEmail ||
-                       board.BoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, userEmail) && m.Role == "Admin" && !m.IsDeleted);
+                       board.WhiteboardBoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, userEmail) && m.Role == "Admin" && !m.IsDeleted);
 
         if (!isAdmin) throw new UnauthorizedAccessException("Only admins can delete boards");
 
@@ -168,12 +168,12 @@ public class WhiteboardService : IWhiteboardService
             return cachedAuthorization;
         }
 
-        var boardAuthorizationData = await _context.Boards
+        var boardAuthorizationData = await _context.WhiteboardBoards
             .Where(b => b.Id == boardId && !b.IsDeleted)
             .Select(b => new
             {
                 b.CreatedBy,
-                MemberEmails = b.BoardMembers
+                MemberEmails = b.WhiteboardBoardMembers
                     .Where(m => !m.IsDeleted)
                     .Select(m => new
                     {
@@ -238,7 +238,7 @@ public class WhiteboardService : IWhiteboardService
         _memoryCache.Remove(GetBoardAuthorizationCacheKey(boardId));
     }
 
-    private async Task<Board?> GetAuthorizedBoardForWriteAsync(int boardId, string userEmail)
+    private async Task<WhiteboardBoard?> GetAuthorizedBoardForWriteAsync(int boardId, string userEmail)
     {
         var isAuthorized = await IsUserAuthorizedForBoardWriteAsync(boardId, userEmail);
         if (!isAuthorized)
@@ -246,7 +246,7 @@ public class WhiteboardService : IWhiteboardService
             return null;
         }
 
-        return await _context.Boards
+        return await _context.WhiteboardBoards
             .FirstOrDefaultAsync(b => b.Id == boardId && !b.IsDeleted);
     }
 
@@ -368,21 +368,21 @@ public class WhiteboardService : IWhiteboardService
 
     public async Task<WhiteboardMemberViewModel> AddMemberAsync(int boardId, WhiteboardMemberViewModel memberVm, string currentUserEmail)
     {
-        var board = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var board = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .FirstOrDefaultAsync(b => b.Id == boardId && !b.IsDeleted);
 
         if (board == null) throw new Exception("Board not found");
 
         // Only Admin or Creator can add members
         bool isAdmin = board.CreatedBy == currentUserEmail ||
-                       board.BoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, currentUserEmail) && m.Role == "Admin" && !m.IsDeleted);
+                       board.WhiteboardBoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, currentUserEmail) && m.Role == "Admin" && !m.IsDeleted);
 
         if (!isAdmin) throw new UnauthorizedAccessException("Only admins can add members");
 
         var entraUser = await _entraUserService.GetOrCreateUserAsync(memberVm.User.Id, memberVm.User.Email, memberVm.User.DisplayName);
 
-        var existingMember = board.BoardMembers.FirstOrDefault(m => m.EntraUserId == entraUser.Id);
+        var existingMember = board.WhiteboardBoardMembers.FirstOrDefault(m => m.EntraUserId == entraUser.Id);
         if (existingMember != null)
         {
             if (existingMember.IsDeleted)
@@ -401,7 +401,7 @@ public class WhiteboardService : IWhiteboardService
         }
         else
         {
-            var newMember = new BoardMember
+            var newMember = new WhiteboardBoardMember
             {
                 BoardId = boardId,
                 EntraUserId = entraUser.Id,
@@ -411,8 +411,8 @@ public class WhiteboardService : IWhiteboardService
                 ModifiedBy = currentUserEmail,
                 ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
-            _context.BoardMembers.Add(newMember);
-            board.BoardMembers.Add(newMember);
+            _context.WhiteboardBoardMembers.Add(newMember);
+            board.WhiteboardBoardMembers.Add(newMember);
         }
 
         board.ModifiedBy = currentUserEmail;
@@ -422,7 +422,7 @@ public class WhiteboardService : IWhiteboardService
         InvalidateBoardAuthorizationCache(boardId);
 
         // Return the mapped member
-        var updatedMember = board.BoardMembers.First(m => m.EntraUserId == entraUser.Id);
+        var updatedMember = board.WhiteboardBoardMembers.First(m => m.EntraUserId == entraUser.Id);
         return new WhiteboardMemberViewModel
         {
             Id = updatedMember.Id,
@@ -439,19 +439,19 @@ public class WhiteboardService : IWhiteboardService
 
     public async Task RemoveMemberAsync(int boardId, string email, string currentUserEmail)
     {
-        var board = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var board = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .FirstOrDefaultAsync(b => b.Id == boardId && !b.IsDeleted);
 
         if (board == null) throw new Exception("Board not found");
 
         // Only Admin or Creator can remove members
         bool isAdmin = board.CreatedBy == currentUserEmail ||
-                       board.BoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, currentUserEmail) && m.Role == "Admin" && !m.IsDeleted);
+                       board.WhiteboardBoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, currentUserEmail) && m.Role == "Admin" && !m.IsDeleted);
 
         if (!isAdmin) throw new UnauthorizedAccessException("Only admins can remove members");
 
-        var member = board.BoardMembers.FirstOrDefault(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, email) && !m.IsDeleted);
+        var member = board.WhiteboardBoardMembers.FirstOrDefault(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, email) && !m.IsDeleted);
         if (member != null)
         {
             member.IsDeleted = true;
@@ -468,19 +468,19 @@ public class WhiteboardService : IWhiteboardService
 
     public async Task UpdateMemberRoleAsync(int boardId, string email, string role, string currentUserEmail)
     {
-        var board = await _context.Boards
-            .Include(b => b.BoardMembers).ThenInclude(m => m.EntraUser)
+        var board = await _context.WhiteboardBoards
+            .Include(b => b.WhiteboardBoardMembers).ThenInclude(m => m.EntraUser)
             .FirstOrDefaultAsync(b => b.Id == boardId && !b.IsDeleted);
 
         if (board == null) throw new Exception("Board not found");
 
         // Only Admin or Creator can update roles
         bool isAdmin = board.CreatedBy == currentUserEmail ||
-                       board.BoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, currentUserEmail) && m.Role == "Admin" && !m.IsDeleted);
+                       board.WhiteboardBoardMembers.Any(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, currentUserEmail) && m.Role == "Admin" && !m.IsDeleted);
 
         if (!isAdmin) throw new UnauthorizedAccessException("Only admins can update roles");
 
-        var member = board.BoardMembers.FirstOrDefault(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, email) && !m.IsDeleted);
+        var member = board.WhiteboardBoardMembers.FirstOrDefault(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, email) && !m.IsDeleted);
         if (member != null)
         {
             member.Role = role;
@@ -495,7 +495,7 @@ public class WhiteboardService : IWhiteboardService
         }
     }
 
-    private async Task<WhiteboardBoardViewModel> MapToViewModelAsync(Board board, string userEmail)
+    private async Task<WhiteboardBoardViewModel> MapToViewModelAsync(WhiteboardBoard board, string userEmail)
     {
         var role = "User";
         if (board.CreatedBy == userEmail)
@@ -504,13 +504,12 @@ public class WhiteboardService : IWhiteboardService
         }
         else
         {
-            var member = board.BoardMembers.FirstOrDefault(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, userEmail) && !m.IsDeleted);
+            var member = board.WhiteboardBoardMembers.FirstOrDefault(m => IsMemberIdentityMatch(m.EntraUser.Email, m.EntraUser.UserPrincipalName, userEmail) && !m.IsDeleted);
             if (member != null)
             {
                 role = member.Role;
             }
         }
-
         UserInfoViewModel? ownerInfo = null;
         try
         {
@@ -566,7 +565,7 @@ public class WhiteboardService : IWhiteboardService
             IsOwner = IsIdentityMatch(board.CreatedBy, NormalizeIdentity(userEmail), ExtractUsername(userEmail)),
             CurrentUserRole = role,
             Owner = ownerInfo,
-            Members = board.BoardMembers.Where(m => !m.IsDeleted).Select(m => new WhiteboardMemberViewModel
+            Members = board.WhiteboardBoardMembers.Where(m => !m.IsDeleted).Select(m => new WhiteboardMemberViewModel
             {
                 Id = m.Id,
                 Role = m.Role,

@@ -16,6 +16,7 @@ import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { isEditableElement } from 'app/utils/dom-utils';
 import { CanvasRenderer } from '../../components/canvas-renderer/canvas-renderer';
 import { HistoryPanel } from '../../components/history-panel/history-panel';
 import {
@@ -214,7 +215,7 @@ import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
         @if (showSettings()) {
           <div class="flex h-150 min-h-0 flex-col overflow-hidden">
             <div class="sticky -top-4 z-10 -mx-4 bg-base-100 px-4 pt-4 pb-2">
-              <div class="tabs-boxed tabs bg-base-300/50">
+              <div class="tabs-box tabs bg-base-300/50">
                 <button
                   class="tab text-xs font-bold uppercase transition-all"
                   [class.tab-active]="settingsTab() === 'general'"
@@ -469,10 +470,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
   }
 
   handleKeyDown(event: KeyboardEvent): void {
-    if (
-      document.activeElement?.tagName === 'INPUT' ||
-      document.activeElement?.tagName === 'TEXTAREA'
-    ) {
+    if (isEditableElement(event.target)) {
       return;
     }
 
@@ -547,10 +545,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
   }
 
   protected handlePaste(event: ClipboardEvent): void {
-    if (
-      document.activeElement?.tagName === 'INPUT' ||
-      document.activeElement?.tagName === 'TEXTAREA'
-    ) {
+    if (isEditableElement(document.activeElement)) {
       return;
     }
 

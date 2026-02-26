@@ -3,11 +3,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   forwardRef,
   inject,
   input,
   model,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ElementIdService } from 'app/services/element-id-service';
@@ -29,6 +31,7 @@ import { ElementIdService } from 'app/services/element-id-service';
   },
   template: `
     <input
+      #input
       [id]="effectiveId()"
       type="date"
       [value]="value()"
@@ -66,11 +69,29 @@ export class DatePicker implements ControlValueAccessor {
    */
   readonly locale = input<string | undefined>(undefined);
 
+  private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('input');
+
   protected readonly generatedId = signal(this.elementIdService.generateId());
   protected readonly effectiveId = computed(() => this.id() || this.generatedId());
 
   private readonly onChangeFn: ((value: string) => void)[] = [];
   private readonly onTouchedFn: (() => void)[] = [];
+
+  public showPicker(): void {
+    const el = this.inputElement()?.nativeElement;
+    if (el) {
+      if (typeof el.showPicker === 'function') {
+        try {
+          el.showPicker();
+        } catch {
+          // Fallback if showPicker is blocked by browser security (no user gesture)
+          el.focus();
+        }
+      } else {
+        el.focus();
+      }
+    }
+  }
 
   protected onDateChange(event: Event): void {
     const target = event.target as HTMLInputElement;

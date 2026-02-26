@@ -1,21 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Tag } from '../../viewmodels/task';
+import { TagItem } from '../tag-item/tag-item';
 
 @Component({
   selector: 'app-tag-list',
-  imports: [CommonModule],
+  imports: [CommonModule, TagItem],
   template: `
     @if (tags().length > 0) {
       <div class="flex flex-wrap gap-1.5">
         @for (tag of tags(); track tag.id) {
-          <span
-            class="badge badge-sm"
-            [style.background-color]="tag.color || '#6b7280'"
-            [style.color]="'white'"
-            [style.border-color]="tag.color || '#6b7280'">
-            {{ tag.name }}
-          </span>
+          <app-tag-item [tag]="tag" [clickable]="false" />
         }
       </div>
     }

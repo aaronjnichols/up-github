@@ -19,8 +19,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker
             UserSearchEndpoints.AddUserSearchEndpoints(app, this);
             UserPhotoEndpoints.AddUserPhotoEndpoints(app, this);
             CustomFieldEndpoints.AddCustomFieldEndpoints(app, this);
+            StatusEndpoints.AddStatusEndpoints(app, this);
             TaskListColumnEndpoints.AddTaskListColumnEndpoints(app, this);
             ProjectTemplateEndpoints.AddProjectTemplateEndpoints(app, this);
+            UserSettingsEndpoints.AddUserSettingsEndpoints(app, this);
+            VisionEmployeesEndpoints.AddVisionEmployeesEndpoints(app, this);
+            CommentEndpoints.AddCommentEndpoints(app, this);
         }
 
         public override void Initialize(
@@ -36,9 +40,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker
             builder.Services.AddScoped<IUserSearchService, UserSearchService>();
             builder.Services.AddScoped<IUserPhotoService, UserPhotoService>();
             builder.Services.AddScoped<ICustomFieldService, CustomFieldService>();
+            builder.Services.AddScoped<IStatusService, StatusService>();
             builder.Services.AddScoped<ITaskListColumnService, TaskListColumnService>();
             builder.Services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
+            builder.Services.AddScoped<IUserSettingsService, UserSettingsService>();
             builder.Services.AddScoped<ITaskTrackerNotificationService, TaskTrackerNotificationService>();
+            builder.Services.AddScoped<ICommentService, CommentService>();
         }
     }
 }

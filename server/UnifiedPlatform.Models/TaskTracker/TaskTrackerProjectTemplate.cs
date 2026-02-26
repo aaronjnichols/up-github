@@ -27,6 +27,8 @@ public partial class TaskTrackerProjectTemplate
 
     public string? CustomFieldDefinitionsJson { get; set; }
 
+    public string? StatusDefinitionsJson { get; set; }
+
     public string? TagsJson { get; set; }
 
     public string? ColumnConfigJson { get; set; }

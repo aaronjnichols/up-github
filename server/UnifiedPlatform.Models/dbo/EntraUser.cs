@@ -49,8 +49,6 @@ public partial class EntraUser
 
     public bool IsDeleted { get; set; }
 
-    public virtual ICollection<BoardMember> BoardMembers { get; set; } = new List<BoardMember>();
-
     public virtual ICollection<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; } = new List<TaskTrackerCustomFieldDefinition>();
 
     public virtual ICollection<TaskTrackerProjectMember> TaskTrackerProjectMembers { get; set; } = new List<TaskTrackerProjectMember>();
@@ -59,11 +57,23 @@ public partial class EntraUser
 
     public virtual ICollection<TaskTrackerProjectTemplateMember> TaskTrackerProjectTemplateMembers { get; set; } = new List<TaskTrackerProjectTemplateMember>();
 
+    public virtual ICollection<TaskTrackerStatusDefinition> TaskTrackerStatusDefinitions { get; set; } = new List<TaskTrackerStatusDefinition>();
+
     public virtual ICollection<TaskTrackerTag> TaskTrackerTags { get; set; } = new List<TaskTrackerTag>();
 
     public virtual ICollection<TaskTrackerTaskAssignee> TaskTrackerTaskAssignees { get; set; } = new List<TaskTrackerTaskAssignee>();
 
+    public virtual ICollection<TaskTrackerTaskComment> TaskTrackerTaskCommentAuthorEntraUsers { get; set; } = new List<TaskTrackerTaskComment>();
+
+    public virtual ICollection<TaskTrackerTaskComment> TaskTrackerTaskCommentDeletedByEntraUsers { get; set; } = new List<TaskTrackerTaskComment>();
+
     public virtual ICollection<TaskTrackerTaskHistory> TaskTrackerTaskHistories { get; set; } = new List<TaskTrackerTaskHistory>();
 
     public virtual ICollection<TaskTrackerTask> TaskTrackerTasks { get; set; } = new List<TaskTrackerTask>();
+
+    public virtual ICollection<TaskTrackerUserProjectOrder> TaskTrackerUserProjectOrders { get; set; } = new List<TaskTrackerUserProjectOrder>();
+
+    public virtual TaskTrackerUserSetting? TaskTrackerUserSetting { get; set; }
+
+    public virtual ICollection<WhiteboardBoardMember> WhiteboardBoardMembers { get; set; } = new List<WhiteboardBoardMember>();
 }

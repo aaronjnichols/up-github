@@ -91,6 +91,7 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 // Register ICurrentUserContext adapter - bridges ICurrentUserService to DbContext
 // This avoids having DbContext depend directly on ICurrentUserService
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+builder.Services.AddScoped<IVisionService, VisionService>();
 
 var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
 var enableApplicationInsights = !builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(appInsightsConnectionString);

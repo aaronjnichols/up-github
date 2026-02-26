@@ -55,4 +55,23 @@ export class TaskListColumnService {
       {},
     );
   }
+
+  getTeamColumns(): Observable<TaskListColumnsResponse> {
+    return this.http.get<TaskListColumnsResponse>(`${this.baseUrl}/team/task-list-columns`);
+  }
+
+  saveTeamColumns(columns: TaskListColumnViewModel[]): Observable<TaskListColumnsResponse> {
+    const request: SaveTaskListColumnsRequest = { columns };
+    return this.http.put<TaskListColumnsResponse>(
+      `${this.baseUrl}/team/task-list-columns`,
+      request,
+    );
+  }
+
+  resetTeamColumns(): Observable<TaskListColumnsResponse> {
+    return this.http.post<TaskListColumnsResponse>(
+      `${this.baseUrl}/team/task-list-columns/reset`,
+      {},
+    );
+  }
 }

@@ -18,6 +18,7 @@ describe('CurrentUserService', () => {
   const userNavUrl = `${environment.apiUrl}/users/current/nav`;
 
   const user: UserViewModel = {
+    id: 'test-id',
     name: 'AHI\\test.user',
     claims: ['PTO_ADMIN'],
   };

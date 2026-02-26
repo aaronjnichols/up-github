@@ -69,4 +69,8 @@ export class ProjectService {
       `${this.baseUrl}/${projectId}/members/${encodeURIComponent(email)}`,
     );
   }
+
+  reorderProjects(projectIds: number[]): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/reorder`, projectIds);
+  }
 }

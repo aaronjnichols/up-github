@@ -3,17 +3,17 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
-using UnifiedPlatform.Models.WhiteboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
-using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.DueDiligenceSchema;
+using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
 using UnifiedPlatform.Models.TaskTrackerSchema;
+using UnifiedPlatform.Models.WhiteboardSchema;
 
 namespace UnifiedPlatform.Models;
 
@@ -23,10 +23,6 @@ public partial class UnifiedPlatformDataContext : DbContext
         : base(options)
     {
     }
-
-    public virtual DbSet<Board> Boards { get; set; }
-
-    public virtual DbSet<BoardMember> BoardMembers { get; set; }
 
     public virtual DbSet<ClientLog> ClientLogs { get; set; }
 
@@ -54,15 +50,19 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DataDashboardDataPoint> DataDashboardDataPoints { get; set; }
 
+    public virtual DbSet<DataDashboardDateOption> DataDashboardDateOptions { get; set; }
+
     public virtual DbSet<DataDashboardMetric> DataDashboardMetrics { get; set; }
 
     public virtual DbSet<DataDashboardSection> DataDashboardSections { get; set; }
 
+    public virtual DbSet<DataDashboardTable> DataDashboardTables { get; set; }
+
+    public virtual DbSet<DataDashboardTableColumn> DataDashboardTableColumns { get; set; }
+
     public virtual DbSet<DataDashboardUnitsOfMeasure> DataDashboardUnitsOfMeasures { get; set; }
 
     public virtual DbSet<DataDashboardValueType> DataDashboardValueTypes { get; set; }
-
-    public virtual DbSet<DataDashboardDateOption> DataDashboardDateOptions { get; set; }
 
     public virtual DbSet<DocumentProcessingDocument> DocumentProcessingDocuments { get; set; }
 
@@ -100,7 +100,7 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
-    public virtual DbSet<ObservatoryActivity> ObservatoryActivities { get; set; }
+    public virtual DbSet<ObservatoryObservatoryActivity> ObservatoryObservatoryActivities { get; set; }
 
     public virtual DbSet<ProjectFolderCreatorFile> ProjectFolderCreatorFiles { get; set; }
 
@@ -130,10 +130,6 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<SoftwareDeploymentDeployment> SoftwareDeploymentDeployments { get; set; }
 
-    public virtual DbSet<DataDashboardTable> DataDashboardTables { get; set; }
-
-    public virtual DbSet<DataDashboardTableColumn> DataDashboardTableColumns { get; set; }
-
     public virtual DbSet<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; }
 
     public virtual DbSet<TaskTrackerCustomFieldOption> TaskTrackerCustomFieldOptions { get; set; }
@@ -150,11 +146,15 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<TaskTrackerProjectTemplateTask> TaskTrackerProjectTemplateTasks { get; set; }
 
+    public virtual DbSet<TaskTrackerStatusDefinition> TaskTrackerStatusDefinitions { get; set; }
+
     public virtual DbSet<TaskTrackerTag> TaskTrackerTags { get; set; }
 
     public virtual DbSet<TaskTrackerTask> TaskTrackerTasks { get; set; }
 
     public virtual DbSet<TaskTrackerTaskAssignee> TaskTrackerTaskAssignees { get; set; }
+
+    public virtual DbSet<TaskTrackerTaskComment> TaskTrackerTaskComments { get; set; }
 
     public virtual DbSet<TaskTrackerTaskCustomFieldValue> TaskTrackerTaskCustomFieldValues { get; set; }
 
@@ -162,47 +162,16 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<TaskTrackerTaskTag> TaskTrackerTaskTags { get; set; }
 
+    public virtual DbSet<TaskTrackerUserProjectOrder> TaskTrackerUserProjectOrders { get; set; }
+
+    public virtual DbSet<TaskTrackerUserSetting> TaskTrackerUserSettings { get; set; }
+
+    public virtual DbSet<WhiteboardBoard> WhiteboardBoards { get; set; }
+
+    public virtual DbSet<WhiteboardBoardMember> WhiteboardBoardMembers { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Board>(entity =>
-        {
-            entity.ToTable("Boards", "Whiteboard");
-
-            entity.HasIndex(e => e.CreatedBy, "IX_Boards_CreatedBy").HasFilter("[IsDeleted] = 0");
-
-            entity.HasIndex(e => e.IsDeleted, "IX_Boards_IsDeleted");
-
-            entity.Property(e => e.CreatedBy).HasMaxLength(50);
-            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
-            entity.Property(e => e.Name).HasMaxLength(200);
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
-        });
-
-        modelBuilder.Entity<BoardMember>(entity =>
-        {
-            entity.ToTable("BoardMembers", "Whiteboard");
-
-            entity.HasIndex(e => new { e.BoardId, e.EntraUserId }, "IX_BoardMembers_BoardId_EntraUserId_Active").HasFilter("[IsDeleted] = 0");
-
-            entity.HasIndex(e => new { e.EntraUserId, e.BoardId }, "IX_BoardMembers_EntraUserId_BoardId_Active").HasFilter("[IsDeleted] = 0");
-
-            entity.Property(e => e.CreatedBy).HasMaxLength(255);
-            entity.Property(e => e.ModifiedBy).HasMaxLength(255);
-            entity.Property(e => e.Role).HasMaxLength(50);
-
-            entity.HasOne(d => d.Board).WithMany(p => p.BoardMembers)
-                .HasForeignKey(d => d.BoardId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_BoardMembers_Boards");
-
-            entity.HasOne(d => d.EntraUser).WithMany(p => p.BoardMembers)
-                .HasForeignKey(d => d.EntraUserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_BoardMembers_EntraUsers");
-        });
-
         modelBuilder.Entity<ClientLog>(entity =>
         {
             entity.HasIndex(e => e.LogLevel, "IX_ClientLogs_LogLevel");
@@ -479,6 +448,28 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasConstraintName("FK_DataPoints_ValueTypes");
         });
 
+        modelBuilder.Entity<DataDashboardDateOption>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_DataDashboard_DateOptions");
+
+            entity.ToTable("DateOptions", "DataDashboard");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(256);
+            entity.Property(e => e.DateRangeType).HasMaxLength(20);
+            entity.Property(e => e.Label).HasMaxLength(100);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(256);
+            entity.Property(e => e.RelativeCode).HasMaxLength(30);
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardDateOptions)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DataDashboard_DateOptions_Dashboards");
+
+            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardDateOptions)
+                .HasForeignKey(d => d.SectionId)
+                .HasConstraintName("FK_DataDashboard_DateOptions_Sections");
+        });
+
         modelBuilder.Entity<DataDashboardMetric>(entity =>
         {
             entity.ToTable("Metrics", "DataDashboard");
@@ -550,6 +541,62 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasConstraintName("FK_Sections_Dashboards");
         });
 
+        modelBuilder.Entity<DataDashboardTable>(entity =>
+        {
+            entity.ToTable("Tables", "DataDashboard");
+
+            entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Tables_DashboardId_DisplayOrder").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.MetricId, "IX_Tables_MetricId").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.BackgroundColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("bg-base-100");
+            entity.Property(e => e.BorderColor)
+                .HasMaxLength(50)
+                .HasDefaultValue("border-base-content");
+            entity.Property(e => e.BorderStyle)
+                .HasMaxLength(50)
+                .HasDefaultValue("solid");
+            entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ShowBorder).HasDefaultValue(true);
+            entity.Property(e => e.Title).HasMaxLength(255);
+
+            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardTables)
+                .HasForeignKey(d => d.DashboardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Tables_Dashboards");
+
+            entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardTables)
+                .HasForeignKey(d => d.MetricId)
+                .HasConstraintName("FK_Tables_Metrics");
+
+            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardTables)
+                .HasForeignKey(d => d.SectionId)
+                .HasConstraintName("FK_Tables_Sections");
+        });
+
+        modelBuilder.Entity<DataDashboardTableColumn>(entity =>
+        {
+            entity.ToTable("TableColumns", "DataDashboard");
+
+            entity.HasIndex(e => new { e.TableId, e.DisplayOrder }, "IX_TableColumns_TableId_DisplayOrder");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.HeaderName).HasMaxLength(255);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.PropertyName).HasMaxLength(255);
+            entity.Property(e => e.ValueFormatter).HasMaxLength(50);
+
+            entity.HasOne(d => d.Table).WithMany(p => p.DataDashboardTableColumns)
+                .HasForeignKey(d => d.TableId)
+                .HasConstraintName("FK_TableColumns_Tables");
+        });
+
         modelBuilder.Entity<DataDashboardUnitsOfMeasure>(entity =>
         {
             entity.ToTable("UnitsOfMeasure", "DataDashboard");
@@ -571,28 +618,6 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.TypeCode).HasMaxLength(50);
             entity.Property(e => e.TypeName).HasMaxLength(255);
-        });
-
-        modelBuilder.Entity<DataDashboardDateOption>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PK_DataDashboard_DateOptions");
-
-            entity.ToTable("DateOptions", "DataDashboard");
-
-            entity.Property(e => e.CreatedBy).HasMaxLength(256);
-            entity.Property(e => e.DateRangeType).HasMaxLength(20);
-            entity.Property(e => e.Label).HasMaxLength(100);
-            entity.Property(e => e.ModifiedBy).HasMaxLength(256);
-            entity.Property(e => e.RelativeCode).HasMaxLength(30);
-
-            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardDateOptions)
-                .HasForeignKey(d => d.DashboardId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_DataDashboard_DateOptions_Dashboards");
-
-            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardDateOptions)
-                .HasForeignKey(d => d.SectionId)
-                .HasConstraintName("FK_DataDashboard_DateOptions_Sections");
         });
 
         modelBuilder.Entity<DocumentProcessingDocument>(entity =>
@@ -1002,7 +1027,7 @@ public partial class UnifiedPlatformDataContext : DbContext
                     });
         });
 
-        modelBuilder.Entity<ObservatoryActivity>(entity =>
+        modelBuilder.Entity<ObservatoryObservatoryActivity>(entity =>
         {
             entity.ToTable("ObservatoryActivity", "Observatory");
 
@@ -1324,62 +1349,6 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ScheduledDate).HasComment("NULL for immediate, datetime for scheduled");
         });
 
-        modelBuilder.Entity<DataDashboardTable>(entity =>
-        {
-            entity.ToTable("Tables", "DataDashboard");
-
-            entity.HasIndex(e => new { e.DashboardId, e.DisplayOrder }, "IX_Tables_DashboardId_DisplayOrder").HasFilter("[IsDeleted] = 0");
-
-            entity.HasIndex(e => e.MetricId, "IX_Tables_MetricId").HasFilter("[IsDeleted] = 0");
-
-            entity.Property(e => e.BackgroundColor)
-                .HasMaxLength(50)
-                .HasDefaultValue("bg-base-100");
-            entity.Property(e => e.BorderColor)
-                .HasMaxLength(50)
-                .HasDefaultValue("border-base-content");
-            entity.Property(e => e.BorderStyle)
-                .HasMaxLength(50)
-                .HasDefaultValue("solid");
-            entity.Property(e => e.ColumnSpan).HasDefaultValue(1);
-            entity.Property(e => e.CreatedBy).HasMaxLength(50);
-            entity.Property(e => e.Description).HasMaxLength(500);
-            entity.Property(e => e.IsActive).HasDefaultValue(true);
-            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
-            entity.Property(e => e.ShowBorder).HasDefaultValue(true);
-            entity.Property(e => e.Title).HasMaxLength(255);
-
-            entity.HasOne(d => d.Dashboard).WithMany(p => p.DataDashboardTables)
-                .HasForeignKey(d => d.DashboardId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Tables_Dashboards");
-
-            entity.HasOne(d => d.Metric).WithMany(p => p.DataDashboardTables)
-                .HasForeignKey(d => d.MetricId)
-                .HasConstraintName("FK_Tables_Metrics");
-
-            entity.HasOne(d => d.Section).WithMany(p => p.DataDashboardTables)
-                .HasForeignKey(d => d.SectionId)
-                .HasConstraintName("FK_Tables_Sections");
-        });
-
-        modelBuilder.Entity<DataDashboardTableColumn>(entity =>
-        {
-            entity.ToTable("TableColumns", "DataDashboard");
-
-            entity.HasIndex(e => new { e.TableId, e.DisplayOrder }, "IX_TableColumns_TableId_DisplayOrder");
-
-            entity.Property(e => e.CreatedBy).HasMaxLength(50);
-            entity.Property(e => e.HeaderName).HasMaxLength(255);
-            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
-            entity.Property(e => e.PropertyName).HasMaxLength(255);
-            entity.Property(e => e.ValueFormatter).HasMaxLength(50);
-
-            entity.HasOne(d => d.Table).WithMany(p => p.DataDashboardTableColumns)
-                .HasForeignKey(d => d.TableId)
-                .HasConstraintName("FK_TableColumns_Tables");
-        });
-
         modelBuilder.Entity<TaskTrackerCustomFieldDefinition>(entity =>
         {
             entity.ToTable("CustomFieldDefinitions", "TaskTracker");
@@ -1439,6 +1408,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.ModifiedBy).HasMaxLength(100);
             entity.Property(e => e.Name).HasMaxLength(100);
+            entity.Property(e => e.SubTaskAssigneesEnabled).HasDefaultValue(true);
         });
 
         modelBuilder.Entity<TaskTrackerProjectMember>(entity =>
@@ -1474,7 +1444,7 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => e.ProjectId, "IX_ProjectTaskListColumnConfig_ProjectId");
 
-            entity.HasIndex(e => new { e.OwnerEntraUserId, e.ColumnKey }, "UQ_ProjectTaskListColumnConfig_OwnerColumn")
+            entity.HasIndex(e => new { e.OwnerEntraUserId, e.ViewScope, e.ColumnKey }, "UQ_ProjectTaskListColumnConfig_OwnerColumn")
                 .IsUnique()
                 .HasFilter("[IsDeleted] = 0 AND [OwnerEntraUserId] IS NOT NULL");
 
@@ -1486,6 +1456,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.CreatedBy).HasMaxLength(100);
             entity.Property(e => e.IsVisible).HasDefaultValue(true);
             entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.ViewScope).HasMaxLength(20);
 
             entity.HasOne(d => d.OwnerEntraUser).WithMany(p => p.TaskTrackerProjectTaskListColumnConfigs)
                 .HasForeignKey(d => d.OwnerEntraUserId)
@@ -1553,6 +1524,36 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasConstraintName("FK_ProjectTemplateTasks_Templates");
         });
 
+        modelBuilder.Entity<TaskTrackerStatusDefinition>(entity =>
+        {
+            entity.ToTable("StatusDefinitions", "TaskTracker");
+
+            entity.HasIndex(e => e.OwnerEntraUserId, "IX_StatusDefinitions_OwnerEntraUserId");
+
+            entity.HasIndex(e => e.ProjectId, "IX_StatusDefinitions_ProjectId");
+
+            entity.HasIndex(e => new { e.OwnerEntraUserId, e.Name }, "UQ_StatusDefinitions_OwnerName")
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0 AND [OwnerEntraUserId] IS NOT NULL");
+
+            entity.HasIndex(e => new { e.ProjectId, e.Name }, "UQ_StatusDefinitions_ProjectName")
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0 AND [ProjectId] IS NOT NULL");
+
+            entity.Property(e => e.Color).HasMaxLength(7);
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.Name).HasMaxLength(100);
+
+            entity.HasOne(d => d.OwnerEntraUser).WithMany(p => p.TaskTrackerStatusDefinitions)
+                .HasForeignKey(d => d.OwnerEntraUserId)
+                .HasConstraintName("FK_StatusDefinitions_EntraUsers");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.TaskTrackerStatusDefinitions)
+                .HasForeignKey(d => d.ProjectId)
+                .HasConstraintName("FK_StatusDefinitions_Projects");
+        });
+
         modelBuilder.Entity<TaskTrackerTag>(entity =>
         {
             entity.ToTable("Tags", "TaskTracker");
@@ -1589,7 +1590,11 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => e.OwnerEntraUserId, "IX_Tasks_OwnerEntraUserId");
 
+            entity.HasIndex(e => e.ParentTaskId, "IX_Tasks_ParentTaskId");
+
             entity.HasIndex(e => e.ProjectId, "IX_Tasks_ProjectId");
+
+            entity.HasIndex(e => new { e.ProjectId, e.OrderIndex }, "IX_Tasks_ProjectId_OrderIndex");
 
             entity.Property(e => e.CompletedBy).HasMaxLength(100);
             entity.Property(e => e.CreatedBy).HasMaxLength(100);
@@ -1606,6 +1611,10 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.OwnerEntraUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Tasks_EntraUsers");
+
+            entity.HasOne(d => d.ParentTask).WithMany(p => p.InverseParentTask)
+                .HasForeignKey(d => d.ParentTaskId)
+                .HasConstraintName("FK_Tasks_ParentTask");
 
             entity.HasOne(d => d.Project).WithMany(p => p.TaskTrackerTasks)
                 .HasForeignKey(d => d.ProjectId)
@@ -1632,6 +1641,30 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.TaskId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TaskAssignees_Tasks");
+        });
+
+        modelBuilder.Entity<TaskTrackerTaskComment>(entity =>
+        {
+            entity.ToTable("TaskComments", "TaskTracker");
+
+            entity.HasIndex(e => e.TaskId, "IX_TaskComments_TaskId");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+
+            entity.HasOne(d => d.AuthorEntraUser).WithMany(p => p.TaskTrackerTaskCommentAuthorEntraUsers)
+                .HasForeignKey(d => d.AuthorEntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TaskComments_Author");
+
+            entity.HasOne(d => d.DeletedByEntraUser).WithMany(p => p.TaskTrackerTaskCommentDeletedByEntraUsers)
+                .HasForeignKey(d => d.DeletedByEntraUserId)
+                .HasConstraintName("FK_TaskComments_DeletedBy");
+
+            entity.HasOne(d => d.Task).WithMany(p => p.TaskTrackerTaskComments)
+                .HasForeignKey(d => d.TaskId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TaskComments_Tasks");
         });
 
         modelBuilder.Entity<TaskTrackerTaskCustomFieldValue>(entity =>
@@ -1705,6 +1738,78 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.TaskId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TaskTags_Tasks");
+        });
+
+        modelBuilder.Entity<TaskTrackerUserProjectOrder>(entity =>
+        {
+            entity.ToTable("UserProjectOrder", "TaskTracker");
+
+            entity.HasIndex(e => e.EntraUserId, "IX_UserProjectOrder_EntraUserId");
+
+            entity.HasIndex(e => new { e.EntraUserId, e.ProjectId }, "UQ_UserProjectOrder_User_Project").IsUnique();
+
+            entity.HasOne(d => d.EntraUser).WithMany(p => p.TaskTrackerUserProjectOrders)
+                .HasForeignKey(d => d.EntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserProjectOrder_EntraUsers");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.TaskTrackerUserProjectOrders)
+                .HasForeignKey(d => d.ProjectId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserProjectOrder_Projects");
+        });
+
+        modelBuilder.Entity<TaskTrackerUserSetting>(entity =>
+        {
+            entity.ToTable("UserSettings", "TaskTracker");
+
+            entity.HasIndex(e => e.EntraUserId, "IX_UserSettings_EntraUserId");
+
+            entity.HasIndex(e => e.EntraUserId, "UQ_UserSettings_EntraUserId").IsUnique();
+
+            entity.HasOne(d => d.EntraUser).WithOne(p => p.TaskTrackerUserSetting)
+                .HasForeignKey<TaskTrackerUserSetting>(d => d.EntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserSettings_EntraUsers");
+        });
+
+        modelBuilder.Entity<WhiteboardBoard>(entity =>
+        {
+            entity.ToTable("Boards", "Whiteboard");
+
+            entity.HasIndex(e => e.CreatedBy, "IX_Boards_CreatedBy").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.IsDeleted, "IX_Boards_IsDeleted");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<WhiteboardBoardMember>(entity =>
+        {
+            entity.ToTable("BoardMembers", "Whiteboard");
+
+            entity.HasIndex(e => new { e.BoardId, e.EntraUserId }, "IX_BoardMembers_BoardId_EntraUserId_Active").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => new { e.EntraUserId, e.BoardId }, "IX_BoardMembers_EntraUserId_BoardId_Active").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(255);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(255);
+            entity.Property(e => e.Role).HasMaxLength(50);
+
+            entity.HasOne(d => d.Board).WithMany(p => p.WhiteboardBoardMembers)
+                .HasForeignKey(d => d.BoardId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BoardMembers_Boards");
+
+            entity.HasOne(d => d.EntraUser).WithMany(p => p.WhiteboardBoardMembers)
+                .HasForeignKey(d => d.EntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BoardMembers_EntraUsers");
         });
 
         OnModelCreatingPartial(modelBuilder);

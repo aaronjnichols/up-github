@@ -22,7 +22,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
         {
             base.Initialize(builder, configurationService, moduleSecurityService);
 
-            builder.Services.AddScoped<IVisionService, VisionService>();
+            builder.Services.AddScoped<INewProjectsVisionService, NewProjectsVisionService>();
         }
     }
 }

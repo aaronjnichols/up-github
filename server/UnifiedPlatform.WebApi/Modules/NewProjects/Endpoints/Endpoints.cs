@@ -41,7 +41,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
                 .Produces<string>(StatusCodes.Status500InternalServerError);
         }
 
-        public static async Task<IResult> GetProjectSummariesForDateRangeAsync(HttpContext httpContext, [FromQuery] long startDate, [FromQuery] long endDate, [FromQuery] double? offset, IVisionService visionService)
+        public static async Task<IResult> GetProjectSummariesForDateRangeAsync(HttpContext httpContext, [FromQuery] long startDate, [FromQuery] long endDate, [FromQuery] double? offset, INewProjectsVisionService visionService)
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
@@ -159,7 +159,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
             return Results.Ok(results);
         }
 
-        public static async Task<IResult> GetOrgCodesFlattenedAsync(HttpContext httpContext, IVisionService visionService)
+        public static async Task<IResult> GetOrgCodesFlattenedAsync(HttpContext httpContext, INewProjectsVisionService visionService)
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
@@ -173,7 +173,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
                 onFailure: error => Results.Problem(error.Description));
         }
 
-        public static async Task<IResult> GetOrgCodesHierarchyAsync(HttpContext httpContext, IVisionService visionService)
+        public static async Task<IResult> GetOrgCodesHierarchyAsync(HttpContext httpContext, INewProjectsVisionService visionService)
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {

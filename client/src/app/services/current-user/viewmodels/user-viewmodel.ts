@@ -13,6 +13,7 @@ export type UserClaims =
   | 'ROLE_USER';
 
 export type UserViewModel = {
+  id: string;
   name: string;
   claims: UserClaims[];
 };

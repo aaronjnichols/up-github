@@ -1,6 +1,21 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, OnInit, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
@@ -10,7 +25,16 @@ import { RefreshButton } from '../refresh-button/refresh-button';
 
 @Component({
   selector: 'app-task-tracker-sidebar',
-  imports: [Button, CommonModule, CountBadge, Icon, RefreshButton],
+  imports: [
+    Button,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
+    CommonModule,
+    CountBadge,
+    Icon,
+    RefreshButton,
+  ],
   styles: [
     `
       .custom-scrollbar {
@@ -65,14 +89,12 @@ import { RefreshButton } from '../refresh-button/refresh-button';
       <div class="shrink-0 space-y-1 px-3">
         <button
           class="group relative flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
-          [class.bg-primary]="!store.selectedProjectId() && !router.url.includes('/templates')"
-          [class.text-primary-content]="
-            !store.selectedProjectId() && !router.url.includes('/templates')
-          "
-          [class.hover:bg-base-200]="store.selectedProjectId() || router.url.includes('/templates')"
+          [class.bg-primary]="isMyTasksActive()"
+          [class.text-primary-content]="isMyTasksActive()"
+          [class.hover:bg-base-200]="!isMyTasksActive()"
           [class.px-0]="collapsed()"
           [class.justify-center]="collapsed()"
-          (click)="router.navigate(['/task-tracker'])">
+          (click)="navigateToMyTasks()">
           <app-icon iconCode="task_alt" class="shrink-0 text-xl" />
 
           @if (!collapsed()) {
@@ -81,9 +103,7 @@ import { RefreshButton } from '../refresh-button/refresh-button';
               [count]="store.myTasksCount()"
               [hoverEffect]="false"
               [additionalClasses]="
-                !store.selectedProjectId() && !router.url.includes('/templates')
-                  ? 'bg-primary-content text-primary'
-                  : 'bg-base-200'
+                isMyTasksActive() ? 'bg-primary-content text-primary' : 'bg-base-200'
               " />
           } @else {
             <div
@@ -92,6 +112,40 @@ import { RefreshButton } from '../refresh-button/refresh-button';
             </div>
           }
         </button>
+
+        @if (store.hasTeamMembers()) {
+          <button
+            class="group relative flex w-full items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-200"
+            [class.bg-primary]="isMyTeamActive()"
+            [class.text-primary-content]="isMyTeamActive()"
+            [class.hover:bg-base-200]="!isMyTeamActive()"
+            [class.px-0]="collapsed()"
+            [class.justify-center]="collapsed()"
+            (click)="navigateToMyTeam()">
+            <app-icon iconCode="group" class="shrink-0 text-xl" />
+
+            @if (!collapsed()) {
+              <span class="flex-1 truncate text-left font-bold">My Team</span>
+              @if (store.myTeamBadgeLoaded()) {
+                <app-count-badge
+                  [count]="store.myTeamTasksCount()"
+                  [hoverEffect]="false"
+                  [additionalClasses]="
+                    isMyTeamActive() ? 'bg-primary-content text-primary' : 'bg-base-200'
+                  " />
+              }
+            } @else {
+              <div
+                class="absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 rounded-md bg-base-300 px-2 py-1 text-xs font-bold whitespace-nowrap opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                @if (store.myTeamBadgeLoaded()) {
+                  My Team ({{ store.myTeamTasksCount() }})
+                } @else {
+                  My Team
+                }
+              </div>
+            }
+          </button>
+        }
 
         <button
           class="group relative flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
@@ -120,16 +174,44 @@ import { RefreshButton } from '../refresh-button/refresh-button';
         [class.mx-1]="collapsed()"></div>
 
       <!-- Project List - Scrollable -->
-      <div class="custom-scrollbar flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-3 pb-4">
+      <div
+        class="custom-scrollbar flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-3 pb-4"
+        cdkDropList
+        [cdkDropListDisabled]="!!projectFilter()"
+        (cdkDropListDropped)="onProjectDrop($event)">
+        @if (!collapsed()) {
+          <label
+            class="mb-2 flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2 shadow-sm">
+            <app-icon iconCode="search" class="text-sm text-base-content/60" />
+            <input
+              type="text"
+              class="w-full bg-transparent text-sm font-medium outline-none placeholder:text-base-content/50"
+              placeholder="Filter Projects..."
+              [value]="projectFilter()"
+              (input)="projectFilter.set($any($event.target).value)" />
+            @if (projectFilter()) {
+              <button
+                class="btn btn-circle text-base-content/30 btn-ghost btn-xs hover:text-error"
+                (click)="projectFilter.set('')"
+                title="Clear project filter">
+                <app-icon iconCode="close" class="text-[10px]" />
+              </button>
+            }
+          </label>
+        }
+
         @if (store.loadingProjects()) {
           <div class="flex flex-col items-center justify-center gap-2 py-4 opacity-50">
             <span class="loading loading-sm loading-spinner"></span>
           </div>
         }
 
-        @for (project of store.projects(); track project.id) {
+        @for (project of filteredProjects(); track project.id) {
           <button
-            class="group relative flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
+            cdkDrag
+            cdkDragBoundary=".custom-scrollbar"
+            cdkDragPreviewClass="cdk-drag-preview"
+            class="group relative flex w-full cursor-default items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
             [class.bg-primary]="store.selectedProjectId() === project.id"
             [class.text-primary-content]="store.selectedProjectId() === project.id"
             [class.hover:bg-base-200]="store.selectedProjectId() !== project.id"
@@ -146,10 +228,12 @@ import { RefreshButton } from '../refresh-button/refresh-button';
                 {{ project.name }} ({{ project.taskCount }})
               </div>
             } @else {
-              <div
-                class="h-2 w-2 rounded-full ring-2 ring-primary/20 ring-offset-2 transition-all group-hover:ring-primary/40"
-                [class.bg-primary-content]="store.selectedProjectId() === project.id"
-                [class.bg-primary]="store.selectedProjectId() !== project.id"></div>
+              <app-icon
+                cdkDragHandle
+                iconCode="drag_indicator"
+                class="shrink-0 cursor-grab text-lg transition-all active:cursor-grabbing"
+                [class.text-primary-content]="store.selectedProjectId() === project.id"
+                [class.text-base-content/40]="store.selectedProjectId() !== project.id" />
 
               <span class="flex-1 truncate text-left">{{ project.name }}</span>
 
@@ -216,6 +300,16 @@ export class TaskTrackerSidebar implements OnInit {
   protected readonly breakpointObserver = inject(BreakpointObserver);
 
   protected readonly collapsed = signal(false);
+  protected readonly projectFilter = signal('');
+  protected readonly filteredProjects = computed(() => {
+    const filterText = this.projectFilter().toLowerCase().trim();
+    if (!filterText) {
+      return this.store.projects();
+    }
+    return this.store
+      .projects()
+      .filter((project) => project.name.toLowerCase().includes(filterText));
+  });
 
   /** Emitted when the create project button is clicked */
   readonly createProject = output<void>();
@@ -224,5 +318,42 @@ export class TaskTrackerSidebar implements OnInit {
     this.breakpointObserver.observe('(max-width: 1024px)').subscribe((result) => {
       this.collapsed.set(result.matches);
     });
+  }
+
+  protected isMyTasksActive() {
+    return (
+      !this.router.url.includes('/my-team') &&
+      !this.router.url.includes('/projects/') &&
+      !this.router.url.includes('/templates') &&
+      !this.store.selectedProjectId()
+    );
+  }
+
+  protected isMyTeamActive() {
+    return this.router.url.includes('/my-team');
+  }
+
+  protected navigateToMyTasks() {
+    this.store.selectMyTasks();
+    this.router.navigate(['/task-tracker']);
+  }
+
+  protected navigateToMyTeam() {
+    if (this.isMyTeamActive()) {
+      this.store.resetMyTeamFiltersAndReload();
+      return;
+    }
+    this.store.selectMyTeam();
+    this.router.navigate(['/task-tracker/my-team']);
+  }
+
+  protected onProjectDrop(event: CdkDragDrop<unknown>) {
+    if (event.previousIndex === event.currentIndex) {
+      return;
+    }
+
+    const projects = [...this.store.projects()];
+    moveItemInArray(projects, event.previousIndex, event.currentIndex);
+    this.store.reorderProjects(projects.map((p) => p.id)).subscribe();
   }
 }

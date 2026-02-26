@@ -1,18 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
   effect,
-  ElementRef,
   input,
   model,
   output,
   signal,
   TemplateRef,
-  viewChild,
 } from '@angular/core';
 import { Button } from 'app/components/button/button';
 
@@ -40,9 +37,9 @@ export type ModalWidth =
   imports: [Button, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog #dialog class="modal">
+    <div class="modal" [class.modal-open]="visible()">
       <div
-        class="modal-box flex max-h-[90vh] flex-col border border-base-200 bg-base-100! shadow-2xl"
+        class="modal-box flex max-h-[90vh] flex-col border border-base-200 bg-base-100! shadow-2xl transition-[max-width] duration-300 ease-out"
         [class]="boxClasses()"
         [class.overflow-visible]="overflowVisible()"
         [class.overflow-hidden]="!overflowVisible()">
@@ -77,15 +74,19 @@ export type ModalWidth =
           </div>
         }
       </div>
-      <form method="dialog" class="modal-backdrop">
-        <button>close</button>
-      </form>
-    </dialog>
+      <div
+        class="bg-base-900/40 modal-backdrop backdrop-blur-xs"
+        role="button"
+        tabindex="-1"
+        (click)="visible.set(false)"
+        (keydown.escape)="visible.set(false)">
+        <button class="cursor-default">close</button>
+      </div>
+    </div>
   `,
 })
-export class Modal implements AfterViewInit {
+export class Modal {
   footerTemplate = contentChild<TemplateRef<void>>('footer');
-  dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
 
   errorMessage = signal('');
 
@@ -104,21 +105,27 @@ export class Modal implements AfterViewInit {
 
     switch (this.height()) {
       case 'ExtraSmall':
+        classes.add('h-1/4');
         classes.add('max-h-1/4');
         break;
       case 'Small':
+        classes.add('h-1/3');
         classes.add('max-h-1/3');
         break;
       case 'Medium':
+        classes.add('h-1/2');
         classes.add('max-h-1/2');
         break;
       case 'Large':
+        classes.add('h-2/3');
         classes.add('max-h-2/3');
         break;
       case 'ExtraLarge':
+        classes.add('h-3/4');
         classes.add('max-h-3/4');
         break;
       case 'Full':
+        classes.add('h-full');
         classes.add('max-h-full');
         break;
     }
@@ -147,33 +154,12 @@ export class Modal implements AfterViewInit {
     return Array.from(classes).join(' ');
   });
 
-  ngAfterViewInit(): void {
-    const dialog = this.dialog();
-    if (dialog) {
-      dialog.nativeElement.onclose = () => {
-        this.visible.set(false);
-        this.closed.emit();
-      };
-    }
-  }
-
   constructor() {
     effect(() => {
       const isVisible = this.visible();
-      const dialog = this.dialog();
-
-      if (!dialog) {
-        return;
-      }
-
       if (isVisible) {
-        dialog.nativeElement.showModal();
         this.opened.emit();
       } else {
-        // Only close if it's actually open to avoid errors if the dialog isn't open yet
-        if (dialog.nativeElement.open) {
-          dialog.nativeElement.close();
-        }
         this.closed.emit();
       }
     });

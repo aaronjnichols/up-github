@@ -43,6 +43,69 @@ import { BoardCardField } from '../../viewmodels/board-config';
           </label>
         }
       </div>
+
+      <div class="mt-6 border-t border-base-200 pt-6">
+        <h3 class="text-sm font-bold tracking-wider text-base-content/60 uppercase">
+          Board Appearance
+        </h3>
+        <p class="mt-1 text-xs text-base-content/40">General settings for the task board view.</p>
+
+        <div class="mt-4">
+          @if (showPersonalSubTasksToggle()) {
+            <label
+              class="mb-3 flex cursor-pointer items-center justify-between rounded-xl border border-base-300 bg-base-100 p-4 transition-all hover:border-primary/30 hover:bg-primary/5"
+              [class.border-primary/20]="personalSubTasksEnabled()"
+              [class.bg-primary/5]="personalSubTasksEnabled()">
+              <div class="flex items-center gap-3">
+                <div
+                  class="flex h-8 w-8 items-center justify-center rounded-lg bg-base-200 text-base-content/60"
+                  [class.bg-primary/10]="personalSubTasksEnabled()"
+                  [class.text-primary]="personalSubTasksEnabled()">
+                  <app-icon iconCode="account_tree" class="text-lg" />
+                </div>
+                <div class="flex flex-col">
+                  <span class="text-sm font-bold text-base-content/70">Enable Sub-tasks</span>
+                  <span class="text-[10px] font-medium text-base-content/40"
+                    >Allow creating sub-tasks for personal tasks</span
+                  >
+                </div>
+              </div>
+
+              <input
+                type="checkbox"
+                class="checkbox checkbox-sm checkbox-primary"
+                [checked]="personalSubTasksEnabled()"
+                (change)="personalSubTasksEnabledChanged.emit(!personalSubTasksEnabled())" />
+            </label>
+          }
+
+          <label
+            class="flex cursor-pointer items-center justify-between rounded-xl border border-base-300 bg-base-100 p-4 transition-all hover:border-primary/30 hover:bg-primary/5"
+            [class.border-primary/20]="hideSubTasks()"
+            [class.bg-primary/5]="hideSubTasks()">
+            <div class="flex items-center gap-3">
+              <div
+                class="flex h-8 w-8 items-center justify-center rounded-lg bg-base-200 text-base-content/60"
+                [class.bg-primary/10]="hideSubTasks()"
+                [class.text-primary]="hideSubTasks()">
+                <app-icon iconCode="view_column" class="text-lg" />
+              </div>
+              <div class="flex flex-col">
+                <span class="text-sm font-bold text-base-content/70">Hide Sub-tasks</span>
+                <span class="text-[10px] font-medium text-base-content/40"
+                  >Only show top-level tasks as cards on the board</span
+                >
+              </div>
+            </div>
+
+            <input
+              type="checkbox"
+              class="checkbox checkbox-sm checkbox-primary"
+              [checked]="hideSubTasks()"
+              (change)="hideSubTasksChanged.emit(!hideSubTasks())" />
+          </label>
+        </div>
+      </div>
     </div>
   `,
   host: {
@@ -54,8 +117,23 @@ export class BoardCardSettings {
   /** Currently visible fields */
   readonly visibleFields = input.required<BoardCardField[]>();
 
+  /** Whether to hide sub-tasks as top-level cards */
+  readonly hideSubTasks = input<boolean>(false);
+
+  /** Whether to show personal sub-task toggle */
+  readonly showPersonalSubTasksToggle = input<boolean>(false);
+
+  /** Whether sub-tasks are enabled for personal tasks */
+  readonly personalSubTasksEnabled = input<boolean>(false);
+
   /** Emitted when the configuration changes */
   readonly fieldsChanged = output<BoardCardField[]>();
+
+  /** Emitted when sub-task visibility changes */
+  readonly hideSubTasksChanged = output<boolean>();
+
+  /** Emitted when personal sub-task setting changes */
+  readonly personalSubTasksEnabledChanged = output<boolean>();
 
   protected readonly availableFields: { key: BoardCardField; label: string; icon: IconCode }[] = [
     { key: 'priority', label: 'Priority', icon: 'signal_cellular_alt' },

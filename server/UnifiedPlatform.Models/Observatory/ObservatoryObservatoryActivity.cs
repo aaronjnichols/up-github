@@ -15,29 +15,25 @@ using UnifiedPlatform.Models.TaskTrackerSchema;
 using UnifiedPlatform.Models.WhiteboardSchema;
 
 
-namespace UnifiedPlatform.Models.WhiteboardSchema;
+namespace UnifiedPlatform.Models.ObservatorySchema;
 
-public partial class BoardMember
+public partial class ObservatoryObservatoryActivity
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; }
 
-    public int BoardId { get; set; }
+    public string Username { get; set; } = null!;
 
-    public int EntraUserId { get; set; }
+    public string ModuleCode { get; set; } = null!;
 
-    public string Role { get; set; } = null!;
+    public string Route { get; set; } = null!;
 
-    public long CreatedUtc { get; set; }
+    public long Started { get; set; }
 
-    public string CreatedBy { get; set; } = null!;
+    public long LastSeen { get; set; }
 
-    public long ModifiedUtc { get; set; }
+    public long? Ended { get; set; }
 
-    public string ModifiedBy { get; set; } = null!;
+    public string? EndReason { get; set; }
 
-    public bool IsDeleted { get; set; }
-
-    public virtual Board Board { get; set; } = null!;
-
-    public virtual EntraUser EntraUser { get; set; } = null!;
+    public int InteractionCount { get; set; }
 }

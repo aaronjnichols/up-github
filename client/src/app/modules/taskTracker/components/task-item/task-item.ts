@@ -6,10 +6,11 @@ import { Icon } from 'app/components/icon/icon';
 import { Task } from '../../viewmodels/task';
 
 import { Avatar } from 'app/components/avatar/avatar';
+import { TagItem } from '../tag-item/tag-item';
 
 @Component({
   selector: 'app-task-item',
-  imports: [Avatar, CommonModule, Icon],
+  imports: [Avatar, CommonModule, Icon, TagItem],
   template: `
     <div
       class="group flex h-[52px] items-center gap-4 border-b border-base-200 bg-base-100 px-4 transition-all hover:bg-base-200/50"
@@ -52,11 +53,7 @@ import { Avatar } from 'app/components/avatar/avatar';
             @if (task().tags && task().tags.length > 0) {
               <div class="flex items-center gap-1 truncate">
                 @for (tag of task().tags; track tag.id) {
-                  <span
-                    class="shrink-0 rounded-full px-1.5 py-0 text-[8px] font-black text-white uppercase shadow-sm"
-                    [style.background-color]="tag.color || '#6b7280'">
-                    {{ tag.name }}
-                  </span>
+                  <app-tag-item [tag]="tag" [clickable]="false" />
                 }
               </div>
             }

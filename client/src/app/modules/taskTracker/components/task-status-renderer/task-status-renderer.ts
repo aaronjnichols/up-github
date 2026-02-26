@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 
@@ -9,8 +9,10 @@ import { ICellRendererParams } from 'ag-grid-community';
   template: `
     <span
       class="badge border-none px-2.5 py-0.5 badge-sm font-semibold tracking-wider uppercase"
-      [class]="badgeClass">
-      {{ value }}
+      [class]="badgeClass()"
+      [style.background-color]="bgColor()"
+      [style.color]="textColor()">
+      {{ value() }}
     </span>
   `,
   host: {
@@ -19,27 +21,36 @@ import { ICellRendererParams } from 'ag-grid-community';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskStatusRenderer implements ICellRendererAngularComp {
-  protected value = '';
-  protected badgeClass = '';
+  protected readonly value = signal('');
+  protected readonly statusColor = signal<string | undefined>(undefined);
 
-  agInit(params: ICellRendererParams): void {
-    this.value = params.value;
-    switch (this.value) {
+  protected readonly bgColor = computed(() => {
+    const color = this.statusColor();
+    return color ? color + '20' : '';
+  });
+
+  protected readonly textColor = computed(() => this.statusColor() ?? '');
+
+  protected readonly badgeClass = computed(() => {
+    if (this.statusColor()) return '';
+    switch (this.value()) {
       case 'To Do':
-        this.badgeClass = 'bg-slate-100 text-slate-600';
-        break;
+        return 'bg-slate-100 text-slate-600';
       case 'In Progress':
-        this.badgeClass = 'bg-blue-100 text-blue-600';
-        break;
+        return 'bg-blue-100 text-blue-600';
       case 'Completed':
-        this.badgeClass = 'bg-green-100 text-green-600';
-        break;
+        return 'bg-green-100 text-green-600';
       default:
-        this.badgeClass = 'bg-slate-100 text-slate-600';
+        return 'bg-slate-100 text-slate-600';
     }
+  });
+
+  agInit(params: ICellRendererParams & { statusColor?: string }): void {
+    this.value.set(params.value);
+    this.statusColor.set(params.statusColor);
   }
 
-  refresh(params: ICellRendererParams): boolean {
+  refresh(params: ICellRendererParams & { statusColor?: string }): boolean {
     this.agInit(params);
     return true;
   }

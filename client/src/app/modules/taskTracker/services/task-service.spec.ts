@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { environment } from 'environments/environment';
 import { Task } from '../viewmodels/task';
+import { TeamTasksWithMetadata } from '../viewmodels/task-list-column';
 import { TaskService } from './task-service';
 
 describe('TaskService', () => {
@@ -36,6 +37,22 @@ describe('TaskService', () => {
     const req = httpMock.expectOne(apiUrl);
     expect(req.request.method).toBe('GET');
     req.flush(mockTasks);
+  });
+
+  it('should get my team tasks', () => {
+    const mockResponse: TeamTasksWithMetadata = {
+      visibleColumns: [],
+      teamMembers: [],
+      tasks: [{ id: 1, title: 'Team Task' } as Task],
+    };
+
+    service.getMyTeamTasks().subscribe((response) => {
+      expect(response).toEqual(mockResponse);
+    });
+
+    const req = httpMock.expectOne(`${apiUrl}/team`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse);
   });
 
   it('should create a task', () => {

@@ -320,11 +320,32 @@ See `server/CLAUDE.md` for detailed conventions:
 ### Database Changes
 
 1. Make changes in `UnifiedPlatform.Data` SQL project
-2. Deploy to database
-3. Regenerate EF Core models using EF Core Power Tools
-4. Review and commit generated changes
+2. Build the DACPAC:
+   ```bash
+   cd server
+   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+   ```
+3. Regenerate EF Core models with the canonical script:
+   ```bash
+   cd server
+   .\scripts\regenerate-ef-models.ps1
+   ```
+4. If drift is reported, rerun with:
+   ```bash
+   .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
+   ```
+5. Review and commit generated changes
 
 **Important:** Never manually edit generated model classes.
+
+### Codex Slash Command Setup
+
+Install the `/regen-models` prompt for Codex once per machine:
+
+```bash
+cd scripts
+.\install-codex-prompts.ps1
+```
 
 ## CI/CD
 

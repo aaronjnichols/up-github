@@ -62,5 +62,28 @@ public static class TaskListColumnEndpoints
             var columns = await service.ResetPersonalColumnsAsync();
             return Results.Ok(new TaskListColumnsResponse { Columns = columns });
         });
+
+        group.MapGet("/team/task-list-columns", async (ITaskListColumnService service) =>
+        {
+            var columns = await service.GetTeamColumnsAsync();
+            return Results.Ok(new TaskListColumnsResponse { Columns = columns });
+        });
+
+        group.MapPut("/team/task-list-columns", async ([FromBody] SaveTaskListColumnsRequest request, ITaskListColumnService service) =>
+        {
+            var result = await service.SaveTeamColumnsAsync(request.Columns);
+            if (result.IsSuccess)
+            {
+                return Results.Ok(new TaskListColumnsResponse { Columns = result.Value! });
+            }
+
+            return Results.BadRequest(new { error = result.Error.Description });
+        });
+
+        group.MapPost("/team/task-list-columns/reset", async (ITaskListColumnService service) =>
+        {
+            var columns = await service.ResetTeamColumnsAsync();
+            return Results.Ok(new TaskListColumnsResponse { Columns = columns });
+        });
     }
 }

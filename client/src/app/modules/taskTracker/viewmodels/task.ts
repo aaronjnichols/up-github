@@ -11,9 +11,9 @@ export type Task = {
   owner: UserInfo;
   title: string;
   description?: string;
-  dueDate?: string;
+  dueDate?: string | null;
   priority: 'Low' | 'Medium' | 'High';
-  status: 'To Do' | 'In Progress' | 'Completed';
+  status: string;
   completedAt?: string;
   completedBy?: string;
   assignees: TaskAssignee[];
@@ -21,6 +21,21 @@ export type Task = {
   customFieldValues?: TaskCustomFieldValue[];
   createdUtc: number;
   createdBy: string;
+  orderIndex?: number | null;
+  parentTaskId?: number | null;
+  parentTaskTitle?: string | null;
+  subTasks?: SubTaskSummary[];
+};
+
+export type SubTaskSummary = {
+  id: number;
+  title: string;
+  status: string;
+  priority: 'Low' | 'Medium' | 'High';
+  dueDate?: string | null;
+  assignees: TaskAssignee[];
+  completedAt?: string;
+  orderIndex?: number | null;
 };
 
 export type TaskAssignee = {
@@ -49,8 +64,15 @@ export type Project = {
   currentUserRole: 'Admin' | 'User';
   taskCount: number;
   completedTaskCount: number;
+  subTasksEnabled: boolean;
+  subTaskAssigneesEnabled: boolean;
   members: ProjectMember[];
   tags: Tag[];
+};
+
+export type UserSettings = {
+  subTasksEnabled: boolean;
+  hideSubTasksInBoard: boolean;
 };
 
 export type ProjectMember = {
@@ -95,6 +117,51 @@ export type ProjectTemplateTask = {
   title: string;
   description?: string;
   priority: 'Low' | 'Medium' | 'High';
-  status: 'To Do' | 'In Progress' | 'Completed';
+  status: string;
   relativeDueDateDays?: number;
+};
+
+export type StatusDefinition = {
+  id: number;
+  projectId?: number;
+  name: string;
+  color: string;
+  sortOrder: number;
+  isSystem: boolean;
+};
+
+export type VisionEmployeeHierarchyEntry = {
+  employeeNumber: string;
+  firstName: string;
+  lastName: string;
+  homeCompany: string;
+  supervisorEmployeeNumber: string;
+  supervisorFirstName: string;
+  supervisorLastName: string;
+  hierarchyLevel: number;
+};
+
+export type HierarchyResponse = VisionEmployeeHierarchyEntry[];
+
+export type TeamMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  photoUrl?: string;
+};
+
+export type TeamTask = Task & {
+  assignees: TaskAssignee[];
+};
+
+export type TaskComment = {
+  id: number;
+  taskId: number;
+  author: UserInfo;
+  content: string;
+  createdAtUtc: number;
+  modifiedAtUtc?: number;
+  isDeleted: boolean;
+  deletedByDisplayName?: string;
 };

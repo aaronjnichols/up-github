@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { Icon } from 'app/components/icon/icon';
 
 import { Tag } from '../../viewmodels/task';
+import { TagItem } from '../tag-item/tag-item';
 import { TagSearch } from '../tag-search/tag-search';
 
 /**
@@ -11,7 +12,7 @@ import { TagSearch } from '../tag-search/tag-search';
  */
 @Component({
   selector: 'app-tag-picker',
-  imports: [CommonModule, Icon, TagSearch],
+  imports: [CommonModule, Icon, TagItem, TagSearch],
   template: `
     <div class="flex flex-col gap-3">
       <div class="relative">
@@ -26,26 +27,14 @@ import { TagSearch } from '../tag-search/tag-search';
 
       <div class="flex flex-wrap gap-3">
         @for (tag of tags(); track tag.id) {
-          <div
-            class="group animate-in zoom-in-95 relative flex items-center gap-2 rounded-full border px-3 py-1.5 duration-200"
-            [style.background-color]="(tag.color || '#6b7280') + '15'"
-            [style.border-color]="(tag.color || '#6b7280') + '40'">
-            <button
-              type="button"
-              class="h-2.5 w-2.5 rounded-full transition-transform hover:scale-125 active:scale-95"
-              [style.background-color]="tag.color || '#6b7280'"
-              [title]="'Change color'"
-              (click)="
-                activeColorPicker.set(activeColorPicker() === tag.id ? null : tag.id)
-              "></button>
-            <span class="text-sm font-medium">{{ tag.name }}</span>
-
-            <button
-              type="button"
-              class="flex h-5 w-5 items-center justify-center rounded-full transition-colors hover:bg-atwell-red hover:text-white"
-              (click)="removeTag(tag)">
-              <app-icon iconCode="close" class="text-xs" />
-            </button>
+          <div class="relative">
+            <app-tag-item
+              [tag]="tag"
+              [removable]="true"
+              [editable]="true"
+              [clickable]="false"
+              (dotClick)="activeColorPicker.set(activeColorPicker() === tag.id ? null : tag.id)"
+              (remove)="removeTag($event.tag)" />
 
             @if (activeColorPicker() === tag.id) {
               <div

@@ -15,5 +15,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         Task AddAssigneesAsync(int taskId, IEnumerable<TaskAssigneeViewModel> assignees);
         Task RemoveAssigneeAsync(int taskId, string email);
         Task<TaskListWithMetadataViewModel> GetTasksWithMetadataAsync(int projectId);
+        Task<TeamTasksWithMetadataViewModel> GetMyTeamTasksAsync();
+        Task<TaskViewModel?> ReorderTaskAsync(int taskId, int orderIndex);
+        Task<List<TaskViewModel>> ReorderTasksAsync(List<TaskOrderItem> taskOrders);
     }
 }

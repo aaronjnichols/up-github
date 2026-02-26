@@ -19,53 +19,81 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
 
             group.MapGet("/tags/project/{projectId:int}", async (int projectId, ITagService tagService) =>
             {
-                return Results.Ok(await tagService.GetProjectTagsAsync(projectId));
+                try
+                {
+                    return Results.Ok(await tagService.GetProjectTagsAsync(projectId));
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("GetProjectTags");
 
             group.MapPost("/tags", async (TagViewModel tag, ITagService tagService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                var result = await tagService.CreateTagAsync(tag);
-
-                if (result.ProjectId.HasValue)
+                try
                 {
-                    var username = currentUserService.GetCurrentUser();
-                    await notificationService.NotifyTagCreatedAsync(result.ProjectId.Value, result, username);
-                }
+                    var result = await tagService.CreateTagAsync(tag);
 
-                return Results.Created($"{module.RootPath}/tags/{result.Id}", result);
+                    if (result.ProjectId.HasValue)
+                    {
+                        var username = currentUserService.GetCurrentUser();
+                        await notificationService.NotifyTagCreatedAsync(result.ProjectId.Value, result, username);
+                    }
+
+                    return Results.Created($"{module.RootPath}/tags/{result.Id}", result);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("CreateTag");
 
             group.MapPut("/tags/{id:int}", async (int id, TagViewModel tag, ITagService tagService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                var result = await tagService.UpdateTagAsync(id, tag);
-                if (result == null) return Results.NotFound();
-
-                if (result.ProjectId.HasValue)
+                try
                 {
-                    var username = currentUserService.GetCurrentUser();
-                    await notificationService.NotifyTagUpdatedAsync(result.ProjectId.Value, result, username);
-                }
+                    var result = await tagService.UpdateTagAsync(id, tag);
+                    if (result == null) return Results.NotFound();
 
-                return Results.Ok(result);
+                    if (result.ProjectId.HasValue)
+                    {
+                        var username = currentUserService.GetCurrentUser();
+                        await notificationService.NotifyTagUpdatedAsync(result.ProjectId.Value, result, username);
+                    }
+
+                    return Results.Ok(result);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("UpdateTag");
 
             group.MapDelete("/tags/{id:int}", async (int id, ITagService tagService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService, UnifiedPlatformDataContext dbContext) =>
             {
-                var tag = await dbContext.TaskTrackerTags
-                    .Where(t => t.Id == id && !t.IsDeleted)
-                    .Select(t => new { t.ProjectId })
-                    .FirstOrDefaultAsync();
-
-                var result = await tagService.DeleteTagAsync(id);
-                if (!result) return Results.NotFound();
-
-                if (tag?.ProjectId.HasValue == true)
+                try
                 {
-                    var username = currentUserService.GetCurrentUser();
-                    await notificationService.NotifyTagDeletedAsync(tag.ProjectId.Value, id, username);
-                }
+                    var tag = await dbContext.TaskTrackerTags
+                        .Where(t => t.Id == id && !t.IsDeleted)
+                        .Select(t => new { t.ProjectId })
+                        .FirstOrDefaultAsync();
 
-                return Results.NoContent();
+                    var result = await tagService.DeleteTagAsync(id);
+                    if (!result) return Results.NotFound();
+
+                    if (tag?.ProjectId.HasValue == true)
+                    {
+                        var username = currentUserService.GetCurrentUser();
+                        await notificationService.NotifyTagDeletedAsync(tag.ProjectId.Value, id, username);
+                    }
+
+                    return Results.NoContent();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("DeleteTag");
         }
     }

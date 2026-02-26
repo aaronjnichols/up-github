@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ToastService } from 'app/components/toast/toast.service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { Task } from '../viewmodels/task';
@@ -10,6 +11,7 @@ import { TaskListColumnService } from './task-list-column.service';
 import { TaskService } from './task-service';
 import { TaskTrackerSignalRService } from './task-tracker-signalr.service';
 import { TemplateService } from './template-service';
+import { VisionService } from './vision-service';
 
 class MockBroadcastChannel {
   static channels: MockBroadcastChannel[] = [];
@@ -69,6 +71,8 @@ describe('TaskTrackerStore', () => {
         { provide: TaskListColumnService, useValue: {} },
         { provide: TemplateService, useValue: {} },
         { provide: TaskTrackerSignalRService, useValue: {} },
+        { provide: VisionService, useValue: {} },
+        { provide: ToastService, useValue: {} },
       ],
     });
 

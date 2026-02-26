@@ -67,11 +67,23 @@
       "ObjectType": 0
     },
     {
+      "Name": "[DataDashboard].[DateOptions]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[DataDashboard].[Metrics]",
       "ObjectType": 0
     },
     {
       "Name": "[DataDashboard].[Sections]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[TableColumns]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DataDashboard].[Tables]",
       "ObjectType": 0
     },
     {
@@ -84,6 +96,10 @@
     },
     {
       "Name": "[dbo].[ClientLogs]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[EntraUsers]",
       "ObjectType": 0
     },
     {
@@ -107,22 +123,70 @@
       "ObjectType": 0
     },
     {
+      "Name": "[dbo].[NotificationAttachments]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[Notifications]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[dbo].[Roles]",
       "ObjectType": 0
     },
     {
+      "Name": "[DocumentProcessing].[DocumentChunks]",
+      "ObjectType": 0,
       "ExcludedColumns": [
         "Embedding"
-      ],
-      "Name": "[DocumentProcessing].[DocumentChunks]",
-      "ObjectType": 0
+      ]
     },
     {
       "Name": "[DocumentProcessing].[DocumentGroups]",
       "ObjectType": 0
     },
     {
+      "Name": "[DocumentProcessing].[DocumentGroupSecurityGroups]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[DocumentProcessing].[Documents]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ReportRequestFiles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ReportRequestOutputs]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ReportRequests]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ReportRequestServices]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ServiceOptions]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ServiceOutputOptions]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[ServiceOutputs]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[DueDiligence].[Services]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[Observatory].[ObservatoryActivity]",
       "ObjectType": 0
     },
     {
@@ -186,11 +250,39 @@
       "ObjectType": 0
     },
     {
+      "Name": "[TaskTracker].[CustomFieldDefinitions]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[CustomFieldOptions]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[TaskTracker].[ProjectMembers]",
       "ObjectType": 0
     },
     {
       "Name": "[TaskTracker].[Projects]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectTaskListColumnConfig]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectTemplateMembers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectTemplates]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectTemplateTasks]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[StatusDefinitions]",
       "ObjectType": 0
     },
     {
@@ -202,11 +294,39 @@
       "ObjectType": 0
     },
     {
+      "Name": "[TaskTracker].[TaskComments]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[TaskCustomFieldValues]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[TaskHistory]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[TaskTracker].[Tasks]",
       "ObjectType": 0
     },
     {
       "Name": "[TaskTracker].[TaskTags]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[UserProjectOrder]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[UserSettings]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[Whiteboard].[BoardMembers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[Whiteboard].[Boards]",
       "ObjectType": 0
     }
   ],
@@ -313,8 +433,23 @@
         },
         {
           "Columns": [],
+          "Name": "DateOptions",
+          "NewName": "DataDashboardDateOptions"
+        },
+        {
+          "Columns": [],
           "Name": "Sections",
           "NewName": "DataDashboardSections"
+        },
+        {
+          "Columns": [],
+          "Name": "TableColumns",
+          "NewName": "DataDashboardTableColumns"
+        },
+        {
+          "Columns": [],
+          "Name": "Tables",
+          "NewName": "DataDashboardTables"
         },
         {
           "Columns": [],
@@ -334,6 +469,10 @@
       "UseSchemaName": true
     },
     {
+      "SchemaName": "DueDiligence",
+      "UseSchemaName": true
+    },
+    {
       "SchemaName": "ProjectFolderCreator",
       "UseSchemaName": true
     },
@@ -347,10 +486,30 @@
     },
     {
       "SchemaName": "SoftwareDeployment",
-      "UseSchemaName": true
+      "Tables": [
+        {
+          "Columns": [
+            {
+              "Name": "PDQDeploymentId",
+              "NewName": "PDQDeploymentId"
+            }
+          ],
+          "Name": "Deployments",
+          "NewName": "SoftwareDeploymentDeployments"
+        }
+      ],
+      "UseSchemaName": false
     },
     {
       "SchemaName": "TaskTracker",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "Whiteboard",
+      "UseSchemaName": true
+    },
+    {
+      "SchemaName": "Observatory",
       "UseSchemaName": true
     }
   ]

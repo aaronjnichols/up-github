@@ -58,6 +58,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 return Results.NoContent();
             }).WithName("DeleteProject");
 
+            group.MapPost("/projects/reorder", async ([FromBody] List<int> projectIds, IProjectService projectService) =>
+            {
+                await projectService.ReorderProjectsAsync(projectIds);
+                return Results.NoContent();
+            }).WithName("ReorderProjects");
+
             group.MapGet("/projects/{id:int}/tasks", async (int id, ITaskService taskService) =>
             {
                 return Results.Ok(await taskService.GetTasksWithMetadataAsync(id));

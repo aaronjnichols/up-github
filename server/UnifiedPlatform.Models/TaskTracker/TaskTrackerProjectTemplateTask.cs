@@ -33,6 +33,10 @@ public partial class TaskTrackerProjectTemplateTask
 
     public int? RelativeDueDateDays { get; set; }
 
+    public string? TagsJson { get; set; }
+
+    public string? CustomFieldValuesJson { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;

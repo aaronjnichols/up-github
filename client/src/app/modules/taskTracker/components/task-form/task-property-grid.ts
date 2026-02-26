@@ -11,19 +11,21 @@ import { TagPicker } from '../tag-picker/tag-picker';
   imports: [CommonModule, Icon, MemberPicker, ReactiveFormsModule, TagPicker],
   template: `
     <div [formGroup]="form()" class="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
-      <div class="form-control">
-        <span
-          class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
-          <app-icon iconCode="person_outline" class="text-sm" />
-          Assignees
-        </span>
-        <app-member-picker
-          [members]="selectedAssignees()"
-          [userOptions]="projectMembers()"
-          [onlyShowOptions]="isProjectBound()"
-          (memberAdded)="assigneeAdded.emit($event)"
-          (memberRemoved)="assigneeRemoved.emit($event)" />
-      </div>
+      @if (isProjectBound() && showAssignees()) {
+        <div class="form-control">
+          <span
+            class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
+            <app-icon iconCode="person_outline" class="text-sm" />
+            Assignees
+          </span>
+          <app-member-picker
+            [members]="selectedAssignees()"
+            [userOptions]="projectMembers()"
+            [onlyShowOptions]="isProjectBound()"
+            (memberAdded)="assigneeAdded.emit($event)"
+            (memberRemoved)="assigneeRemoved.emit($event)" />
+        </div>
+      }
 
       <div class="form-control">
         <label
@@ -89,6 +91,9 @@ export class TaskPropertyGrid {
 
   /** Whether the task is bound to a project */
   readonly isProjectBound = input<boolean>(false);
+
+  /** Whether to show assignee controls */
+  readonly showAssignees = input<boolean>(true);
 
   /** Currently selected tags */
   readonly selectedTags = input.required<Tag[]>();

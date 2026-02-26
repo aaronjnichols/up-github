@@ -2,12 +2,13 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Icon } from 'app/components/icon/icon';
+import { InputText } from 'app/components/input-text/input-text';
 import { Tag } from '../../viewmodels/task';
 import { TagItem } from '../tag-item/tag-item';
 
 @Component({
   selector: 'app-tag-manager',
-  imports: [CommonModule, Icon, ReactiveFormsModule, TagItem],
+  imports: [CommonModule, Icon, InputText, ReactiveFormsModule, TagItem],
   template: `
     <div class="space-y-6">
       @if (showForm()) {
@@ -18,25 +19,13 @@ import { TagItem } from '../tag-item/tag-item';
             </div>
           }
           <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div class="form-control md:col-span-2">
-              <label class="label" for="tagName">
-                <span class="label-text font-semibold">Tag Name</span>
-              </label>
-              <input
-                id="tagName"
-                type="text"
-                formControlName="name"
-                placeholder="Enter tag name..."
-                class="input-bordered input w-full focus:input-primary"
-                [class.input-error]="
-                  tagForm.get('name')?.invalid && tagForm.get('name')?.touched
-                " />
-              @if (tagForm.get('name')?.invalid && tagForm.get('name')?.touched) {
-                <span class="label mt-1">
-                  <span class="label-text-alt text-error">Tag name is required</span>
-                </span>
-              }
-            </div>
+            <app-input-text
+              id="tagName"
+              label="Tag Name"
+              placeholder="Enter tag name..."
+              [formControl]="$any(tagForm.get('name'))"
+              containerClasses="md:col-span-2"
+              inputClasses="focus:input-primary" />
 
             <div class="form-control">
               <label class="label" for="tagColor">
@@ -50,11 +39,11 @@ import { TagItem } from '../tag-item/tag-item';
                     [value]="tagForm.get('color')?.value"
                     (input)="tagForm.get('color')?.setValue($any($event.target).value)"
                     class="input-bordered input h-10 w-12 cursor-pointer p-1" />
-                  <input
-                    type="text"
-                    formControlName="color"
+                  <app-input-text
                     placeholder="#6b7280"
-                    class="input-bordered input flex-1 focus:input-primary" />
+                    [formControl]="$any(tagForm.get('color'))"
+                    containerClasses="flex-1"
+                    inputClasses="focus:input-primary" />
                 </div>
                 <div class="flex flex-wrap gap-2">
                   @for (color of presetColors; track color.code) {
@@ -117,8 +106,9 @@ import { TagItem } from '../tag-item/tag-item';
             @for (tag of tags(); track tag.id) {
               <app-tag-item
                 [tag]="tag"
-                (edit)="editTag($event)"
-                (delete)="deleteTag($event.tag, $event.event)" />
+                [removable]="true"
+                (clicked)="editTag($event)"
+                (remove)="deleteTag($event.tag, $event.event)" />
             }
           </div>
         }

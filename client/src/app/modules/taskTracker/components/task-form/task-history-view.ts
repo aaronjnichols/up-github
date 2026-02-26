@@ -3,6 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Avatar } from 'app/components/avatar/avatar';
 import { Icon } from 'app/components/icon/icon';
+import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { TaskService } from '../../services/task-service';
 import { TaskHistory } from '../../viewmodels/task';
 
@@ -206,9 +207,14 @@ export class TaskHistoryView {
           ProjectId: 'project',
         };
         const fieldName = fieldMap[h.field!] || h.field;
-        if (!h.oldValue) return `set ${fieldName} to "${h.newValue}"`;
-        if (!h.newValue) return `cleared ${fieldName} (was "${h.oldValue}")`;
-        return `changed ${fieldName} from "${h.oldValue}" to "${h.newValue}"`;
+        const oldVal =
+          fieldName === 'description' ? TiptapUtils.getPlainText(h.oldValue) : h.oldValue;
+        const newVal =
+          fieldName === 'description' ? TiptapUtils.getPlainText(h.newValue) : h.newValue;
+
+        if (!oldVal) return `set ${fieldName} to "${newVal}"`;
+        if (!newVal) return `cleared ${fieldName} (was "${oldVal}")`;
+        return `changed ${fieldName} from "${oldVal}" to "${newVal}"`;
       }
       default:
         return 'modified this task';

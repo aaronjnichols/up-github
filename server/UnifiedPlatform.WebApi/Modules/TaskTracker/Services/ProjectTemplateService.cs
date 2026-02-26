@@ -17,7 +17,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         IProjectService projectService,
         ICustomFieldService customFieldService,
         ITagService tagService,
-        ITaskListColumnService taskListColumnService) : IProjectTemplateService
+        ITaskListColumnService taskListColumnService,
+        IStatusService statusService) : IProjectTemplateService
     {
         private static readonly Dictionary<string, string> SystemColumnLabels = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -127,6 +128,22 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 }
             }
 
+            var statuses = new List<StatusDefinitionViewModel>();
+            if (!string.IsNullOrEmpty(template.StatusDefinitionsJson))
+            {
+                var dtos = JsonSerializer.Deserialize<List<TemplateStatusDto>>(template.StatusDefinitionsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (dtos != null)
+                {
+                    statuses = dtos.Select(s => new StatusDefinitionViewModel
+                    {
+                        Name = s.Name,
+                        Color = s.Color,
+                        SortOrder = s.SortOrder,
+                        IsSystem = s.IsSystem
+                    }).ToList();
+                }
+            }
+
             return new ProjectTemplateViewModel
             {
                 Id = template.Id,
@@ -159,10 +176,17 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         Description = task.Description,
                         Priority = task.Priority,
                         Status = task.Status,
-                        RelativeDueDateDays = task.RelativeDueDateDays
+                        RelativeDueDateDays = task.RelativeDueDateDays,
+                        Tags = !string.IsNullOrEmpty(task.TagsJson)
+                            ? JsonSerializer.Deserialize<List<string>>(task.TagsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new()
+                            : new(),
+                        CustomFieldValues = !string.IsNullOrEmpty(task.CustomFieldValuesJson)
+                            ? JsonSerializer.Deserialize<List<TaskCustomFieldValueViewModel>>(task.CustomFieldValuesJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new()
+                            : new()
                     }).ToList(),
                 CustomFields = customFields,
-                Columns = columns
+                Columns = columns,
+                Statuses = statuses
             };
         }
 
@@ -206,6 +230,17 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 }));
             }
 
+            if (request.Statuses != null)
+            {
+                template.StatusDefinitionsJson = JsonSerializer.Serialize(request.Statuses.Select(s => new TemplateStatusDto
+                {
+                    Name = s.Name,
+                    Color = s.Color,
+                    SortOrder = s.SortOrder,
+                    IsSystem = s.IsSystem
+                }));
+            }
+
             template.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             template.ModifiedBy = currentUserService.GetCurrentUser();
 
@@ -225,6 +260,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             var customFields = await customFieldService.GetProjectCustomFieldsAsync(projectId);
             var tags = await tagService.GetProjectTagsAsync(projectId);
             var columnConfigs = await taskListColumnService.GetColumnsAsync(projectId);
+            var statuses = await statusService.GetProjectStatusesAsync(projectId);
             var tasks = await projectService.GetProjectTasksAsync(projectId);
 
             // 2. Prepare JSON blobs
@@ -252,12 +288,21 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 c.SortOrder
             }));
 
+            var statusDefinitionsJson = JsonSerializer.Serialize(statuses.Select(s => new
+            {
+                s.Name,
+                s.Color,
+                s.SortOrder,
+                s.IsSystem
+            }));
+
             // 3. Create Template
             var template = new TaskTrackerProjectTemplate
             {
                 Name = templateName,
                 Description = description,
                 CustomFieldDefinitionsJson = customFieldJson,
+                StatusDefinitionsJson = statusDefinitionsJson,
                 TagsJson = tagsJson,
                 ColumnConfigJson = columnConfigJson,
                 CreatedUtc = now,
@@ -302,6 +347,15 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                     RelativeDueDateDays = task.DueDate.HasValue
                         ? (int)(task.DueDate.Value.Date - DateTime.UtcNow.Date).TotalDays
                         : null,
+                    TagsJson = JsonSerializer.Serialize(task.Tags.Select(t => t.Name).ToList()),
+                    CustomFieldValuesJson = JsonSerializer.Serialize(task.CustomFieldValues.Select(v => new
+                    {
+                        v.CustomFieldDefinitionId,
+                        v.TextValue,
+                        v.NumberValue,
+                        v.BooleanValue,
+                        v.OptionValue
+                    }).ToList()),
                     CreatedUtc = now,
                     CreatedBy = userEmail,
                     ModifiedUtc = now,
@@ -359,7 +413,57 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 }
             }
 
-            // 3. Recreate Tags
+            // 3. Recreate Statuses
+            if (!string.IsNullOrEmpty(template.StatusDefinitionsJson))
+            {
+                var statuses = JsonSerializer.Deserialize<List<TemplateStatusDto>>(template.StatusDefinitionsJson);
+                if (statuses != null)
+                {
+                    // Fetch existing (default) statuses to update/remove
+                    var existingStatuses = await context.TaskTrackerStatusDefinitions
+                        .Where(s => s.ProjectId == projectId && !s.IsDeleted)
+                        .ToListAsync();
+
+                    foreach (var status in statuses)
+                    {
+                        var existing = existingStatuses.FirstOrDefault(s => s.Name == status.Name);
+                        if (existing != null)
+                        {
+                            existing.Color = status.Color;
+                            existing.SortOrder = status.SortOrder;
+                            existing.IsSystem = status.IsSystem;
+                        }
+                        else
+                        {
+                            context.TaskTrackerStatusDefinitions.Add(new TaskTrackerStatusDefinition
+                            {
+                                ProjectId = projectId,
+                                Name = status.Name,
+                                Color = status.Color,
+                                SortOrder = status.SortOrder,
+                                IsSystem = status.IsSystem,
+                                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                                CreatedBy = currentUserService.GetCurrentUser(),
+                                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                                ModifiedBy = currentUserService.GetCurrentUser(),
+                                IsDeleted = false
+                            });
+                        }
+                    }
+
+                    // Remove existing statuses that are not in the template
+                    foreach (var existing in existingStatuses)
+                    {
+                        if (!statuses.Any(s => s.Name == existing.Name))
+                        {
+                            existing.IsDeleted = true;
+                        }
+                    }
+                    await context.SaveChangesAsync();
+                }
+            }
+
+            // 4. Recreate Tags
             if (!string.IsNullOrEmpty(template.TagsJson))
             {
                 var tags = JsonSerializer.Deserialize<List<TemplateTagDto>>(template.TagsJson);
@@ -411,14 +515,27 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 }
             }
 
-            // 5. Create Template Tasks
+            // 5. Build Mappings for Task Assignments
+            var newProjectTags = await tagService.GetProjectTagsAsync(projectId);
+            var tagMap = newProjectTags.ToDictionary(t => t.Name, t => t.Id);
+
+            var newProjectFields = await customFieldService.GetProjectCustomFieldsAsync(projectId);
+            var fieldOptionMap = newProjectFields.ToDictionary(
+                f => f.Id,
+                f => f.Options.ToDictionary(o => o.Value, o => o.Id)
+            );
+
+            var userEmail = currentUserService.GetCurrentUser();
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            // 6. Create Template Tasks
             foreach (var templateTask in template.TaskTrackerProjectTemplateTasks.Where(t => !t.IsDeleted))
             {
                 var dueDate = templateTask.RelativeDueDateDays.HasValue
                     ? DateTime.UtcNow.AddDays(templateTask.RelativeDueDateDays.Value)
                     : (DateTime?)null;
 
-                await context.TaskTrackerTasks.AddAsync(new TaskTrackerTask
+                var newTask = new TaskTrackerTask
                 {
                     ProjectId = projectId,
                     OwnerEntraUserId = await GetCurrentEntraUserIdAsync(),
@@ -427,12 +544,73 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                     Priority = templateTask.Priority,
                     Status = templateTask.Status,
                     DueDate = dueDate,
-                    CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    CreatedBy = currentUserService.GetCurrentUser(),
-                    ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    ModifiedBy = currentUserService.GetCurrentUser(),
+                    CreatedUtc = now,
+                    CreatedBy = userEmail,
+                    ModifiedUtc = now,
+                    ModifiedBy = userEmail,
                     IsDeleted = false
-                });
+                };
+
+                // Restore Task Tags
+                if (!string.IsNullOrEmpty(templateTask.TagsJson))
+                {
+                    var taskTagNames = JsonSerializer.Deserialize<List<string>>(templateTask.TagsJson);
+                    if (taskTagNames != null)
+                    {
+                        foreach (var tagName in taskTagNames)
+                        {
+                            if (tagMap.TryGetValue(tagName, out var tagId))
+                            {
+                                newTask.TaskTrackerTaskTags.Add(new TaskTrackerTaskTag
+                                {
+                                    TagId = tagId,
+                                    CreatedUtc = now,
+                                    CreatedBy = userEmail,
+                                    ModifiedUtc = now,
+                                    ModifiedBy = userEmail,
+                                    IsDeleted = false
+                                });
+                            }
+                        }
+                    }
+                }
+
+                // Restore Task Custom Field Values
+                if (!string.IsNullOrEmpty(templateTask.CustomFieldValuesJson))
+                {
+                    var taskFieldValues = JsonSerializer.Deserialize<List<TaskCustomFieldValueViewModel>>(templateTask.CustomFieldValuesJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (taskFieldValues != null)
+                    {
+                        foreach (var val in taskFieldValues)
+                        {
+                            if (idMapping.TryGetValue(val.CustomFieldDefinitionId, out var newFieldId))
+                            {
+                                var newValue = new TaskTrackerTaskCustomFieldValue
+                                {
+                                    CustomFieldDefinitionId = newFieldId,
+                                    TextValue = val.TextValue,
+                                    NumberValue = val.NumberValue,
+                                    BooleanValue = val.BooleanValue,
+                                    CreatedUtc = now,
+                                    CreatedBy = userEmail,
+                                    ModifiedUtc = now,
+                                    ModifiedBy = userEmail
+                                };
+
+                                if (val.OptionValue != null && fieldOptionMap.TryGetValue(newFieldId, out var options))
+                                {
+                                    if (options.TryGetValue(val.OptionValue, out var newOptionId))
+                                    {
+                                        newValue.OptionId = newOptionId;
+                                    }
+                                }
+                                newTask.TaskTrackerTaskCustomFieldValues.Add(newValue);
+                            }
+                        }
+                    }
+                }
+
+                await context.TaskTrackerTasks.AddAsync(newTask);
             }
 
             await context.SaveChangesAsync();
@@ -582,6 +760,14 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             public string ColumnKey { get; set; } = null!;
             public bool IsVisible { get; set; }
             public int SortOrder { get; set; }
+        }
+
+        private class TemplateStatusDto
+        {
+            public string Name { get; set; } = null!;
+            public string Color { get; set; } = null!;
+            public int SortOrder { get; set; }
+            public bool IsSystem { get; set; }
         }
     }
 }

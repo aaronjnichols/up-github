@@ -19,6 +19,7 @@ namespace UnifiedPlatform.Data.Compare.Commands
 
     internal sealed class CompareCommand : AsyncCommand<CompareCommandSettings>
     {
+        private static readonly bool IsInteractiveConsole = DetectInteractiveConsole();
         private readonly AppSettings _settings;
         private readonly IDacpacBuilder _dacpacBuilder;
         private readonly ISqlPackageService _sqlPackageService;
@@ -101,7 +102,10 @@ namespace UnifiedPlatform.Data.Compare.Commands
 
         private void RenderHeader()
         {
-            AnsiConsole.Clear();
+            if (IsInteractiveConsole)
+            {
+                AnsiConsole.Clear();
+            }
 
             var rule = new Rule("[bold steelblue1]UnifiedPlatform Database Schema Compare[/]")
             {
@@ -144,16 +148,11 @@ namespace UnifiedPlatform.Data.Compare.Commands
         {
             string? dacpacPath = null;
 
-            await AnsiConsole.Status()
-                .Spinner(Spinner.Known.Dots)
-                .SpinnerStyle(Style.Parse("steelblue1"))
-                .StartAsync("[steelblue1]Building DACPAC...[/]", async ctx =>
+            await RunWithStatusAsync(
+                statusMessage: "Building DACPAC...",
+                statusStyle: "steelblue1",
+                work: async progress =>
                 {
-                    var progress = new Progress<string>(msg =>
-                    {
-                        ctx.Status($"[steelblue1]{Markup.Escape(msg)}[/]");
-                    });
-
                     dacpacPath = await _dacpacBuilder.BuildAsync(progress, cancellationToken);
                 });
 
@@ -165,16 +164,11 @@ namespace UnifiedPlatform.Data.Compare.Commands
         {
             string? reportPath = null;
 
-            await AnsiConsole.Status()
-                .Spinner(Spinner.Known.Dots)
-                .SpinnerStyle(Style.Parse("steelblue1"))
-                .StartAsync("[steelblue1]Comparing schemas...[/]", async ctx =>
+            await RunWithStatusAsync(
+                statusMessage: "Comparing schemas...",
+                statusStyle: "steelblue1",
+                work: async progress =>
                 {
-                    var progress = new Progress<string>(msg =>
-                    {
-                        ctx.Status($"[steelblue1]{Markup.Escape(msg)}[/]");
-                    });
-
                     reportPath = await _sqlPackageService.GenerateDeployReportAsync(
                         dacpacPath,
                         _settings.ConnectionStrings.LocalDatabase,
@@ -294,6 +288,12 @@ namespace UnifiedPlatform.Data.Compare.Commands
                 AnsiConsole.WriteLine();
             }
 
+            if (!IsInteractiveConsole)
+            {
+                AnsiConsole.MarkupLine("[yellow]Non-interactive terminal detected. Skipping publish prompt. Re-run with --apply to publish.[/]");
+                return false;
+            }
+
             return AnsiConsole.Confirm(
                 hasDataLoss || hasDrops
                     ? "[yellow]Apply these changes to your local database? (data may be lost)[/]"
@@ -305,16 +305,11 @@ namespace UnifiedPlatform.Data.Compare.Commands
         {
             AnsiConsole.WriteLine();
 
-            await AnsiConsole.Status()
-                .Spinner(Spinner.Known.Dots)
-                .SpinnerStyle(Style.Parse("green"))
-                .StartAsync("[green]Publishing schema...[/]", async ctx =>
+            await RunWithStatusAsync(
+                statusMessage: "Publishing schema...",
+                statusStyle: "green",
+                work: async progress =>
                 {
-                    var progress = new Progress<string>(msg =>
-                    {
-                        ctx.Status($"[green]{Markup.Escape(msg)}[/]");
-                    });
-
                     await _sqlPackageService.PublishAsync(
                         dacpacPath,
                         _settings.ConnectionStrings.LocalDatabase,
@@ -342,6 +337,47 @@ namespace UnifiedPlatform.Data.Compare.Commands
                 connectionString,
                 @"(?i)(password|pwd)\s*=\s*[^;]*",
                 "$1=***");
+        }
+
+        private static async Task RunWithStatusAsync(
+            string statusMessage,
+            string statusStyle,
+            Func<IProgress<string>, Task> work)
+        {
+            if (IsInteractiveConsole)
+            {
+                await AnsiConsole.Status()
+                    .Spinner(Spinner.Known.Dots)
+                    .SpinnerStyle(Style.Parse(statusStyle))
+                    .StartAsync($"[{statusStyle}]{Markup.Escape(statusMessage)}[/]", async ctx =>
+                    {
+                        var progress = new Progress<string>(msg =>
+                        {
+                            ctx.Status($"[{statusStyle}]{Markup.Escape(msg)}[/]");
+                        });
+                        await work(progress);
+                    });
+
+                return;
+            }
+
+            AnsiConsole.MarkupLine($"[grey]{Markup.Escape(statusMessage)}[/]");
+            await work(new Progress<string>(_ => { }));
+        }
+
+        private static bool DetectInteractiveConsole()
+        {
+            try
+            {
+                return !Console.IsInputRedirected
+                    && !Console.IsOutputRedirected
+                    && !Console.IsErrorRedirected
+                    && AnsiConsole.Profile.Capabilities.Interactive;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

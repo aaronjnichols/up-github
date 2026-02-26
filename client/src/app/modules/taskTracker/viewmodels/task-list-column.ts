@@ -1,4 +1,4 @@
-import { Task } from './task';
+import { Task, TeamMember, TeamTask } from './task';
 
 export type TaskListColumnViewModel = {
   columnKey: string;
@@ -19,4 +19,10 @@ export type SaveTaskListColumnsRequest = {
 export type TaskListWithMetadata = {
   visibleColumns: TaskListColumnViewModel[];
   tasks: Task[];
+};
+
+export type TeamTasksWithMetadata = {
+  visibleColumns: TaskListColumnViewModel[];
+  tasks: TeamTask[];
+  teamMembers: TeamMember[];
 };

@@ -15,6 +15,9 @@ public class TaskListColumnService(
     IEntraUserService entraUserService,
     ICustomFieldService customFieldService) : ITaskListColumnService
 {
+    private const string PersonalViewScope = "Personal";
+    private const string TeamViewScope = "Team";
+
     private static readonly List<(string Key, string Label, bool IsVisible)> SystemColumns =
     [
         ("system:Id", "ID", false),
@@ -37,7 +40,7 @@ public class TaskListColumnService(
     public async Task<List<TaskListColumnViewModel>> GetColumnsAsync(int projectId)
     {
         var config = await context.TaskTrackerProjectTaskListColumnConfigs
-            .Where(c => c.ProjectId == projectId && !c.IsDeleted)
+            .Where(c => c.ProjectId == projectId && c.ViewScope == null && !c.IsDeleted)
             .OrderBy(c => c.SortOrder)
             .ToListAsync();
 
@@ -161,7 +164,7 @@ public class TaskListColumnService(
         }
 
         var existingConfig = await context.TaskTrackerProjectTaskListColumnConfigs
-            .Where(c => c.ProjectId == projectId && !c.IsDeleted)
+            .Where(c => c.ProjectId == projectId && c.ViewScope == null && !c.IsDeleted)
             .ToListAsync();
 
         var userEmail = currentUserService.GetCurrentUser();
@@ -179,6 +182,7 @@ public class TaskListColumnService(
             context.TaskTrackerProjectTaskListColumnConfigs.Add(new TaskTrackerProjectTaskListColumnConfig
             {
                 ProjectId = projectId,
+                ViewScope = null,
                 ColumnKey = column.ColumnKey,
                 IsVisible = column.IsVisible,
                 SortOrder = column.SortOrder,
@@ -198,7 +202,7 @@ public class TaskListColumnService(
     public async Task<List<TaskListColumnViewModel>> ResetColumnsAsync(int projectId)
     {
         var existingConfig = await context.TaskTrackerProjectTaskListColumnConfigs
-            .Where(c => c.ProjectId == projectId && !c.IsDeleted)
+            .Where(c => c.ProjectId == projectId && c.ViewScope == null && !c.IsDeleted)
             .ToListAsync();
 
         var userEmail = currentUserService.GetCurrentUser();
@@ -283,18 +287,36 @@ public class TaskListColumnService(
         return entraUser.Id;
     }
 
-    public async Task<List<TaskListColumnViewModel>> GetPersonalColumnsAsync()
+    public Task<List<TaskListColumnViewModel>> GetPersonalColumnsAsync() =>
+        GetOwnerColumnsAsync(PersonalViewScope);
+
+    public Task<List<TaskListColumnViewModel>> GetTeamColumnsAsync() =>
+        GetOwnerColumnsAsync(TeamViewScope);
+
+    public Task<Result<List<TaskListColumnViewModel>>> SavePersonalColumnsAsync(List<TaskListColumnViewModel> columns) =>
+        SaveOwnerColumnsAsync(columns, PersonalViewScope);
+
+    public Task<Result<List<TaskListColumnViewModel>>> SaveTeamColumnsAsync(List<TaskListColumnViewModel> columns) =>
+        SaveOwnerColumnsAsync(columns, TeamViewScope);
+
+    public Task<List<TaskListColumnViewModel>> ResetPersonalColumnsAsync() =>
+        ResetOwnerColumnsAsync(PersonalViewScope);
+
+    public Task<List<TaskListColumnViewModel>> ResetTeamColumnsAsync() =>
+        ResetOwnerColumnsAsync(TeamViewScope);
+
+    private async Task<List<TaskListColumnViewModel>> GetOwnerColumnsAsync(string viewScope)
     {
         var entraUserId = await GetCurrentEntraUserIdAsync();
 
         var config = await context.TaskTrackerProjectTaskListColumnConfigs
-            .Where(c => c.OwnerEntraUserId == entraUserId && !c.IsDeleted)
+            .Where(c => c.OwnerEntraUserId == entraUserId && c.ViewScope == viewScope && !c.IsDeleted)
             .OrderBy(c => c.SortOrder)
             .ToListAsync();
 
         if (config.Count == 0)
         {
-            return await GetDefaultPersonalColumnsAsync();
+            return await GetDefaultOwnerColumnsAsync();
         }
 
         var customFields = await customFieldService.GetPersonalCustomFieldsAsync();
@@ -312,7 +334,6 @@ public class TaskListColumnService(
             })
             .ToList();
 
-        // Add any missing system columns
         var existingKeys = result.Select(r => r.ColumnKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var nextSortOrder = result.Any() ? result.Max(r => r.SortOrder) + 1 : 0;
 
@@ -325,7 +346,6 @@ public class TaskListColumnService(
                     ColumnKey = key,
                     Label = label,
                     ColumnType = "System",
-                    // For personal tasks, we want Project visible by default if it's newly added
                     IsVisible = key == "system:Project" ? true : isVisible,
                     SortOrder = nextSortOrder++
                 });
@@ -353,7 +373,9 @@ public class TaskListColumnService(
         return result;
     }
 
-    public async Task<Result<List<TaskListColumnViewModel>>> SavePersonalColumnsAsync(List<TaskListColumnViewModel> columns)
+    private async Task<Result<List<TaskListColumnViewModel>>> SaveOwnerColumnsAsync(
+        List<TaskListColumnViewModel> columns,
+        string viewScope)
     {
         var columnKeys = columns.Select(c => c.ColumnKey).ToList();
         if (columnKeys.Count != columnKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count())
@@ -415,7 +437,10 @@ public class TaskListColumnService(
         }
 
         var existingConfig = await context.TaskTrackerProjectTaskListColumnConfigs
-            .Where(c => c.OwnerEntraUserId == entraUserId && !c.IsDeleted)
+            .Where(c =>
+                c.OwnerEntraUserId == entraUserId &&
+                c.ViewScope == viewScope &&
+                !c.IsDeleted)
             .ToListAsync();
 
         var userEmail = currentUserService.GetCurrentUser();
@@ -433,6 +458,7 @@ public class TaskListColumnService(
             context.TaskTrackerProjectTaskListColumnConfigs.Add(new TaskTrackerProjectTaskListColumnConfig
             {
                 OwnerEntraUserId = entraUserId,
+                ViewScope = viewScope,
                 ColumnKey = column.ColumnKey,
                 IsVisible = column.IsVisible,
                 SortOrder = column.SortOrder,
@@ -446,15 +472,18 @@ public class TaskListColumnService(
 
         await context.SaveChangesAsync();
 
-        return Result<List<TaskListColumnViewModel>>.Success(await GetPersonalColumnsAsync());
+        return Result<List<TaskListColumnViewModel>>.Success(await GetOwnerColumnsAsync(viewScope));
     }
 
-    public async Task<List<TaskListColumnViewModel>> ResetPersonalColumnsAsync()
+    private async Task<List<TaskListColumnViewModel>> ResetOwnerColumnsAsync(string viewScope)
     {
         var entraUserId = await GetCurrentEntraUserIdAsync();
 
         var existingConfig = await context.TaskTrackerProjectTaskListColumnConfigs
-            .Where(c => c.OwnerEntraUserId == entraUserId && !c.IsDeleted)
+            .Where(c =>
+                c.OwnerEntraUserId == entraUserId &&
+                c.ViewScope == viewScope &&
+                !c.IsDeleted)
             .ToListAsync();
 
         var userEmail = currentUserService.GetCurrentUser();
@@ -469,10 +498,10 @@ public class TaskListColumnService(
 
         await context.SaveChangesAsync();
 
-        return await GetDefaultPersonalColumnsAsync();
+        return await GetDefaultOwnerColumnsAsync();
     }
 
-    private async Task<List<TaskListColumnViewModel>> GetDefaultPersonalColumnsAsync()
+    private async Task<List<TaskListColumnViewModel>> GetDefaultOwnerColumnsAsync()
     {
         var columns = new List<TaskListColumnViewModel>();
         var sortOrder = 0;

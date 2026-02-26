@@ -370,12 +370,38 @@ Entity Framework models in `UnifiedPlatform.Models` are auto-generated from the 
 ### Making Database Changes
 
 1. Make schema changes in `UnifiedPlatform.Data` SQL project
-2. Deploy changes to database (via Visual Studio or DACPAC)
-3. Regenerate models using EF Core Power Tools:
-    - Right-click project → EF Core Power Tools → Reverse Engineer
-    - Select tables to regenerate
-    - Review generated changes
-4. Commit both schema and model changes
+2. Build the DACPAC:
+   ```bash
+   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+   ```
+3. Regenerate models with the canonical CLI script:
+   ```bash
+   .\scripts\regenerate-ef-models.ps1
+   ```
+4. If table/schema drift is reported, rerun with:
+   ```bash
+   .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
+   ```
+5. Review generated changes in `UnifiedPlatform.Models`
+6. Build and test:
+   ```bash
+   dotnet build UnifiedPlatform.sln
+   dotnet test UnifiedPlatform.sln
+   ```
+7. Commit both schema and model changes
+
+For live database scaffolding instead of DACPAC:
+
+```bash
+.\scripts\regenerate-ef-models.ps1 -Source db -ConnectionString "<connection-string>"
+```
+
+### EFPT CLI Tooling Contract
+
+- Tool version is pinned in `server/.config/dotnet-tools.json`.
+- Regeneration always uses local tool restore + run via `dotnet tool run efcpt`.
+- Canonical config files are `UnifiedPlatform.Models/efcpt-config.json` and `UnifiedPlatform.Models/efpt.renaming.json`.
+- Legacy `efpt.config.json` and `efpt-cli.config.json` are compatibility references only.
 
 ### Schema Organization
 

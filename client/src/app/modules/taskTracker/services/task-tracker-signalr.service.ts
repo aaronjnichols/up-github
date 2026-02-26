@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { BaseModuleSignalRService } from 'app/services/signalr/base-module-signalr.service';
 import { PresenceTracker } from 'app/services/signalr/presence-tracker';
 import { CustomFieldDefinition } from '../viewmodels/custom-field';
-import { Project, Tag, Task } from '../viewmodels/task';
+import { Project, Tag, Task, TaskComment } from '../viewmodels/task';
 import { TaskListColumnViewModel } from '../viewmodels/task-list-column';
 
 type UserJoinedEvent = {
@@ -74,6 +74,25 @@ type ColumnsUpdatedEvent = {
   triggeredBy: string;
 };
 
+export type CommentCreatedEvent = {
+  projectId?: number;
+  taskId: number;
+  comment: TaskComment;
+  triggeredBy: string;
+};
+export type CommentUpdatedEvent = {
+  projectId?: number;
+  taskId: number;
+  comment: TaskComment;
+  triggeredBy: string;
+};
+export type CommentDeletedEvent = {
+  projectId?: number;
+  taskId: number;
+  comment: TaskComment;
+  triggeredBy: string;
+};
+
 export type DataEventCallbacks = {
   onTaskCreated: (event: TaskCreatedEvent) => void;
   onTaskUpdated: (event: TaskUpdatedEvent) => void;
@@ -94,6 +113,9 @@ export type DataEventCallbacks = {
   onCustomFieldOptionAdded: (event: CustomFieldOptionAddedEvent) => void;
   onCustomFieldOptionDeleted: (event: CustomFieldOptionDeletedEvent) => void;
   onColumnsUpdated: (event: ColumnsUpdatedEvent) => void;
+  onCommentCreated: (event: CommentCreatedEvent) => void;
+  onCommentUpdated: (event: CommentUpdatedEvent) => void;
+  onCommentDeleted: (event: CommentDeletedEvent) => void;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -102,7 +124,8 @@ export class TaskTrackerSignalRService extends BaseModuleSignalRService {
 
   private currentProjectId: number | null = null;
   private joinedProjectIds = new Set<number>();
-  private dataEventHandlersRegistered = false;
+  private dataEventCallbacks = new Set<Partial<DataEventCallbacks>>();
+  private dataEventsRegistered = false;
 
   readonly presence = new PresenceTracker<{ taskId: number }>();
   readonly taskBeingEdited = signal<{ taskId: number; username: string } | null>(null);
@@ -168,40 +191,85 @@ export class TaskTrackerSignalRService extends BaseModuleSignalRService {
     }
   }
 
-  setupDataEventHandlers(callbacks: DataEventCallbacks): void {
-    if (this.dataEventHandlersRegistered) {
+  setupDataEventHandlers(callbacks: Partial<DataEventCallbacks>): () => void {
+    this.dataEventCallbacks.add(callbacks);
+    this.ensureDataEventsRegistered();
+    return () => this.dataEventCallbacks.delete(callbacks);
+  }
+
+  private ensureDataEventsRegistered(): void {
+    if (this.dataEventsRegistered) {
       return;
     }
 
-    this.on<TaskCreatedEvent>('TaskCreated', callbacks.onTaskCreated);
-    this.on<TaskUpdatedEvent>('TaskUpdated', callbacks.onTaskUpdated);
-    this.on<TaskDeletedEvent>('TaskDeleted', callbacks.onTaskDeleted);
-    this.on<ProjectUpdatedEvent>('ProjectUpdated', callbacks.onProjectUpdated);
-    this.on<ProjectDeletedEvent>('ProjectDeleted', callbacks.onProjectDeleted);
-    this.on<ProjectAccessGrantedEvent>('ProjectAccessGranted', callbacks.onProjectAccessGranted);
-    this.on<ProjectAccessRevokedEvent>('ProjectAccessRevoked', callbacks.onProjectAccessRevoked);
-    this.on<ProjectMemberAddedEvent>('ProjectMemberAdded', callbacks.onProjectMemberAdded);
-    this.on<ProjectMemberRemovedEvent>('ProjectMemberRemoved', callbacks.onProjectMemberRemoved);
-    this.on<ProjectMemberRoleUpdatedEvent>(
-      'ProjectMemberRoleUpdated',
-      callbacks.onProjectMemberRoleUpdated,
+    this.on<TaskCreatedEvent>('TaskCreated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onTaskCreated?.(event)),
     );
-    this.on<TagCreatedEvent>('TagCreated', callbacks.onTagCreated);
-    this.on<TagUpdatedEvent>('TagUpdated', callbacks.onTagUpdated);
-    this.on<TagDeletedEvent>('TagDeleted', callbacks.onTagDeleted);
-    this.on<CustomFieldCreatedEvent>('CustomFieldCreated', callbacks.onCustomFieldCreated);
-    this.on<CustomFieldUpdatedEvent>('CustomFieldUpdated', callbacks.onCustomFieldUpdated);
-    this.on<CustomFieldDeletedEvent>('CustomFieldDeleted', callbacks.onCustomFieldDeleted);
-    this.on<CustomFieldOptionAddedEvent>(
-      'CustomFieldOptionAdded',
-      callbacks.onCustomFieldOptionAdded,
+    this.on<TaskUpdatedEvent>('TaskUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onTaskUpdated?.(event)),
     );
-    this.on<CustomFieldOptionDeletedEvent>(
-      'CustomFieldOptionDeleted',
-      callbacks.onCustomFieldOptionDeleted,
+    this.on<TaskDeletedEvent>('TaskDeleted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onTaskDeleted?.(event)),
     );
-    this.on<ColumnsUpdatedEvent>('ColumnsUpdated', callbacks.onColumnsUpdated);
-    this.dataEventHandlersRegistered = true;
+    this.on<ProjectUpdatedEvent>('ProjectUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectUpdated?.(event)),
+    );
+    this.on<ProjectDeletedEvent>('ProjectDeleted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectDeleted?.(event)),
+    );
+    this.on<ProjectAccessGrantedEvent>('ProjectAccessGranted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectAccessGranted?.(event)),
+    );
+    this.on<ProjectAccessRevokedEvent>('ProjectAccessRevoked', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectAccessRevoked?.(event)),
+    );
+    this.on<ProjectMemberAddedEvent>('ProjectMemberAdded', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectMemberAdded?.(event)),
+    );
+    this.on<ProjectMemberRemovedEvent>('ProjectMemberRemoved', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectMemberRemoved?.(event)),
+    );
+    this.on<ProjectMemberRoleUpdatedEvent>('ProjectMemberRoleUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onProjectMemberRoleUpdated?.(event)),
+    );
+    this.on<TagCreatedEvent>('TagCreated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onTagCreated?.(event)),
+    );
+    this.on<TagUpdatedEvent>('TagUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onTagUpdated?.(event)),
+    );
+    this.on<TagDeletedEvent>('TagDeleted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onTagDeleted?.(event)),
+    );
+    this.on<CustomFieldCreatedEvent>('CustomFieldCreated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCustomFieldCreated?.(event)),
+    );
+    this.on<CustomFieldUpdatedEvent>('CustomFieldUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCustomFieldUpdated?.(event)),
+    );
+    this.on<CustomFieldDeletedEvent>('CustomFieldDeleted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCustomFieldDeleted?.(event)),
+    );
+    this.on<CustomFieldOptionAddedEvent>('CustomFieldOptionAdded', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCustomFieldOptionAdded?.(event)),
+    );
+    this.on<CustomFieldOptionDeletedEvent>('CustomFieldOptionDeleted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCustomFieldOptionDeleted?.(event)),
+    );
+    this.on<ColumnsUpdatedEvent>('ColumnsUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onColumnsUpdated?.(event)),
+    );
+    this.on<CommentCreatedEvent>('CommentCreated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCommentCreated?.(event)),
+    );
+    this.on<CommentUpdatedEvent>('CommentUpdated', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCommentUpdated?.(event)),
+    );
+    this.on<CommentDeletedEvent>('CommentDeleted', (event) =>
+      this.dataEventCallbacks.forEach((c) => c.onCommentDeleted?.(event)),
+    );
+
+    this.dataEventsRegistered = true;
   }
 
   private setupPresenceEventHandlers(): void {

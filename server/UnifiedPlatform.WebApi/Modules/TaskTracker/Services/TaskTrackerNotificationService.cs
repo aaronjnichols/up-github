@@ -129,4 +129,22 @@ public class TaskTrackerNotificationService(IHubContext<MainHub> hubContext) : I
         await hubContext.Clients.Group(ProjectGroup(projectId))
             .SendAsync("TaskTracker_ColumnsUpdated", new { ProjectId = projectId, Columns = columns, TriggeredBy = triggeredBy });
     }
+
+    public async Task NotifyCommentCreatedAsync(int? projectId, int taskId, TaskCommentViewModel comment, string triggeredBy)
+    {
+        await TaskAudience(projectId, triggeredBy)
+            .SendAsync("TaskTracker_CommentCreated", new { ProjectId = projectId, TaskId = taskId, Comment = comment, TriggeredBy = triggeredBy });
+    }
+
+    public async Task NotifyCommentUpdatedAsync(int? projectId, int taskId, TaskCommentViewModel comment, string triggeredBy)
+    {
+        await TaskAudience(projectId, triggeredBy)
+            .SendAsync("TaskTracker_CommentUpdated", new { ProjectId = projectId, TaskId = taskId, Comment = comment, TriggeredBy = triggeredBy });
+    }
+
+    public async Task NotifyCommentDeletedAsync(int? projectId, int taskId, TaskCommentViewModel comment, string triggeredBy)
+    {
+        await TaskAudience(projectId, triggeredBy)
+            .SendAsync("TaskTracker_CommentDeleted", new { ProjectId = projectId, TaskId = taskId, Comment = comment, TriggeredBy = triggeredBy });
+    }
 }

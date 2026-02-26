@@ -195,73 +195,57 @@ Uses **Central Package Management** (`Directory.Packages.props`). Package versio
 
 ## Database Schema Changes
 
-Since models are auto-generated from the database, use one of the following workflows:
+Use the CLI-first regeneration workflow with `efcpt` and the canonical script.
 
 ### Automated Workflow (Recommended)
 
-1. Make schema changes in `UnifiedPlatform.Data` SQL project
-2. Deploy changes to database (right-click project → Publish in Visual Studio)
-3. Run model regeneration script:
+1. Make schema changes in `UnifiedPlatform.Data`.
+2. Build the DACPAC:
    ```bash
-   cd E:\source\Atwell.UnifiedPlatform\server
-   dotnet run scripts/regenerate-models.cs
+   cd server
+   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
    ```
-4. Review generated changes
-5. Build and test:
+3. Regenerate models:
+   ```bash
+   cd server
+   .\scripts\regenerate-ef-models.ps1
+   ```
+4. If config drift is detected, rerun with:
+   ```bash
+   .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
+   ```
+5. Review generated changes in `UnifiedPlatform.Models`.
+6. Build and test:
    ```bash
    dotnet build UnifiedPlatform.sln
    dotnet test UnifiedPlatform.sln
    ```
-6. Commit changes:
-   ```bash
-   git add .
-   git commit -m "Add new schema/table and regenerate EF models"
-   ```
 
-**Note**: The script automatically detects new database schemas and configures them with `UseSchemaName: true` in the EF Core Power Tools configuration files.
+### Optional DB Source Workflow
 
-### Manual Workflow (Visual Studio)
-
-If you prefer using Visual Studio UI or the automated script is unavailable:
-
-1. Make schema changes in `UnifiedPlatform.Data` SQL project
-2. Deploy changes to database (right-click project → Publish)
-3. Right-click `UnifiedPlatform.Models` → EF Core Power Tools → Reverse Engineer
-4. **Important**: If you added a new schema:
-   - Open `UnifiedPlatform.Models/efpt-cli.config.json`
-   - Add to the `Renamings` section:
-     ```json
-     {
-       "SchemaName": "YourNewSchema",
-       "UseSchemaName": true
-     }
-     ```
-   - Regenerate again to apply schema naming
-5. Review and commit changes
-
-### Prerequisites for Automated Workflow
-
-Ensure EF Core Power Tools CLI is installed:
+Use this when you need to scaffold from a live SQL Server instead of a DACPAC.
 
 ```bash
-# Install EF Core Power Tools CLI
-dotnet tool install -g ErikEJ.EFCorePowerTools.Cli
-
-# Verify installation
-efpt --version
+cd server
+.\scripts\regenerate-ef-models.ps1 -Source db -ConnectionString "<connection-string>"
 ```
 
-**Note**: The script uses `dotnet run`, which is built into .NET (no additional tools needed).
+### Tooling Contract
+
+- `server/.config/dotnet-tools.json` pins `erikej.efcorepowertools.cli`.
+- The regeneration script always runs:
+  - `dotnet tool restore`
+  - `dotnet tool run efcpt ...`
+- Do not run ad-hoc global `efpt`/`efcpt` commands for normal workflow.
+
+### Compatibility Notes
+
+- Canonical config inputs: `UnifiedPlatform.Models/efcpt-config.json` and `UnifiedPlatform.Models/efpt.renaming.json`.
+- Legacy files `UnifiedPlatform.Models/efpt.config.json` and `UnifiedPlatform.Models/efpt-cli.config.json` are compatibility references only.
+- `scripts/regenerate-models.cs` is deprecated and replaced by `scripts/regenerate-ef-models.ps1`.
 
 ### Troubleshooting
 
-**Connection string not found**:
-- Ensure `UnifiedPlatform.WebApi/appsettings.Development.json` exists with `unifiedPlatformConnectionString`
-- Or provide connection string as argument: `dotnet run scripts/regenerate-models.cs -- "your-connection-string"`
-- Or set environment variable: `UNIFIED_PLATFORM_CONNECTION_STRING`
-
-**Models not using schema prefix**:
-- Check that `efpt-cli.config.json` has the schema with `UseSchemaName: true` in the `Renamings` section
-- Run the script again to regenerate
-
-For more details, see `docs/EFPT-Automation-Plan.md`
+- **DACPAC missing**: run `msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release`.
+- **Tool restore fails**: run `dotnet tool restore` from `server` and retry.
+- **DB source fails**: verify `-ConnectionString` and SQL access.

@@ -37,6 +37,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
 
             return Results.Ok(new UserViewModel
             {
+                Id = currentUserService.GetCurrentUserId(),
                 Name = username,
                 Claims = await claimsService.GetClaimsForUserAsync(username)
             });

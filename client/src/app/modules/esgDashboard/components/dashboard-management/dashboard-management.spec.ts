@@ -57,6 +57,8 @@ describe('EsgDashboardManagementComponent', () => {
       addSection: vi.fn().mockReturnValue(of({})),
       updateSection: vi.fn().mockReturnValue(of({})),
       getCardsByDashboard: vi.fn().mockReturnValue(of([])),
+      getDateOptionsByDashboard: vi.fn().mockReturnValue(of([])),
+      getDateOptionsBySection: vi.fn().mockReturnValue(of([])),
     };
 
     spy.getChartMetrics.mockReturnValue(of([]));

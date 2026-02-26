@@ -20,15 +20,18 @@
     "use-many-to-many-entity": false,
     "use-nullable-reference-types": true,
     "use-prefix-navigation-naming": false,
+    "use-typed-tvp-parameters": true,
     "use-t4": false,
     "use-t4-split": false
   },
   "file-layout": {
     "output-dbcontext-path": null,
-    "output-path": "Models"
+    "output-path": "",
+    "use-schema-folders-preview": true,
+    "use-schema-namespaces-preview": true
   },
   "names": {
-    "dbcontext-name": "UnifiedPlatformContext",
+    "dbcontext-name": "UnifiedPlatformDataContext",
     "dbcontext-namespace": null,
     "model-namespace": null,
     "root-namespace": "UnifiedPlatform.Models"
@@ -71,10 +74,19 @@
       "name": "[DataDashboard].[DataPoints]"
     },
     {
+      "name": "[DataDashboard].[DateOptions]"
+    },
+    {
       "name": "[DataDashboard].[Metrics]"
     },
     {
       "name": "[DataDashboard].[Sections]"
+    },
+    {
+      "name": "[DataDashboard].[TableColumns]"
+    },
+    {
+      "name": "[DataDashboard].[Tables]"
     },
     {
       "name": "[DataDashboard].[UnitsOfMeasure]"
@@ -84,6 +96,9 @@
     },
     {
       "name": "[dbo].[ClientLogs]"
+    },
+    {
+      "name": "[dbo].[EntraUsers]"
     },
     {
       "name": "[dbo].[FeedbackEntries]"
@@ -101,9 +116,18 @@
       "name": "[dbo].[NavigationRoutesRoles]"
     },
     {
+      "name": "[dbo].[NotificationAttachments]"
+    },
+    {
+      "name": "[dbo].[Notifications]"
+    },
+    {
       "name": "[dbo].[Roles]"
     },
     {
+      "excludedColumns": [
+        "Embedding"
+      ],
       "name": "[DocumentProcessing].[DocumentChunks]"
     },
     {
@@ -116,10 +140,31 @@
       "name": "[DocumentProcessing].[Documents]"
     },
     {
+      "name": "[DueDiligence].[ReportRequestFiles]"
+    },
+    {
+      "name": "[DueDiligence].[ReportRequestOutputs]"
+    },
+    {
+      "name": "[DueDiligence].[ReportRequests]"
+    },
+    {
+      "name": "[DueDiligence].[ReportRequestServices]"
+    },
+    {
       "name": "[DueDiligence].[ServiceOptions]"
     },
     {
+      "name": "[DueDiligence].[ServiceOutputOptions]"
+    },
+    {
+      "name": "[DueDiligence].[ServiceOutputs]"
+    },
+    {
       "name": "[DueDiligence].[Services]"
+    },
+    {
+      "name": "[Observatory].[ObservatoryActivity]"
     },
     {
       "name": "[ProjectFolderCreator].[Files]"
@@ -165,6 +210,66 @@
     },
     {
       "name": "[SoftwareDeployment].[Deployments]"
+    },
+    {
+      "name": "[TaskTracker].[CustomFieldDefinitions]"
+    },
+    {
+      "name": "[TaskTracker].[CustomFieldOptions]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectMembers]"
+    },
+    {
+      "name": "[TaskTracker].[Projects]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectTaskListColumnConfig]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectTemplateMembers]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectTemplates]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectTemplateTasks]"
+    },
+    {
+      "name": "[TaskTracker].[StatusDefinitions]"
+    },
+    {
+      "name": "[TaskTracker].[Tags]"
+    },
+    {
+      "name": "[TaskTracker].[TaskAssignees]"
+    },
+    {
+      "name": "[TaskTracker].[TaskComments]"
+    },
+    {
+      "name": "[TaskTracker].[TaskCustomFieldValues]"
+    },
+    {
+      "name": "[TaskTracker].[TaskHistory]"
+    },
+    {
+      "name": "[TaskTracker].[Tasks]"
+    },
+    {
+      "name": "[TaskTracker].[TaskTags]"
+    },
+    {
+      "name": "[TaskTracker].[UserProjectOrder]"
+    },
+    {
+      "name": "[TaskTracker].[UserSettings]"
+    },
+    {
+      "name": "[Whiteboard].[BoardMembers]"
+    },
+    {
+      "name": "[Whiteboard].[Boards]"
     }
   ],
   "type-mappings": {

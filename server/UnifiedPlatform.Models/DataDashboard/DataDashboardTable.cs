@@ -6,6 +6,7 @@ using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.DueDiligenceSchema;
+using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
@@ -60,9 +61,9 @@ public partial class DataDashboardTable
 
     public virtual DataDashboardDashboard Dashboard { get; set; } = null!;
 
+    public virtual ICollection<DataDashboardTableColumn> DataDashboardTableColumns { get; set; } = new List<DataDashboardTableColumn>();
+
     public virtual DataDashboardMetric? Metric { get; set; }
 
     public virtual DataDashboardSection? Section { get; set; }
-
-    public virtual ICollection<DataDashboardTableColumn> DataDashboardTableColumns { get; set; } = new List<DataDashboardTableColumn>();
 }

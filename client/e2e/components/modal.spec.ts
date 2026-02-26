@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Modal Component', () => {
   test.beforeEach(async ({ page }) => {
@@ -9,16 +9,18 @@ test.describe('Modal Component', () => {
   test('should open and close modal', async ({ page }) => {
     const openBtn = page.getByRole('button', { name: 'Open Modal', exact: true });
     const modal = page.locator('app-modal').first();
-    const dialog = modal.locator('dialog');
-    
+    const dialog = modal.locator('.modal');
+
     // Initially hidden
     await expect(dialog).not.toBeVisible();
-    
+
     // Open modal
     await openBtn.click();
     await expect(dialog).toBeVisible();
-    await expect(page.getByText('This is a modal dialog with customizable content.', { exact: true })).toBeVisible();
-    
+    await expect(
+      page.getByText('This is a modal dialog with customizable content.', { exact: true }),
+    ).toBeVisible();
+
     // Close modal via Confirm button in footer
     const confirmBtn = modal.getByRole('button', { name: 'Confirm' });
     await confirmBtn.click();

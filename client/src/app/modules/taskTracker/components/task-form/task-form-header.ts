@@ -18,7 +18,7 @@ import { Task } from '../../viewmodels/task';
             [class.border-success/20]="status() === 'Completed'"
             [class.text-success]="status() === 'Completed'"
             [class.btn-ghost]="status() !== 'Completed'"
-            [disabled]="isSubmitting()"
+            [disabled]="isSubmitting() || readOnly()"
             (click)="statusToggle.emit()">
             <app-icon
               [iconCode]="status() === 'Completed' ? 'check_circle' : 'circle'"
@@ -37,7 +37,7 @@ import { Task } from '../../viewmodels/task';
         </div>
       </div>
 
-      @if (task()) {
+      @if (task() && !readOnly()) {
         <div class="dropdown dropdown-end">
           <button
             tabindex="0"
@@ -48,7 +48,7 @@ import { Task } from '../../viewmodels/task';
           </button>
           <ul
             tabindex="0"
-            class="dropdown-content menu z-70 mt-1 w-52 rounded-xl border border-base-300 bg-base-100 p-2 shadow-2xl">
+            class="dropdown-content menu z-70 mt-1 w-64 rounded-xl border border-base-300 bg-base-100 p-2 shadow-2xl">
             @if (canChangeProject()) {
               <li class="menu-title text-[10px] uppercase">Move to Project</li>
               @for (p of store.projects(); track p.id) {
@@ -75,6 +75,37 @@ import { Task } from '../../viewmodels/task';
                   </button>
                 </li>
               }
+              <div class="divider my-1"></div>
+            }
+            @if (subTasksEnabled() && !hasSubTasks()) {
+              <li class="menu-title text-[10px] uppercase">Change Parent</li>
+              <div class="max-h-40 overflow-y-auto">
+                @if (currentParentTaskId()) {
+                  <li>
+                    <button
+                      type="button"
+                      (click)="onChangeParent(null)"
+                      class="flex w-full items-center gap-2 text-xs font-medium text-warning">
+                      <app-icon iconCode="remove_circle_outline" class="text-sm" />
+                      Remove Parent
+                    </button>
+                  </li>
+                }
+                @for (t of parentTaskOptions(); track t.id) {
+                  <li>
+                    <button
+                      type="button"
+                      (click)="onChangeParent(t.id)"
+                      class="flex w-full items-center gap-2 text-xs font-medium">
+                      <app-icon
+                        [iconCode]="currentParentTaskId() === t.id ? 'check' : 'rebase_edit'"
+                        class="text-sm"
+                        [class.text-primary]="currentParentTaskId() === t.id" />
+                      <span class="truncate">{{ t.title }} ({{ t.status }})</span>
+                    </button>
+                  </li>
+                }
+              </div>
               <div class="divider my-1"></div>
             }
             <li>
@@ -111,17 +142,38 @@ export class TaskFormHeader {
   /** Whether the form is submitting */
   readonly isSubmitting = input<boolean>(false);
 
+  /** Whether the task is read-only */
+  readonly readOnly = input<boolean>(false);
+
+  /** Whether sub-tasks are enabled for this project */
+  readonly subTasksEnabled = input<boolean>(false);
+
+  /** Whether the current task has sub-tasks */
+  readonly hasSubTasks = input<boolean>(false);
+
+  /** Potential parent tasks to choose from */
+  readonly parentTaskOptions = input<Task[]>([]);
+
+  /** Currently selected parent task ID */
+  readonly currentParentTaskId = input<number | null>(null);
+
   /** Emitted when the status toggle button is clicked */
   readonly statusToggle = output<void>();
 
   /** Emitted when the task is being moved to a different project */
   readonly moveProject = output<number | null>();
 
+  /** Emitted when the parent task is changed */
+  readonly parentTaskChanged = output<number | null>();
+
   /** Emitted when the delete button is clicked */
   readonly delete = output<void>();
 
   protected onMove(projectId: number | null) {
     this.moveProject.emit(projectId);
-    // Focus management is typically handled by the dropdown behavior of DaisyUI
+  }
+
+  protected onChangeParent(parentTaskId: number | null) {
+    this.parentTaskChanged.emit(parentTaskId);
   }
 }

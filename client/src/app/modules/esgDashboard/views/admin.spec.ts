@@ -67,7 +67,7 @@ describe('EsgDashboardAdminView', () => {
   });
 
   it('should not load data if not admin', () => {
-    mockCurrentUserService.getUser!.mockReturnValue(of({ name: 'Test', claims: [] }));
+    mockCurrentUserService.getUser!.mockReturnValue(of({ id: 'test', name: 'Test', claims: [] }));
     component.ngOnInit();
     expect((component as any).isAdmin()).toBe(false);
     expect(mockDataDashboardService.getCategories).not.toHaveBeenCalled();
@@ -93,15 +93,17 @@ describe('EsgDashboardAdminView', () => {
     expect((component as any).chartTypes()).toEqual([]);
   });
 
-  it('should handle load data error', () => {
+  it('should handle load data error', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mockDataDashboardService.getCategories!.mockReturnValue(
       throwError(() => new Error('Test error')),
     );
 
     component.ngOnInit();
-    expect((component as any).isLoading()).toBe(false);
-    expect(console.error).toHaveBeenCalledWith('Failed to load admin data', expect.any(Error));
+    await vi.waitFor(() => {
+      expect((component as any).isLoading()).toBe(false);
+      expect(console.error).toHaveBeenCalledWith('Failed to load admin data', expect.any(Error));
+    });
   });
 
   it('should set active tab', () => {

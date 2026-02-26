@@ -10,6 +10,10 @@ export const taskTrackerRoutes: Routes = [
         loadComponent: () => import('./views/index/index').then((m) => m.Index),
       },
       {
+        path: 'my-team',
+        loadComponent: () => import('./views/my-team/my-team').then((m) => m.MyTeamView),
+      },
+      {
         path: 'projects/:projectId',
         loadComponent: () => import('./views/project/project').then((m) => m.ProjectView),
       },

@@ -15,29 +15,33 @@ using UnifiedPlatform.Models.TaskTrackerSchema;
 using UnifiedPlatform.Models.WhiteboardSchema;
 
 
-namespace UnifiedPlatform.Models.WhiteboardSchema;
+namespace UnifiedPlatform.Models.TaskTrackerSchema;
 
-public partial class Board
+public partial class TaskTrackerTaskComment
 {
     public int Id { get; set; }
 
-    public string Name { get; set; } = null!;
+    public int TaskId { get; set; }
 
-    public string ElementsJson { get; set; } = null!;
+    public int AuthorEntraUserId { get; set; }
 
-    public string ViewportJson { get; set; } = null!;
-
-    public string CreatedBy { get; set; } = null!;
+    public string Content { get; set; } = null!;
 
     public long CreatedUtc { get; set; }
 
-    public string ModifiedBy { get; set; } = null!;
+    public string CreatedBy { get; set; } = null!;
 
     public long ModifiedUtc { get; set; }
 
+    public string ModifiedBy { get; set; } = null!;
+
     public bool IsDeleted { get; set; }
 
-    public byte[] RowVersion { get; set; } = null!;
+    public int? DeletedByEntraUserId { get; set; }
 
-    public virtual ICollection<BoardMember> BoardMembers { get; set; } = new List<BoardMember>();
+    public virtual EntraUser AuthorEntraUser { get; set; } = null!;
+
+    public virtual EntraUser? DeletedByEntraUser { get; set; }
+
+    public virtual TaskTrackerTask Task { get; set; } = null!;
 }

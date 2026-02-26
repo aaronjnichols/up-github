@@ -12,6 +12,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public List<ProjectTemplateTaskViewModel> Tasks { get; set; } = new();
         public List<CustomFieldDefinitionViewModel> CustomFields { get; set; } = new();
         public List<TaskListColumnViewModel> Columns { get; set; } = new();
+        public List<StatusDefinitionViewModel> Statuses { get; set; } = new();
     }
 
     public class ProjectTemplateMemberViewModel
@@ -30,6 +31,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public string Priority { get; set; } = null!;
         public string Status { get; set; } = null!;
         public int? RelativeDueDateDays { get; set; }
+        public List<string> Tags { get; set; } = new();
+        public List<TaskCustomFieldValueViewModel> CustomFieldValues { get; set; } = new();
     }
 
     public class CreateTemplateRequest
@@ -46,5 +49,6 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public string? Description { get; set; }
         public List<CustomFieldDefinitionViewModel>? CustomFields { get; set; }
         public List<TaskListColumnViewModel>? Columns { get; set; }
+        public List<StatusDefinitionViewModel>? Statuses { get; set; }
     }
 }

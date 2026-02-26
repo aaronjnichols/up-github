@@ -49,11 +49,21 @@ public partial class TaskTrackerTask
 
     public bool IsDeleted { get; set; }
 
+    public int? OrderIndex { get; set; }
+
+    public int? ParentTaskId { get; set; }
+
+    public virtual ICollection<TaskTrackerTask> InverseParentTask { get; set; } = new List<TaskTrackerTask>();
+
     public virtual EntraUser OwnerEntraUser { get; set; } = null!;
+
+    public virtual TaskTrackerTask? ParentTask { get; set; }
 
     public virtual TaskTrackerProject? Project { get; set; }
 
     public virtual ICollection<TaskTrackerTaskAssignee> TaskTrackerTaskAssignees { get; set; } = new List<TaskTrackerTaskAssignee>();
+
+    public virtual ICollection<TaskTrackerTaskComment> TaskTrackerTaskComments { get; set; } = new List<TaskTrackerTaskComment>();
 
     public virtual ICollection<TaskTrackerTaskCustomFieldValue> TaskTrackerTaskCustomFieldValues { get; set; } = new List<TaskTrackerTaskCustomFieldValue>();
 

@@ -35,13 +35,21 @@ public partial class TaskTrackerProject
 
     public bool IsDeleted { get; set; }
 
+    public bool SubTasksEnabled { get; set; }
+
+    public bool SubTaskAssigneesEnabled { get; set; }
+
     public virtual ICollection<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; } = new List<TaskTrackerCustomFieldDefinition>();
 
     public virtual ICollection<TaskTrackerProjectMember> TaskTrackerProjectMembers { get; set; } = new List<TaskTrackerProjectMember>();
 
     public virtual ICollection<TaskTrackerProjectTaskListColumnConfig> TaskTrackerProjectTaskListColumnConfigs { get; set; } = new List<TaskTrackerProjectTaskListColumnConfig>();
 
+    public virtual ICollection<TaskTrackerStatusDefinition> TaskTrackerStatusDefinitions { get; set; } = new List<TaskTrackerStatusDefinition>();
+
     public virtual ICollection<TaskTrackerTag> TaskTrackerTags { get; set; } = new List<TaskTrackerTag>();
 
     public virtual ICollection<TaskTrackerTask> TaskTrackerTasks { get; set; } = new List<TaskTrackerTask>();
+
+    public virtual ICollection<TaskTrackerUserProjectOrder> TaskTrackerUserProjectOrders { get; set; } = new List<TaskTrackerUserProjectOrder>();
 }

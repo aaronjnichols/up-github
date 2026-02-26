@@ -16,6 +16,18 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 return Results.Ok(await taskService.GetMyTasksAsync());
             }).WithName("GetMyTasks");
 
+            group.MapGet("/tasks/team", async (ITaskService taskService) =>
+            {
+                try
+                {
+                    return Results.Ok(await taskService.GetMyTeamTasksAsync());
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
+            }).WithName("GetMyTeamTasks");
+
             group.MapGet("/tasks/{id:int}", async (int id, ITaskService taskService) =>
             {
                 var task = await taskService.GetTaskByIdAsync(id);
@@ -24,11 +36,18 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
 
             group.MapPost("/tasks", async (TaskViewModel task, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                var result = await taskService.CreateTaskAsync(task);
-                var username = currentUserService.GetCurrentUser();
-                await notificationService.NotifyTaskCreatedAsync(result.ProjectId, result, username);
+                try
+                {
+                    var result = await taskService.CreateTaskAsync(task);
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyTaskCreatedAsync(result.ProjectId, result, username);
 
-                return Results.Created($"{module.RootPath}/tasks/{result.Id}", result);
+                    return Results.Created($"{module.RootPath}/tasks/{result.Id}", result);
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(new { error = ex.Message });
+                }
             }).WithName("CreateTask");
 
             group.MapPut("/tasks/{id:int}", async (int id, TaskViewModel task, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
@@ -46,71 +65,144 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 {
                     return Results.Forbid();
                 }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(new { error = ex.Message });
+                }
             }).WithName("UpdateTask");
 
             group.MapDelete("/tasks/{id:int}", async (int id, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                var task = await taskService.GetTaskByIdAsync(id);
-                var result = await taskService.DeleteTaskAsync(id);
-                if (!result) return Results.NotFound();
-                var username = currentUserService.GetCurrentUser();
-                await notificationService.NotifyTaskDeletedAsync(task?.ProjectId, id, username);
+                try
+                {
+                    var task = await taskService.GetTaskByIdAsync(id);
+                    var result = await taskService.DeleteTaskAsync(id);
+                    if (!result) return Results.NotFound();
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyTaskDeletedAsync(task?.ProjectId, id, username);
 
-                return Results.NoContent();
+                    return Results.NoContent();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("DeleteTask");
 
             group.MapPost("/tasks/{id:int}/complete", async (int id, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                var result = await taskService.CompleteTaskAsync(id);
-                if (result == null) return Results.NotFound();
-                var username = currentUserService.GetCurrentUser();
-                await notificationService.NotifyTaskUpdatedAsync(result.ProjectId, result, username);
+                try
+                {
+                    var result = await taskService.CompleteTaskAsync(id);
+                    if (result == null) return Results.NotFound();
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyTaskUpdatedAsync(result.ProjectId, result, username);
 
-                return Results.Ok(result);
+                    return Results.Ok(result);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("CompleteTask");
 
             group.MapPost("/tasks/{id:int}/uncomplete", async (int id, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                var result = await taskService.UncompleteTaskAsync(id);
-                if (result == null) return Results.NotFound();
-                var username = currentUserService.GetCurrentUser();
-                await notificationService.NotifyTaskUpdatedAsync(result.ProjectId, result, username);
+                try
+                {
+                    var result = await taskService.UncompleteTaskAsync(id);
+                    if (result == null) return Results.NotFound();
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyTaskUpdatedAsync(result.ProjectId, result, username);
 
-                return Results.Ok(result);
+                    return Results.Ok(result);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("UncompleteTask");
 
             group.MapPost("/tasks/{id:int}/assignees", async (int id, [FromBody] List<TaskAssigneeViewModel> assignees, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                await taskService.AddAssigneesAsync(id, assignees);
-
-                var updatedTask = await taskService.GetTaskByIdAsync(id);
-                if (updatedTask != null)
+                try
                 {
-                    var username = currentUserService.GetCurrentUser();
-                    await notificationService.NotifyTaskUpdatedAsync(updatedTask.ProjectId, updatedTask, username);
-                }
+                    await taskService.AddAssigneesAsync(id, assignees);
 
-                return Results.NoContent();
+                    var updatedTask = await taskService.GetTaskByIdAsync(id);
+                    if (updatedTask != null)
+                    {
+                        var username = currentUserService.GetCurrentUser();
+                        await notificationService.NotifyTaskUpdatedAsync(updatedTask.ProjectId, updatedTask, username);
+                    }
+
+                    return Results.NoContent();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("AddTaskAssignees");
 
             group.MapDelete("/tasks/{id:int}/assignees/{email}", async (int id, string email, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
-                await taskService.RemoveAssigneeAsync(id, email);
-
-                var updatedTask = await taskService.GetTaskByIdAsync(id);
-                if (updatedTask != null)
+                try
                 {
-                    var username = currentUserService.GetCurrentUser();
-                    await notificationService.NotifyTaskUpdatedAsync(updatedTask.ProjectId, updatedTask, username);
-                }
+                    await taskService.RemoveAssigneeAsync(id, email);
 
-                return Results.NoContent();
+                    var updatedTask = await taskService.GetTaskByIdAsync(id);
+                    if (updatedTask != null)
+                    {
+                        var username = currentUserService.GetCurrentUser();
+                        await notificationService.NotifyTaskUpdatedAsync(updatedTask.ProjectId, updatedTask, username);
+                    }
+
+                    return Results.NoContent();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
             }).WithName("RemoveTaskAssignee");
 
             group.MapGet("/tasks/{id:int}/history", async (int id, ITaskService taskService) =>
             {
                 return Results.Ok(await taskService.GetTaskHistoryAsync(id));
             }).WithName("GetTaskHistory");
+
+            group.MapPut("/tasks/{id:int}/reorder", async (int id, [FromBody] ReorderTaskRequest request, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
+            {
+                try
+                {
+                    var result = await taskService.ReorderTaskAsync(id, request.OrderIndex);
+                    if (result == null) return Results.NotFound();
+                    var username = currentUserService.GetCurrentUser();
+                    await notificationService.NotifyTaskUpdatedAsync(result.ProjectId, result, username);
+                    return Results.Ok(result);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
+            }).WithName("ReorderTask");
+
+            group.MapPut("/tasks/reorder", async ([FromBody] ReorderTasksRequest request, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
+            {
+                try
+                {
+                    var results = await taskService.ReorderTasksAsync(request.TaskOrders);
+                    var username = currentUserService.GetCurrentUser();
+                    foreach (var task in results)
+                    {
+                        await notificationService.NotifyTaskUpdatedAsync(task.ProjectId, task, username);
+                    }
+                    return Results.Ok(results);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
+            }).WithName("ReorderTasks");
         }
     }
 }

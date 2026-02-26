@@ -59,7 +59,7 @@ namespace UnifiedPlatform.Data.Compare.Services
                 action: "Publish",
                 dacpacPath: dacpacPath,
                 connectionString: connectionString,
-                extraArgs: "/p:BlockOnPossibleDataLoss=false");
+                extraArgs: "/p:BlockOnPossibleDataLoss=False /p:TreatVerificationErrorsAsWarnings=True /p:GenerateSmartDefaults=True");
 
             await RunAsync(sqlPackage, args, cancellationToken);
 

@@ -17,12 +17,16 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         public async Task<IEnumerable<ProjectViewModel>> GetMyProjectsAsync()
         {
             var entraUserId = await GetCurrentEntraUserIdAsync();
+
+            var userOrders = await context.TaskTrackerUserProjectOrders
+                .Where(o => o.EntraUserId == entraUserId)
+                .ToDictionaryAsync(o => o.ProjectId, o => o.SortOrder);
+
             var projects = await context.TaskTrackerProjects
                 .Include(p => p.TaskTrackerProjectMembers).ThenInclude(m => m.EntraUser)
                 .Include(p => p.TaskTrackerTasks)
                 .Include(p => p.TaskTrackerTags).ThenInclude(t => t.OwnerEntraUser)
                 .Where(p => !p.IsDeleted && p.TaskTrackerProjectMembers.Any(m => m.EntraUserId == entraUserId && !m.IsDeleted))
-                .OrderBy(p => p.Name)
                 .Select(p => new ProjectViewModel
                 {
                     Id = p.Id,
@@ -31,6 +35,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                     CreatedUtc = p.CreatedUtc,
                     CreatedBy = p.CreatedBy,
                     CurrentUserRole = p.TaskTrackerProjectMembers.First(m => m.EntraUserId == entraUserId && !m.IsDeleted).Role,
+                    SubTasksEnabled = p.SubTasksEnabled,
+                    SubTaskAssigneesEnabled = p.SubTaskAssigneesEnabled,
                     TaskCount = context.TaskTrackerTasks.Count(t => t.ProjectId == p.Id && !t.IsDeleted && t.Status != "Completed"),
                     CompletedTaskCount = context.TaskTrackerTasks.Count(t => t.ProjectId == p.Id && !t.IsDeleted && t.Status == "Completed"),
                     Members = p.TaskTrackerProjectMembers
@@ -75,7 +81,15 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 })
                 .ToListAsync();
 
-            return projects;
+            foreach (var project in projects)
+            {
+                project.SortOrder = userOrders.TryGetValue(project.Id, out var order) ? order : null;
+            }
+
+            return projects
+                .OrderBy(p => p.SortOrder.HasValue ? 0 : 1)
+                .ThenBy(p => p.SortOrder)
+                .ThenBy(p => p.Name);
         }
 
         public async Task<ProjectViewModel?> GetProjectByIdAsync(int id)
@@ -97,6 +111,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 CreatedUtc = project.CreatedUtc,
                 CreatedBy = project.CreatedBy,
                 CurrentUserRole = project.TaskTrackerProjectMembers.First(m => m.EntraUserId == entraUserId && !m.IsDeleted).Role,
+                SubTasksEnabled = project.SubTasksEnabled,
+                SubTaskAssigneesEnabled = project.SubTaskAssigneesEnabled,
                 TaskCount = context.TaskTrackerTasks.Count(t => t.ProjectId == project.Id && !t.IsDeleted && t.Status != "Completed"),
                 CompletedTaskCount = context.TaskTrackerTasks.Count(t => t.ProjectId == project.Id && !t.IsDeleted && t.Status == "Completed"),
                 Members = project.TaskTrackerProjectMembers
@@ -155,6 +171,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             {
                 Name = model.Name,
                 Description = model.Description,
+                SubTasksEnabled = model.SubTasksEnabled,
+                SubTaskAssigneesEnabled = model.SubTaskAssigneesEnabled,
                 CreatedUtc = now,
                 CreatedBy = userEmail,
                 ModifiedUtc = now,
@@ -180,6 +198,24 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             await context.SaveChangesAsync();
 
+            var existingOrders = await context.TaskTrackerUserProjectOrders
+                .Where(o => o.EntraUserId == entraUser.Id)
+                .ToListAsync();
+
+            foreach (var order in existingOrders)
+            {
+                order.SortOrder += 1;
+            }
+
+            context.TaskTrackerUserProjectOrders.Add(new TaskTrackerUserProjectOrder
+            {
+                EntraUserId = entraUser.Id,
+                ProjectId = project.Id,
+                SortOrder = 0
+            });
+
+            await context.SaveChangesAsync();
+
             return new ProjectViewModel
             {
                 Id = project.Id,
@@ -188,6 +224,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 CreatedUtc = project.CreatedUtc,
                 CreatedBy = project.CreatedBy,
                 CurrentUserRole = "Admin",
+                SubTasksEnabled = project.SubTasksEnabled,
+                SubTaskAssigneesEnabled = project.SubTaskAssigneesEnabled,
                 TaskCount = 0,
                 CompletedTaskCount = 0,
                 Members =
@@ -220,6 +258,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             project.Name = model.Name;
             project.Description = model.Description;
+            project.SubTasksEnabled = model.SubTasksEnabled;
+            project.SubTaskAssigneesEnabled = model.SubTaskAssigneesEnabled;
             project.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             project.ModifiedBy = currentUserService.GetCurrentUser();
 
@@ -376,6 +416,50 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 member.ModifiedBy = currentUserService.GetCurrentUser();
                 await context.SaveChangesAsync();
             }
+        }
+
+        public async Task ReorderProjectsAsync(List<int> projectIds)
+        {
+            var entraUserId = await GetCurrentEntraUserIdAsync();
+            var requestedProjectIds = projectIds.Distinct().ToList();
+            var accessibleProjects = await context.TaskTrackerProjects
+                .Where(p => !p.IsDeleted && p.TaskTrackerProjectMembers.Any(m => m.EntraUserId == entraUserId && !m.IsDeleted))
+                .Select(p => new { p.Id, p.Name })
+                .ToListAsync();
+            var accessibleProjectIdSet = accessibleProjects.Select(p => p.Id).ToHashSet();
+            var filteredRequestedIds = requestedProjectIds
+                .Where(accessibleProjectIdSet.Contains)
+                .ToList();
+
+            var existingOrders = await context.TaskTrackerUserProjectOrders
+                .Where(o => o.EntraUserId == entraUserId)
+                .ToListAsync();
+            var existingOrderMap = existingOrders.ToDictionary(o => o.ProjectId, o => o.SortOrder);
+            var requestedProjectIdSet = filteredRequestedIds.ToHashSet();
+            var remainingProjectIds = accessibleProjects
+                .Where(p => !requestedProjectIdSet.Contains(p.Id))
+                .OrderBy(p => existingOrderMap.ContainsKey(p.Id) ? 0 : 1)
+                .ThenBy(p => existingOrderMap.TryGetValue(p.Id, out var sortOrder) ? sortOrder : int.MaxValue)
+                .ThenBy(p => p.Name)
+                .Select(p => p.Id)
+                .ToList();
+            var finalProjectOrder = filteredRequestedIds
+                .Concat(remainingProjectIds)
+                .ToList();
+
+            context.TaskTrackerUserProjectOrders.RemoveRange(existingOrders);
+
+            for (var i = 0; i < finalProjectOrder.Count; i++)
+            {
+                context.TaskTrackerUserProjectOrders.Add(new TaskTrackerUserProjectOrder
+                {
+                    EntraUserId = entraUserId,
+                    ProjectId = finalProjectOrder[i],
+                    SortOrder = i
+                });
+            }
+
+            await context.SaveChangesAsync();
         }
 
         private async Task<string> GetUserEmailAsync()

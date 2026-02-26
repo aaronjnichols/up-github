@@ -1,4 +1,4 @@
 ﻿namespace UnifiedPlatform.Models.WhiteboardSchema;
 
-public partial class Board : IModel
+public partial class WhiteboardBoard : IModel
 { }

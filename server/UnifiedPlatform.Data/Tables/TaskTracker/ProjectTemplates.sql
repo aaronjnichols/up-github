@@ -3,6 +3,7 @@ CREATE TABLE [TaskTracker].[ProjectTemplates] (
     [Name]        NVARCHAR (100) NOT NULL,
     [Description] NVARCHAR (500) NULL,
     [CustomFieldDefinitionsJson] NVARCHAR (MAX) NULL,
+    [StatusDefinitionsJson] NVARCHAR (MAX) NULL,
     [TagsJson]    NVARCHAR (MAX) NULL,
     [ColumnConfigJson] NVARCHAR (MAX) NULL,
     [CreatedUtc]  BIGINT         NOT NULL,

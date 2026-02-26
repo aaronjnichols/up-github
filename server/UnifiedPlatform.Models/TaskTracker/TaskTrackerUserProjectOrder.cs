@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
+using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
@@ -14,25 +15,19 @@ using UnifiedPlatform.Models.TaskTrackerSchema;
 using UnifiedPlatform.Models.WhiteboardSchema;
 
 
-namespace UnifiedPlatform.Models.ObservatorySchema;
+namespace UnifiedPlatform.Models.TaskTrackerSchema;
 
-public partial class ObservatoryActivity
+public partial class TaskTrackerUserProjectOrder
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
 
-    public string Username { get; set; } = null!;
+    public int EntraUserId { get; set; }
 
-    public string ModuleCode { get; set; } = null!;
+    public int ProjectId { get; set; }
 
-    public string Route { get; set; } = null!;
+    public int SortOrder { get; set; }
 
-    public long Started { get; set; }
+    public virtual EntraUser EntraUser { get; set; } = null!;
 
-    public long LastSeen { get; set; }
-
-    public long? Ended { get; set; }
-
-    public string? EndReason { get; set; }
-
-    public int InteractionCount { get; set; }
+    public virtual TaskTrackerProject Project { get; set; } = null!;
 }

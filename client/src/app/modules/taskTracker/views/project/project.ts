@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   OnInit,
   computed,
   effect,
@@ -13,33 +12,36 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { isEditableElement } from 'app/utils/dom-utils';
 
-import { Avatar } from 'app/components/avatar/avatar';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 
+import { ToastService } from 'app/components/toast/toast.service';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { BoardCardSettings } from '../../components/board-card-settings/board-card-settings';
 import { CustomFieldManager } from '../../components/custom-field-manager/custom-field-manager';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
 import { ProjectForm } from '../../components/project-form/project-form';
+import { StatusManager } from '../../components/status-manager/status-manager';
 import { TagManager } from '../../components/tag-manager/tag-manager';
 import { TaskBoard } from '../../components/task-board/task-board';
+import { TaskFilterPanel } from '../../components/task-filter-panel/task-filter-panel';
 import { TaskForm } from '../../components/task-form/task-form';
 import { TaskListColumnSettingsModal } from '../../components/task-list-column-settings-modal/task-list-column-settings-modal';
 import { TaskList } from '../../components/task-list/task-list';
 import { TaskTrackerStore } from '../../services/store';
+import { toAssigneeEmailKey } from '../../utils/assignee-email-key';
 import { BoardCardField, DEFAULT_BOARD_CARD_FIELDS } from '../../viewmodels/board-config';
 import { CreateCustomFieldRequest, UpdateCustomFieldRequest } from '../../viewmodels/custom-field';
-import { Project, Tag, Task } from '../../viewmodels/task';
+import { Project, Tag, Task, TaskAssignee } from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
 
 @Component({
   selector: 'app-project-view',
   imports: [
-    Avatar,
     BoardCardSettings,
     Button,
     CommonModule,
@@ -50,9 +52,11 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
     MemberPicker,
     Modal,
     ProjectForm,
+    StatusManager,
     TagManager,
-    TaskForm,
     TaskBoard,
+    TaskFilterPanel,
+    TaskForm,
     TaskList,
     TaskListColumnSettingsModal,
   ],
@@ -92,7 +96,7 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
       </header>
 
       <div class="mb-4">
-        <div class="tabs-boxed tabs bg-base-300/50">
+        <div class="tabs-box tabs bg-base-300/50">
           <button
             class="tab text-xs font-bold uppercase transition-all"
             [class.tab-active]="viewTab() === 'list'"
@@ -108,80 +112,20 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
         </div>
       </div>
 
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <div
-            class="flex w-72 items-center gap-2 rounded-full border border-base-300 bg-base-100 px-4 py-1.5 shadow-sm transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-            <app-icon iconCode="search" class="text-xs text-base-content/60" />
-            <input
-              #searchInput
-              type="text"
-              placeholder="Filter Tasks... (/)"
-              class="flex-1 border-none bg-transparent text-sm font-bold outline-none placeholder:text-base-content/60"
-              [ngModel]="store.taskFilter()"
-              (ngModelChange)="store.taskFilter.set($event)"
-              (keydown.arrowdown)="onSearchKeyDown($any($event))"
-              (keydown.enter)="onSearchKeyDown($any($event))" />
-            @if (store.taskFilter()) {
-              <button
-                class="btn btn-circle text-base-content/30 btn-ghost btn-xs hover:text-error"
-                (click)="store.taskFilter.set('')">
-                <app-icon iconCode="close" class="text-[10px]" />
-              </button>
-            }
-          </div>
-        </div>
-
-        <div class="flex gap-2">
-          <div
-            class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 px-3 py-1.5 shadow-sm">
-            <span class="text-xs font-bold tracking-widest text-base-content/50 uppercase"
-              >Hide Completed</span
-            >
-            <input
-              type="checkbox"
-              class="toggle toggle-primary toggle-sm"
-              [ngModel]="store.hideCompleted()"
-              (ngModelChange)="store.hideCompleted.set($event)" />
-          </div>
-
-          @if (projectMembers().length > 0) {
-            <div
-              class="flex items-center gap-3 rounded-full border border-base-300 bg-base-100 px-3 py-1 shadow-sm">
-              <div class="flex -space-x-1">
-                @for (member of projectMembers(); track member.email) {
-                  <button
-                    (click)="toggleAssigneeFilter(member.email)"
-                    class="relative flex transition-all hover:z-10 hover:scale-110 active:scale-95"
-                    [title]="member.displayName">
-                    <app-avatar
-                      [photoUrl]="member.photoUrl"
-                      [displayName]="member.displayName"
-                      [size]="30"
-                      class="rounded-full ring-2 ring-base-100 transition-all"
-                      [class.ring-primary]="selectedAssigneeEmails().has(member.email)"
-                      [class.opacity-40]="
-                        selectedAssigneeEmails().size > 0 &&
-                        !selectedAssigneeEmails().has(member.email)
-                      " />
-                  </button>
-                }
-              </div>
-              @if (selectedAssigneeEmails().size > 0) {
-                <app-button
-                  color="Ghost"
-                  shape="Circle"
-                  size="ExtraSmall"
-                  icon="filter_alt_off"
-                  text=""
-                  classes="text-error hover:bg-error/10"
-                  (click)="clearAssigneeFilter()"
-                  title="Clear member filter" />
-              }
-            </div>
-          }
-        </div>
-      </div>
+      <app-task-filter-panel
+        #filterPanel
+        [taskFilter]="store.taskFilter()"
+        [hideCompleted]="store.hideCompleted()"
+        [assigneeOptions]="projectMemberFilterOptions()"
+        [selectedAssigneeEmails]="selectedAssigneeEmails()"
+        [subTasksToggleVisible]="viewTab() === 'board' && currentProjectSubTasksEnabled()"
+        [showSubTasks]="effectiveShowSubTasksOnBoard()"
+        (taskFilterChange)="store.taskFilter.set($event)"
+        (hideCompletedChange)="store.hideCompleted.set($event)"
+        (assigneeToggled)="toggleAssigneeFilter($event)"
+        (assigneeCleared)="clearAssigneeFilter()"
+        (searchNavigationRequested)="onSearchKeyDown($event)"
+        (showSubTasksChange)="showSubTasksOnBoard.set($event)" />
 
       <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <div
@@ -201,19 +145,34 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
                     #taskList
                     [tasks]="tasks()"
                     [isLoading]="store.loadingTasks()"
+                    [personalSubTasksEnabled]="store.userSettings().subTasksEnabled"
+                    [projectSubTasksEnabled]="projectSubTasksEnabled()"
+                    [projectSubTaskAssigneesEnabled]="projectSubTaskAssigneesEnabled()"
                     [visibleColumns]="store.visibleColumns()"
+                    [statusDefinitions]="store.currentStatuses()"
+                    [assigneeOptions]="projectAssigneeOptions()"
                     (toggleComplete)="onToggleTaskStatus($event)"
+                    (assigneesChanged)="onListTaskAssigneesChanged($event)"
                     (edit)="onEditTask($event)"
+                    (priorityChanged)="onListTaskPriorityChanged($event)"
+                    (dueDateChanged)="onListTaskDueDateChanged($event)"
+                    (statusChanged)="onListTaskStatusChanged($event)"
+                    (taskReordered)="onTaskReordered($event)"
                     (addTask)="onCreateTask()"
+                    (createSubTask)="onCreateSubTask($event)"
                     (refresh)="store.loadProjectTasks(projectId()!)" />
                 }
               }
               @case ('board') {
                 <app-task-board
                   [tasks]="tasks()"
+                  [statusDefinitions]="store.currentStatuses()"
                   [visibleFields]="boardCardFields()"
+                  [personalSubTasksEnabled]="store.userSettings().subTasksEnabled"
+                  [projectSubTasksEnabled]="projectSubTasksEnabled()"
                   [isLoading]="store.loadingTasks()"
                   (taskClicked)="onEditTask($event)"
+                  (createSubTask)="onCreateSubTask($event)"
                   (taskStatusChanged)="onTaskStatusChanged($event)"
                   (taskReordered)="onTaskReordered($event)"
                   (addTask)="onCreateTask()" />
@@ -226,13 +185,14 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
         <app-modal
           [(visible)]="showSettingsModal"
           title="Project Settings"
-          width="Large"
-          height="Large"
-          [overflowVisible]="true">
+          width="ExtraLarge"
+          height="ExtraLarge"
+          [overflowVisible]="true"
+          (closed)="settingsTab.set('details')">
           @if (showSettingsModal()) {
-            <div class="flex h-150 min-h-0 flex-col overflow-hidden">
+            <div class="flex h-full min-h-0 flex-col overflow-hidden">
               <div class="sticky -top-4 z-10 -mx-4 bg-base-100 px-4 pt-4 pb-2">
-                <div class="tabs-boxed tabs bg-base-300/50">
+                <div class="tabs-box tabs bg-base-300/50">
                   <button
                     class="tab text-xs font-bold uppercase transition-all"
                     [class.tab-active]="settingsTab() === 'details'"
@@ -260,6 +220,12 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
                     </button>
                     <button
                       class="tab text-xs font-bold uppercase transition-all"
+                      [class.tab-active]="settingsTab() === 'statuses'"
+                      (click)="settingsTab.set('statuses')">
+                      Statuses
+                    </button>
+                    <button
+                      class="tab text-xs font-bold uppercase transition-all"
                       [class.tab-active]="settingsTab() === 'tags'"
                       (click)="settingsTab.set('tags')">
                       Tags
@@ -274,77 +240,139 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
                 </div>
               </div>
 
-              <div class="min-h-0 flex-1 overflow-y-auto px-2">
+              <div class="min-h-0 flex-1 overflow-y-auto px-2 py-4">
                 @switch (settingsTab()) {
                   @case ('details') {
-                    <div class="space-y-8">
-                      <app-project-form
-                        [project]="project()!"
-                        (submitted)="onProjectFormSubmit($event)"
-                        (cancelled)="showSettingsModal.set(false)"
-                        (deleted)="onDeleteProject()" />
-
-                      <div class="rounded-xl border border-base-300 bg-base-200/50 p-6">
-                        <h3
-                          class="mb-2 text-sm font-bold tracking-wider text-base-content/50 uppercase">
-                          Project Templates
-                        </h3>
-                        <p class="mb-6 text-sm text-base-content/70">
-                          Create a template from this project to quickly set up similar projects in
-                          the future. This will capture custom fields, tags, and column layouts.
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Project name, description, and template options.
                         </p>
-                        <app-button
-                          color="Default"
-                          size="Small"
-                          text="Save as Template"
-                          icon="auto_awesome"
-                          classes="btn-outline"
-                          (click)="onSaveAsTemplateFromSettings()" />
+                      </div>
+                      <div
+                        class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                        <app-project-form
+                          [project]="project()!"
+                          (submitted)="onProjectFormSubmit($event)"
+                          (cancelled)="showSettingsModal.set(false)"
+                          (deleted)="onDeleteProject()" />
+
+                        <div
+                          class="h-fit rounded-xl border border-base-300 bg-base-200/50 p-6 xl:sticky xl:top-4 xl:pt-11">
+                          <h3
+                            class="mb-2 text-sm font-bold tracking-wider text-base-content/50 uppercase">
+                            Project Templates
+                          </h3>
+                          <p class="mb-6 text-sm text-base-content/70">
+                            Create a template from this project to quickly set up similar projects
+                            in the future. This will capture custom fields, tags, and column
+                            layouts.
+                          </p>
+                          <app-button
+                            color="Default"
+                            size="Small"
+                            text="Save as Template"
+                            icon="auto_awesome"
+                            classes="btn-outline"
+                            (click)="onSaveAsTemplateFromSettings()" />
+                        </div>
                       </div>
                     </div>
                   }
                   @case ('columns') {
-                    <app-task-list-column-settings-modal
-                      [columns]="columnConfig()"
-                      (save)="onSaveColumns($event)"
-                      (resetRequested)="onResetColumns()"
-                      (closeRequested)="showSettingsModal.set(false)" />
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Customize which fields are visible in the list view.
+                        </p>
+                      </div>
+                      <app-task-list-column-settings-modal
+                        [columns]="columnConfig()"
+                        (save)="onSaveColumns($event)"
+                        (resetRequested)="onResetColumns()"
+                        (closeRequested)="showSettingsModal.set(false)" />
+                    </div>
                   }
                   @case ('team') {
-                    <app-member-picker
-                      class="py-4"
-                      [members]="projectMembers()"
-                      [showRoleSelector]="true"
-                      [currentUserEmail]="currentUserEmail()"
-                      (memberAdded)="onMemberAdded($event)"
-                      (memberRemoved)="onMemberRemoved($event)"
-                      (roleUpdated)="onRoleChanged($event.email, $event.role)" />
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Manage who has access to this project and their roles.
+                        </p>
+                      </div>
+                      <app-member-picker
+                        [members]="projectMembers()"
+                        [showRoleSelector]="true"
+                        [currentUserEmail]="currentUserEmail()"
+                        (memberAdded)="onMemberAdded($event)"
+                        (memberRemoved)="onMemberRemoved($event)"
+                        (roleUpdated)="onRoleChanged($event.email, $event.role)" />
+                    </div>
                   }
                   @case ('fields') {
-                    <app-custom-field-manager
-                      [projectId]="projectId()!"
-                      [fields]="projectCustomFields()"
-                      [isAdmin]="isAdmin()"
-                      (fieldCreated)="onFieldCreated($event)"
-                      (fieldUpdated)="onFieldUpdated($event.id, $event.field)"
-                      (fieldDeleted)="onFieldDeleted($event)"
-                      (optionAdded)="onOptionAdded($event.fieldId, $event.value)"
-                      (optionDeleted)="onOptionDeleted($event)" />
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Define additional fields to track on tasks in this project.
+                        </p>
+                      </div>
+                      <app-custom-field-manager
+                        [projectId]="projectId()!"
+                        [fields]="projectCustomFields()"
+                        [isAdmin]="isAdmin()"
+                        (fieldCreated)="onFieldCreated($event)"
+                        (fieldUpdated)="onFieldUpdated($event.id, $event.field)"
+                        (fieldDeleted)="onFieldDeleted($event)"
+                        (optionAdded)="onOptionAdded($event.fieldId, $event.value)"
+                        (optionDeleted)="onOptionDeleted($event)" />
+                    </div>
                   }
                   @case ('tags') {
-                    <app-tag-manager
-                      [tags]="project()?.tags ?? []"
-                      [projectId]="projectId() ?? undefined"
-                      [error]="tagError()"
-                      (tagCreated)="onTagCreated($event)"
-                      (tagUpdated)="onTagUpdated($event.id, $event.tag)"
-                      (tagDeleted)="onTagDeleted($event)"
-                      (formChanged)="tagError.set(null)" />
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Create and manage tags for organizing tasks.
+                        </p>
+                      </div>
+                      <app-tag-manager
+                        [tags]="project()?.tags ?? []"
+                        [projectId]="projectId() ?? undefined"
+                        [error]="tagError()"
+                        (tagCreated)="onTagCreated($event)"
+                        (tagUpdated)="onTagUpdated($event.id, $event.tag)"
+                        (tagDeleted)="onTagDeleted($event)"
+                        (formChanged)="tagError.set(null)" />
+                    </div>
                   }
                   @case ('board') {
-                    <app-board-card-settings
-                      [visibleFields]="boardCardFields()"
-                      (fieldsChanged)="onSaveBoardFields($event)" />
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Configure card appearance and board behavior.
+                        </p>
+                      </div>
+                      <app-board-card-settings
+                        [visibleFields]="boardCardFields()"
+                        [hideSubTasks]="store.userSettings().hideSubTasksInBoard"
+                        (fieldsChanged)="onSaveBoardFields($event)"
+                        (hideSubTasksChanged)="onHideSubTasksChanged($event)" />
+                    </div>
+                  }
+                  @case ('statuses') {
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Define workflow statuses and their display order.
+                        </p>
+                      </div>
+                      <app-status-manager
+                        [statuses]="store.currentStatuses()"
+                        [isAdmin]="isAdmin()"
+                        (create)="onStatusCreated($event)"
+                        (update)="onStatusUpdated($event)"
+                        (delete)="onStatusDeleted($event)"
+                        (reorder)="onStatusReordered($event)" />
+                    </div>
                   }
                 }
               </div>
@@ -356,15 +384,56 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
         <app-modal
           [(visible)]="showTaskModal"
           [title]="editingTask() ? 'Edit Task' : 'New Task'"
-          [overflowVisible]="false"
-          width="Large">
+          [overflowVisible]="true"
+          height="ExtraLarge"
+          [width]="isSubTaskPanelOpen() ? 'Full' : 'ExtraLarge'">
           @if (showTaskModal()) {
-            <app-task-form
-              [task]="editingTask()"
-              [projectId]="projectId()"
-              (submitted)="onTaskFormSubmit($event)"
-              (cancelled)="showTaskModal.set(false)"
-              (deleted)="onDeleteTask($event)" />
+            <div class="flex h-full max-h-full min-h-0 items-stretch gap-4 overflow-hidden">
+              <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <app-task-form
+                  class="min-h-0 flex-1"
+                  [task]="editingTask()"
+                  [projectId]="projectId()"
+                  [parentTaskId]="creatingParentTaskId()"
+                  (submitted)="onTaskFormSubmit($event)"
+                  (cancelled)="onCloseTaskModal()"
+                  (deleted)="onDeleteTask($event)"
+                  (subTaskClicked)="onEditTaskById($event)"
+                  (addSubTask)="onAddSubTaskFromEditModal($event)" />
+              </div>
+              @if (isSubTaskPanelOpen()) {
+                <div
+                  class="flex h-full min-h-0 w-full max-w-xl min-w-0 flex-col overflow-hidden border-l border-base-300 pl-4">
+                  <div
+                    class="mb-3 flex shrink-0 items-center justify-between rounded-lg border border-base-300/70 bg-base-200/30 px-3 py-2">
+                    <div class="min-w-0">
+                      <p
+                        class="text-[10px] font-bold tracking-wider text-base-content/45 uppercase">
+                        Sub-task Panel
+                      </p>
+                      <p class="truncate text-xs text-base-content/65">
+                        {{ selectedSubTask() ? 'You are editing a sub-task' : 'Create a sub-task' }}
+                      </p>
+                    </div>
+                    <app-button
+                      color="Ghost"
+                      size="Small"
+                      icon="west"
+                      text="Back to Parent"
+                      classes="border border-base-300 bg-base-100 hover:bg-base-200"
+                      (click)="onCloseSubTaskPanel()" />
+                  </div>
+                  <app-task-form
+                    class="min-h-0 flex-1"
+                    [task]="selectedSubTask()"
+                    [projectId]="subTaskPanelProjectId()"
+                    [parentTaskId]="subTaskPanelParentTaskId()"
+                    (submitted)="onSubTaskFormSubmit($event)"
+                    (cancelled)="onCloseSubTaskPanel()"
+                    (deleted)="onDeleteSubTask($event)" />
+                </div>
+              }
+            </div>
           }
         </app-modal>
 
@@ -507,9 +576,10 @@ export class ProjectView implements OnInit {
   protected readonly store = inject(TaskTrackerStore);
   protected readonly route = inject(ActivatedRoute);
   protected readonly router = inject(Router);
+  protected readonly toastService = inject(ToastService);
   protected readonly currentUserService = inject(CurrentUserService);
 
-  protected readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  protected readonly filterPanel = viewChild(TaskFilterPanel);
   protected readonly taskListComponent = viewChild(TaskList);
 
   protected readonly projectId = signal<number | null>(null);
@@ -517,10 +587,13 @@ export class ProjectView implements OnInit {
   protected readonly showShortcutsModal = signal(false);
   protected readonly showSettingsModal = signal(false);
   protected readonly settingsTab = signal<
-    'board' | 'columns' | 'details' | 'fields' | 'tags' | 'team'
+    'board' | 'columns' | 'details' | 'fields' | 'statuses' | 'tags' | 'team'
   >('details');
   protected readonly viewTab = signal<'list' | 'board'>('list');
   protected readonly editingTask = signal<Task | null>(null);
+  protected readonly selectedSubTaskId = signal<number | null>(null);
+  protected readonly creatingSubTaskInPanel = signal(false);
+  protected readonly creatingParentTaskId = signal<number | null>(null);
   protected readonly tagError = signal<string | null>(null);
   protected readonly showSaveTemplateModal = signal(false);
   protected readonly templateName = signal('');
@@ -529,6 +602,10 @@ export class ProjectView implements OnInit {
   protected readonly selectedTaskIds = signal<Set<number>>(new Set());
   protected readonly saveTemplateError = signal<string | null>(null);
   protected readonly currentUserEmail = signal<string | null>(null);
+  protected readonly showSubTasksOnBoard = signal<boolean | null>(null);
+  protected readonly effectiveShowSubTasksOnBoard = computed(
+    () => this.showSubTasksOnBoard() ?? !this.store.userSettings().hideSubTasksInBoard,
+  );
 
   protected readonly project = computed(
     () => this.store.projects().find((p) => p.id === this.projectId()) || null,
@@ -545,10 +622,40 @@ export class ProjectView implements OnInit {
   protected readonly projectTasks = computed(() =>
     this.store.tasks().filter((t) => t.projectId === this.projectId()),
   );
+  protected readonly selectedSubTask = computed(() => {
+    const selectedSubTaskId = this.selectedSubTaskId();
+    if (!selectedSubTaskId) {
+      return null;
+    }
+    return this.store.tasks().find((task) => task.id === selectedSubTaskId) ?? null;
+  });
+  protected readonly selectedSubTaskProjectId = computed(
+    () => this.selectedSubTask()?.projectId ?? null,
+  );
+  protected readonly isSubTaskPanelOpen = computed(
+    () => !!this.selectedSubTask() || this.creatingSubTaskInPanel(),
+  );
+  protected readonly subTaskPanelProjectId = computed(
+    () => this.selectedSubTaskProjectId() ?? this.editingTask()?.projectId ?? this.projectId(),
+  );
+  protected readonly subTaskPanelParentTaskId = computed(() => {
+    if (this.selectedSubTask()) {
+      return this.selectedSubTask()?.parentTaskId ?? null;
+    }
+    if (this.creatingSubTaskInPanel()) {
+      return this.editingTask()?.id ?? null;
+    }
+    return null;
+  });
 
   protected readonly tasks = computed(() => {
     let tasks = this.store.tasks().filter((t) => t.projectId === this.projectId());
     const filter = this.store.taskFilter().toLowerCase().trim();
+    const view = this.viewTab();
+
+    if (view === 'board' && !this.effectiveShowSubTasksOnBoard()) {
+      tasks = tasks.filter((t) => !t.parentTaskId);
+    }
 
     if (filter) {
       tasks = tasks.filter(
@@ -565,7 +672,12 @@ export class ProjectView implements OnInit {
 
     const selectedEmails = this.selectedAssigneeEmails();
     if (selectedEmails.size > 0) {
-      tasks = tasks.filter((t) => t.assignees.some((a) => selectedEmails.has(a.user.email)));
+      const selectedEmailKeys = new Set(
+        Array.from(selectedEmails).map((email) => toAssigneeEmailKey(email)),
+      );
+      tasks = tasks.filter((t) =>
+        t.assignees.some((a) => selectedEmailKeys.has(toAssigneeEmailKey(a.user.email))),
+      );
     }
 
     return tasks;
@@ -581,6 +693,23 @@ export class ProjectView implements OnInit {
         role: m.role,
       })) || [],
   );
+  protected readonly projectMemberFilterOptions = computed(() =>
+    this.projectMembers().map((member) => ({
+      id: member.userId,
+      email: member.email,
+      name: member.displayName,
+      photoUrl: member.photoUrl,
+      role: member.role,
+    })),
+  );
+  protected readonly projectAssigneeOptions = computed(() =>
+    this.projectMembers().map((member) => ({
+      id: member.userId,
+      email: member.email,
+      displayName: member.displayName,
+      photoUrl: member.photoUrl,
+    })),
+  );
 
   protected readonly columnConfig = computed(() => {
     const id = this.projectId();
@@ -594,6 +723,18 @@ export class ProjectView implements OnInit {
     const config = this.store.boardCardConfig().get(id);
     return config?.visibleFields ?? DEFAULT_BOARD_CARD_FIELDS;
   });
+  protected readonly projectSubTasksEnabled = computed(
+    () => new Map(this.store.projects().map((project) => [project.id, project.subTasksEnabled])),
+  );
+  protected readonly projectSubTaskAssigneesEnabled = computed(
+    () =>
+      new Map(
+        this.store.projects().map((project) => [project.id, project.subTaskAssigneesEnabled]),
+      ),
+  );
+  protected readonly currentProjectSubTasksEnabled = computed(
+    () => this.project()?.subTasksEnabled ?? false,
+  );
 
   protected toggleAssigneeFilter(email: string) {
     this.selectedAssigneeEmails.update((set) => {
@@ -649,8 +790,7 @@ export class ProjectView implements OnInit {
   }
 
   protected onGlobalKeyDown(event: KeyboardEvent) {
-    const target = event.target as HTMLElement;
-    const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
+    const isInput = isEditableElement(event.target);
 
     if (isInput && event.key !== 'Escape') {
       return;
@@ -658,17 +798,17 @@ export class ProjectView implements OnInit {
 
     if (event.key === 'Escape') {
       if (isInput) {
-        target.blur();
+        (event.target as HTMLElement).blur();
       }
       this.showShortcutsModal.set(false);
-      this.showTaskModal.set(false);
+      this.onCloseTaskModal();
       this.showSettingsModal.set(false);
       event.preventDefault();
     } else if (event.key === '?') {
       this.showShortcutsModal.set(!this.showShortcutsModal());
       event.preventDefault();
     } else if (event.key === '/') {
-      this.searchInput()?.nativeElement.focus();
+      this.filterPanel()?.focusSearchInput();
       event.preventDefault();
     } else if (event.key.toLowerCase() === 'q' && event.altKey) {
       this.onCreateTask();
@@ -773,6 +913,47 @@ export class ProjectView implements OnInit {
     this.store.deleteCustomFieldOption(optionId, id).subscribe();
   }
 
+  protected onStatusCreated(request: { name: string; color: string }) {
+    const id = this.projectId();
+    if (!id) return;
+    this.store
+      .createStatus({
+        projectId: id,
+        name: request.name,
+        color: request.color,
+      })
+      .subscribe();
+  }
+
+  protected onStatusUpdated(request: { id: number; name: string; color: string }) {
+    const id = this.projectId();
+    if (!id) return;
+    this.store
+      .updateStatus(request.id, id, {
+        name: request.name,
+        color: request.color,
+      })
+      .subscribe();
+  }
+
+  protected onStatusDeleted(statusId: number) {
+    const id = this.projectId();
+    if (!id) return;
+    if (
+      confirm(
+        'Are you sure you want to delete this status? Tasks with this status should be moved first.',
+      )
+    ) {
+      this.store.deleteStatus(statusId, id).subscribe();
+    }
+  }
+
+  protected onStatusReordered(statusIds: number[]) {
+    const id = this.projectId();
+    if (!id) return;
+    this.store.reorderStatuses(id, statusIds).subscribe();
+  }
+
   protected onDeleteProject() {
     const project = this.project();
     if (
@@ -787,31 +968,143 @@ export class ProjectView implements OnInit {
 
   protected onCreateTask() {
     this.editingTask.set(null);
+    this.selectedSubTaskId.set(null);
+    this.creatingSubTaskInPanel.set(false);
+    this.creatingParentTaskId.set(null);
     this.showTaskModal.set(true);
+  }
+
+  protected onCreateSubTask(parentTaskId: number) {
+    this.creatingParentTaskId.set(parentTaskId);
+    this.selectedSubTaskId.set(null);
+    this.creatingSubTaskInPanel.set(false);
+    this.editingTask.set(null);
+    this.showTaskModal.set(true);
+  }
+
+  protected onAddSubTaskFromEditModal(parentTaskId: number) {
+    const editingTask = this.editingTask();
+    if (!editingTask || editingTask.id !== parentTaskId || editingTask.parentTaskId) {
+      this.onCreateSubTask(parentTaskId);
+      return;
+    }
+    this.selectedSubTaskId.set(null);
+    this.creatingParentTaskId.set(null);
+    this.creatingSubTaskInPanel.set(true);
   }
 
   protected onEditTask(task: Task) {
     this.editingTask.set(task);
+    this.selectedSubTaskId.set(null);
+    this.creatingSubTaskInPanel.set(false);
+    this.creatingParentTaskId.set(null);
     this.showTaskModal.set(true);
   }
 
-  protected onToggleTaskStatus(task: Task) {
-    if (task.status === 'Completed') {
-      this.store.uncompleteTask(task.id).subscribe();
-    } else {
-      this.store.completeTask(task.id).subscribe();
+  protected onEditTaskById(taskId: number) {
+    const parentTask = this.editingTask();
+    if (!parentTask || parentTask.parentTaskId) {
+      return;
     }
+    const subTask = this.store.tasks().find((task) => task.id === taskId);
+    if (!subTask || subTask.parentTaskId !== parentTask.id) {
+      return;
+    }
+    this.creatingSubTaskInPanel.set(false);
+    this.selectedSubTaskId.set(subTask.id);
+  }
+
+  protected onToggleTaskStatus(task: Task) {
+    const operation =
+      task.status === 'Completed'
+        ? this.store.uncompleteTask(task.id)
+        : this.store.completeTask(task.id);
+
+    operation.subscribe({
+      next: (updatedTask) => {
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.toastService.success(`Task status updated successfully`);
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to update task status';
+        this.toastService.error('Update Failed', message);
+      },
+    });
   }
 
   protected onTaskStatusChanged(event: { taskId: number; newStatus: string; newIndex: number }) {
     setTimeout(() => {
-      this.store.updateTaskStatus(event.taskId, event.newStatus, event.newIndex).subscribe();
+      this.store.updateTaskStatus(event.taskId, event.newStatus, event.newIndex).subscribe({
+        next: () => this.toastService.success(`Task status updated successfully`),
+        error: (err) => {
+          const message = err.error?.error || 'Failed to update task status';
+          this.toastService.error('Update Failed', message);
+        },
+      });
     }, 0);
   }
 
-  protected onTaskReordered(event: { taskId: number; newIndex: number }) {
+  protected onListTaskStatusChanged(event: { taskId: number; newStatus: string }) {
+    this.store.updateTask(event.taskId, { status: event.newStatus }).subscribe({
+      next: (updatedTask) => {
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.toastService.success('Task status updated successfully');
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to update task status';
+        this.toastService.error('Update Failed', message);
+      },
+    });
+  }
+
+  protected onListTaskPriorityChanged(event: { taskId: number; newPriority: Task['priority'] }) {
+    this.store.updateTask(event.taskId, { priority: event.newPriority }).subscribe({
+      next: (updatedTask) => {
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.toastService.success('Task priority updated successfully');
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to update task priority';
+        this.toastService.error('Update Failed', message);
+      },
+    });
+  }
+
+  protected onListTaskDueDateChanged(event: { taskId: number; dueDate: string | null }): void {
+    this.store.updateTask(event.taskId, { dueDate: event.dueDate }).subscribe({
+      next: (updatedTask) => {
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.toastService.success('Task due date updated successfully');
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to update task due date';
+        this.toastService.error('Update Failed', message);
+      },
+    });
+  }
+
+  protected onListTaskAssigneesChanged(event: { taskId: number; assignees: TaskAssignee[] }) {
+    this.store.updateTask(event.taskId, { assignees: event.assignees }).subscribe({
+      next: (updatedTask) => {
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.toastService.success('Task assignees updated successfully');
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to update task assignees';
+        this.toastService.error('Update Failed', message);
+      },
+    });
+  }
+
+  protected onTaskReordered(event: { taskOrders: { taskId: number; orderIndex: number }[] }) {
     setTimeout(() => {
-      this.store.reorderTask(event.taskId, event.newIndex).subscribe();
+      this.store.reorderTasks(event.taskOrders).subscribe({
+        next: () => this.toastService.success('Tasks reordered successfully'),
+        error: (err) => {
+          const message = err.error?.error || 'Failed to reorder tasks';
+          this.toastService.error('Reorder Failed', message);
+        },
+      });
     }, 0);
   }
 
@@ -819,11 +1112,24 @@ export class ProjectView implements OnInit {
     this.store.saveBoardCardConfig(this.projectId()!, fields).subscribe();
   }
 
+  protected onHideSubTasksChanged(hideSubTasksInBoard: boolean) {
+    this.store.updateUserSettings({ hideSubTasksInBoard }).subscribe();
+  }
+
   protected onDeleteTask(task: Task) {
     if (confirm(`Are you sure you want to delete "${task.title}"?`)) {
       this.store.deleteTask(task.id).subscribe(() => {
-        this.showTaskModal.set(false);
+        this.onCloseTaskModal();
         this.editingTask.set(null);
+      });
+    }
+  }
+
+  protected onDeleteSubTask(task: Task) {
+    if (confirm(`Are you sure you want to delete "${task.title}"?`)) {
+      this.store.deleteTask(task.id).subscribe(() => {
+        this.onCloseSubTaskPanel();
+        this.refreshEditingTask();
       });
     }
   }
@@ -832,14 +1138,24 @@ export class ProjectView implements OnInit {
     const editingTask = this.editingTask();
     const obs = editingTask
       ? this.store.updateTask(editingTask.id, taskData)
-      : this.store.createTask({ ...taskData, projectId: this.projectId()! });
+      : this.store.createTask({
+          ...taskData,
+          projectId: this.projectId()!,
+          parentTaskId: this.creatingParentTaskId() || taskData.parentTaskId || undefined,
+        });
 
-    obs.subscribe((updatedTask) => {
-      if (editingTask) {
-        this.taskListComponent()?.updateTask(updatedTask);
-      }
-      this.showTaskModal.set(false);
-      this.editingTask.set(null);
+    obs.subscribe({
+      next: (updatedTask) => {
+        if (editingTask) {
+          this.taskListComponent()?.updateTask(updatedTask);
+        }
+        this.onCloseTaskModal();
+        this.editingTask.set(null);
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to save task. Please try again.';
+        this.toastService.error('Save Failed', message);
+      },
     });
   }
 
@@ -914,6 +1230,54 @@ export class ProjectView implements OnInit {
           );
         },
       });
+  }
+
+  protected onSubTaskFormSubmit(taskData: Partial<Task>) {
+    const selectedSubTask = this.selectedSubTask();
+    if (!selectedSubTask && !this.creatingSubTaskInPanel()) {
+      return;
+    }
+    const obs = selectedSubTask
+      ? this.store.updateTask(selectedSubTask.id, taskData)
+      : this.store.createTask({
+          ...taskData,
+          projectId: this.subTaskPanelProjectId()!,
+          parentTaskId: this.subTaskPanelParentTaskId() ?? undefined,
+        });
+
+    obs.subscribe({
+      next: (updatedTask) => {
+        if (!selectedSubTask) {
+          this.creatingSubTaskInPanel.set(false);
+          this.selectedSubTaskId.set(updatedTask.id);
+        }
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.refreshEditingTask();
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to save task. Please try again.';
+        this.toastService.error('Save Failed', message);
+      },
+    });
+  }
+
+  protected onCloseTaskModal() {
+    this.showTaskModal.set(false);
+    this.onCloseSubTaskPanel();
+  }
+
+  protected onCloseSubTaskPanel() {
+    this.creatingSubTaskInPanel.set(false);
+    this.selectedSubTaskId.set(null);
+  }
+
+  protected refreshEditingTask() {
+    const editingTaskId = this.editingTask()?.id;
+    if (!editingTaskId) {
+      return;
+    }
+    const latestEditingTask = this.store.tasks().find((task) => task.id === editingTaskId) ?? null;
+    this.editingTask.set(latestEditingTask);
   }
 
   protected onMemberAdded(member: {

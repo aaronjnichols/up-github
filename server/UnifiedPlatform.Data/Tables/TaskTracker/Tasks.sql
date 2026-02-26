@@ -14,9 +14,12 @@ CREATE TABLE [TaskTracker].[Tasks] (
     [CompletedAt]     DATETIME2      NULL,
     [CompletedBy]     NVARCHAR (100) NULL,
     [IsDeleted]       BIT            DEFAULT 0 NOT NULL,
+    [OrderIndex]      INT            NULL,
+    [ParentTaskId]    INT            NULL,
     CONSTRAINT [PK_Tasks] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_Tasks_Projects] FOREIGN KEY ([ProjectId]) REFERENCES [TaskTracker].[Projects] ([Id]),
-    CONSTRAINT [FK_Tasks_EntraUsers] FOREIGN KEY ([OwnerEntraUserId]) REFERENCES [dbo].[EntraUsers] ([Id])
+    CONSTRAINT [FK_Tasks_EntraUsers] FOREIGN KEY ([OwnerEntraUserId]) REFERENCES [dbo].[EntraUsers] ([Id]),
+    CONSTRAINT [FK_Tasks_ParentTask] FOREIGN KEY ([ParentTaskId]) REFERENCES [TaskTracker].[Tasks] ([Id])
 );
 
 
@@ -28,3 +31,14 @@ CREATE INDEX [IX_Tasks_ProjectId]
 GO
 CREATE INDEX [IX_Tasks_OwnerEntraUserId]
     ON [TaskTracker].[Tasks]([OwnerEntraUserId]);
+
+
+GO
+CREATE INDEX [IX_Tasks_ProjectId_OrderIndex]
+    ON [TaskTracker].[Tasks]([ProjectId], [OrderIndex]);
+
+
+GO
+CREATE INDEX [IX_Tasks_ParentTaskId]
+    ON [TaskTracker].[Tasks]([ParentTaskId]);
+

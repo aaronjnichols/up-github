@@ -6,7 +6,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
     /// <summary>
     /// Defines methods for retrieving organizational codes and project summary information from Vision.
     /// </summary>
-    public interface IVisionService
+    public interface INewProjectsVisionService
     {
         /// <summary>
         /// Retrieves the organizational code, flattened for hierarchy creation

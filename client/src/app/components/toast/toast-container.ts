@@ -20,7 +20,7 @@ const TOAST_HEIGHT = 120;
   imports: [ToastComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'fixed bottom-4 right-4 z-50 pointer-events-none',
+    class: 'fixed right-4 bottom-4 z-[2000] pointer-events-none',
     '(mouseenter)': 'isHovered.set(true)',
     '(mouseleave)': 'isHovered.set(false)',
   },

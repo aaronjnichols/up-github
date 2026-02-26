@@ -5,8 +5,8 @@ using System.Collections.Generic;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
-using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.DueDiligenceSchema;
+using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
@@ -49,9 +49,9 @@ public partial class DataDashboardDashboard
 
     public virtual ICollection<DataDashboardChart> DataDashboardCharts { get; set; } = new List<DataDashboardChart>();
 
-    public virtual ICollection<DataDashboardSection> DataDashboardSections { get; set; } = new List<DataDashboardSection>();
-
     public virtual ICollection<DataDashboardDateOption> DataDashboardDateOptions { get; set; } = new List<DataDashboardDateOption>();
+
+    public virtual ICollection<DataDashboardSection> DataDashboardSections { get; set; } = new List<DataDashboardSection>();
 
     public virtual ICollection<DataDashboardTable> DataDashboardTables { get; set; } = new List<DataDashboardTable>();
 }

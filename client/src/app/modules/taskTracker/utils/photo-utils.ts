@@ -4,6 +4,7 @@ import {
   ProjectTemplate,
   Tag,
   Task,
+  TaskComment,
   UserInfo,
   UserSearchResult,
 } from '../viewmodels/task';
@@ -106,5 +107,16 @@ export function fixTemplatePhotoUrls(template: ProjectTemplate): ProjectTemplate
           user: fixUserPhotoUrls(m.user),
         }))
       : template.members,
+  };
+}
+
+/**
+ * Fixes all photo URLs in a TaskComment object.
+ */
+export function fixCommentPhotoUrls(comment: TaskComment): TaskComment {
+  if (!comment) return comment;
+  return {
+    ...comment,
+    author: fixUserPhotoUrls(comment.author),
   };
 }

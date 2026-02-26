@@ -19,6 +19,22 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = string.Empty;
         public List<TaskHistoryViewModel> History { get; set; } = [];
+        public int? OrderIndex { get; set; }
+        public int? ParentTaskId { get; set; }
+        public string? ParentTaskTitle { get; set; }
+        public List<SubTaskSummaryViewModel> SubTasks { get; set; } = [];
+    }
+
+    public class SubTaskSummaryViewModel
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string Priority { get; set; } = "Medium";
+        public DateTime? DueDate { get; set; }
+        public List<TaskAssigneeViewModel> Assignees { get; set; } = [];
+        public DateTime? CompletedAt { get; set; }
+        public int? OrderIndex { get; set; }
     }
 
     public class TaskAssigneeViewModel
@@ -43,5 +59,28 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
     {
         public List<TaskListColumnViewModel> VisibleColumns { get; set; } = [];
         public List<TaskViewModel> Tasks { get; set; } = [];
+    }
+
+    public class TeamTasksWithMetadataViewModel
+    {
+        public List<TaskListColumnViewModel> VisibleColumns { get; set; } = [];
+        public List<TaskViewModel> Tasks { get; set; } = [];
+        public List<TeamMemberViewModel> TeamMembers { get; set; } = [];
+    }
+
+    public class ReorderTaskRequest
+    {
+        public int OrderIndex { get; set; }
+    }
+
+    public class ReorderTasksRequest
+    {
+        public List<TaskOrderItem> TaskOrders { get; set; } = [];
+    }
+
+    public class TaskOrderItem
+    {
+        public int TaskId { get; set; }
+        public int OrderIndex { get; set; }
     }
 }

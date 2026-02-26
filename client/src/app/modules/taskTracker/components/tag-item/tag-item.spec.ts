@@ -35,19 +35,21 @@ describe('TagItem', () => {
     expect(compiled.querySelector('span')?.textContent).toContain(mockTag.name);
   });
 
-  it('should emit edit when clicked', () => {
-    const spy = vi.spyOn(component.edit, 'emit');
+  it('should emit clicked when clicked', () => {
+    const spy = vi.spyOn(component.clicked, 'emit');
     const tagElement = fixture.nativeElement.querySelector('[role="button"]');
     tagElement.click();
     expect(spy).toHaveBeenCalledWith(mockTag);
   });
 
-  it('should emit delete when delete button is clicked', () => {
-    const spy = vi.spyOn(component.delete, 'emit');
-    const deleteButton = fixture.nativeElement.querySelector('[title="Delete Tag"]');
-    deleteButton.click();
+  it('should emit remove when remove button is clicked', () => {
+    fixture.componentRef.setInput('removable', true);
+    fixture.detectChanges();
+    const spy = vi.spyOn(component.remove, 'emit');
+    const removeButton = fixture.nativeElement.querySelector('[title="Remove Tag"]');
+    removeButton.click();
     expect(spy).toHaveBeenCalled();
-    const callArgs = spy.mock.calls[0][0];
+    const callArgs = spy.mock.calls[0][0] as { tag: Tag; event: Event };
     expect(callArgs.tag).toBe(mockTag);
   });
 });

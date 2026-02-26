@@ -24,7 +24,8 @@ dotnet run --project .\server\UnifiedPlatform.Data.Compare\UnifiedPlatform.Data.
 1. Build `server\UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj` to a DACPAC.
 2. Generate and parse a deploy report via `sqlpackage`.
 3. Show creates, alters, drops, and data-loss indicators.
-4. Publish changes only after confirmation, unless `--apply` is used.
+4. Interactive terminal: prompt before publish.
+5. Non-interactive terminal (CI/agent): skip prompt and do not publish unless `--apply` is used.
 
 ## Requirements
 

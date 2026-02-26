@@ -1,3 +1,4 @@
+import { OverlayModule } from '@angular/cdk/overlay';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -9,34 +10,37 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { startWith } from 'rxjs';
 
 import { Icon } from 'app/components/icon/icon';
-
 import { Tag } from '../../viewmodels/task';
+import { TagItem } from '../tag-item/tag-item';
 
 /**
  * A searchable dropdown for selecting tags from a list of available tags.
  */
 @Component({
   selector: 'app-tag-search',
-  imports: [CommonModule, ReactiveFormsModule, Icon],
+  imports: [CommonModule, ReactiveFormsModule, Icon, OverlayModule, TagItem],
   template: `
-    <div class="relative w-full">
+    <div class="relative w-full" cdkOverlayOrigin #origin="cdkOverlayOrigin">
       <div
         class="flex items-center gap-2 rounded-lg border bg-base-100 px-3 py-2 transition-all duration-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary"
         [class.border-error]="error()">
         <app-icon iconCode="search" class="text-sm text-base-content/50" />
         <input
+          #searchInput
           type="text"
           [formControl]="searchControl"
           placeholder="Search tags..."
           class="flex-1 border-none bg-transparent text-sm outline-none"
           (focus)="onFocus()"
-          (keydown.enter)="onEnter($event)" />
+          (keydown.enter)="onEnter($event)"
+          (keydown.escape)="showDropdown.set(false)" />
       </div>
 
       @if (error()) {
@@ -46,22 +50,23 @@ import { Tag } from '../../viewmodels/task';
       }
 
       <!-- Tag Results Dropdown -->
-      @if (showDropdown() && (filteredTags().length > 0 || searchControl.value)) {
+      <ng-template
+        cdkConnectedOverlay
+        [cdkConnectedOverlayOrigin]="origin"
+        [cdkConnectedOverlayOpen]="
+          showDropdown() && (filteredTags().length > 0 || !!searchControl.value)
+        "
+        [cdkConnectedOverlayOffsetY]="8"
+        [cdkConnectedOverlayWidth]="origin.elementRef.nativeElement.offsetWidth"
+        (detach)="showDropdown.set(false)">
         <div
-          class="animate-in fade-in slide-in-from-top-1 absolute top-full right-0 left-0 z-50 mt-2 max-h-60 overflow-y-auto rounded-xl border border-base-300 bg-base-100/95 shadow-2xl backdrop-blur-md duration-200">
+          class="animate-in fade-in slide-in-from-top-1 max-h-60 overflow-y-auto rounded-xl border border-base-300 bg-base-100/95 shadow-2xl backdrop-blur-md duration-200">
           @for (tag of filteredTags(); track tag.id) {
             <button
               type="button"
               class="group flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-base-200"
-              (click)="selectTag(tag)">
-              <div
-                class="h-3 w-3 rounded-full shadow-sm"
-                [style.background-color]="tag.color || '#6b7280'"></div>
-              <div class="flex-1">
-                <div class="text-sm font-semibold transition-colors group-hover:text-primary">
-                  {{ tag.name }}
-                </div>
-              </div>
+              (mousedown)="selectTag(tag); $event.preventDefault(); $event.stopPropagation()">
+              <app-tag-item [tag]="tag" [clickable]="false" />
             </button>
           }
 
@@ -69,7 +74,7 @@ import { Tag } from '../../viewmodels/task';
             <button
               type="button"
               class="group flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-base-200"
-              (click)="addNewTag()">
+              (mousedown)="addNewTag(); $event.preventDefault(); $event.stopPropagation()">
               <div
                 class="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <app-icon iconCode="add" class="text-xs" />
@@ -82,7 +87,7 @@ import { Tag } from '../../viewmodels/task';
             </button>
           }
         </div>
-      }
+      </ng-template>
     </div>
   `,
   host: {
@@ -110,6 +115,8 @@ export class TagSearch {
 
   /** Emits when the search input changes */
   readonly searchChanged = output<string>();
+
+  protected readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   protected readonly searchControl = new FormControl('');
   protected readonly showDropdown = signal(false);
@@ -143,9 +150,13 @@ export class TagSearch {
     });
   }
 
-  @HostListener('document:click', ['$event'])
+  @HostListener('document:mousedown', ['$event'])
   onDocumentClick(event: MouseEvent) {
-    if (!this.elementRef.nativeElement.contains(event.target)) {
+    const target = event.target as HTMLElement;
+    const isInsideComponent = this.elementRef.nativeElement.contains(target);
+    const isInsideOverlay = !!target.closest('.cdk-overlay-container');
+
+    if (!isInsideComponent && !isInsideOverlay) {
       this.showDropdown.set(false);
     }
   }
@@ -171,6 +182,7 @@ export class TagSearch {
     this.tagSelected.emit(tag);
     this.searchControl.setValue('', { emitEvent: false });
     this.showDropdown.set(false);
+    this.searchInput()?.nativeElement.blur();
   }
 
   protected addNewTag() {
@@ -184,5 +196,6 @@ export class TagSearch {
     this.addTag.emit(name);
     this.searchControl.setValue('', { emitEvent: false });
     this.showDropdown.set(false);
+    this.searchInput()?.nativeElement.blur();
   }
 }

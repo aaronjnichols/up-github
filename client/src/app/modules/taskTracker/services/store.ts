@@ -7,7 +7,8 @@ import {
   runInInjectionContext,
   signal,
 } from '@angular/core';
-import { finalize, map, of, switchMap, tap } from 'rxjs';
+import { ToastService } from 'app/components/toast/toast.service';
+import { catchError, finalize, map, of, retry, switchMap, tap, throwError } from 'rxjs';
 import {
   BoardCardConfig,
   BoardCardField,
@@ -18,15 +19,29 @@ import {
   CustomFieldDefinition,
   UpdateCustomFieldRequest,
 } from '../viewmodels/custom-field';
-import { Project, ProjectTemplate, Tag, Task } from '../viewmodels/task';
-import { TaskListColumnViewModel } from '../viewmodels/task-list-column';
+import {
+  HierarchyResponse,
+  Project,
+  ProjectTemplate,
+  StatusDefinition,
+  SubTaskSummary,
+  Tag,
+  Task,
+  TeamMember,
+  TeamTask,
+  UserSettings,
+} from '../viewmodels/task';
+import { TaskListColumnViewModel, TeamTasksWithMetadata } from '../viewmodels/task-list-column';
 import { CustomFieldService } from './custom-field-service';
 import { ProjectService } from './project-service';
+import { StatusService } from './status-service';
 import { TagService } from './tag-service';
 import { TaskListColumnService } from './task-list-column.service';
 import { TaskService } from './task-service';
 import { DataEventCallbacks, TaskTrackerSignalRService } from './task-tracker-signalr.service';
 import { TemplateService } from './template-service';
+import { UserSettingsService } from './user-settings-service';
+import { VisionService } from './vision-service';
 
 type TaskSyncMessage =
   | { sourceId: string; action: 'task-upsert'; task: Task }
@@ -38,9 +53,13 @@ export class TaskTrackerStore {
   private readonly projectService = inject(ProjectService);
   private readonly tagService = inject(TagService);
   private readonly customFieldService = inject(CustomFieldService);
+  private readonly statusService = inject(StatusService);
   private readonly taskListColumnService = inject(TaskListColumnService);
+  private readonly userSettingsService = inject(UserSettingsService);
   private readonly templateService = inject(TemplateService);
   private readonly signalRService = inject(TaskTrackerSignalRService);
+  private readonly visionService = inject(VisionService);
+  private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly syncSourceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -129,6 +148,8 @@ export class TaskTrackerStore {
 
   readonly tasks = signal<Task[]>([]);
   readonly myTasks = signal<Task[]>([]);
+  readonly teamTasks = signal<TeamTask[]>([]);
+  readonly teamMembers = signal<TeamMember[]>([]);
   readonly projects = signal<Project[]>([]);
   readonly templates = signal<ProjectTemplate[]>([]);
   readonly myTags = signal<Tag[]>([]);
@@ -137,29 +158,83 @@ export class TaskTrackerStore {
   readonly boardCardConfig = signal<Map<number | null, BoardCardConfig>>(new Map());
   readonly personalCustomFields = signal<CustomFieldDefinition[]>([]);
   readonly personalColumns = signal<TaskListColumnViewModel[]>([]);
+  readonly teamColumns = signal<TaskListColumnViewModel[]>([]);
+  readonly projectStatuses = signal<Map<number, StatusDefinition[]>>(new Map());
+  readonly personalStatuses = signal<StatusDefinition[]>([]);
   readonly loadingTasks = signal(false);
   readonly loadingProjects = signal(false);
   readonly loadingTemplates = signal(false);
   readonly selectedProjectId = signal<number | null>(null);
+  readonly taskViewContext = signal<'myTasks' | 'myTeam' | 'project'>('myTasks');
   readonly hideCompleted = signal(true);
   readonly taskFilter = signal('');
+  readonly myTeamHideCompleted = signal(true);
+  readonly myTeamTaskFilter = signal('');
+  readonly myTeamSelectedAssigneeEmails = signal<Set<string>>(new Set());
+  readonly hierarchy = signal<HierarchyResponse>([]);
+  readonly hierarchyLoaded = signal(false);
+  readonly hierarchyLoadFailed = signal(false);
+  readonly myTeamBadgeLoaded = signal(false);
+  readonly userSettings = signal<UserSettings>({
+    subTasksEnabled: false,
+    hideSubTasksInBoard: false,
+  });
+
+  readonly currentStatuses = computed(() => {
+    const projectId = this.selectedProjectId();
+    let statuses: StatusDefinition[];
+
+    if (projectId) {
+      statuses = [...(this.projectStatuses().get(projectId) ?? [])];
+    } else {
+      statuses = [...this.personalStatuses()];
+    }
+
+    // Sort by sortOrder first
+    statuses.sort((a, b) => a.sortOrder - b.sortOrder);
+
+    // Keep "Completed" at the end
+    const completedIndex = statuses.findIndex((s) => s.name === 'Completed');
+    if (completedIndex !== -1 && completedIndex !== statuses.length - 1) {
+      const [completed] = statuses.splice(completedIndex, 1);
+      statuses.push(completed);
+    }
+
+    return statuses;
+  });
+
+  readonly subTasksEnabledForContext = computed(() => {
+    const ctx = this.taskViewContext();
+    if (ctx === 'project') {
+      const project = this.projects().find((p) => p.id === this.selectedProjectId());
+      return project?.subTasksEnabled ?? false;
+    }
+    return this.userSettings().subTasksEnabled;
+  });
 
   readonly incompleteTasks = computed(() => this.tasks().filter((t) => t.status !== 'Completed'));
   readonly completedTasks = computed(() => this.tasks().filter((t) => t.status === 'Completed'));
   readonly myTasksCount = computed(
     () => this.myTasks().filter((t) => t.status !== 'Completed').length,
   );
+  readonly myTeamTasksCount = computed(
+    () => this.teamTasks().filter((t) => t.status !== 'Completed').length,
+  );
+  readonly hasTeamMembers = computed(() => this.hierarchy().length > 1);
 
   readonly selectedProject = computed(
     () => this.projects().find((p) => p.id === this.selectedProjectId()) || null,
   );
 
   readonly visibleColumns = computed(() => {
+    const context = this.taskViewContext();
     const projectId = this.selectedProjectId();
     let columns = this.defaultColumns;
 
-    if (projectId) {
+    if (context === 'project' && projectId) {
       columns = this.projectColumns().get(projectId) ?? this.defaultColumns;
+    } else if (context === 'myTeam') {
+      columns = this.teamColumns().length > 0 ? this.teamColumns() : this.defaultColumns;
     } else {
       columns = this.personalColumns().length > 0 ? this.personalColumns() : this.defaultColumns;
     }
@@ -169,14 +244,14 @@ export class TaskTrackerStore {
         let isVisible = c.isVisible;
 
         // Force Project column to be visible on the "My Tasks" (Personal) view
-        if (!projectId && c.columnKey === 'system:Project') {
+        if (context !== 'project' && c.columnKey === 'system:Project') {
           isVisible = true;
         }
 
         if (!isVisible) return false;
 
         // Hide Project column when viewing a specific project, as it's redundant
-        if (projectId && c.columnKey === 'system:Project') return false;
+        if (context === 'project' && c.columnKey === 'system:Project') return false;
 
         return true;
       })
@@ -198,15 +273,133 @@ export class TaskTrackerStore {
 
   loadMyTasks() {
     this.loadingTasks.set(true);
+    this.loadUserSettings();
     this.taskService
       .getMyTasks()
       .pipe(finalize(() => this.loadingTasks.set(false)))
       .subscribe((tasks) => {
         this.myTasks.set(tasks);
-        if (!this.selectedProjectId()) {
+        if (this.taskViewContext() === 'myTasks') {
           this.tasks.set(tasks);
         }
       });
+  }
+
+  loadUserSettings() {
+    this.userSettingsService.getSettings().subscribe((settings) => {
+      this.userSettings.set(settings);
+    });
+  }
+
+  updateUserSettings(patch: Partial<UserSettings>) {
+    const next = { ...this.userSettings(), ...patch };
+    this.userSettings.set(next);
+    return this.userSettingsService.updateSettings(next).pipe(
+      tap(() => {
+        this.toastService.success('Settings', 'Preferences updated successfully.');
+      }),
+    );
+  }
+
+  updateProjectSubTasksEnabled(projectId: number, enabled: boolean) {
+    return this.projectService.updateProject(projectId, { subTasksEnabled: enabled }).pipe(
+      tap(() => {
+        this.projects.update((projects) =>
+          projects.map((p) => (p.id === projectId ? { ...p, subTasksEnabled: enabled } : p)),
+        );
+        this.toastService.success('Project Settings', 'Sub-tasks visibility updated.');
+      }),
+    );
+  }
+
+  loadMyTeamTasks() {
+    this.loadingTasks.set(true);
+    this.taskService
+      .getMyTeamTasks()
+      .pipe(finalize(() => this.loadingTasks.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.setMyTeamTaskPayload(response);
+        },
+        error: () => {
+          this.toastService.error('My Team', 'Failed to load team tasks.');
+        },
+      });
+  }
+
+  loadHierarchy() {
+    this.visionService
+      .getHierarchy()
+      .pipe(
+        retry({ count: 2 }),
+        catchError(() => {
+          this.hierarchy.set([]);
+          this.teamMembers.set([]);
+          this.hierarchyLoadFailed.set(true);
+          this.hierarchyLoaded.set(true);
+          this.toastService.warning('My Team', 'Unable to load team hierarchy.');
+          return of<HierarchyResponse | null>(null);
+        }),
+      )
+      .subscribe({
+        next: (hierarchy) => {
+          if (!hierarchy) {
+            return;
+          }
+          this.hierarchy.set(hierarchy);
+          this.hierarchyLoadFailed.set(false);
+          this.hierarchyLoaded.set(true);
+        },
+      });
+  }
+
+  toggleMyTeamAssigneeFilter(email: string) {
+    this.myTeamSelectedAssigneeEmails.update((set) => {
+      const next = new Set(set);
+      if (next.has(email)) {
+        next.delete(email);
+      } else {
+        next.add(email);
+      }
+      return next;
+    });
+  }
+
+  clearMyTeamAssigneeFilter() {
+    this.myTeamSelectedAssigneeEmails.set(new Set());
+  }
+
+  private setMyTeamTaskPayload(response: TeamTasksWithMetadata) {
+    const tasks = response.tasks.map((task) => ({
+      ...task,
+      customFieldValues: task.customFieldValues ?? [],
+    }));
+    this.teamTasks.set(tasks);
+    this.teamMembers.set(response.teamMembers);
+    this.myTeamBadgeLoaded.set(true);
+
+    if (this.teamColumns().length === 0) {
+      const normalizedColumns = this.normalizeColumns(response.visibleColumns).map(
+        (column, index) => ({
+          ...column,
+          isVisible: true,
+          sortOrder: index,
+        }),
+      );
+      this.teamColumns.set(normalizedColumns);
+    }
+
+    if (this.taskViewContext() === 'myTeam') {
+      this.tasks.set(tasks);
+    }
+
+    // Load statuses for all projects in the payload
+    const projectIds = new Set(tasks.map((t) => t.projectId).filter((id): id is number => !!id));
+    for (const projectId of projectIds) {
+      if (!this.projectStatuses().has(projectId)) {
+        this.loadProjectStatuses(projectId);
+      }
+    }
   }
 
   loadMyProjects(force = false) {
@@ -221,17 +414,27 @@ export class TaskTrackerStore {
       });
   }
 
+  reorderProjects(projectIds: number[]) {
+    const previousProjects = this.projects();
+    const reordered = projectIds
+      .map((id) => previousProjects.find((p) => p.id === id))
+      .filter((p): p is Project => !!p);
+
+    const remaining = previousProjects.filter((p) => !projectIds.includes(p.id));
+    this.projects.set([...reordered, ...remaining]);
+
+    return this.projectService.reorderProjects(projectIds).pipe(
+      catchError(() => {
+        this.projects.set(previousProjects);
+        this.toastService.error('Projects', 'Failed to save project order.');
+        return of(void 0);
+      }),
+    );
+  }
+
   loadProject(id: number) {
     this.projectService.getProject(id).subscribe((updatedProject) => {
-      this.projects.update((projects) => {
-        const index = projects.findIndex((p) => p.id === id);
-        if (index >= 0) {
-          const newProjects = [...projects];
-          newProjects[index] = updatedProject;
-          return newProjects;
-        }
-        return [...projects, updatedProject];
-      });
+      this.upsertLocalProject(updatedProject);
     });
   }
 
@@ -252,9 +455,17 @@ export class TaskTrackerStore {
   createTask(task: Partial<Task>) {
     return this.taskService.createTask(task).pipe(
       tap((newTask) => {
+        const selectedId = this.selectedProjectId();
+        const isInTasks =
+          (!selectedId || selectedId === newTask.projectId) &&
+          this.tasks().some((t) => t.id === newTask.id);
+        const isInMyTasks = this.myTasks().some((t) => t.id === newTask.id);
+        const locallyExists = isInTasks || isInMyTasks;
+
         this.addLocalTask(newTask);
         this.publishTaskUpsert(newTask);
-        if (newTask.projectId) {
+
+        if (newTask.projectId && !locallyExists) {
           this.updateProjectCount(
             newTask.projectId,
             newTask.status === 'Completed' ? 0 : 1,
@@ -268,6 +479,10 @@ export class TaskTrackerStore {
   updateTask(id: number, task: Partial<Task>) {
     const oldTask =
       this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
+
+    if (oldTask) {
+      this.updateLocalTask({ ...oldTask, ...task });
+    }
 
     const mergedTask = oldTask ? { ...oldTask, ...task } : task;
 
@@ -293,6 +508,12 @@ export class TaskTrackerStore {
           this.updateProjectCount(resolvedTask.projectId, -completedDelta, completedDelta);
         }
       }),
+      catchError((error) => {
+        if (oldTask) {
+          this.updateLocalTask(oldTask);
+        }
+        return throwError(() => error);
+      }),
     );
   }
 
@@ -305,18 +526,30 @@ export class TaskTrackerStore {
       return serverTask;
     }
 
+    const patchedTaskValues = Object.fromEntries(
+      Object.entries(taskPatch).filter(([, value]) => value !== undefined),
+    ) as Partial<Task>;
+
     return {
       ...oldTask,
       ...serverTask,
-      ...taskPatch,
+      ...patchedTaskValues,
       customFieldValues:
-        taskPatch.customFieldValues ?? serverTask.customFieldValues ?? oldTask.customFieldValues,
-      assignees: taskPatch.assignees ?? serverTask.assignees ?? oldTask.assignees,
-      tags: taskPatch.tags ?? serverTask.tags ?? oldTask.tags,
+        patchedTaskValues.customFieldValues ??
+        serverTask.customFieldValues ??
+        oldTask.customFieldValues,
+      assignees: patchedTaskValues.assignees ?? serverTask.assignees ?? oldTask.assignees,
+      tags: patchedTaskValues.tags ?? serverTask.tags ?? oldTask.tags,
     } satisfies Task;
   }
 
   completeTask(id: number) {
+    const oldTask =
+      this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
+    if (oldTask) {
+      this.updateLocalTask({ ...oldTask, status: 'Completed' });
+    }
+
     return this.taskService.completeTask(id).pipe(
       tap((updatedTask) => {
         this.updateLocalTask(updatedTask);
@@ -325,10 +558,26 @@ export class TaskTrackerStore {
           this.updateProjectCount(updatedTask.projectId, -1, 1);
         }
       }),
+      catchError((error) => {
+        if (oldTask) {
+          this.updateLocalTask(oldTask);
+        }
+        return throwError(() => error);
+      }),
     );
   }
 
   uncompleteTask(id: number) {
+    const oldTask =
+      this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
+    if (oldTask) {
+      const statuses = oldTask.projectId
+        ? (this.projectStatuses().get(oldTask.projectId) ?? [])
+        : this.personalStatuses();
+      const firstStatus = statuses.length > 0 ? statuses[0].name : 'To Do';
+      this.updateLocalTask({ ...oldTask, status: firstStatus, priority: 'Low' });
+    }
+
     return this.taskService.uncompleteTask(id).pipe(
       tap((updatedTask) => {
         this.updateLocalTask(updatedTask);
@@ -336,6 +585,12 @@ export class TaskTrackerStore {
         if (updatedTask.projectId) {
           this.updateProjectCount(updatedTask.projectId, 1, -1);
         }
+      }),
+      catchError((error) => {
+        if (oldTask) {
+          this.updateLocalTask(oldTask);
+        }
+        return throwError(() => error);
       }),
     );
   }
@@ -351,6 +606,28 @@ export class TaskTrackerStore {
             task.status === 'Completed' ? -1 : 0,
           );
         }
+        if (task?.parentTaskId) {
+          this.tasks.update((tasks) =>
+            tasks.map((t) => {
+              if (t.id === task.parentTaskId) {
+                return { ...t, subTasks: (t.subTasks ?? []).filter((st) => st.id !== id) };
+              }
+              return t;
+            }),
+          );
+          this.myTasks.update((tasks) =>
+            tasks.map((t) => {
+              if (t.id === task.parentTaskId) {
+                return { ...t, subTasks: (t.subTasks ?? []).filter((st) => st.id !== id) };
+              }
+              return t;
+            }),
+          );
+        } else {
+          // If parent is deleted, all subtasks are also deleted on the server, so sync locally
+          this.tasks.update((tasks) => tasks.filter((t) => t.parentTaskId !== id));
+          this.myTasks.update((tasks) => tasks.filter((t) => t.parentTaskId !== id));
+        }
         this.removeLocalTask(id);
         this.publishTaskDeleted(id);
       }),
@@ -363,16 +640,70 @@ export class TaskTrackerStore {
       this.tasks.update((tasks) => this.upsertTask(tasks, task));
     }
     this.myTasks.update((tasks) => this.upsertTask(tasks, task));
+    this.teamTasks.update((tasks) => this.upsertTask(tasks, task as TeamTask));
   }
 
   private updateLocalTask(task: Task) {
     this.tasks.update((tasks) => tasks.map((t) => (t.id === task.id ? task : t)));
     this.myTasks.update((tasks) => tasks.map((t) => (t.id === task.id ? task : t)));
+    this.teamTasks.update((tasks) => tasks.map((t) => (t.id === task.id ? (task as TeamTask) : t)));
+
+    if (task.parentTaskId) {
+      this.tasks.update((tasks) =>
+        tasks.map((t) => {
+          if (t.id === task.parentTaskId) {
+            const summary: SubTaskSummary = {
+              id: task.id,
+              title: task.title,
+              status: task.status,
+              priority: task.priority,
+              dueDate: task.dueDate,
+              assignees: task.assignees,
+              completedAt: task.completedAt,
+              orderIndex: task.orderIndex,
+            };
+            const updatedSubTasks = (t.subTasks ?? []).map((st) =>
+              st.id === task.id ? summary : st,
+            );
+            if (!updatedSubTasks.some((st) => st.id === task.id)) {
+              updatedSubTasks.push(summary);
+            }
+            return { ...t, subTasks: updatedSubTasks };
+          }
+          return t;
+        }),
+      );
+      this.myTasks.update((tasks) =>
+        tasks.map((t) => {
+          if (t.id === task.parentTaskId) {
+            const summary: SubTaskSummary = {
+              id: task.id,
+              title: task.title,
+              status: task.status,
+              priority: task.priority,
+              dueDate: task.dueDate,
+              assignees: task.assignees,
+              completedAt: task.completedAt,
+              orderIndex: task.orderIndex,
+            };
+            const updatedSubTasks = (t.subTasks ?? []).map((st) =>
+              st.id === task.id ? summary : st,
+            );
+            if (!updatedSubTasks.some((st) => st.id === task.id)) {
+              updatedSubTasks.push(summary);
+            }
+            return { ...t, subTasks: updatedSubTasks };
+          }
+          return t;
+        }),
+      );
+    }
   }
 
   private removeLocalTask(id: number) {
     this.tasks.update((tasks) => tasks.filter((t) => t.id !== id));
     this.myTasks.update((tasks) => tasks.filter((t) => t.id !== id));
+    this.teamTasks.update((tasks) => tasks.filter((t) => t.id !== id));
   }
 
   private upsertTask(tasks: Task[], task: Task): Task[] {
@@ -386,13 +717,25 @@ export class TaskTrackerStore {
   }
 
   updateTaskStatus(taskId: number, newStatus: string, newIndex?: number) {
+    const originalTasks = this.tasks();
+    const originalMyTasks = this.myTasks();
+
     this.tasks.update((tasks) => this.moveTaskLocally(tasks, taskId, newStatus, newIndex));
     this.myTasks.update((tasks) => this.moveTaskLocally(tasks, taskId, newStatus, newIndex));
 
-    return this.updateTask(taskId, { status: newStatus as Task['status'] });
+    return this.updateTask(taskId, { status: newStatus as Task['status'] }).pipe(
+      catchError((error) => {
+        this.tasks.set(originalTasks);
+        this.myTasks.set(originalMyTasks);
+        return throwError(() => error);
+      }),
+    );
   }
 
   reorderTask(taskId: number, newIndex: number) {
+    const originalTasks = this.tasks();
+    const originalMyTasks = this.myTasks();
+
     const task = this.tasks().find((t) => t.id === taskId);
     if (task) {
       this.tasks.update((tasks) => this.moveTaskLocally(tasks, taskId, task.status, newIndex));
@@ -403,7 +746,64 @@ export class TaskTrackerStore {
       this.myTasks.update((tasks) => this.moveTaskLocally(tasks, taskId, myTask.status, newIndex));
     }
 
-    return of(void 0);
+    return this.taskService.reorderTask(taskId, newIndex).pipe(
+      tap((updatedTask) => {
+        this.updateLocalTask(updatedTask);
+        this.publishTaskUpsert(updatedTask);
+      }),
+      catchError((error) => {
+        this.tasks.set(originalTasks);
+        this.myTasks.set(originalMyTasks);
+        return throwError(() => error);
+      }),
+    );
+  }
+
+  reorderTasks(taskOrders: { taskId: number; orderIndex: number }[]) {
+    const originalTasks = this.tasks();
+    const originalMyTasks = this.myTasks();
+
+    const applyReorder = (tasks: Task[]) => {
+      const updatedTasks = tasks.map((t) => ({ ...t }));
+      const taskMap = new Map(updatedTasks.map((t) => [t.id, t]));
+
+      for (const order of taskOrders) {
+        const task = taskMap.get(order.taskId);
+        if (task) {
+          task.orderIndex = order.orderIndex;
+        }
+      }
+
+      return this.sortTasksByParentOrder(updatedTasks);
+    };
+
+    this.tasks.update(applyReorder);
+    this.myTasks.update(applyReorder);
+
+    return this.taskService.reorderTasks(taskOrders).pipe(
+      tap((updatedTasks) => {
+        const updatedTaskIds = new Set(updatedTasks.map((t) => t.id));
+
+        this.tasks.update((tasks) => {
+          const reordered = updatedTasks;
+          const remaining = tasks.filter((t) => !updatedTaskIds.has(t.id));
+          return this.sortTasksByParentOrder([...reordered, ...remaining]);
+        });
+
+        this.myTasks.update((tasks) => {
+          const reordered = updatedTasks;
+          const remaining = tasks.filter((t) => !updatedTaskIds.has(t.id));
+          return this.sortTasksByParentOrder([...reordered, ...remaining]);
+        });
+
+        updatedTasks.forEach((task) => this.publishTaskUpsert(task));
+      }),
+      catchError((error) => {
+        this.tasks.set(originalTasks);
+        this.myTasks.set(originalMyTasks);
+        return throwError(() => error);
+      }),
+    );
   }
 
   private moveTaskLocally(
@@ -501,9 +901,12 @@ export class TaskTrackerStore {
   }
 
   private refreshCurrentTasks() {
+    const context = this.taskViewContext();
     const projectId = this.selectedProjectId();
-    if (projectId) {
+    if (context === 'project' && projectId) {
       this.loadProjectTasks(projectId);
+    } else if (context === 'myTeam') {
+      this.loadMyTeamTasks();
     } else {
       this.loadMyTasks();
     }
@@ -512,9 +915,15 @@ export class TaskTrackerStore {
   private readonly filterCache = new Map<number | null, string>();
 
   selectProject(projectId: number | null) {
+    if (projectId === null) {
+      this.selectMyTasks();
+      return;
+    }
+
     // Save current filter for the previous context
     this.filterCache.set(this.selectedProjectId(), this.taskFilter());
 
+    this.taskViewContext.set('project');
     this.selectedProjectId.set(projectId);
     if (projectId) {
       void this.joinNewProjectGroup(projectId);
@@ -523,9 +932,11 @@ export class TaskTrackerStore {
     if (projectId) {
       this.loadProjectColumns(projectId);
       this.loadProjectCustomFields(projectId);
+      this.loadProjectStatuses(projectId);
     } else {
       this.loadPersonalColumns();
       this.loadPersonalCustomFields();
+      this.loadPersonalStatuses();
     }
 
     // Restore or clear filter for the new context
@@ -535,7 +946,88 @@ export class TaskTrackerStore {
     // Clear current tasks to avoid stale data ghosting while loading the new project
     this.tasks.set([]);
 
-    this.refreshCurrentTasks();
+    this.loadUserSettings();
+    this.loadProjectTasks(projectId);
+  }
+
+  selectMyTasks() {
+    if (this.taskViewContext() === 'project') {
+      this.filterCache.set(this.selectedProjectId(), this.taskFilter());
+    }
+    this.taskViewContext.set('myTasks');
+    this.selectedProjectId.set(null);
+    this.loadPersonalColumns();
+    this.loadPersonalCustomFields();
+    this.loadPersonalStatuses();
+    const cachedFilter = this.filterCache.get(null) || '';
+    this.taskFilter.set(cachedFilter);
+    this.tasks.set([]);
+    this.loadUserSettings();
+    this.loadMyTasks();
+  }
+
+  createSubTask(parentTaskId: number, task: Partial<Task>) {
+    return this.taskService.createTask({ ...task, parentTaskId }).pipe(
+      tap((newTask) => {
+        this.addLocalTask(newTask);
+        // Update parent task's subTasks array locally
+        this.tasks.update((tasks) =>
+          tasks.map((t) => {
+            if (t.id === parentTaskId) {
+              const summary: SubTaskSummary = {
+                id: newTask.id,
+                title: newTask.title,
+                status: newTask.status,
+                priority: newTask.priority,
+                dueDate: newTask.dueDate,
+                assignees: newTask.assignees,
+                completedAt: newTask.completedAt,
+                orderIndex: newTask.orderIndex,
+              };
+              return { ...t, subTasks: [...(t.subTasks ?? []), summary] };
+            }
+            return t;
+          }),
+        );
+        this.myTasks.update((tasks) =>
+          tasks.map((t) => {
+            if (t.id === parentTaskId) {
+              const summary: SubTaskSummary = {
+                id: newTask.id,
+                title: newTask.title,
+                status: newTask.status,
+                priority: newTask.priority,
+                dueDate: newTask.dueDate,
+                assignees: newTask.assignees,
+                completedAt: newTask.completedAt,
+                orderIndex: newTask.orderIndex,
+              };
+              return { ...t, subTasks: [...(t.subTasks ?? []), summary] };
+            }
+            return t;
+          }),
+        );
+      }),
+    );
+  }
+
+  selectMyTeam() {
+    if (this.taskViewContext() === 'project') {
+      this.filterCache.set(this.selectedProjectId(), this.taskFilter());
+    }
+    this.taskViewContext.set('myTeam');
+    this.selectedProjectId.set(null);
+    this.loadTeamColumns();
+    this.tasks.set([]);
+    this.loadUserSettings();
+    this.loadMyTeamTasks();
+  }
+
+  resetMyTeamFiltersAndReload() {
+    this.myTeamHideCompleted.set(true);
+    this.myTeamTaskFilter.set('');
+    this.myTeamSelectedAssigneeEmails.set(new Set());
+    this.loadMyTeamTasks();
   }
 
   loadProjectColumns(projectId: number) {
@@ -603,6 +1095,35 @@ export class TaskTrackerStore {
     );
   }
 
+  loadTeamColumns() {
+    this.taskListColumnService.getTeamColumns().subscribe((response) => {
+      this.teamColumns.set(
+        this.normalizeColumns(response.columns).sort((a, b) => a.sortOrder - b.sortOrder),
+      );
+    });
+  }
+
+  saveTeamColumns(columns: TaskListColumnViewModel[]) {
+    this.teamColumns.set(this.normalizeColumns(columns).sort((a, b) => a.sortOrder - b.sortOrder));
+    return this.taskListColumnService.saveTeamColumns(columns).pipe(
+      tap((response) => {
+        this.teamColumns.set(
+          this.mergeColumns(response.columns, columns).sort((a, b) => a.sortOrder - b.sortOrder),
+        );
+      }),
+    );
+  }
+
+  resetTeamColumns() {
+    return this.taskListColumnService.resetTeamColumns().pipe(
+      tap((response) => {
+        this.teamColumns.set(
+          this.normalizeColumns(response.columns).sort((a, b) => a.sortOrder - b.sortOrder),
+        );
+      }),
+    );
+  }
+
   private normalizeColumns(columns: TaskListColumnViewModel[]) {
     const existing = new Map(columns.map((col) => [col.columnKey, col]));
     const merged = [...columns];
@@ -633,8 +1154,9 @@ export class TaskTrackerStore {
 
   createProject(project: Partial<Project>) {
     return this.projectService.createProject(project).pipe(
-      tap(() => {
-        this.loadMyProjects(true);
+      tap((newProject) => {
+        this.upsertLocalProject(newProject, true);
+        this.toastService.success('Projects', 'Project created successfully.');
       }),
     );
   }
@@ -897,6 +1419,78 @@ export class TaskTrackerStore {
     );
   }
 
+  loadProjectStatuses(projectId: number) {
+    this.statusService.getProjectStatuses(projectId).subscribe((statuses) => {
+      this.projectStatuses.update((map) => {
+        const newMap = new Map(map);
+        newMap.set(projectId, statuses);
+        return newMap;
+      });
+    });
+  }
+
+  getStatusesForProject(projectId: number): StatusDefinition[] {
+    return this.projectStatuses().get(projectId) ?? [];
+  }
+
+  loadPersonalStatuses() {
+    this.statusService.getPersonalStatuses().subscribe((statuses) => {
+      this.personalStatuses.set(statuses);
+    });
+  }
+
+  createStatus(request: { projectId?: number; name: string; color: string }) {
+    return this.statusService.createStatus(request).pipe(
+      tap(() => {
+        if (request.projectId) {
+          this.loadProjectStatuses(request.projectId);
+        } else {
+          this.loadPersonalStatuses();
+        }
+      }),
+    );
+  }
+
+  updateStatus(id: number, projectId: number | null, request: { name: string; color: string }) {
+    return this.statusService.updateStatus(id, request).pipe(
+      tap(() => {
+        if (projectId) {
+          this.loadProjectStatuses(projectId);
+        } else {
+          this.loadPersonalStatuses();
+        }
+      }),
+    );
+  }
+
+  deleteStatus(id: number, projectId: number | null) {
+    return this.statusService.deleteStatus(id).pipe(
+      tap(() => {
+        if (projectId) {
+          this.loadProjectStatuses(projectId);
+        } else {
+          this.loadPersonalStatuses();
+        }
+      }),
+    );
+  }
+
+  reorderStatuses(projectId: number | null, statusIds: number[]) {
+    const reorder$ = projectId
+      ? this.statusService.reorderProjectStatuses(projectId, statusIds)
+      : this.statusService.reorderPersonalStatuses(statusIds);
+
+    return reorder$.pipe(
+      tap(() => {
+        if (projectId) {
+          this.loadProjectStatuses(projectId);
+        } else {
+          this.loadPersonalStatuses();
+        }
+      }),
+    );
+  }
+
   // SignalR lifecycle
   async initSignalR(): Promise<void> {
     await this.signalRService.joinHome();
@@ -920,6 +1514,7 @@ export class TaskTrackerStore {
     }
     this.loadMyProjects(true);
     this.loadMyTasks();
+    this.loadHierarchy();
     this.loadTemplates();
     this.refreshCurrentTasks();
   }
@@ -930,6 +1525,12 @@ export class TaskTrackerStore {
 
   private buildDataEventCallbacks(): DataEventCallbacks {
     return {
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      onCommentCreated: () => {},
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      onCommentUpdated: () => {},
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      onCommentDeleted: () => {},
       onTaskCreated: (e) => {
         this.handleRemoteTaskCreated(e.projectId, e.task);
       },
@@ -992,7 +1593,14 @@ export class TaskTrackerStore {
 
   // Remote event handlers
   private handleRemoteTaskCreated(projectId: number, task: Task) {
-    if (this.tasks().some((t) => t.id === task.id)) return;
+    const selectedId = this.selectedProjectId();
+    const isInTasks =
+      (!selectedId || selectedId === task.projectId) && this.tasks().some((t) => t.id === task.id);
+    const isInMyTasks = this.myTasks().some((t) => t.id === task.id);
+    const locallyExists = isInTasks || isInMyTasks;
+
+    if (locallyExists) return;
+
     this.addLocalTask(task);
     if (task.projectId) {
       this.updateProjectCount(
@@ -1005,6 +1613,8 @@ export class TaskTrackerStore {
 
   private handleRemoteTaskUpdated(task: Task) {
     this.updateLocalTask(task);
+    this.tasks.update((tasks) => this.sortTasksByParentOrder([...tasks]));
+    this.myTasks.update((tasks) => this.sortTasksByParentOrder([...tasks]));
   }
 
   private handleRemoteTaskDeleted(projectId: number, taskId: number) {
@@ -1020,6 +1630,38 @@ export class TaskTrackerStore {
     this.removeLocalTask(taskId);
   }
 
+  private sortTasksByParentOrder(tasks: Task[]): Task[] {
+    const tasksByParentId = new Map<number | null, Task[]>();
+    for (const task of tasks) {
+      const parentTaskId = task.parentTaskId ?? null;
+      const existing = tasksByParentId.get(parentTaskId) ?? [];
+      existing.push(task);
+      tasksByParentId.set(parentTaskId, existing);
+    }
+    for (const siblingGroup of tasksByParentId.values()) {
+      siblingGroup.sort((a, b) => (a.orderIndex ?? Infinity) - (b.orderIndex ?? Infinity));
+    }
+    const orderedTasks: Task[] = [];
+    const visitedTaskIds = new Set<number>();
+    const appendTaskAndDescendants = (task: Task) => {
+      if (visitedTaskIds.has(task.id)) {
+        return;
+      }
+      visitedTaskIds.add(task.id);
+      orderedTasks.push(task);
+      const childTasks = tasksByParentId.get(task.id) ?? [];
+      for (const childTask of childTasks) {
+        appendTaskAndDescendants(childTask);
+      }
+    };
+    const rootTasks = tasksByParentId.get(null) ?? [];
+    for (const rootTask of rootTasks) {
+      appendTaskAndDescendants(rootTask);
+    }
+    const remainingTasks = tasks.filter((task) => !visitedTaskIds.has(task.id));
+    return [...orderedTasks, ...remainingTasks];
+  }
+
   private handleRemoteProjectDeleted(projectId: number) {
     this.projects.update((projects) => projects.filter((p) => p.id !== projectId));
     if (this.selectedProjectId() === projectId) {
@@ -1028,11 +1670,8 @@ export class TaskTrackerStore {
   }
 
   private async handleRemoteProjectAccessGranted(project: Project) {
-    this.projects.update((projects) => {
-      if (projects.some((p) => p.id === project.id)) return projects;
-      return [...projects, project];
-    });
-    await this.signalRService.joinAllProjects([project.id]);
+    this.upsertLocalProject(project, true);
+    await this.joinNewProjectGroup(project.id);
   }
 
   private handleRemoteProjectAccessRevoked(projectId: number) {
@@ -1046,15 +1685,19 @@ export class TaskTrackerStore {
     this.upsertLocalProject(project);
   }
 
-  private upsertLocalProject(project: Project) {
+  private upsertLocalProject(project: Project, toTop = false) {
     this.projects.update((projects) => {
       const index = projects.findIndex((p) => p.id === project.id);
       if (index >= 0) {
         const updated = [...projects];
         updated[index] = project;
+        if (toTop && index > 0) {
+          const [moved] = updated.splice(index, 1);
+          return [moved, ...updated];
+        }
         return updated;
       }
-      return [...projects, project];
+      return toTop ? [project, ...projects] : [...projects, project];
     });
   }
 

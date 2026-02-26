@@ -1,4 +1,4 @@
-﻿[
+[
   {
     "SchemaName": "DataDashboard",
     "Tables": [
@@ -143,6 +143,14 @@
   },
   {
     "SchemaName": "TaskTracker",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "Whiteboard",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "Observatory",
     "UseSchemaName": true
   }
 ]

@@ -30,7 +30,11 @@ import { Project } from '../../viewmodels/task';
         </main>
       </div>
 
-      <app-modal [(visible)]="showProjectModal" title="Create New Project">
+      <app-modal
+        [(visible)]="showProjectModal"
+        title="Create New Project"
+        width="ExtraLarge"
+        height="Large">
         @if (showProjectModal()) {
           <app-project-form
             (submitted)="onProjectFormSubmit($event)"
@@ -57,6 +61,7 @@ export class TaskTrackerLayout {
 
   constructor() {
     this.store.loadMyProjects();
+    this.store.loadHierarchy();
     this.store.loadTemplates();
 
     effect(() => {

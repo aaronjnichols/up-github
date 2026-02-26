@@ -41,7 +41,7 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
   template: `
     <div class="flex flex-col">
       <!-- Navigation Tabs -->
-      <div class="tabs-boxed mb-8 tabs bg-base-300/50">
+      <div class="tabs-box mb-8 tabs bg-base-300/50">
         <button
           class="tab text-xs font-bold uppercase transition-all"
           [class.tab-active]="activeTab() === 'details'"

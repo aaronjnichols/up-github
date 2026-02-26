@@ -29,6 +29,9 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
         public async Task<IEnumerable<TagViewModel>> GetProjectTagsAsync(int projectId)
         {
+            var currentEntraUserId = await GetCurrentEntraUserIdAsync();
+            await EnsureCanAccessProjectAsync(projectId, currentEntraUserId);
+
             var tags = await context.TaskTrackerTags
                 .Include(t => t.OwnerEntraUser)
                 .Where(t => !t.IsDeleted && t.ProjectId == projectId)
@@ -43,25 +46,17 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         {
             var userEmail = currentUserService.GetCurrentUser();
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var currentEntraUserId = await GetCurrentEntraUserIdAsync();
 
             int? ownerEntraUserId = null;
 
             if (model.ProjectId == null)
             {
-                var userId = currentUserService.GetCurrentUserId();
-                var username = currentUserService.GetCurrentUser();
-
-                if (userId == username)
-                {
-                    userId = await userService.GetUserIdAsync(username) ?? userId;
-                }
-
-                var userDetails = await userService.GetUserDetailsAsync(username);
-                var resolvedEmail = userDetails?.Email ?? username;
-                var displayName = userDetails?.DisplayName ?? username;
-
-                var entraUser = await entraUserService.GetOrCreateUserAsync(userId, resolvedEmail, displayName);
-                ownerEntraUserId = entraUser.Id;
+                ownerEntraUserId = currentEntraUserId;
+            }
+            else
+            {
+                await EnsureCanAccessProjectAsync(model.ProjectId.Value, currentEntraUserId);
             }
 
             var tag = new TaskTrackerTag
@@ -93,6 +88,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 .Include(t => t.OwnerEntraUser)
                 .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
             if (tag == null) return null;
+            var currentEntraUserId = await GetCurrentEntraUserIdAsync();
+            await EnsureCanMutateTagAsync(tag, currentEntraUserId);
 
             var userEmail = currentUserService.GetCurrentUser();
             tag.Name = model.Name;
@@ -108,6 +105,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         {
             var tag = await context.TaskTrackerTags.FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
             if (tag == null) return false;
+            var currentEntraUserId = await GetCurrentEntraUserIdAsync();
+            await EnsureCanMutateTagAsync(tag, currentEntraUserId);
 
             tag.IsDeleted = true;
             tag.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -156,6 +155,31 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             var entraUser = await entraUserService.GetOrCreateUserAsync(userId, userEmail, displayName);
             return entraUser.Id;
+        }
+
+        private async Task EnsureCanAccessProjectAsync(int projectId, int entraUserId)
+        {
+            var isProjectMember = await context.TaskTrackerProjectMembers
+                .AnyAsync(m => m.ProjectId == projectId && m.EntraUserId == entraUserId && !m.IsDeleted);
+
+            if (!isProjectMember)
+            {
+                throw new UnauthorizedAccessException("You do not have access to this project's tags.");
+            }
+        }
+
+        private async Task EnsureCanMutateTagAsync(TaskTrackerTag tag, int entraUserId)
+        {
+            if (tag.ProjectId.HasValue)
+            {
+                await EnsureCanAccessProjectAsync(tag.ProjectId.Value, entraUserId);
+                return;
+            }
+
+            if (tag.OwnerEntraUserId != entraUserId)
+            {
+                throw new UnauthorizedAccessException("You do not have access to this tag.");
+            }
         }
     }
 }

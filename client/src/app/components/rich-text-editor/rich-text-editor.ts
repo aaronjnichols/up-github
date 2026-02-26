@@ -174,7 +174,7 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
           (focus)="focusEditor()"
           (click)="focusEditor()"
           (keydown.enter)="focusEditor()"
-          (keydown.space)="$event.preventDefault(); focusEditor()"
+          (keydown.space)="onKeyDownSpace($any($event))"
           (blur)="handleTouch()"></div>
 
         @if (showLinkPopover() && editor(); as editorInstance) {
@@ -576,6 +576,13 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
   protected focusEditor(): void {
     if (this.isDisabled() || this.readOnly()) return;
     this.editor()?.commands.focus();
+  }
+
+  protected onKeyDownSpace(event: KeyboardEvent): void {
+    if (event.target === event.currentTarget) {
+      event.preventDefault();
+      this.focusEditor();
+    }
   }
 
   protected getErrorMessage(): string {

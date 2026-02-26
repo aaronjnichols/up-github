@@ -1,29 +1,39 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-enterprise';
 
 import { Avatar } from 'app/components/avatar/avatar';
+import { Icon } from 'app/components/icon/icon';
 import { Task } from '../../viewmodels/task';
 
 @Component({
   selector: 'app-task-assignee-renderer',
-  imports: [CommonModule, Avatar],
+  imports: [CommonModule, Avatar, Icon],
   template: `
-    @if (assignees.length > 0) {
-      <div class="flex -space-x-2">
-        @for (assignee of displayedAssignees; track assignee.user.email) {
-          <app-avatar
-            [photoUrl]="assignee.user.photoUrl"
-            [displayName]="assignee.user.displayName"
-            [size]="24"
-            class="rounded-full ring-2 ring-base-100 group-[.ag-row-selected]/row:ring-transparent"
-            [title]="assignee.user.displayName" />
+    @if (assignees().length > 0) {
+      <div class="flex items-center -space-x-1">
+        @for (assignee of displayedAssignees(); track assignee.user.email) {
+          <div class="group/assignee relative flex items-center">
+            <app-avatar
+              [photoUrl]="assignee.user.photoUrl"
+              [displayName]="assignee.user.displayName"
+              [size]="24"
+              class="rounded-full ring-2 ring-base-100 group-[.ag-row-selected]/row:ring-transparent"
+              [title]="assignee.user.displayName" />
+
+            <button
+              (click)="onRemove(assignee.user.email, $event)"
+              class="absolute -top-1 -right-1 z-10 hidden h-4 w-4 items-center justify-center rounded-full bg-base-100 text-[10px] text-error shadow-sm ring-1 ring-base-300 transition-all group-hover/assignee:flex hover:bg-error hover:text-white"
+              title="Remove Assignee">
+              <app-icon iconCode="close" class="scale-50" />
+            </button>
+          </div>
         }
       </div>
-      @if (remainingCount > 0) {
+      @if (remainingCount() > 0) {
         <span class="ml-2 text-[10px] font-bold text-base-content/40 uppercase">
-          +{{ remainingCount }}
+          +{{ remainingCount() }}
         </span>
       }
     } @else {
@@ -38,26 +48,29 @@ import { Task } from '../../viewmodels/task';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskAssigneeRenderer implements ICellRendererAngularComp {
-  private params!: ICellRendererParams<Task>;
+  protected readonly assignees = signal<Task['assignees']>([]);
 
-  protected assignees: Task['assignees'] = [];
-  protected displayedAssignees: Task['assignees'] = [];
-  protected remainingCount = 0;
+  protected readonly displayedAssignees = computed(() => this.assignees().slice(0, 3));
+  protected readonly remainingCount = computed(() => Math.max(0, this.assignees().length - 3));
+
+  private params!: ICellRendererParams<Task>;
 
   agInit(params: ICellRendererParams<Task>): void {
     this.params = params;
-    this.updateValues();
+    this.assignees.set(params.data?.assignees ?? []);
   }
 
   refresh(params: ICellRendererParams<Task>): boolean {
     this.params = params;
-    this.updateValues();
+    this.assignees.set(params.data?.assignees ?? []);
     return true;
   }
 
-  private updateValues(): void {
-    this.assignees = this.params.data?.assignees ?? [];
-    this.displayedAssignees = this.assignees.slice(0, 3);
-    this.remainingCount = Math.max(0, this.assignees.length - 3);
+  protected onRemove(email: string, event: MouseEvent): void {
+    event.stopPropagation();
+
+    if (this.params.data?.id) {
+      this.params.context.componentParent.removeAssignee(this.params.data.id, email);
+    }
   }
 }

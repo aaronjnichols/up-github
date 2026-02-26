@@ -7,11 +7,11 @@ using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
 {
     /// <inheritdoc />
-    public class VisionService : IVisionService
+    public class NewProjectsVisionService : INewProjectsVisionService
     {
         private readonly string _visionConnectionString;
 
-        public VisionService(IConfigurationService configurationService)
+        public NewProjectsVisionService(IConfigurationService configurationService)
         {
             _visionConnectionString = configurationService.VisionConnectionString;
         }

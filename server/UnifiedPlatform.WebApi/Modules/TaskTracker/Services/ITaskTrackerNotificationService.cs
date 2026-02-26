@@ -22,4 +22,7 @@ public interface ITaskTrackerNotificationService
     Task NotifyCustomFieldOptionAddedAsync(int projectId, int fieldId, CustomFieldOptionViewModel option, string triggeredBy);
     Task NotifyCustomFieldOptionDeletedAsync(int projectId, int fieldId, int optionId, string triggeredBy);
     Task NotifyColumnsUpdatedAsync(int projectId, List<TaskListColumnViewModel> columns, string triggeredBy);
+    Task NotifyCommentCreatedAsync(int? projectId, int taskId, TaskCommentViewModel comment, string triggeredBy);
+    Task NotifyCommentUpdatedAsync(int? projectId, int taskId, TaskCommentViewModel comment, string triggeredBy);
+    Task NotifyCommentDeletedAsync(int? projectId, int taskId, TaskCommentViewModel comment, string triggeredBy);
 }

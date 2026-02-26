@@ -4,6 +4,7 @@ import { environment } from 'environments/environment';
 import { Observable, map } from 'rxjs';
 import { fixTaskPhotoUrls, fixUserPhotoUrls } from '../utils/photo-utils';
 import { Task, TaskHistory } from '../viewmodels/task';
+import { TeamTasksWithMetadata } from '../viewmodels/task-list-column';
 
 @Injectable({ providedIn: 'root' })
 export class TaskService {
@@ -14,6 +15,16 @@ export class TaskService {
     return this.http
       .get<Task[]>(this.baseUrl)
       .pipe(map((tasks) => tasks.map((t) => fixTaskPhotoUrls(t))));
+  }
+
+  getMyTeamTasks(): Observable<TeamTasksWithMetadata> {
+    return this.http.get<TeamTasksWithMetadata>(`${this.baseUrl}/team`).pipe(
+      map((response) => ({
+        visibleColumns: response.visibleColumns,
+        teamMembers: response.teamMembers,
+        tasks: response.tasks.map((t) => fixTaskPhotoUrls(t)),
+      })),
+    );
   }
 
   getTask(id: number): Observable<Task> {
@@ -66,5 +77,17 @@ export class TaskService {
         })),
       ),
     );
+  }
+
+  reorderTask(taskId: number, orderIndex: number): Observable<Task> {
+    return this.http
+      .put<Task>(`${this.baseUrl}/${taskId}/reorder`, { OrderIndex: orderIndex })
+      .pipe(map((t) => fixTaskPhotoUrls(t)));
+  }
+
+  reorderTasks(taskOrders: { taskId: number; orderIndex: number }[]): Observable<Task[]> {
+    return this.http
+      .put<Task[]>(`${this.baseUrl}/reorder`, { taskOrders })
+      .pipe(map((tasks) => tasks.map((t) => fixTaskPhotoUrls(t))));
   }
 }
