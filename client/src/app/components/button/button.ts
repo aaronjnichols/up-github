@@ -38,7 +38,9 @@ export type ButtonShape = 'Square' | 'Circle' | 'Wide' | 'Block';
       @if (icon()) {
         <app-icon [iconCode]="icon()!" />
       }
-      {{ text() }}
+      @if (text()) {
+        {{ text() }}
+      }
       @if (loading()) {
         <span class="loading loading-spinner opacity-50" [class]="loadingClasses()"></span>
       }
@@ -54,7 +56,7 @@ export class Button {
   icon = input<IconCode>();
   size = input<ButtonSize>('Medium');
   shape = input<ButtonShape | null>(null);
-  text = input.required<string>();
+  text = input<string>('');
   title = input<string>();
   type = input<'submit' | 'reset' | 'button'>('button');
   form = input<string>();

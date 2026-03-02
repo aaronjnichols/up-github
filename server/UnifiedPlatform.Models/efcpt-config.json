@@ -212,6 +212,15 @@
       "name": "[SoftwareDeployment].[Deployments]"
     },
     {
+      "name": "[Support].[ErrorCodeMappings]"
+    },
+    {
+      "name": "[Support].[SupportArticles]"
+    },
+    {
+      "name": "[Support].[TrendingIssueSnapshots]"
+    },
+    {
       "name": "[TaskTracker].[CustomFieldDefinitions]"
     },
     {

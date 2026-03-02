@@ -107,6 +107,10 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'support',
+    loadChildren: () => import('app/modules/support/support.routes').then((m) => m.supportRoutes),
+  },
+  {
     path: 'task-tracker',
     loadChildren: () =>
       import('app/modules/taskTracker/task-tracker.routes').then((m) => m.taskTrackerRoutes),

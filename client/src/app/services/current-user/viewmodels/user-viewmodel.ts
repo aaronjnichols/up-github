@@ -10,7 +10,9 @@ export type UserClaims =
   | 'PROJECTLOCATOR_ADMIN'
   | 'PTO_ADMIN'
   | 'ROLE_ADMIN'
-  | 'ROLE_USER';
+  | 'ROLE_USER'
+  | 'SUPPORT_USER'
+  | 'SUPPORT_ADMIN';
 
 export type UserViewModel = {
   id: string;
