@@ -49,7 +49,3 @@ export type ServerStandardRequest = {
 export type ValidateScriptRequest = {
   scriptPath: string;
 };
-
-export type CreateDirectoryRequest = {
-  directoryName: string;
-};

@@ -102,7 +102,7 @@ import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmo
                 </app-dropdown>
               </div>
               <app-button
-                text="Create New Folder"
+                text="Use New Folder"
                 color="Ghost"
                 (click)="openCreateFolderModal()"
                 [disabled]="isSubmitting() || isLoadingFolders()" />
@@ -155,7 +155,7 @@ import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmo
 
     <app-modal
       [(visible)]="isFolderModalOpen"
-      title="Create New Parent Folder"
+      title="Use New Parent Folder"
       (closed)="closeCreateFolderModal()">
       @if (isFolderModalOpen()) {
         <div class="flex flex-col gap-4 py-4">
@@ -164,24 +164,13 @@ import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmo
             placeholder="Enter folder name"
             label="Folder Name" />
 
-          @if (folderCreationMessage()) {
-            <div class="alert" [class]="isFolderCreationError() ? 'alert-error' : 'alert-success'">
-              <app-icon [iconCode]="isFolderCreationError() ? 'error' : 'check_circle'" />
-              <span>{{ folderCreationMessage() }}</span>
-            </div>
-          }
-
           <div class="modal-action">
+            <app-button text="Cancel" color="Neutral" (click)="closeCreateFolderModal()" />
             <app-button
-              text="Cancel"
-              color="Neutral"
-              (click)="closeCreateFolderModal()"
-              [disabled]="isCreatingFolder()" />
-            <app-button
-              text="Create Parent Folder"
+              text="Use Folder Name"
               color="Primary"
-              (click)="createParentFolder()"
-              [disabled]="newFolderForm.invalid || isCreatingFolder()" />
+              (click)="setParentFolderFromModal()"
+              [disabled]="newFolderForm.invalid" />
           </div>
         </div>
       }
@@ -282,9 +271,6 @@ export class ProjectFolderCreateForm {
   protected readonly parentFolders = signal<string[]>([]);
   protected readonly isLoadingFolders = signal(false);
   protected readonly isFolderModalOpen = signal(false);
-  protected readonly isCreatingFolder = signal(false);
-  protected readonly folderCreationMessage = signal('');
-  protected readonly isFolderCreationError = signal(false);
 
   protected readonly selectedServer = computed(() => {
     const standard = this.selectedStandard();
@@ -365,50 +351,25 @@ export class ProjectFolderCreateForm {
   }
 
   protected openCreateFolderModal() {
-    this.newFolderForm.reset();
-    this.folderCreationMessage.set('');
-    this.isFolderCreationError.set(false);
+    this.newFolderForm.reset({
+      folderName: this.form.controls.parentFolder.value ?? '',
+    });
     this.isFolderModalOpen.set(true);
   }
 
   protected closeCreateFolderModal() {
-    if (this.isCreatingFolder()) return;
     this.isFolderModalOpen.set(false);
   }
 
-  protected createParentFolder() {
-    const server = this.selectedServer();
-    const folderName = this.newFolderForm.controls.folderName.value;
-
-    if (!server || !folderName) return;
-
-    this.isCreatingFolder.set(true);
-    this.folderCreationMessage.set('');
-
-    this.serverService.createDirectory(server.id, { directoryName: folderName }).subscribe({
-      next: () => {
-        this.isFolderCreationError.set(false);
-        this.folderCreationMessage.set('Created Successfully');
-
-        this.serverService.getDirectories(server.id).subscribe({
-          next: (folders) => {
-            this.parentFolders.set(folders);
-            this.form.controls.parentFolder.setValue(folderName);
-            setTimeout(() => {
-              this.isCreatingFolder.set(false);
-              this.closeCreateFolderModal();
-            }, 500);
-          },
-        });
-      },
-      error: (err) => {
-        this.isFolderCreationError.set(true);
-        this.folderCreationMessage.set(
-          err?.error?.message ?? err?.message ?? 'Failed to create folder',
-        );
-        this.isCreatingFolder.set(false);
-      },
-    });
+  protected setParentFolderFromModal() {
+    const folderName = this.newFolderForm.controls.folderName.value?.trim();
+    if (!folderName) return;
+    this.form.controls.parentFolder.setValue(folderName);
+    const folders = this.parentFolders();
+    if (!folders.some((folder) => folder.toLowerCase() === folderName.toLowerCase())) {
+      this.parentFolders.set([...folders, folderName].sort((a, b) => a.localeCompare(b)));
+    }
+    this.closeCreateFolderModal();
   }
 
   private loadParentFolders(serverId: number) {

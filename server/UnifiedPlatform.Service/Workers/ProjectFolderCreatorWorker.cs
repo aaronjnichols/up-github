@@ -47,6 +47,25 @@ namespace UnifiedPlatform.Service.Workers
 
                                 try
                                 {
+                                    string serverBasePath = BuildServerBasePath(queuedItem);
+                                    if (!Directory.Exists(serverBasePath))
+                                    {
+                                        log.AppendLine($"'{serverBasePath}' does not exist. Cannot create project folder.");
+                                        SetQueueEntryAsErrored(queuedItem, log);
+                                        await dbContext.SaveChangesAsync(stoppingToken);
+                                        continue;
+                                    }
+
+                                    if (!string.IsNullOrWhiteSpace(queuedItem.ParentFolderName))
+                                    {
+                                        var parentFolderPath = Path.Combine(serverBasePath, queuedItem.ParentFolderName.Trim());
+                                        if (!Directory.Exists(parentFolderPath))
+                                        {
+                                            Directory.CreateDirectory(parentFolderPath);
+                                            log.AppendLine($"Created parent folder: {parentFolderPath}");
+                                        }
+                                    }
+
                                     string projectFolderPath = BuildProjectFolderPath(queuedItem);
 
                                     if (Directory.Exists(projectFolderPath))
@@ -111,7 +130,7 @@ namespace UnifiedPlatform.Service.Workers
 
         private static string BuildProjectFolderPath(ProjectFolderCreatorProjectFolderQueueEntry queueEntry)
         {
-            var basePath = $"\\\\{queueEntry.ServerName}\\{queueEntry.BaseDirectory}";
+            var basePath = BuildServerBasePath(queueEntry);
             var projectFolderName = queueEntry.ProjectNumber.Trim();
             var projectName = queueEntry.ProjectName.Trim();
 
@@ -126,6 +145,11 @@ namespace UnifiedPlatform.Service.Workers
             }
 
             return Path.Combine(basePath, projectFolderName);
+        }
+
+        private static string BuildServerBasePath(ProjectFolderCreatorProjectFolderQueueEntry queueEntry)
+        {
+            return $"\\\\{queueEntry.ServerName}\\{queueEntry.BaseDirectory}";
         }
 
         private void SetQueueEntryAsErrored(ProjectFolderCreatorProjectFolderQueueEntry queueEntry, StringBuilder log)
