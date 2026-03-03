@@ -58,10 +58,17 @@ describe('InAppNotificationService', () => {
     service.startPolling();
 
     httpMock.expectNone(`${environment.apiUrl}/notifications/inapp`);
+    httpMock.expectNone(`${environment.apiUrl}/notifications/inapp/unread-count`);
   });
 
-  it('stopPolling should clear interval', () => {
-    vi.useFakeTimers();
+  it('syncNotifications should not fetch when not started', () => {
+    service.syncNotifications();
+
+    httpMock.expectNone(`${environment.apiUrl}/notifications/inapp`);
+    httpMock.expectNone(`${environment.apiUrl}/notifications/inapp/unread-count`);
+  });
+
+  it('stopPolling should prevent additional sync requests', () => {
     service.startPolling();
 
     const req1 = httpMock.expectOne(`${environment.apiUrl}/notifications/inapp`);
@@ -70,11 +77,10 @@ describe('InAppNotificationService', () => {
     unreadReq1.flush(0);
 
     service.stopPolling();
-
-    vi.advanceTimersByTime(35000);
+    service.syncNotifications();
 
     httpMock.expectNone(`${environment.apiUrl}/notifications/inapp`);
-    vi.useRealTimers();
+    httpMock.expectNone(`${environment.apiUrl}/notifications/inapp/unread-count`);
   });
 
   it('displayAsToast should not display duplicate notifications', () => {

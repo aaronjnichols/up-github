@@ -69,6 +69,7 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.inAppNotificationService.stopPolling();
+    this.notificationSignalR.disconnect();
   }
 
   navigateToRoute(code: string) {

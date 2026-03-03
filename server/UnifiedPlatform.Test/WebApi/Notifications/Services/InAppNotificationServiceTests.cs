@@ -6,6 +6,9 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.WebApi.Modules.Notifications.Services;
+using UnifiedPlatform.WebApi.Modules.Notifications.ViewModels;
+using HubNotificationService = UnifiedPlatform.WebApi.Services.INotificationService;
+using HubNotificationType = UnifiedPlatform.WebApi.Services.NotificationType;
 
 namespace UnifiedPlatform.Test.WebApi.Notifications.Services;
 
@@ -17,6 +20,7 @@ public class InAppNotificationServiceTests
     private Mock<INotificationQueueService> _mockQueueService = null!;
     private Mock<IConfigurationService> _mockConfigurationService = null!;
     private Mock<IEntraUserService> _mockEntraUserService = null!;
+    private Mock<HubNotificationService> _mockHubNotificationService = null!;
     private Mock<ILogger<NotificationService>> _mockLogger = null!;
 
     [TestInitialize]
@@ -35,8 +39,15 @@ public class InAppNotificationServiceTests
             InAppSenderIdentifier = "system"
         });
         _mockEntraUserService = new Mock<IEntraUserService>();
+        _mockHubNotificationService = new Mock<HubNotificationService>();
         _mockLogger = new Mock<ILogger<NotificationService>>();
-        _service = new NotificationService(_dbContext, _mockQueueService.Object, _mockConfigurationService.Object, _mockEntraUserService.Object, _mockLogger.Object);
+        _service = new NotificationService(
+            _dbContext,
+            _mockQueueService.Object,
+            _mockConfigurationService.Object,
+            _mockEntraUserService.Object,
+            _mockHubNotificationService.Object,
+            _mockLogger.Object);
     }
 
     [TestCleanup]
@@ -207,6 +218,66 @@ public class InAppNotificationServiceTests
         var count = await _service.GetUnreadInAppNotificationCountAsync(username);
 
         Assert.AreEqual(2, count);
+    }
+
+    [TestMethod]
+    public async Task CreateNotificationAsync_WhenInAppAndDueNow_SendsHubEvent()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new CreateNotificationRequest
+        {
+            Title = "InApp Title",
+            Body = "InApp Body",
+            Recipient = "DOMAIN\\testuser",
+            Channel = NotificationType.InApp,
+            Type = InAppNotificationType.Warning,
+            ScheduledTimeUtc = now
+        };
+
+        await _service.CreateNotificationAsync(request);
+
+        _mockQueueService.Verify(x => x.QueueInAppAsync(
+            "InApp Title",
+            "InApp Body",
+            "DOMAIN\\testuser",
+            InAppNotificationType.Warning,
+            now,
+            NotificationPriority.Normal), Times.Once);
+        _mockHubNotificationService.Verify(x => x.SendToUserAsync(
+            "DOMAIN\\testuser",
+            "InApp Title",
+            "InApp Body",
+            HubNotificationType.Warning), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task CreateNotificationAsync_WhenInAppAndScheduledInFuture_DoesNotSendHubEvent()
+    {
+        var future = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
+        var request = new CreateNotificationRequest
+        {
+            Title = "Future InApp",
+            Body = "Future Body",
+            Recipient = "DOMAIN\\testuser",
+            Channel = NotificationType.InApp,
+            Type = InAppNotificationType.Info,
+            ScheduledTimeUtc = future
+        };
+
+        await _service.CreateNotificationAsync(request);
+
+        _mockQueueService.Verify(x => x.QueueInAppAsync(
+            "Future InApp",
+            "Future Body",
+            "DOMAIN\\testuser",
+            InAppNotificationType.Info,
+            future,
+            NotificationPriority.Normal), Times.Once);
+        _mockHubNotificationService.Verify(x => x.SendToUserAsync(
+            It.IsAny<string>(),
+            It.IsAny<string>(),
+            It.IsAny<string>(),
+            It.IsAny<HubNotificationType>()), Times.Never);
     }
 
     private static Notification CreateNotification(string recipientUsername, string title, long scheduledTime)

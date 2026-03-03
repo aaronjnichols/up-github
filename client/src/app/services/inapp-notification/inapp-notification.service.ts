@@ -11,27 +11,21 @@ export class InAppNotificationService implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly toastService = inject(ToastService);
 
-  private readonly POLL_INTERVAL_MS = 30000;
   private readonly displayedNotificationIds = new Set<number>();
-  private pollingIntervalId: number | null = null;
+  private isStarted = false;
 
   readonly unreadCount = signal<number>(0);
 
   startPolling(): void {
-    if (this.pollingIntervalId !== null) {
+    if (this.isStarted) {
       return;
     }
-    this.poll();
-    this.pollingIntervalId = window.setInterval(() => {
-      this.poll();
-    }, this.POLL_INTERVAL_MS);
+    this.isStarted = true;
+    this.syncNotifications();
   }
 
   stopPolling(): void {
-    if (this.pollingIntervalId !== null) {
-      clearInterval(this.pollingIntervalId);
-      this.pollingIntervalId = null;
-    }
+    this.isStarted = false;
   }
 
   ngOnDestroy(): void {
@@ -45,7 +39,10 @@ export class InAppNotificationService implements OnDestroy {
     });
   }
 
-  private poll(): void {
+  syncNotifications(): void {
+    if (!this.isStarted) {
+      return;
+    }
     this.fetchAndDisplay();
     this.refreshUnreadCount();
   }
