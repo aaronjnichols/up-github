@@ -59,21 +59,21 @@ This is a **Modular Monolith** .NET 10.0 solution with multiple services communi
 
 **Main Services:**
 
--   **UnifiedPlatform.WebApi** - ASP.NET Core Web API (main HTTP entry point) using modular architecture
--   **UnifiedPlatform.Service** - Windows service for project folder creation worker
--   **UnifiedPlatform.DocumentProcessor.Service** - Windows service with DoclingWorker (Python/Docling) and EmbeddingWorker (OpenAI)
--   **UnifiedPlatform.ProjectLocator.Indexer** - Console app (Spectre.Console.Cli) for indexing projects into OpenSearch
+- **UnifiedPlatform.WebApi** - ASP.NET Core Web API (main HTTP entry point) using modular architecture
+- **UnifiedPlatform.Service** - Windows service for project folder creation worker
+- **UnifiedPlatform.DocumentProcessor.Service** - Windows service with DoclingWorker (Python/Docling) and EmbeddingWorker (OpenAI)
+- **UnifiedPlatform.ProjectLocator.Indexer** - Console app (Spectre.Console.Cli) for indexing projects into OpenSearch
 
 **Shared Libraries:**
 
--   **UnifiedPlatform.Models** - EF Core DbContext and database models (auto-generated from database via EF Core Power Tools)
--   **UnifiedPlatform.Common** - Shared services (IConfigurationService, IFileService, Microsoft Graph integration)
--   **UnifiedPlatform.ProjectLocator.Common** - Shared ViewModels for ProjectLocator
+- **UnifiedPlatform.Models** - EF Core DbContext and database models (auto-generated from database via EF Core Power Tools)
+- **UnifiedPlatform.Common** - Shared services (IConfigurationService, IFileService, Microsoft Graph integration)
+- **UnifiedPlatform.ProjectLocator.Common** - Shared ViewModels for ProjectLocator
 
 **Data & Testing:**
 
--   **UnifiedPlatform.Data** - SQL Server Database Project (.sqlproj)
--   **UnifiedPlatform.Test** - MSTest unit tests
+- **UnifiedPlatform.Data** - SQL Server Database Project (.sqlproj)
+- **UnifiedPlatform.Test** - MSTest unit tests
 
 ### Module Pattern (WebApi)
 
@@ -91,11 +91,11 @@ public interface IModule
 
 **Module Structure:**
 
--   `Module.cs` - Implements IModule, registers services, configures endpoints, manages authorization policies
--   `Endpoints/` - Minimal API endpoint definitions
--   `Services/` - Business logic
--   `Security/` - Authorization policies
--   `ViewModels/` - DTOs
+- `Module.cs` - Implements IModule, registers services, configures endpoints, manages authorization policies
+- `Endpoints/` - Minimal API endpoint definitions
+- `Services/` - Business logic
+- `Security/` - Authorization policies
+- `ViewModels/` - DTOs
 
 Modules are auto-discovered and registered in `Program.cs` via reflection.
 
@@ -103,11 +103,11 @@ Modules are auto-discovered and registered in `Program.cs` via reflection.
 
 SQL database uses **schema-based separation** to match domain modules:
 
--   `dbo` - Core tables
--   `DocumentProcessing` - Document processing and embeddings
--   `ProjectLocator` - Project folder indexing
--   `PTO` - Paid time off
--   `ProjectFolderCreator` - Project folder creation
+- `dbo` - Core tables
+- `DocumentProcessing` - Document processing and embeddings
+- `ProjectLocator` - Project folder indexing
+- `PTO` - Paid time off
+- `ProjectFolderCreator` - Project folder creation
 
 All entities include audit fields: `CreatedBy`, `CreatedUTC`, `ModifiedBy`, `ModifiedUTC`. Many use soft delete with `IsDeleted` flag.
 
@@ -132,16 +132,16 @@ Workers poll Azure Storage Queues every 60 seconds. Workers can be enabled/disab
 
 ### Key Technologies
 
--   **.NET 10.0** with C# (nullable reference types enabled, implicit usings enabled)
--   **Entity Framework Core 10.0** for ORM (models auto-generated from database)
--   **Dapper** for optimized SQL queries
--   **Azure Storage** (Blobs, Queues, Tables)
--   **Azure OpenAI / OpenAI API** for embeddings and chat
--   **OpenSearch** for project folder search
--   **Microsoft Graph API** for user, email, calendar integration
--   **Windows Authentication** (Negotiate/Kerberos) with AD group-based authorization
--   **API Key authentication** for ProjectLocator indexer
--   **Python with Docling** for document parsing (managed via `uv` package manager)
+- **.NET 10.0** with C# (nullable reference types enabled, implicit usings enabled)
+- **Entity Framework Core 10.0** for ORM (models auto-generated from database)
+- **Dapper** for optimized SQL queries
+- **Azure Storage** (Blobs, Queues, Tables)
+- **Azure OpenAI / OpenAI API** for embeddings and chat
+- **OpenSearch** for project folder search
+- **Microsoft Graph API** for user, email, calendar integration
+- **Windows Authentication** (Negotiate/Kerberos) with AD group-based authorization
+- **API Key authentication** for ProjectLocator indexer
+- **Python with Docling** for document parsing (managed via `uv` package manager)
 
 ### Dependency Management
 
@@ -151,38 +151,38 @@ Uses **Central Package Management** (`Directory.Packages.props`). Package versio
 
 ### Code Quality
 
--   **TreatWarningsAsErrors** is enabled in Debug and Release for UnifiedPlatform.WebApi
--   Pre-commit hook automatically runs `dotnet format` on staged C# files
--   Search excludes `**/bin` and `**/obj` (configured in `.vscode/settings.json`)
+- **TreatWarningsAsErrors** is enabled in Debug and Release for UnifiedPlatform.WebApi
+- Pre-commit hook automatically runs `dotnet format` on staged C# files
+- Search excludes `**/bin` and `**/obj` (configured in `.vscode/settings.json`)
 
 ### Configuration
 
--   Use `IConfigurationService` for strongly-typed configuration access instead of `IConfiguration` directly
--   Connection strings: `unifiedPlatformConnectionString` (SQL Server), `azureConnectionString` (Azure Storage)
+- Use `IConfigurationService` for strongly-typed configuration access instead of `IConfiguration` directly
+- Connection strings: `unifiedPlatformConnectionString` (SQL Server), `azureConnectionString` (Azure Storage)
 
 ### Entity Framework
 
--   **Models are auto-generated** from the database using EF Core Power Tools - do not manually edit model classes
--   Use migrations cautiously; models are regenerated from database schema
--   `UnifiedPlatformDataContext` is the main DbContext (registered as scoped)
+- **Models are auto-generated** from the database using EF Core Power Tools - do not manually edit model classes
+- Use migrations cautiously; models are regenerated from database schema
+- `UnifiedPlatformDataContext` is the main DbContext (registered as scoped)
 
 ### Service Registration
 
--   Modules register their own services in `Module.Initialize()`
--   Common services registered in `Program.cs`: `IConfigurationService`, `IFileService`, `IUserService`, `IEmailService`, `ICalendarService`
--   Use scoped lifetime for EF contexts, singleton for configuration
+- Modules register their own services in `Module.Initialize()`
+- Common services registered in `Program.cs`: `IConfigurationService`, `IFileService`, `IUserService`, `IEmailService`, `ICalendarService`
+- Use scoped lifetime for EF contexts, singleton for configuration
 
 ### Authentication & Authorization
 
--   WebApi uses Windows Authentication (Negotiate)
--   Modules define authorization policies via `RequirePolicy()` extension
--   Claims are managed per-module via `IModule.AddClaims()`
+- WebApi uses Windows Authentication (Negotiate)
+- Modules define authorization policies via `RequirePolicy()` extension
+- Claims are managed per-module via `IModule.AddClaims()`
 
 ### Python Integration (DocumentProcessor)
 
--   Python environment managed by `uv` package manager
--   Docling script invoked via `PythonScriptRunner` service
--   Python dependencies in `requirements.txt`
+- Python environment managed by `uv` package manager
+- Docling script invoked via `PythonScriptRunner` service
+- Python dependencies in `requirements.txt`
 
 ## Adding a New Module to WebApi
 
@@ -201,25 +201,25 @@ Use the CLI-first regeneration workflow with `efcpt` and the canonical script.
 
 1. Make schema changes in `UnifiedPlatform.Data`.
 2. Build the DACPAC:
-   ```bash
-   cd server
-   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
-   ```
+    ```bash
+    cd server
+    msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+    ```
 3. Regenerate models:
-   ```bash
-   cd server
-   .\scripts\regenerate-ef-models.ps1
-   ```
+    ```bash
+    cd server
+    .\scripts\regenerate-ef-models.ps1
+    ```
 4. If config drift is detected, rerun with:
-   ```bash
-   .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
-   ```
+    ```bash
+    .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
+    ```
 5. Review generated changes in `UnifiedPlatform.Models`.
 6. Build and test:
-   ```bash
-   dotnet build UnifiedPlatform.sln
-   dotnet test UnifiedPlatform.sln
-   ```
+    ```bash
+    dotnet build UnifiedPlatform.sln
+    dotnet test UnifiedPlatform.sln
+    ```
 
 ### Optional DB Source Workflow
 
@@ -234,8 +234,8 @@ cd server
 
 - `server/.config/dotnet-tools.json` pins `erikej.efcorepowertools.cli`.
 - The regeneration script always runs:
-  - `dotnet tool restore`
-  - `dotnet tool run efcpt ...`
+    - `dotnet tool restore`
+    - `dotnet tool run efcpt ...`
 - Do not run ad-hoc global `efpt`/`efcpt` commands for normal workflow.
 
 ### Compatibility Notes

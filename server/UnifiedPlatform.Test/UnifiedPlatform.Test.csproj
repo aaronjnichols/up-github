@@ -24,6 +24,7 @@
     <ProjectReference Include="..\UnifiedPlatform.WebApi\UnifiedPlatform.WebApi.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.DocumentProcessor.Service\UnifiedPlatform.DocumentProcessor.Service.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.Service\UnifiedPlatform.Service.csproj" />
+    <ProjectReference Include="..\UnifiedPlatform.TextExtraction\UnifiedPlatform.TextExtraction.csproj" />
   </ItemGroup>
 
 </Project>
