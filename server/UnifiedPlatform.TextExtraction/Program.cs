@@ -249,7 +249,7 @@ else
         await File.WriteAllTextAsync(sampleRequestDiagnosticsPath, JsonSerializer.Serialize(sampleResult.RequestDiagnostics, JsonOptions.Indented));
         EnsureFileExists(sampleRequestDiagnosticsPath, $"request diagnostics for sample '{sample.SampleId}'");
 
-        if (sampleResult.IsFailure && options.ImageOversizePolicy == ImageRequestPreparationPolicies.HardFailRun)
+        if (ShouldHardFailForOversizeFailure(sampleResult, options))
         {
             Console.WriteLine($"Hard fail policy triggered for sample '{sample.SampleId}': {sampleResult.ErrorType}");
             return 1;
@@ -540,6 +540,22 @@ static string NormalizeErrorType(string? errorCode, string? description)
         "internal" => "provider_error",
         _ => "provider_error"
     };
+}
+
+static bool ShouldHardFailForOversizeFailure(SampleExtractionResult sampleResult, CommandLineOptions options)
+{
+    if (!sampleResult.IsFailure || options.ImageOversizePolicy != ImageRequestPreparationPolicies.HardFailRun)
+    {
+        return false;
+    }
+
+    if (string.Equals(sampleResult.ErrorType, "input_too_large", StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    return sampleResult.ChunkErrors.Any(error =>
+        error.Contains(":input_too_large:", StringComparison.OrdinalIgnoreCase));
 }
 
 internal sealed record SampleExtractionResult

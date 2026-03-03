@@ -1,7 +1,7 @@
 internal static class ImageFileDiscovery
 {
-    private static readonly HashSet<string> SupportedExtensions =
-    [
+    private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
         ".png",
         ".jpg",
         ".jpeg",
@@ -10,7 +10,7 @@ internal static class ImageFileDiscovery
         ".bmp",
         ".gif",
         ".webp"
-    ];
+    };
 
     public static List<string> GetImageFiles(string directoryPath)
     {

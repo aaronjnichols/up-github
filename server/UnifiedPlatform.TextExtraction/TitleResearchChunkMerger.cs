@@ -115,8 +115,8 @@ public static class TitleResearchChunkMerger
         return new TitleResearchRecord
         {
             Instrument = NormalizeText(input.Instrument),
-            Book = NormalizeId(input.Book),
-            Page = NormalizeId(input.Page),
+            Book = NormalizeBookOrPageId(input.Book),
+            Page = NormalizeBookOrPageId(input.Page),
             Reception = NormalizeId(input.Reception),
             DocumentDate = NormalizeDateIso(input.DocumentDate),
             FilingDate = NormalizeDateIso(input.FilingDate),
@@ -507,6 +507,29 @@ public static class TitleResearchChunkMerger
         }
 
         return compact.ToUpperInvariant();
+    }
+
+    private static string? NormalizeBookOrPageId(string? value)
+    {
+        var normalized = NormalizeId(value);
+        if (normalized is null || normalized.All(char.IsDigit) || !normalized.Any(char.IsLetter))
+        {
+            return normalized;
+        }
+
+        var numericSegments = Regex.Matches(normalized, @"\d+(?:\.\d+)?");
+        if (numericSegments.Count != 1)
+        {
+            return normalized;
+        }
+
+        var candidate = numericSegments[0].Value;
+        if (!decimal.TryParse(candidate, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+        {
+            return normalized;
+        }
+
+        return decimal.Truncate(number).ToString(CultureInfo.InvariantCulture);
     }
 
     private static string? NormalizeDateIso(string? value)

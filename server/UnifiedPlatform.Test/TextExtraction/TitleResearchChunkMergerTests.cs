@@ -202,4 +202,29 @@ public class TitleResearchChunkMergerTests
         Assert.AreEqual(20, box.Width, 0.0001);
         Assert.AreEqual(40, box.Height, 0.0001);
     }
+
+    [TestMethod]
+    public void MergeChunkPayloads_NormalizesBookAndPagePrefixesToDigits()
+    {
+        var payloads = new List<TitleResearchExtractionResponse>
+        {
+            new()
+            {
+                Records =
+                [
+                    new TitleResearchRecord
+                    {
+                        Book = "B-412",
+                        Page = "P98"
+                    }
+                ]
+            }
+        };
+
+        var merged = TitleResearchChunkMerger.MergeChunkPayloads(payloads);
+        var record = merged.Records[0];
+
+        Assert.AreEqual("412", record.Book);
+        Assert.AreEqual("98", record.Page);
+    }
 }
