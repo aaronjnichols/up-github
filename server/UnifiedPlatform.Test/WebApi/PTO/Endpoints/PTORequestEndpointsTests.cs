@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Graph.Models;
@@ -26,6 +27,9 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         private Mock<IHostEnvironment> _mockHostEnvironment = null!;
         private Mock<IRequestsService> _mockRequestsService = null!;
         private Mock<IConfiguration> _mockConfiguration = null!;
+        private Mock<IUserService> _mockUserService = null!;
+        private Mock<IGraphServiceClientWrapper> _mockGraphServiceClientWrapper = null!;
+        private Mock<ILoggingService> _mockLoggingService = null!;
 
         [TestInitialize]
         public void Initialize()
@@ -39,6 +43,9 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             _mockHostEnvironment = new Mock<IHostEnvironment>();
             _mockRequestsService = new Mock<IRequestsService>();
             _mockConfiguration = new Mock<IConfiguration>();
+            _mockUserService = new Mock<IUserService>();
+            _mockGraphServiceClientWrapper = new Mock<IGraphServiceClientWrapper>();
+            _mockLoggingService = new Mock<ILoggingService>();
 
             _mockConfiguration.Setup(x => x["EmailConfig:AdminEmail"]).Returns("test-admin@atwell.com");
             _mockRequestsService.Setup(x => x.GetAttachmentsByRequestIdAsync(It.IsAny<int>()))
@@ -50,6 +57,8 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
                 .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(Enumerable.Empty<PTODelegate>()));
             _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Development");
+            _mockUserService.Setup(x => x.GetUserIdAsync(It.IsAny<string>())).ReturnsAsync((string?)null);
+            _mockGraphServiceClientWrapper.Setup(x => x.GetMailboxSettingsAsync(It.IsAny<string>())).ReturnsAsync((MailboxSettings?)null);
         }
 
 
@@ -695,6 +704,80 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 It.IsAny<int>()), Times.Once);
         }
 
+        [TestMethod]
+        public async Task AddPTORequest_WhenWorkdayIsInDifferentTimezone_ShouldCreateAllDayCalendarEvent()
+        {
+            SetupMockCurrentUser();
+
+            var testDate = new DateTime(2026, 1, 15);
+            var localOffset = TimeZoneInfo.Local.GetUtcOffset(testDate);
+            var userTimeZone = TimeZoneInfo.GetSystemTimeZones().FirstOrDefault(x => x.GetUtcOffset(testDate) != localOffset);
+            Assert.IsNotNull(userTimeZone, "Expected a timezone with a different UTC offset than the server timezone.");
+
+            var userStart = new DateTime(2026, 1, 15, 8, 0, 0, DateTimeKind.Unspecified);
+            var userEnd = new DateTime(2026, 1, 15, 17, 0, 0, DateTimeKind.Unspecified);
+            var startDateUnixMs = new DateTimeOffset(userStart, userTimeZone!.GetUtcOffset(userStart)).ToUnixTimeMilliseconds();
+            var endDateUnixMs = new DateTimeOffset(userEnd, userTimeZone.GetUtcOffset(userEnd)).ToUnixTimeMilliseconds();
+
+            var requestModel = new PtoRequest
+            {
+                Id = 42,
+                EmployeeNumber = "12345",
+                FirstName = "John",
+                LastName = "Doe",
+                SupervisorNumber = "67890",
+                RequestDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                StartDate = startDateUnixMs,
+                EndDate = endDateUnixMs,
+                TotalHours = 8,
+                EmployeeNotes = "Test vacation",
+                IsApproved = false,
+                ApprovedBy = string.Empty,
+                DeletedBy = string.Empty
+            };
+
+            var serializedRequest = JsonSerializer.Serialize(requestModel);
+            var form = new FormCollection(
+                new Dictionary<string, Microsoft.Extensions.Primitives.StringValues> { { "request", serializedRequest } },
+                new FormFileCollection());
+            var context = new DefaultHttpContext();
+            context.Request.Form = form;
+
+            var requestor = CreateTestPTOEmployee("12345");
+            var supervisor = CreateTestPTOEmployee("67890");
+            _mockRequestsService.Setup(x => x.RoundToNearestHalfHour(It.IsAny<long>())).Returns<long>(x => x);
+            _mockRequestsService.Setup(x => x.GetHolidaysAsDateTimeAsync()).ReturnsAsync(Result<HashSet<DateTime>>.Success([]));
+            _mockRequestsService.Setup(x => x.CalculateWorkHoursAsync(It.IsAny<long>(), It.IsAny<long>(), It.IsAny<HashSet<DateTime>>()))
+                .ReturnsAsync(Result<float>.Success(8));
+            _mockRequestsService.Setup(x => x.IsEventAllDay(It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>())).Returns(true);
+            _mockRequestsService.Setup(x => x.AddRequestAsync(It.IsAny<PtoRequest>())).ReturnsAsync(Result<PtoRequest>.Success(requestModel));
+            _mockRequestsService.Setup(x => x.AddEventToRequestAsync(It.IsAny<string>(), It.IsAny<int>())).ReturnsAsync(Result.Success());
+            _mockRequestsService.Setup(x => x.GetRequestByIdAsync(requestModel.Id))
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(CreateTestPTORequest(requestModel.Id)));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("testuser"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(requestor));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("67890"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(supervisor));
+            _mockCalendarService.Setup(x => x.CreateEventAsync(It.IsAny<string>(), It.IsAny<CalendarEvent>()))
+                .ReturnsAsync("event-id");
+
+            await PTORequestEndpoints.AddPTORequest(
+                _mockFileService.Object,
+                _mockCalendarService.Object,
+                _mockEmployeesService.Object,
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                _mockHostEnvironment.Object,
+                GetEmailService(),
+                context.Request);
+
+            _mockCalendarService.Verify(
+                x => x.CreateEventAsync(
+                    It.IsAny<string>(),
+                    It.Is<CalendarEvent>(evt => evt.IsAllDay)),
+                Times.Once);
+        }
+
         private EmailService GetEmailService()
         {
             return new EmailService(
@@ -702,6 +785,8 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 _mockEmployeesService.Object,
                 _mockRequestsService.Object,
                 _mockFileService.Object,
+                _mockGraphServiceClientWrapper.Object,
+                _mockLoggingService.Object,
                 _mockHostEnvironment.Object,
                 _mockConfiguration.Object
             );

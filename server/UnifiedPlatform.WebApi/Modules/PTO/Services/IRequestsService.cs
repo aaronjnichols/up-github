@@ -57,10 +57,17 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         Task<Result<bool>> CheckForAttachmentsAsync(int id);
         Task<Result<IEnumerable<PtoHoliday>>> GetHolidaysAsync();
         Task<Result<HashSet<DateTime>>> GetHolidaysAsDateTimeAsync();
-        Result<float> CalculateWorkHours(long startDateUnixMs, long endDateUnixMs, HashSet<DateTime> holidays);
+        Task<Result<float>> CalculateWorkHoursAsync(long startDateUnixMs, long endDateUnixMs, HashSet<DateTime> holidays);
         long RoundToNearestHalfHour(long dateTimeUnixMs);
         Task<Result> AddEventToRequestAsync(string eventId, int ptoRequestId);
         Task<Result> RemoveEventFromRequestAsync(string eventId, int ptoRequestId);
         Task<Result<string>> GetEventIdByRequestIdAsync(int id);
+
+        /// <summary>
+        /// Determines if the start and end dates are the same day
+        /// </summary>
+        /// <param name="startDate">The Start Date</param>
+        /// <param name="endDate">The End Date</param>
+        bool IsEventAllDay(DateTimeOffset startDate, DateTimeOffset endDate);
     }
 }

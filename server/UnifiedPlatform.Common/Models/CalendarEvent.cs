@@ -5,6 +5,7 @@
         public required string Title { get; set; }
         public required DateTimeOffset StartDate { get; set; }
         public required DateTimeOffset EndDate { get; set; }
+        public bool IsAllDay { get; set; }
         public string? Location { get; set; }
         public string? Description { get; set; }
         public List<string>? Attendees { get; set; }

@@ -1,4 +1,6 @@
-﻿namespace UnifiedPlatform.WebApi.ExtensionMethods
+﻿using TimeZoneConverter;
+
+namespace UnifiedPlatform.WebApi.ExtensionMethods
 {
     public static class FormatExtensions
     {
@@ -18,9 +20,21 @@
             return double.IsNaN(val) ? 0 : val;
         }
 
-        public static DateTime ToLocalDateTime(this long unixTimeMilliseconds)
+        public static DateTime ToLocalDateTime(this long unixTimeMilliseconds, string? timeZoneId)
         {
-            return DateTimeOffset.FromUnixTimeMilliseconds(unixTimeMilliseconds).ToLocalTime().DateTime;
+            const string fallbackTimeZoneId = "Eastern Standard Time";
+            var resolvedTimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? fallbackTimeZoneId : timeZoneId;
+
+            try
+            {
+                var timeZoneInfo = TZConvert.GetTimeZoneInfo(resolvedTimeZoneId);
+                return TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(unixTimeMilliseconds), timeZoneInfo).DateTime;
+            }
+            catch
+            {
+                var fallbackTimeZone = TZConvert.GetTimeZoneInfo(fallbackTimeZoneId);
+                return TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(unixTimeMilliseconds), fallbackTimeZone).DateTime;
+            }
         }
     }
 }

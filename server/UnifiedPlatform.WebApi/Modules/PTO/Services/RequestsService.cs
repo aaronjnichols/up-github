@@ -2,6 +2,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using TimeZoneConverter;
 using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
@@ -17,15 +18,19 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         private readonly string biConnectionString;
         private readonly IEmployeesService _employeesService;
         private readonly IClaimsService _claimsService;
+        private readonly ICurrentUserService _currentUserService;
+        private readonly IGraphServiceClientWrapper _graphServiceClientWrapper;
         private readonly UnifiedPlatformDataContext _unifiedPlatformDataContext;
         private readonly IMemoryCache _memoryCache;
         private readonly string ptoAdmin = "PTO_ADMIN";
+        private const string FallbackTimeZone = "Eastern Standard Time";
 
         public RequestsService(
             IConfigurationService configurationService,
             IEmployeesService employeesService,
             IClaimsService claimsService,
             ICurrentUserService currentUserService,
+            IGraphServiceClientWrapper graphServiceClientWrapper,
             UnifiedPlatformDataContext unifiedPlatformDataContext,
             IMemoryCache memoryCache
         )
@@ -33,6 +38,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             biConnectionString = configurationService.BIConnectionString;
             _employeesService = employeesService;
             _claimsService = claimsService;
+            _currentUserService = currentUserService;
+            _graphServiceClientWrapper = graphServiceClientWrapper;
             _unifiedPlatformDataContext = unifiedPlatformDataContext;
             _memoryCache = memoryCache;
         }
@@ -574,89 +581,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 onFailure: error => Result<HashSet<DateTime>>.Failure(error));
         }
 
-        public Result<float> CalculateWorkHours(long startDateUnixMs, long endDateUnixMs, HashSet<DateTime> holidays)
-        {
-            if (holidays is null)
-                return Error.Validation("Holidays set cannot be null.");
-
-            if (endDateUnixMs < startDateUnixMs)
-                return Error.Validation("End date must be after start date.");
-
-            var startDate = DateTimeOffset.FromUnixTimeMilliseconds(startDateUnixMs).ToLocalTime().DateTime;
-            var endDate = DateTimeOffset.FromUnixTimeMilliseconds(endDateUnixMs).ToLocalTime().DateTime;
-
-            const int workStartHour = 8;
-            const int workEndHour = 17;
-
-            float totalHours = 0;
-            DateTime current = startDate.Date;
-
-            if (startDate.Minute != 0 && startDate.Minute != 30) { startDate = RoundToNearestHalfHourInternal(startDate); }
-            if (endDate.Minute != 0 && endDate.Minute != 30) { endDate = RoundToNearestHalfHourInternal(endDate); }
-
-            while (current <= endDate.Date)
-            {
-                if (current.DayOfWeek == DayOfWeek.Saturday || current.DayOfWeek == DayOfWeek.Sunday)
-                {
-                    current = current.AddDays(1);
-                    continue;
-                }
-
-                if (holidays.Contains(current.Date))
-                {
-                    current = current.AddDays(1);
-                    continue;
-                }
-
-                DateTime workStart = current.AddHours(workStartHour);
-                DateTime workEnd = current.AddHours(workEndHour);
-
-                if (current.Date == startDate.Date)
-                { workStart = startDate > workStart ? startDate : workStart; }
-
-                if (current.Date == endDate.Date)
-                { workEnd = endDate < workEnd ? endDate : workEnd; }
-
-                float hoursWorked = (float)(workEnd - workStart).TotalHours;
-                if (hoursWorked > 0)
-                { totalHours += hoursWorked; }
-
-                if (current.Date < endDate.Date)
-                { totalHours = totalHours - 1; }
-
-                if (current.Date == endDate.Date && hoursWorked > 4.5)
-                { totalHours = totalHours - 1; }
-
-                current = current.AddDays(1);
-            }
-
-            return totalHours;
-        }
-
-        public long RoundToNearestHalfHour(long dateTimeUnixMs)
-        {
-            var dateTime = DateTimeOffset.FromUnixTimeMilliseconds(dateTimeUnixMs).DateTime;
-            var rounded = RoundToNearestHalfHourInternal(dateTime);
-            return new DateTimeOffset(rounded, TimeSpan.Zero).ToUnixTimeMilliseconds();
-        }
-
-        private DateTime RoundToNearestHalfHourInternal(DateTime dateTime)
-        {
-            if (dateTime.Minute == 30) { return dateTime; }
-
-            var mins = 60 - dateTime.Minute;
-            if (dateTime.Minute > 30)
-            {
-                dateTime = dateTime.AddMinutes(mins);
-            }
-            else
-            {
-                dateTime = dateTime.AddHours(-1).AddMinutes(mins);
-            }
-
-            return dateTime;
-        }
-
         public async Task<Result> AddEventToRequestAsync(string eventId, int ptoRequestId)
         {
             if (string.IsNullOrWhiteSpace(eventId))
@@ -767,6 +691,108 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             _memoryCache.Remove($"PTO_HISTORY_YTD_{employeeNumber}");
             _memoryCache.Remove($"PTO_APPROVED_REQUESTS_{employeeNumber}");
             _memoryCache.Remove($"PTO_PENDING_REQUESTS_{employeeNumber}");
+        }
+
+        public async Task<Result<float>> CalculateWorkHoursAsync(long startDateUnixMs, long endDateUnixMs, HashSet<DateTime> holidays)
+        {
+            if (holidays is null)
+                return Error.Validation("Holidays set cannot be null.");
+
+            if (endDateUnixMs < startDateUnixMs)
+                return Error.Validation("End date must be after start date.");
+
+            var username = _currentUserService.GetCurrentUser();
+            var userTimeZoneId = await _graphServiceClientWrapper.ResolveCurrentUserTimeZoneIdByUsernameAsync(username, FallbackTimeZone);
+            var userTimeZone = TZConvert.GetTimeZoneInfo(userTimeZoneId);
+            var startDate = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(startDateUnixMs), userTimeZone).DateTime;
+            var endDate = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(endDateUnixMs), userTimeZone).DateTime;
+
+            const int workStartHour = 8;
+            const int workEndHour = 17;
+
+            float totalHours = 0;
+            DateTime current = startDate.Date;
+
+            if (startDate.Minute != 0 && startDate.Minute != 30) { startDate = RoundToNearestHalfHourInternal(startDate); }
+            if (endDate.Minute != 0 && endDate.Minute != 30) { endDate = RoundToNearestHalfHourInternal(endDate); }
+
+            while (current <= endDate.Date)
+            {
+                if (current.DayOfWeek == DayOfWeek.Saturday || current.DayOfWeek == DayOfWeek.Sunday)
+                {
+                    current = current.AddDays(1);
+                    continue;
+                }
+
+                if (holidays.Contains(current.Date))
+                {
+                    current = current.AddDays(1);
+                    continue;
+                }
+
+                DateTime workStart = current.AddHours(workStartHour);
+                DateTime workEnd = current.AddHours(workEndHour);
+
+                if (current.Date == startDate.Date)
+                { workStart = startDate > workStart ? startDate : workStart; }
+
+                if (current.Date == endDate.Date)
+                { workEnd = endDate < workEnd ? endDate : workEnd; }
+
+                float hoursWorked = (float)(workEnd - workStart).TotalHours;
+                if (hoursWorked > 0)
+                { totalHours += hoursWorked; }
+
+                if (current.Date < endDate.Date)
+                { totalHours = totalHours - 1; }
+
+                if (current.Date == endDate.Date && hoursWorked > 4.5)
+                { totalHours = totalHours - 1; }
+
+                current = current.AddDays(1);
+            }
+
+            return totalHours;
+        }
+
+        public long RoundToNearestHalfHour(long dateTimeUnixMs)
+        {
+            var dateTime = DateTimeOffset.FromUnixTimeMilliseconds(dateTimeUnixMs).DateTime;
+            var rounded = RoundToNearestHalfHourInternal(dateTime);
+            return new DateTimeOffset(rounded, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        }
+
+        private DateTime RoundToNearestHalfHourInternal(DateTime dateTime)
+        {
+            if (dateTime.Minute == 30) { return dateTime; }
+
+            var mins = 60 - dateTime.Minute;
+            if (dateTime.Minute > 30)
+            {
+                dateTime = dateTime.AddMinutes(mins);
+            }
+            else
+            {
+                dateTime = dateTime.AddHours(-1).AddMinutes(mins);
+            }
+
+            return dateTime;
+        }
+
+        bool IRequestsService.IsEventAllDay(DateTimeOffset startDate, DateTimeOffset endDate) => IsEventAllDay(startDate, endDate);
+
+        public static bool IsEventAllDay(DateTimeOffset startDate, DateTimeOffset endDate)
+        {
+            if (endDate <= startDate)
+                return false;
+
+            if ((endDate - startDate) < TimeSpan.FromHours(9))
+                return false;
+
+            if (startDate.ToLocalTime().Date != endDate.ToLocalTime().Date)
+                return false;
+
+            return true;
         }
 
         #endregion Helpers

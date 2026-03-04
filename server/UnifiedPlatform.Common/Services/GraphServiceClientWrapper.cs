@@ -14,6 +14,9 @@ public interface IGraphServiceClientWrapper
     Task UpdateEventAsync(string userId, string eventId, Event eventData);
     Task DeleteEventAsync(string userId, string eventId);
     Task<Event?> GetEventAsync(string userId, string eventId);
+    Task<MailboxSettings?> GetMailboxSettingsAsync(string userId);
+    Task<string> ResolveCurrentUserTimeZoneIdAsync(string? userId, string fallbackTimeZoneId = "Eastern Standard Time");
+    Task<string> ResolveCurrentUserTimeZoneIdByUsernameAsync(string? username, string fallbackTimeZoneId = "Eastern Standard Time");
     Task PatchEventAsync(string userId, string eventId, Event eventData);
     Task SendEmailAsync(string userId, Message message);
     Task<DirectoryObject?> GetGroupMemberAsync(string groupId, string userId);
@@ -46,12 +49,14 @@ public class GraphServiceClientWrapper : IGraphServiceClientWrapper
 
     public async Task<EventCollectionResponse?> GetCalendarViewAsync(string userId, DateTime startDateTime, DateTime endDateTime)
     {
+        var userTimeZone = await ResolveCurrentUserTimeZoneIdAsync(userId, "Eastern Standard Time");
+
         return await _graphClient.Users[userId].CalendarView.GetAsync(requestConfiguration =>
         {
             requestConfiguration.QueryParameters.StartDateTime = startDateTime.ToString("o");
             requestConfiguration.QueryParameters.EndDateTime = endDateTime.ToString("o");
-            requestConfiguration.Headers.Add("Prefer", "outlook.timezone=\"Eastern Standard Time\"");
-            requestConfiguration.QueryParameters.Select = new[] { "subject", "body", "start", "end", "organizer", "location", "attendees", "showAs" };
+            requestConfiguration.Headers.Add("Prefer", $"outlook.timezone=\"{userTimeZone}\"");
+            requestConfiguration.QueryParameters.Select = new[] { "subject", "body", "start", "end", "organizer", "location", "attendees", "showAs", "isAllDay" };
         });
     }
 
@@ -76,6 +81,52 @@ public class GraphServiceClientWrapper : IGraphServiceClientWrapper
         {
             requestConfiguration.QueryParameters.Select = new[] { "attendees" };
         });
+    }
+
+    public async Task<MailboxSettings?> GetMailboxSettingsAsync(string userId)
+    {
+        return await _graphClient.Users[userId].MailboxSettings.GetAsync(requestConfiguration =>
+        {
+            requestConfiguration.QueryParameters.Select = new[] { "timeZone" };
+        });
+    }
+
+    public async Task<string> ResolveCurrentUserTimeZoneIdAsync(string? userId, string fallbackTimeZoneId = "Eastern Standard Time")
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return fallbackTimeZoneId;
+
+        try
+        {
+            var mailboxSettings = await GetMailboxSettingsAsync(userId);
+            if (!string.IsNullOrWhiteSpace(mailboxSettings?.TimeZone))
+                return mailboxSettings.TimeZone;
+        }
+        catch
+        {
+        }
+
+        return fallbackTimeZoneId;
+    }
+
+    public async Task<string> ResolveCurrentUserTimeZoneIdByUsernameAsync(string? username, string fallbackTimeZoneId = "Eastern Standard Time")
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return fallbackTimeZoneId;
+
+        try
+        {
+            var sanitizedValue = username.Replace("'", "''");
+            var filter = $"onPremisesSamAccountName eq '{sanitizedValue}' or mail eq '{sanitizedValue}' or userPrincipalName eq '{sanitizedValue}'";
+            var matchingUsers = await GetUsersAsync(filter);
+            var userId = matchingUsers?.Value?.FirstOrDefault()?.Id;
+
+            return await ResolveCurrentUserTimeZoneIdAsync(userId, fallbackTimeZoneId);
+        }
+        catch
+        {
+            return fallbackTimeZoneId;
+        }
     }
 
     public async Task PatchEventAsync(string userId, string eventId, Event eventData)
