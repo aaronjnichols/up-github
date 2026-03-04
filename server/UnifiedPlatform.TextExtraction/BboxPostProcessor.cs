@@ -119,19 +119,7 @@ public static class BboxPostProcessor
             return (rawBox with { Page = page }, null);
         }
 
-        var cx = rawBox.X > 1 ? rawBox.X / 1000.0 : rawBox.X;
-        var cy = rawBox.Y > 1 ? rawBox.Y / 1000.0 : rawBox.Y;
-        var cw = rawBox.Width > 1 ? rawBox.Width / 1000.0 : rawBox.Width;
-        var ch = rawBox.Height > 1 ? rawBox.Height / 1000.0 : rawBox.Height;
-
-        var candidate = new TitleResearchBoundingBox
-        {
-            Page = page,
-            X = cx,
-            Y = cy,
-            Width = cw,
-            Height = ch
-        };
+        var candidate = CreateNormalizedCandidate(rawBox, page);
 
         if (!IsNormalized(candidate))
         {
@@ -143,27 +131,8 @@ public static class BboxPostProcessor
         var preferScale1000 = preferredMode == "scale1000";
         var hasNormalizedOutlier = isScale1000 && recordHasNormalizedBoxes;
 
-        if (preferScale1000 && isScale1000)
-        {
-            return (candidate, "normalized from scale1000 coordinates");
-        }
-
-        if (isMixedScale1000)
-        {
-            return (candidate, "normalized from mixed scale1000 coordinates");
-        }
-
-        if (hasNormalizedOutlier)
-        {
-            return (candidate, "normalized from scale1000 outlier coordinates");
-        }
-
-        if (preferScale1000)
-        {
-            return (candidate, "normalized with scale1000 fallback");
-        }
-
-        return (null, null);
+        var note = GetNormalizationNote(preferScale1000, isScale1000, isMixedScale1000, hasNormalizedOutlier);
+        return note is null ? (null, null) : (candidate, note);
     }
 
     private static bool IsNormalized(TitleResearchBoundingBox box)
@@ -193,34 +162,74 @@ public static class BboxPostProcessor
 
     private static bool IsScale1000Strict(TitleResearchBoundingBox box)
     {
-        var values = new[] { box.X, box.Y, box.Width, box.Height };
-        if (values.Any(value => value < 0 || value > 1000 + Epsilon))
+        if (!TryGetScale1000Values(box, out var values))
         {
             return false;
         }
 
-        if (!values.All(value => value > 1))
-        {
-            return false;
-        }
-
-        if (box.X + box.Width > 1000 + Epsilon || box.Y + box.Height > 1000 + Epsilon)
-        {
-            return false;
-        }
-
-        return true;
+        return values.All(value => value > 1);
     }
 
     private static bool IsScale1000Mixed(TitleResearchBoundingBox box)
     {
-        var values = new[] { box.X, box.Y, box.Width, box.Height };
-        if (values.Any(value => value < 0 || value > 1000 + Epsilon))
+        if (!TryGetScale1000Values(box, out var values))
         {
             return false;
         }
 
-        if (!values.Any(value => value > 1) || !values.Any(value => value <= 1))
+        return values.Any(value => value > 1) && values.Any(value => value <= 1);
+    }
+
+    private static TitleResearchBoundingBox CreateNormalizedCandidate(TitleResearchBoundingBox rawBox, int page)
+    {
+        var x = rawBox.X > 1 ? rawBox.X / 1000.0 : rawBox.X;
+        var y = rawBox.Y > 1 ? rawBox.Y / 1000.0 : rawBox.Y;
+        var width = rawBox.Width > 1 ? rawBox.Width / 1000.0 : rawBox.Width;
+        var height = rawBox.Height > 1 ? rawBox.Height / 1000.0 : rawBox.Height;
+
+        return new TitleResearchBoundingBox
+        {
+            Page = page,
+            X = x,
+            Y = y,
+            Width = width,
+            Height = height
+        };
+    }
+
+    private static string? GetNormalizationNote(
+        bool preferScale1000,
+        bool isScale1000,
+        bool isMixedScale1000,
+        bool hasNormalizedOutlier)
+    {
+        if (preferScale1000 && isScale1000)
+        {
+            return "normalized from scale1000 coordinates";
+        }
+
+        if (isMixedScale1000)
+        {
+            return "normalized from mixed scale1000 coordinates";
+        }
+
+        if (hasNormalizedOutlier)
+        {
+            return "normalized from scale1000 outlier coordinates";
+        }
+
+        if (preferScale1000)
+        {
+            return "normalized with scale1000 fallback";
+        }
+
+        return null;
+    }
+
+    private static bool TryGetScale1000Values(TitleResearchBoundingBox box, out double[] values)
+    {
+        values = [box.X, box.Y, box.Width, box.Height];
+        if (values.Any(value => value < 0 || value > 1000 + Epsilon))
         {
             return false;
         }

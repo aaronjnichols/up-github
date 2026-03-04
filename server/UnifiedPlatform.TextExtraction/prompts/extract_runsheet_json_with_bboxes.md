@@ -80,7 +80,7 @@ Legal description output format (required):
   - `W1/2 SE1/4` -> `W2SE`
 - Convert lot wording like `Lot Two (2) and Three (3)` to `Lots 2-3`.
 - If multiple township/range/section blocks are present, include each block in order using the same compact style.
-- Omit non-essential legal boilerplate unless needed to preserve tract meaning.
+- Omit non-essential legal boilerplate (for example, meridian/county/state trailing prose) unless needed to preserve tract meaning.
 - Final normalization check before returning JSON: if any `1/4` or `1/2` remains in `legal_description`, rewrite that tract to compact shorthand.
 
 Rules:
@@ -88,7 +88,7 @@ Rules:
 - One item in `records` per logical recorded document.
 - Use exact key names from the schema.
 - If a value is missing or unreadable, use `null`.
-- For `book` and `page`: strip any leading letter prefix and hyphens. Output digits only.
+- For `book` and `page`: strip any leading letter prefix and hyphens — output digits only. For example, `B-412`, `B412`, or `B 412` should all become `"412"`. Likewise `P-98`, `P98`, `P 98` should become `"98"`.
 - Do not OCR/derive `reception` from document body text; return `null` for `reception` when uncertain.
 - Normalize parseable dates to `YYYY-MM-DD`.
 - Do not invent values not present in the document.

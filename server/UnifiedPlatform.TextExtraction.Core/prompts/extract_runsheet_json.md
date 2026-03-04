@@ -1,0 +1,95 @@
+Extract the recording and legal data from the provided land record document images.
+
+Return JSON only. Do not return markdown, prose, or code fences.
+
+Use this exact schema:
+
+```json
+{
+  "schema_version": "1.0",
+  "parcel_id": "string",
+  "records": [
+    {
+      "instrument": "string or null",
+      "book": "digits only, no letters or hyphens, e.g. \"412\" not \"B-412\" or \"B412\"",
+      "page": "digits only, no letters or hyphens, e.g. \"98\" not \"P-98\" or \"P98\"",
+      "reception": "string or null",
+      "document_date": "YYYY-MM-DD or null",
+      "filing_date": "YYYY-MM-DD or null",
+      "grantor": "string or null",
+      "grantee": "string or null",
+      "legal_description": "string or null",
+      "comments": "string or null"
+    }
+  ]
+}
+```
+
+Legal description output format (required):
+- Return `legal_description` in compact runsheet notation, not full deed prose.
+- Use this structure whenever parseable: `T{township}{N|S}-R{range}{E|W}, Section {section}: <tract list>`.
+- Use digits for numbers (`Section 6`, `Lots 2-3`), never spelled-out numbers.
+- Use compact tract shorthand only. Do not output fractional forms like `SE1/4 NW1/4`, `NE1/4 SW1/4`, `E1/2 SW1/4`, `W1/2 SE1/4`.
+- Convert long-form aliquot text to shorthand tokens:
+  - `Southeast Quarter of the Northwest Quarter` -> `SENW`
+  - `Northeast Quarter of the Southwest Quarter` -> `NESW`
+  - `Southwest Quarter of the Northeast Quarter` -> `SWNE`
+  - `Northwest Quarter of the Southeast Quarter` -> `NWSE`
+  - `East Half of the Southwest Quarter` -> `E2SW`
+  - `West Half of the Southeast Quarter` -> `W2SE`
+- Also convert equivalent fractional shorthand to the same compact tokens:
+  - `SE1/4 NW1/4` -> `SENW`
+  - `NE1/4 SW1/4` -> `NESW`
+  - `SW1/4 NE1/4` -> `SWNE`
+  - `NW1/4 SE1/4` -> `NWSE`
+  - `E1/2 SW1/4` -> `E2SW`
+  - `W1/2 SE1/4` -> `W2SE`
+- Convert lot wording like `Lot Two (2) and Three (3)` to `Lots 2-3`.
+- If multiple township/range/section blocks are present, include each block in order using the same compact style.
+- Omit non-essential legal boilerplate (for example, meridian/county/state trailing prose) unless needed to preserve tract meaning.
+- Final normalization check before returning JSON: if any `1/4` or `1/2` remains in `legal_description`, rewrite that tract to compact shorthand.
+
+Example output (format/style reference only; synthetic values):
+
+```json
+{
+  "schema_version": "1.0",
+  "parcel_id": "1234-567-89-000",
+  "records": [
+    {
+      "instrument": "Warranty Deed",
+      "book": "412",
+      "page": "98",
+      "reception": "550123",
+      "document_date": "1948-06-14",
+      "filing_date": "1948-06-15",
+      "grantor": "Henry L. Adams and Ruth Adams, husband and wife",
+      "grantee": "Eleanor M. Brown",
+      "legal_description": "T5N-R57W, Section 6: Lot 2, S2NE, SENW",
+      "comments": "Subject to easement recorded in Book 390 Page 211"
+    },
+    {
+      "instrument": "Release of Mortgage",
+      "book": "478",
+      "page": "12",
+      "reception": "601998",
+      "document_date": "1951-01-03",
+      "filing_date": "1951-01-05",
+      "grantor": "First Plains Bank",
+      "grantee": "Eleanor M. Brown",
+      "legal_description": null,
+      "comments": null
+    }
+  ]
+}
+```
+
+Rules:
+- Consolidate data across all pages belonging to the same recorded instrument.
+- One item in `records` per logical recorded document.
+- Use exact key names from the schema.
+- If a value is missing or unreadable, use `null`.
+- For `book` and `page`: strip any leading letter prefix and hyphens — output digits only. For example, `B-412`, `B412`, or `B 412` should all become `"412"`. Likewise `P-98`, `P98`, `P 98` should become `"98"`.
+- Do not OCR/derive `reception` from document body text; return `null` for `reception` when uncertain.
+- Normalize parseable dates to `YYYY-MM-DD`.
+- Do not invent values not present in the document.

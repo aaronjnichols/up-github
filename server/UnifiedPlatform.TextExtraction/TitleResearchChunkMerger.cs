@@ -3,20 +3,6 @@ using System.Text.RegularExpressions;
 
 public static class TitleResearchChunkMerger
 {
-    private static readonly string[] CanonicalFields =
-    [
-        "instrument",
-        "book",
-        "page",
-        "reception",
-        "document_date",
-        "filing_date",
-        "grantor",
-        "grantee",
-        "legal_description",
-        "comments"
-    ];
-
     private static readonly string[] BoundingBoxFields =
     [
         "instrument",
@@ -48,6 +34,36 @@ public static class TitleResearchChunkMerger
         "yyyy-MM-dd HH:mm:ss",
         "MM/dd/yyyy HH:mm:ss",
         "MM/dd/yyyy hh:mm:ss tt"
+    ];
+
+    private static readonly (string Pattern, string Replacement)[] LegalDescriptionPhraseReplacements =
+    [
+        (@"\bSOUTHEAST QUARTER OF THE NORTHWEST QUARTER\b", "SENW"),
+        (@"\bNORTHEAST QUARTER OF THE SOUTHWEST QUARTER\b", "NESW"),
+        (@"\bSOUTHWEST QUARTER OF THE NORTHEAST QUARTER\b", "SWNE"),
+        (@"\bNORTHWEST QUARTER OF THE SOUTHEAST QUARTER\b", "NWSE"),
+        (@"\bEAST HALF OF THE SOUTHWEST QUARTER\b", "E2SW"),
+        (@"\bWEST HALF OF THE SOUTHEAST QUARTER\b", "W2SE"),
+        (@"\bSOUTH HALF OF THE NORTHEAST QUARTER\b", "S2NE"),
+        (@"\bNORTH HALF OF THE NORTHEAST QUARTER\b", "N2NE"),
+        (@"\bEAST HALF OF THE SOUTHEAST QUARTER\b", "E2SE"),
+        (@"\bEAST HALF OF THE NORTHWEST QUARTER\b", "E2NW")
+    ];
+
+    private static readonly (string Pattern, MatchEvaluator Evaluator)[] LegalDescriptionPatternEvaluators =
+    [
+        (
+            @"\b(SE|NE|SW|NW)\s*1/4\s*(NW|SW|NE|SE)\s*1/4\b",
+            match => $"{match.Groups[1].Value.ToUpperInvariant()}{match.Groups[2].Value.ToUpperInvariant()}"
+        ),
+        (
+            @"\b([NSEW])\s*1/2\s*(NE|NW|SE|SW)\s*1/4\b",
+            match => $"{match.Groups[1].Value.ToUpperInvariant()}2{match.Groups[2].Value.ToUpperInvariant()}"
+        ),
+        (
+            @"\b([NSEW])\s*1/2\b",
+            match => $"{match.Groups[1].Value.ToUpperInvariant()}2"
+        )
     ];
 
     public static TitleResearchExtractionResponse MergeChunkPayloads(
@@ -184,14 +200,14 @@ public static class TitleResearchChunkMerger
         var (legalDescription, legalDescriptionBox) = SelectLongestTextWithBoundingBox("legal_description", candidates);
         var comments = MergeComments(candidates);
 
-        fieldBboxes["instrument"] = instrument is null ? null : instrumentBox ?? FallbackBoundingBoxForValue("instrument", instrument, candidates);
-        fieldBboxes["book"] = book is null ? null : bookBox ?? FallbackBoundingBoxForValue("book", book, candidates);
-        fieldBboxes["page"] = page is null ? null : pageBox ?? FallbackBoundingBoxForValue("page", page, candidates);
-        fieldBboxes["document_date"] = documentDate is null ? null : documentDateBox ?? FallbackBoundingBoxForValue("document_date", documentDate, candidates);
-        fieldBboxes["filing_date"] = filingDate is null ? null : filingDateBox ?? FallbackBoundingBoxForValue("filing_date", filingDate, candidates);
-        fieldBboxes["grantor"] = grantor is null ? null : grantorBox ?? FallbackBoundingBoxForValue("grantor", grantor, candidates);
-        fieldBboxes["grantee"] = grantee is null ? null : granteeBox ?? FallbackBoundingBoxForValue("grantee", grantee, candidates);
-        fieldBboxes["legal_description"] = legalDescription is null ? null : legalDescriptionBox ?? FallbackBoundingBoxForValue("legal_description", legalDescription, candidates);
+        SetFieldBoundingBox(fieldBboxes, "instrument", instrument, instrumentBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "book", book, bookBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "page", page, pageBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "document_date", documentDate, documentDateBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "filing_date", filingDate, filingDateBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "grantor", grantor, grantorBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "grantee", grantee, granteeBox, candidates);
+        SetFieldBoundingBox(fieldBboxes, "legal_description", legalDescription, legalDescriptionBox, candidates);
 
         return new TitleResearchRecord
         {
@@ -211,19 +227,13 @@ public static class TitleResearchChunkMerger
 
     private static (string? Value, TitleResearchBoundingBox? BoundingBox) SelectLatestNonNullWithBoundingBox(
         string field,
-        List<Candidate> candidates)
-    {
-        var values = CollectNonNullFieldValues(field, candidates);
-        return PickValueWithBoundingBox(values, item => (item.ChunkIndex, item.Value.Length), reverse: true);
-    }
+        List<Candidate> candidates) =>
+        SelectNonNullWithBoundingBox(field, candidates, item => (item.ChunkIndex, item.Value.Length), reverse: true);
 
     private static (string? Value, TitleResearchBoundingBox? BoundingBox) SelectEarliestNonNullWithBoundingBox(
         string field,
-        List<Candidate> candidates)
-    {
-        var values = CollectNonNullFieldValues(field, candidates);
-        return PickValueWithBoundingBox(values, item => (item.ChunkIndex, -item.Value.Length), reverse: false);
-    }
+        List<Candidate> candidates) =>
+        SelectNonNullWithBoundingBox(field, candidates, item => (item.ChunkIndex, -item.Value.Length), reverse: false);
 
     private static (string? Value, TitleResearchBoundingBox? BoundingBox) SelectMajorityTextWithBoundingBox(
         string field,
@@ -260,11 +270,8 @@ public static class TitleResearchChunkMerger
 
     private static (string? Value, TitleResearchBoundingBox? BoundingBox) SelectLongestTextWithBoundingBox(
         string field,
-        List<Candidate> candidates)
-    {
-        var values = CollectNonNullFieldValues(field, candidates);
-        return PickValueWithBoundingBox(values, item => item.Value.Length, reverse: true);
-    }
+        List<Candidate> candidates) =>
+        SelectNonNullWithBoundingBox(field, candidates, item => item.Value.Length, reverse: true);
 
     private static string? MergeComments(List<Candidate> candidates)
     {
@@ -317,6 +324,28 @@ public static class TitleResearchChunkMerger
         }
 
         return CopyBox(matches[0].Box);
+    }
+
+    private static void SetFieldBoundingBox(
+        Dictionary<string, TitleResearchBoundingBox?> fieldBboxes,
+        string field,
+        string? value,
+        TitleResearchBoundingBox? selectedBox,
+        List<Candidate> candidates)
+    {
+        fieldBboxes[field] = value is null
+            ? null
+            : selectedBox ?? FallbackBoundingBoxForValue(field, value, candidates);
+    }
+
+    private static (string? Value, TitleResearchBoundingBox? BoundingBox) SelectNonNullWithBoundingBox<TSort>(
+        string field,
+        List<Candidate> candidates,
+        Func<FieldValueCandidate, TSort> keySelector,
+        bool reverse)
+    {
+        var values = CollectNonNullFieldValues(field, candidates);
+        return PickValueWithBoundingBox(values, keySelector, reverse);
     }
 
     private static List<FieldValueCandidate> CollectNonNullFieldValues(string field, List<Candidate> candidates)
@@ -565,34 +594,15 @@ public static class TitleResearchChunkMerger
         }
 
         var output = text;
-        output = Regex.Replace(output, @"\bSOUTHEAST QUARTER OF THE NORTHWEST QUARTER\b", "SENW", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bNORTHEAST QUARTER OF THE SOUTHWEST QUARTER\b", "NESW", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bSOUTHWEST QUARTER OF THE NORTHEAST QUARTER\b", "SWNE", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bNORTHWEST QUARTER OF THE SOUTHEAST QUARTER\b", "NWSE", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bEAST HALF OF THE SOUTHWEST QUARTER\b", "E2SW", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bWEST HALF OF THE SOUTHEAST QUARTER\b", "W2SE", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bSOUTH HALF OF THE NORTHEAST QUARTER\b", "S2NE", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bNORTH HALF OF THE NORTHEAST QUARTER\b", "N2NE", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bEAST HALF OF THE SOUTHEAST QUARTER\b", "E2SE", RegexOptions.IgnoreCase);
-        output = Regex.Replace(output, @"\bEAST HALF OF THE NORTHWEST QUARTER\b", "E2NW", RegexOptions.IgnoreCase);
+        foreach (var (pattern, replacement) in LegalDescriptionPhraseReplacements)
+        {
+            output = Regex.Replace(output, pattern, replacement, RegexOptions.IgnoreCase);
+        }
 
-        output = Regex.Replace(
-            output,
-            @"\b(SE|NE|SW|NW)\s*1/4\s*(NW|SW|NE|SE)\s*1/4\b",
-            match => $"{match.Groups[1].Value.ToUpperInvariant()}{match.Groups[2].Value.ToUpperInvariant()}",
-            RegexOptions.IgnoreCase);
-
-        output = Regex.Replace(
-            output,
-            @"\b([NSEW])\s*1/2\s*(NE|NW|SE|SW)\s*1/4\b",
-            match => $"{match.Groups[1].Value.ToUpperInvariant()}2{match.Groups[2].Value.ToUpperInvariant()}",
-            RegexOptions.IgnoreCase);
-
-        output = Regex.Replace(
-            output,
-            @"\b([NSEW])\s*1/2\b",
-            match => $"{match.Groups[1].Value.ToUpperInvariant()}2",
-            RegexOptions.IgnoreCase);
+        foreach (var (pattern, evaluator) in LegalDescriptionPatternEvaluators)
+        {
+            output = Regex.Replace(output, pattern, evaluator, RegexOptions.IgnoreCase);
+        }
 
         return Regex.Replace(output, @"\s+", " ").Trim();
     }
