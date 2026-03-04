@@ -134,7 +134,8 @@ public sealed class PdfTriageService : IPdfTriageService
         var docLibInstance = docLibType.GetProperty("Instance")?.GetValue(null)
             ?? throw new InvalidOperationException("Unable to initialize Docnet DocLib instance.");
 
-        var docReader = CreateDocReader(docLibType, docLibInstance, pdfPath);
+        var renderDimensions = CalculateRenderDimensions(pdfPath, dpi);
+        var docReader = CreateDocReader(docLibType, docLibInstance, pdfPath, renderDimensions.Width, renderDimensions.Height);
         try
         {
             var pageCount = (int)(docReader.GetType().GetMethod("GetPageCount")?.Invoke(docReader, null)
@@ -148,7 +149,7 @@ public sealed class PdfTriageService : IPdfTriageService
 
                 try
                 {
-                    images.Add(RenderPage(pageReader, dpi));
+                    images.Add(RenderPage(pageReader));
                 }
                 finally
                 {
@@ -164,42 +165,75 @@ public sealed class PdfTriageService : IPdfTriageService
         }
     }
 
-    private static object CreateDocReader(Type docLibType, object instance, string pdfPath)
+    private static (int Width, int Height) CalculateRenderDimensions(string pdfPath, int dpi)
+    {
+        using var document = PdfDocument.Open(pdfPath);
+        var pages = document.GetPages().ToList();
+        if (pages.Count == 0)
+        {
+            return (1, 1);
+        }
+
+        var scale = Math.Max(1, dpi) / 72d;
+        var width = pages.Max(page => Math.Max(1, (int)Math.Round(page.Width * scale)));
+        var height = pages.Max(page => Math.Max(1, (int)Math.Round(page.Height * scale)));
+        return (width, height);
+    }
+
+    private static object CreateDocReader(Type docLibType, object instance, string pdfPath, int renderWidth, int renderHeight)
     {
         var methods = docLibType.GetMethods().Where(method => method.Name == "GetDocReader").ToList();
-
-        var oneArgMethod = methods.FirstOrDefault(method => method.GetParameters().Length == 1);
-        if (oneArgMethod is not null)
+        var pathWithDimensions = methods.FirstOrDefault(method =>
         {
-            return oneArgMethod.Invoke(instance, [pdfPath])
-                ?? throw new InvalidOperationException("Unable to create doc reader for PDF rendering.");
+            var parameters = method.GetParameters();
+            return parameters.Length == 2 &&
+                   parameters[0].ParameterType == typeof(string) &&
+                   IsDocnetPageDimensionsType(parameters[1].ParameterType);
+        });
+
+        var pathPasswordWithDimensions = methods.FirstOrDefault(method =>
+        {
+            var parameters = method.GetParameters();
+            return parameters.Length == 3 &&
+                   parameters[0].ParameterType == typeof(string) &&
+                   parameters[1].ParameterType == typeof(string) &&
+                   IsDocnetPageDimensionsType(parameters[2].ParameterType);
+        });
+
+        var candidate = pathWithDimensions ?? pathPasswordWithDimensions;
+        if (candidate is null)
+        {
+            throw new InvalidOperationException("No compatible Docnet GetDocReader overload for file paths was found.");
         }
 
-        var twoArgMethod = methods.FirstOrDefault(method => method.GetParameters().Length == 2);
-        if (twoArgMethod is null)
-        {
-            throw new InvalidOperationException("No compatible Docnet GetDocReader method was found.");
-        }
-
-        var dimensionsType = twoArgMethod.GetParameters()[1].ParameterType;
-        var dimensions = Activator.CreateInstance(dimensionsType, [1, 1])
+        var parameters = candidate.GetParameters();
+        var dimensionsParameterIndex = parameters.Length == 2 ? 1 : 2;
+        var dimensionsType = parameters[dimensionsParameterIndex].ParameterType;
+        var dimensions = Activator.CreateInstance(dimensionsType, [Math.Max(1, renderWidth), Math.Max(1, renderHeight)])
             ?? throw new InvalidOperationException("Unable to instantiate Docnet page dimensions.");
 
-        return twoArgMethod.Invoke(instance, [pdfPath, dimensions])
+        var invocationArgs = parameters.Length == 2
+            ? new object?[] { pdfPath, dimensions }
+            : [pdfPath, null, dimensions];
+
+        return candidate.Invoke(instance, invocationArgs)
             ?? throw new InvalidOperationException("Unable to create doc reader for PDF rendering.");
     }
 
-    private static Image<Rgba32> RenderPage(object pageReader, int dpi)
+    private static bool IsDocnetPageDimensionsType(Type type)
+    {
+        var fullName = type.FullName ?? string.Empty;
+        return fullName.Equals("Docnet.Core.Models.PageDimensions", StringComparison.Ordinal);
+    }
+
+    private static Image<Rgba32> RenderPage(object pageReader)
     {
         var readerType = pageReader.GetType();
         var getPageWidth = readerType.GetMethod("GetPageWidth");
         var getPageHeight = readerType.GetMethod("GetPageHeight");
 
-        var pageWidth = Convert.ToDouble(getPageWidth?.Invoke(pageReader, null) ?? 0);
-        var pageHeight = Convert.ToDouble(getPageHeight?.Invoke(pageReader, null) ?? 0);
-        var scale = Math.Max(dpi, 1) / 72d;
-        var targetWidth = Math.Max(1, (int)Math.Round(pageWidth * scale));
-        var targetHeight = Math.Max(1, (int)Math.Round(pageHeight * scale));
+        var targetWidth = Math.Max(1, Convert.ToInt32(getPageWidth?.Invoke(pageReader, null) ?? 0));
+        var targetHeight = Math.Max(1, Convert.ToInt32(getPageHeight?.Invoke(pageReader, null) ?? 0));
 
         var getImageMethods = readerType.GetMethods().Where(method => method.Name == "GetImage").ToList();
         var sizedMethod = getImageMethods.FirstOrDefault(method =>
