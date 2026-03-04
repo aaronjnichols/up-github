@@ -771,7 +771,17 @@ static async Task<int> RunPdfTriageAsync(CommandLineOptions options)
     using var serviceProvider = services.BuildServiceProvider();
     var triageService = serviceProvider.GetRequiredService<IPdfTriageService>();
 
-    var result = await triageService.RunAsync(options.PdfTriage);
+    PdfTriageResult result;
+    try
+    {
+        result = await triageService.RunAsync(options.PdfTriage);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"pdf-triage failed: {ex.Message}");
+        return 1;
+    }
+
     foreach (var sample in result.Samples)
     {
         Console.WriteLine($"{sample.FileName} -> {sample.Label}  (avg {sample.AverageCharactersPerPage:F1} chars/page, threshold={options.PdfTriage.Threshold})");

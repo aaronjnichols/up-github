@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.TextExtraction.Core.Configuration;
 using UnifiedPlatform.TextExtraction.Core.Models;
@@ -128,15 +129,25 @@ internal sealed class CommandLineOptions
             return Result.Failure<CommandLineOptions>(Error.Validation(parseError));
         }
 
+        if (flags.Contains("--threshold"))
+        {
+            return Result.Failure<CommandLineOptions>(Error.Validation("--threshold requires an integer value."));
+        }
+
+        if (flags.Contains("--png-dpi"))
+        {
+            return Result.Failure<CommandLineOptions>(Error.Validation("--png-dpi requires an integer value."));
+        }
+
         var thresholdRaw = parsed.GetValueOrDefault("--threshold", "100");
         var pngDpiRaw = parsed.GetValueOrDefault("--png-dpi", "150");
 
-        if (!int.TryParse(thresholdRaw, out var threshold) || threshold < 0)
+        if (!int.TryParse(thresholdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var threshold) || threshold < 0)
         {
             return Result.Failure<CommandLineOptions>(Error.Validation("--threshold must be an integer >= 0."));
         }
 
-        if (!int.TryParse(pngDpiRaw, out var pngDpi) || pngDpi <= 0)
+        if (!int.TryParse(pngDpiRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pngDpi) || pngDpi <= 0)
         {
             return Result.Failure<CommandLineOptions>(Error.Validation("--png-dpi must be an integer > 0."));
         }
@@ -163,6 +174,12 @@ internal sealed class CommandLineOptions
         if (parseError is not null)
         {
             return Result.Failure<CommandLineOptions>(Error.Validation(parseError));
+        }
+
+        var numericValidationError = ValidateNumericCliArguments(parsed, flags);
+        if (!string.IsNullOrWhiteSpace(numericValidationError))
+        {
+            return Result.Failure<CommandLineOptions>(Error.Validation(numericValidationError));
         }
 
         var configPath = parsed.GetValueOrDefault("--config");
@@ -291,33 +308,33 @@ internal sealed class CommandLineOptions
         var outputDirectory = GetOptionOrDefault(parsed, "--output-dir", current.OutputDirectory);
 
         var maxPages = current.MaxPagesPerRequest;
-        if (parsed.TryGetValue("--max-pages-per-request", out var maxPagesRaw) && int.TryParse(maxPagesRaw, out var parsedMaxPages))
+        if (parsed.TryGetValue("--max-pages-per-request", out var maxPagesRaw))
         {
-            maxPages = parsedMaxPages;
+            maxPages = int.Parse(maxPagesRaw!, NumberStyles.Integer, CultureInfo.InvariantCulture);
         }
 
         var timeoutSeconds = current.RequestTimeoutSeconds;
-        if (parsed.TryGetValue("--request-timeout-seconds", out var timeoutRaw) && int.TryParse(timeoutRaw, out var parsedTimeout))
+        if (parsed.TryGetValue("--request-timeout-seconds", out var timeoutRaw))
         {
-            timeoutSeconds = parsedTimeout;
+            timeoutSeconds = int.Parse(timeoutRaw!, NumberStyles.Integer, CultureInfo.InvariantCulture);
         }
 
         var maxTokens = current.MaxTokens;
-        if (parsed.TryGetValue("--max-tokens", out var maxTokensRaw) && int.TryParse(maxTokensRaw, out var parsedMaxTokens))
+        if (parsed.TryGetValue("--max-tokens", out var maxTokensRaw))
         {
-            maxTokens = parsedMaxTokens;
+            maxTokens = int.Parse(maxTokensRaw!, NumberStyles.Integer, CultureInfo.InvariantCulture);
         }
 
         var imageMaxBytes = current.ImageMaxBytes;
-        if (parsed.TryGetValue("--image-max-bytes", out var imageMaxBytesRaw) && int.TryParse(imageMaxBytesRaw, out var parsedImageMaxBytes))
+        if (parsed.TryGetValue("--image-max-bytes", out var imageMaxBytesRaw))
         {
-            imageMaxBytes = parsedImageMaxBytes;
+            imageMaxBytes = int.Parse(imageMaxBytesRaw!, NumberStyles.Integer, CultureInfo.InvariantCulture);
         }
 
         var temperature = current.Temperature;
-        if (parsed.TryGetValue("--temperature", out var temperatureRaw) && double.TryParse(temperatureRaw, out var parsedTemperature))
+        if (parsed.TryGetValue("--temperature", out var temperatureRaw))
         {
-            temperature = parsedTemperature;
+            temperature = double.Parse(temperatureRaw!, NumberStyles.Float, CultureInfo.InvariantCulture);
         }
 
         return current with
@@ -364,6 +381,68 @@ internal sealed class CommandLineOptions
         return parsed.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
             ? value
             : defaultValue;
+    }
+
+    private static string? ValidateNumericCliArguments(
+        IReadOnlyDictionary<string, string?> parsed,
+        IReadOnlySet<string> flags)
+    {
+        if (flags.Contains("--max-pages-per-request"))
+        {
+            return "--max-pages-per-request requires an integer value.";
+        }
+
+        if (flags.Contains("--request-timeout-seconds"))
+        {
+            return "--request-timeout-seconds requires an integer value.";
+        }
+
+        if (flags.Contains("--max-tokens"))
+        {
+            return "--max-tokens requires an integer value.";
+        }
+
+        if (flags.Contains("--image-max-bytes"))
+        {
+            return "--image-max-bytes requires an integer value.";
+        }
+
+        if (flags.Contains("--temperature"))
+        {
+            return "--temperature requires a numeric value.";
+        }
+
+        if (parsed.TryGetValue("--max-pages-per-request", out var maxPagesRaw) &&
+            !int.TryParse(maxPagesRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+        {
+            return "--max-pages-per-request must be an integer.";
+        }
+
+        if (parsed.TryGetValue("--request-timeout-seconds", out var timeoutRaw) &&
+            !int.TryParse(timeoutRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+        {
+            return "--request-timeout-seconds must be an integer.";
+        }
+
+        if (parsed.TryGetValue("--max-tokens", out var maxTokensRaw) &&
+            !int.TryParse(maxTokensRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+        {
+            return "--max-tokens must be an integer.";
+        }
+
+        if (parsed.TryGetValue("--image-max-bytes", out var imageMaxBytesRaw) &&
+            !int.TryParse(imageMaxBytesRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+        {
+            return "--image-max-bytes must be an integer.";
+        }
+
+        if (parsed.TryGetValue("--temperature", out var temperatureRaw) &&
+            !double.TryParse(temperatureRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+        {
+            return "--temperature must be a number.";
+        }
+
+        return null;
     }
 
     private static (Dictionary<string, string?> Parsed, HashSet<string> Flags, string? ParseError) ParseNamedArguments(string[] args)

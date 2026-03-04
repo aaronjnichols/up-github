@@ -81,6 +81,62 @@ model:
         }
     }
 
+    [TestMethod]
+    public void TryParse_InvalidNumericValue_ReturnsValidationFailure()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "up-cli-invalid-numeric-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+
+        try
+        {
+            var result = InvokeTryParse(
+                [
+                    "--input-dir", root,
+                    "--max-pages-per-request", "abc"
+                ],
+                PipelineMode.Legacy);
+
+            Assert.IsFalse(result.IsSuccess, "Expected parse failure for malformed numeric override.");
+            var description = GetErrorDescription(result.Error);
+            StringAssert.Contains(description, "--max-pages-per-request must be an integer.");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void TryParse_MissingNumericValue_ReturnsValidationFailure()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "up-cli-missing-numeric-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+
+        try
+        {
+            var result = InvokeTryParse(
+                [
+                    "--input-dir", root,
+                    "--request-timeout-seconds"
+                ],
+                PipelineMode.Legacy);
+
+            Assert.IsFalse(result.IsSuccess, "Expected parse failure for missing numeric value.");
+            var description = GetErrorDescription(result.Error);
+            StringAssert.Contains(description, "--request-timeout-seconds requires an integer value.");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
     private static ParseResult InvokeTryParse(string[] args, PipelineMode defaultMode)
     {
         var commandLineOptionsType = Type.GetType("CommandLineOptions, UnifiedPlatform.TextExtraction")
@@ -115,6 +171,18 @@ model:
     private static string GetStringProperty(object instance, string propertyName) =>
         instance.GetType().GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance)?.GetValue(instance)?.ToString()
         ?? string.Empty;
+
+    private static string GetErrorDescription(object? error)
+    {
+        if (error is null)
+        {
+            return string.Empty;
+        }
+
+        return error.GetType().GetProperty("Description", BindingFlags.Public | BindingFlags.Instance)?.GetValue(error)?.ToString()
+            ?? error.ToString()
+            ?? string.Empty;
+    }
 
     private sealed class ParseResult
     {

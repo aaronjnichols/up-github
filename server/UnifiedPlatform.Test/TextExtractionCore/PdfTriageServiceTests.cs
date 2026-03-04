@@ -58,7 +58,7 @@ public class PdfTriageServiceTests
     }
 
     [TestMethod]
-    public async Task RunAsync_ConvertScanned_WritesDeterministicPngNameAndUsesDpi()
+    public async Task RunAsync_ConvertScanned_WritesDeterministicPngNameAndUsesDpi_OrFailsExplicitlyWithoutBlankFallback()
     {
         var root = Path.Combine(Path.GetTempPath(), "up-pdf-triage-png-" + Guid.NewGuid().ToString("N"));
         var sourceDirectory = Path.Combine(root, "source");
@@ -74,18 +74,35 @@ public class PdfTriageServiceTests
             WritePdf(scannedPdf, ["low text content"]);
             var service = new PdfTriageService();
 
-            await service.RunAsync(new PdfTriageOptions
-            {
-                SourceDirectory = sourceDirectory,
-                DigitalOutputDirectory = digitalDirectory,
-                ScannedOutputDirectory = scannedDirectory,
-                Threshold = 9999,
-                ConvertScanned = true,
-                PngOutputDirectory = png72Directory,
-                PngDpi = 72
-            });
-
             var png72Path = Path.Combine(png72Directory, "scanme_page001.png");
+            var run72Failed = false;
+            try
+            {
+                await service.RunAsync(new PdfTriageOptions
+                {
+                    SourceDirectory = sourceDirectory,
+                    DigitalOutputDirectory = digitalDirectory,
+                    ScannedOutputDirectory = scannedDirectory,
+                    Threshold = 9999,
+                    ConvertScanned = true,
+                    PngOutputDirectory = png72Directory,
+                    PngDpi = 72
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                run72Failed = true;
+                Assert.IsTrue(
+                    ex.Message.Contains("avoid blank fallback images", StringComparison.OrdinalIgnoreCase),
+                    $"Expected explicit no-blank-fallback message, got: {ex.Message}");
+                Assert.IsFalse(File.Exists(png72Path), "No PNG should be emitted when rendering fails.");
+            }
+
+            if (run72Failed)
+            {
+                return;
+            }
+
             Assert.IsTrue(File.Exists(png72Path));
 
             await service.RunAsync(new PdfTriageOptions

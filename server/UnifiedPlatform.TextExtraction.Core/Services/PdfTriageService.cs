@@ -96,25 +96,33 @@ public sealed class PdfTriageService : IPdfTriageService
     {
         Directory.CreateDirectory(outputDirectory);
 
-        var renderedPages = RenderPagesWithFallback(pdfPath, dpi);
-        for (var index = 0; index < renderedPages.Count; index++)
-        {
-            var page = renderedPages[index];
-            var outputPath = Path.Combine(outputDirectory, $"{Path.GetFileNameWithoutExtension(pdfPath)}_page{index + 1:000}.png");
-            page.SaveAsPng(outputPath);
-            page.Dispose();
-        }
-    }
-
-    private static List<Image<Rgba32>> RenderPagesWithFallback(string pdfPath, int dpi)
-    {
+        List<Image<Rgba32>> renderedPages;
         try
         {
-            return RenderPagesWithDocnet(pdfPath, dpi);
+            renderedPages = RenderPagesWithDocnet(pdfPath, dpi);
         }
-        catch
+        catch (Exception ex)
         {
-            return RenderPagesWithPdfPigFallback(pdfPath, dpi);
+            throw new InvalidOperationException(
+                $"Failed to render PDF '{pdfPath}' to PNG. Conversion aborted to avoid blank fallback images. Ensure Docnet.Core/PDFium runtime is available.",
+                ex);
+        }
+
+        try
+        {
+            for (var index = 0; index < renderedPages.Count; index++)
+            {
+                var page = renderedPages[index];
+                var outputPath = Path.Combine(outputDirectory, $"{Path.GetFileNameWithoutExtension(pdfPath)}_page{index + 1:000}.png");
+                page.SaveAsPng(outputPath);
+            }
+        }
+        finally
+        {
+            foreach (var page in renderedPages)
+            {
+                page.Dispose();
+            }
         }
     }
 
@@ -154,22 +162,6 @@ public sealed class PdfTriageService : IPdfTriageService
         {
             (docReader as IDisposable)?.Dispose();
         }
-    }
-
-    private static List<Image<Rgba32>> RenderPagesWithPdfPigFallback(string pdfPath, int dpi)
-    {
-        var images = new List<Image<Rgba32>>();
-        using var document = PdfDocument.Open(pdfPath);
-        var scale = Math.Max(dpi, 1) / 72d;
-
-        foreach (var page in document.GetPages())
-        {
-            var width = Math.Max(1, (int)Math.Round(page.Width * scale));
-            var height = Math.Max(1, (int)Math.Round(page.Height * scale));
-            images.Add(new Image<Rgba32>(width, height, new Rgba32(255, 255, 255, 255)));
-        }
-
-        return images;
     }
 
     private static object CreateDocReader(Type docLibType, object instance, string pdfPath)
