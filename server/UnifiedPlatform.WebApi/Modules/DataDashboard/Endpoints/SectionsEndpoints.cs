@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -7,6 +8,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
 {
     public static class SectionsEndpoints
     {
+        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
+
         public static void AddSectionsEndpoints(this WebApplication app, string rootPath = "/")
         {
             var path = UrlExtensions.CombineUrlPath(rootPath, "sections");
@@ -41,21 +44,84 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .Produces(StatusCodes.Status404NotFound);
         }
 
-        private static async Task<IResult> GetAllAsync(ISectionsService service)
+        private static async Task<IResult> GetAllAsync(bool? includeInactive, ISectionsService service, IDashboardsService dashboardsService, HttpContext context)
         {
+            var includeInactiveValue = includeInactive ?? false;
+            var isAdmin = IsAdmin(context);
+
+            if (includeInactiveValue && !isAdmin)
+            {
+                return Results.Forbid();
+            }
+
             var sections = await service.GetAllSections();
+            if (!includeInactiveValue)
+            {
+                if (!isAdmin)
+                {
+                    var allDashboards = await dashboardsService.GetAllDashboards();
+                    var publicDashboardIds = allDashboards
+                        .Where(d => d.IsPublic)
+                        .Select(d => d.Id)
+                        .ToHashSet();
+                    sections = sections
+                        .Where(s => s.IsActive && publicDashboardIds.Contains(s.DashboardId))
+                        .ToList();
+                }
+                else
+                {
+                    sections = sections.Where(s => s.IsActive).ToList();
+                }
+            }
             return Results.Ok(sections.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetByIdAsync(int id, ISectionsService service)
+        private static async Task<IResult> GetByIdAsync(int id, bool? includeInactive, ISectionsService service, HttpContext context)
         {
+            var includeInactiveValue = includeInactive ?? false;
+            var isAdmin = IsAdmin(context);
+
+            if (includeInactiveValue && !isAdmin)
+            {
+                return Results.Forbid();
+            }
+
             var item = await service.GetSectionById(id);
+            if (item is not null && !includeInactiveValue && !isAdmin)
+            {
+                var isPublicDashboard = item.Dashboard?.IsPublic ?? false;
+                if (!item.IsActive || !isPublicDashboard)
+                {
+                    return Results.NotFound();
+                }
+            }
             return item == null ? Results.NotFound() : Results.Ok(ToViewModel(item));
         }
 
-        private static async Task<IResult> GetSectionsByDashboardAsync(int dashboardId, ISectionsService service)
+        private static async Task<IResult> GetSectionsByDashboardAsync(int dashboardId, bool? includeInactive, ISectionsService service, IDashboardsService dashboardsService, HttpContext context)
         {
+            var includeInactiveValue = includeInactive ?? false;
+            var isAdmin = IsAdmin(context);
+
+            if (includeInactiveValue && !isAdmin)
+            {
+                return Results.Forbid();
+            }
+
+            if (!includeInactiveValue && !isAdmin)
+            {
+                var dashboard = await dashboardsService.GetDashboardById(dashboardId);
+                if (dashboard is null || !dashboard.IsPublic)
+                {
+                    return Results.Ok(Array.Empty<SectionViewModel>());
+                }
+            }
+
             var sections = await service.GetSectionsByDashboard(dashboardId);
+            if (!includeInactiveValue)
+            {
+                sections = sections.Where(s => s.IsActive).ToList();
+            }
             return Results.Ok(sections.Select(ToViewModel));
         }
 
@@ -108,5 +174,20 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 ModifiedUtc = item.ModifiedUtc,
                 ModifiedBy = item.ModifiedBy
             };
+
+        private static bool IsAdmin(HttpContext context)
+        {
+            if (!context.Items.TryGetValue(ClaimsMiddleware.HttpContextClaimsKey, out var claimsValue))
+            {
+                return false;
+            }
+
+            if (claimsValue is not IEnumerable<string> claims)
+            {
+                return false;
+            }
+
+            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
+        }
     }
 }

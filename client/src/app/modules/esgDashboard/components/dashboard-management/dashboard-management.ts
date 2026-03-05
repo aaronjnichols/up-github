@@ -327,7 +327,7 @@ export class EsgDashboardManagementComponent {
       cards: this.dataDashboardService.getCardsByDashboard(dashboard.id),
       charts: this.dataDashboardService.getChartsByDashboard(dashboard.id),
       tables: this.dataDashboardService.getTablesByDashboard(dashboard.id),
-      sections: this.dataDashboardService.getSectionsByDashboard(dashboard.id),
+      sections: this.dataDashboardService.getSectionsByDashboard(dashboard.id, true),
       dateOptions: this.dataDashboardService.getDateOptionsByDashboard(dashboard.id),
     }).subscribe({
       next: ({ cardTypes, cards, charts, tables, sections, dateOptions }) => {
@@ -1257,7 +1257,7 @@ export class EsgDashboardManagementComponent {
   private loadSectionsForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getSectionsByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getSectionsByDashboard(dashboard.id, true).subscribe({
         next: (sections) => this.dashboardSections.set(sections || []),
         error: (error) => console.error('Failed to load sections', error),
       });

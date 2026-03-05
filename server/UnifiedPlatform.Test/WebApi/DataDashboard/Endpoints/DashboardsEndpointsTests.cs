@@ -13,11 +13,24 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
     public class DashboardsEndpointsTests
     {
         private Mock<IDashboardsService> _mockService = null!;
+        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
 
         [TestInitialize]
         public void Setup()
         {
             _mockService = new Mock<IDashboardsService>();
+        }
+
+        private static HttpContext CreateUserContext()
+        {
+            return new DefaultHttpContext();
+        }
+
+        private static HttpContext CreateAdminContext()
+        {
+            var context = new DefaultHttpContext();
+            context.Items["UserClaims"] = new List<string> { AdminClaim };
+            return context;
         }
 
         #region GetAllDashboardsAsync Tests
@@ -59,11 +72,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
 
             _mockService.Setup(x => x.GetAllDashboards(null)).ReturnsAsync(dashboards);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetAllAsync",
-                (string?)null,
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetAllAsync", (string?)null, true, _mockService.Object, CreateAdminContext());
 
             var okResult = result as Ok<IEnumerable<DashboardViewModel>>;
             Assert.IsNotNull(okResult);
@@ -74,17 +83,32 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
         }
 
         [TestMethod]
+        public async Task GetAllAsync_WhenCallerIsNotAdmin_ReturnsOnlyPublicDashboards()
+        {
+            var dashboards = new List<DataDashboardDashboard>
+            {
+                new() { Id = 1, Name = "Public Dashboard", IsPublic = true, ApplicationCode = "APP1", DisplayOrder = 1, CreatedUtc = 1000, CreatedBy = "admin", ModifiedUtc = 1000, ModifiedBy = "admin" },
+                new() { Id = 2, Name = "Hidden Dashboard", IsPublic = false, ApplicationCode = "APP1", DisplayOrder = 2, CreatedUtc = 1000, CreatedBy = "admin", ModifiedUtc = 1000, ModifiedBy = "admin" }
+            };
+
+            _mockService.Setup(x => x.GetAllDashboards("APP1")).ReturnsAsync(dashboards);
+
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetAllAsync", "APP1", false, _mockService.Object, CreateUserContext());
+
+            var okResult = result as Ok<IEnumerable<DashboardViewModel>>;
+            Assert.IsNotNull(okResult);
+            Assert.AreEqual(1, okResult.Value!.Count());
+            Assert.AreEqual("Public Dashboard", okResult.Value!.First().Name);
+        }
+
+        [TestMethod]
         public async Task GetAllAsync_WhenNoDashboardsExist_ReturnsOkWithEmptyList()
         {
             var dashboards = new List<DataDashboardDashboard>();
 
             _mockService.Setup(x => x.GetAllDashboards(null)).ReturnsAsync(dashboards);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetAllAsync",
-                (string?)null,
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetAllAsync", (string?)null, true, _mockService.Object, CreateAdminContext());
 
             var okResult = result as Ok<IEnumerable<DashboardViewModel>>;
             Assert.IsNotNull(okResult);
@@ -114,11 +138,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
 
             _mockService.Setup(x => x.GetAllDashboards("APP1")).ReturnsAsync(dashboards);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetAllAsync",
-                "APP1",
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetAllAsync", "APP1", true, _mockService.Object, CreateAdminContext());
 
             var okResult = result as Ok<IEnumerable<DashboardViewModel>>;
             Assert.IsNotNull(okResult);
@@ -134,11 +154,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
 
             _mockService.Setup(x => x.GetAllDashboards("NONEXISTENT")).ReturnsAsync(dashboards);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetAllAsync",
-                "NONEXISTENT",
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetAllAsync", "NONEXISTENT", true, _mockService.Object, CreateAdminContext());
 
             var okResult = result as Ok<IEnumerable<DashboardViewModel>>;
             Assert.IsNotNull(okResult);
@@ -182,11 +198,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
 
             _mockService.Setup(x => x.GetAllDashboards("APP2")).ReturnsAsync(dashboards);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetAllAsync",
-                "APP2",
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetAllAsync", "APP2", true, _mockService.Object, CreateAdminContext());
 
             var okResult = result as Ok<IEnumerable<DashboardViewModel>>;
             Assert.IsNotNull(okResult);
@@ -220,11 +232,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
 
             _mockService.Setup(x => x.GetDashboardById(1)).ReturnsAsync(dashboard);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetByIdAsync",
-                1,
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetByIdAsync", 1, false, _mockService.Object, CreateUserContext());
 
             var okResult = result as Ok<DashboardViewModel>;
             Assert.IsNotNull(okResult);
@@ -238,14 +246,32 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
             _mockService.Setup(x => x.GetDashboardById(It.IsAny<int>()))
                 .ReturnsAsync((DataDashboardDashboard?)null);
 
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(DashboardsEndpoints),
-                "GetByIdAsync",
-                999,
-                _mockService.Object);
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetByIdAsync", 999, false, _mockService.Object, CreateUserContext());
 
             var notFoundResult = result as NotFound;
             Assert.IsNotNull(notFoundResult);
+        }
+
+        [TestMethod]
+        public async Task GetByIdAsync_WhenDashboardIsPrivateAndCallerIsNotAdmin_ReturnsNotFound()
+        {
+            var dashboard = new DataDashboardDashboard
+            {
+                Id = 10,
+                Name = "Private Dashboard",
+                IsPublic = false,
+                DisplayOrder = 1,
+                CreatedUtc = 1000,
+                CreatedBy = "admin",
+                ModifiedUtc = 1000,
+                ModifiedBy = "admin"
+            };
+
+            _mockService.Setup(x => x.GetDashboardById(10)).ReturnsAsync(dashboard);
+
+            var result = await EndpointTestHelper.InvokeEndpointAsync(typeof(DashboardsEndpoints), "GetByIdAsync", 10, false, _mockService.Object, CreateUserContext());
+
+            Assert.IsInstanceOfType<NotFound>(result);
         }
 
         #endregion

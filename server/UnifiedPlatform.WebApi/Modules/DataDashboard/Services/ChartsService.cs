@@ -2,38 +2,158 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 {
     public class ChartsService : IChartsService
     {
+        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ChartsService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService)
+        public ChartsService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService, IHttpContextAccessor httpContextAccessor)
         {
             _dbContext = dbContext;
             _currentUserService = currentUserService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<List<DataDashboardChart>> GetAllCharts()
-            => await _dbContext.DataDashboardCharts.Where(c => !c.IsDeleted).Include(c => c.Dashboard).Include(c => c.ChartType).ToListAsync();
+        {
+            var charts = await _dbContext.DataDashboardCharts.Where(c => !c.IsDeleted).Include(c => c.Dashboard).Include(c => c.ChartType).ToListAsync();
+
+            if (IsAdmin())
+            {
+                return charts;
+            }
+
+            var publicDashboardIds = await _dbContext.DataDashboardDashboards
+                .Where(d => !d.IsDeleted && d.IsPublic)
+                .Select(d => d.Id)
+                .ToHashSetAsync();
+
+            var activeSectionIds = await _dbContext.DataDashboardSections
+                .Where(s => !s.IsDeleted && s.IsActive && publicDashboardIds.Contains(s.DashboardId))
+                .Select(s => s.Id)
+                .ToHashSetAsync();
+
+            return charts
+                .Where(c => c.IsActive
+                    && publicDashboardIds.Contains(c.DashboardId)
+                    && (c.SectionId == null || activeSectionIds.Contains(c.SectionId.Value)))
+                .ToList();
+        }
 
         public async Task<DataDashboardChart?> GetChartById(int id)
-            => await _dbContext.DataDashboardCharts.Include(c => c.Dashboard).Include(c => c.ChartType)
+        {
+            var chart = await _dbContext.DataDashboardCharts.Include(c => c.Dashboard).Include(c => c.ChartType)
                 .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
+            if (chart == null || IsAdmin())
+            {
+                return chart;
+            }
+
+            if (!chart.IsActive)
+            {
+                return null;
+            }
+
+            var isPublicDashboard = await _dbContext.DataDashboardDashboards
+                .AnyAsync(d => d.Id == chart.DashboardId && !d.IsDeleted && d.IsPublic);
+
+            if (!isPublicDashboard)
+            {
+                return null;
+            }
+
+            if (chart.SectionId != null)
+            {
+                var hasActiveSection = await _dbContext.DataDashboardSections.AnyAsync(s =>
+                    s.Id == chart.SectionId.Value
+                    && s.DashboardId == chart.DashboardId
+                    && !s.IsDeleted
+                    && s.IsActive);
+
+                if (!hasActiveSection)
+                {
+                    return null;
+                }
+            }
+
+            return chart;
+        }
+
         public async Task<List<DataDashboardChart>> GetChartsByDashboard(int dashboardId)
-            => await _dbContext.DataDashboardCharts.Where(c => c.DashboardId == dashboardId && !c.IsDeleted)
+        {
+            if (!IsAdmin())
+            {
+                var isPublicDashboard = await _dbContext.DataDashboardDashboards
+                    .AnyAsync(d => d.Id == dashboardId && !d.IsDeleted && d.IsPublic);
+                if (!isPublicDashboard)
+                {
+                    return [];
+                }
+            }
+
+            var charts = await _dbContext.DataDashboardCharts.Where(c => c.DashboardId == dashboardId && !c.IsDeleted)
                 .Include(c => c.ChartType).OrderBy(c => c.DisplayOrder).ToListAsync();
 
+            if (IsAdmin())
+            {
+                return charts;
+            }
+
+            var activeSectionIds = await _dbContext.DataDashboardSections
+                .Where(s => s.DashboardId == dashboardId && !s.IsDeleted && s.IsActive)
+                .Select(s => s.Id)
+                .ToHashSetAsync();
+
+            return charts
+                .Where(c => c.IsActive
+                    && (c.SectionId == null || activeSectionIds.Contains(c.SectionId.Value)))
+                .ToList();
+        }
+
         public async Task<List<DataDashboardChart>> GetChartsBySection(int sectionId)
-            => await _dbContext.DataDashboardCharts
+        {
+            if (!IsAdmin())
+            {
+                var visibleSection = await _dbContext.DataDashboardSections
+                    .Join(
+                        _dbContext.DataDashboardDashboards,
+                        section => section.DashboardId,
+                        dashboard => dashboard.Id,
+                        (section, dashboard) => new { section, dashboard })
+                    .AnyAsync(x =>
+                        x.section.Id == sectionId
+                        && !x.section.IsDeleted
+                        && x.section.IsActive
+                        && !x.dashboard.IsDeleted
+                        && x.dashboard.IsPublic);
+
+                if (!visibleSection)
+                {
+                    return [];
+                }
+            }
+
+            var charts = await _dbContext.DataDashboardCharts
                 .Where(c => c.SectionId == sectionId && !c.IsDeleted)
                 .Include(c => c.ChartType)
                 .OrderBy(c => c.DisplayOrder)
                 .ToListAsync();
+
+            if (IsAdmin())
+            {
+                return charts;
+            }
+
+            return charts.Where(c => c.IsActive).ToList();
+        }
 
         public async Task<DataDashboardChart> CreateChart(ChartViewModel chart)
         {
@@ -99,6 +219,17 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             chart.IsDeleted = true;
             await _dbContext.SaveChangesAsync();
             return true;
+        }
+
+        private bool IsAdmin()
+        {
+            var claimsValue = _httpContextAccessor.HttpContext?.Items[ClaimsMiddleware.HttpContextClaimsKey];
+            if (claimsValue is not IEnumerable<string> claims)
+            {
+                return false;
+            }
+
+            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
         }
     }
 }
