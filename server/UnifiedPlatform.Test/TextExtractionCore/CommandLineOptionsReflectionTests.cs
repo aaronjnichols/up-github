@@ -36,7 +36,7 @@ model:
                     "--model", "cli-model",
                     "--response-format", "json_schema"
                 ],
-                PipelineMode.Legacy);
+                PipelineMode.Native);
 
             Assert.IsTrue(result.IsSuccess, result.Error?.ToString());
             Assert.AreEqual("https://cli.example.invalid", GetStringProperty(result.Value!, "Url"));
@@ -65,12 +65,40 @@ model:
                     "--input-dir", root,
                     "--pipeline", "native"
                 ],
-                PipelineMode.Legacy);
+                PipelineMode.Native);
 
             Assert.IsTrue(result.IsSuccess, result.Error?.ToString());
 
             var pipelineMode = result.Value!.GetType().GetProperty("PipelineMode", BindingFlags.Public | BindingFlags.Instance)?.GetValue(result.Value);
             Assert.AreEqual("Native", pipelineMode?.ToString());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void TryParse_LegacyPipelineArgument_ReturnsValidationFailure()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "up-cli-pipeline-legacy-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+
+        try
+        {
+            var result = InvokeTryParse(
+                [
+                    "--input-dir", root,
+                    "--pipeline", "legacy"
+                ],
+                PipelineMode.Native);
+
+            Assert.IsFalse(result.IsSuccess, "Expected parse failure for removed legacy pipeline mode.");
+            var description = GetErrorDescription(result.Error);
+            StringAssert.Contains(description, "--pipeline must be: native.");
         }
         finally
         {
@@ -94,7 +122,7 @@ model:
                     "--input-dir", root,
                     "--max-pages-per-request", "abc"
                 ],
-                PipelineMode.Legacy);
+                PipelineMode.Native);
 
             Assert.IsFalse(result.IsSuccess, "Expected parse failure for malformed numeric override.");
             var description = GetErrorDescription(result.Error);
@@ -122,7 +150,7 @@ model:
                     "--input-dir", root,
                     "--request-timeout-seconds"
                 ],
-                PipelineMode.Legacy);
+                PipelineMode.Native);
 
             Assert.IsFalse(result.IsSuccess, "Expected parse failure for missing numeric value.");
             var description = GetErrorDescription(result.Error);

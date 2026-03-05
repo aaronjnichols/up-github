@@ -29,7 +29,7 @@ internal sealed class CommandLineOptions
     public bool FailOnChunkError { get; init; }
     public bool SkipPython { get; init; }
     public bool FailOnPostProcessError { get; init; }
-    public PipelineMode PipelineMode { get; init; } = PipelineMode.Legacy;
+    public PipelineMode PipelineMode { get; init; } = PipelineMode.Native;
     public bool IsPdfTriage { get; init; }
     public PdfTriageOptions? PdfTriage { get; init; }
 
@@ -56,15 +56,15 @@ internal sealed class CommandLineOptions
           --system-prompt-file <path>        Optional system prompt file path.
           --task-prompt-file <path>          Optional task prompt file path.
           --parsed-json <path>               Skip extraction and run native post-processing from an existing parsed JSON.
-          --python-path <path>               Optional explicit python executable path (legacy mode only).
-          --pipeline <mode>                  legacy|native|dual
+          --python-path <path>               Accepted for compatibility; ignored by native pipeline.
+          --pipeline <mode>                  native (legacy/dual removed)
           --max-pages-per-request <n>        Max images sent per model request. Default: 1
           --request-timeout-seconds <n>      Network timeout per model request in seconds. Default: 300
           --image-oversize-policy <value>    auto_optimize_retry|skip_with_error|hard_fail_run
           --image-optimization-scope <value> only_when_oversize|always_standardize|never_transform
           --image-max-bytes <n>              Maximum image bytes. Default: 20971520
           --fail-on-chunk-error              Return non-zero when any chunk/model call fails.
-          --skip-python                      Disable python post-processing in legacy mode.
+          --skip-python                      Accepted for compatibility; ignored by native pipeline.
           --fail-on-postprocess-error        Return non-zero exit code if post-processing fails.
 
         pdf-triage Options:
@@ -176,6 +176,11 @@ internal sealed class CommandLineOptions
             return Result.Failure<CommandLineOptions>(Error.Validation(parseError));
         }
 
+        if (flags.Contains("--pipeline"))
+        {
+            return Result.Failure<CommandLineOptions>(Error.Validation("--pipeline requires a value. Supported value: native."));
+        }
+
         var numericValidationError = ValidateNumericCliArguments(parsed, flags);
         if (!string.IsNullOrWhiteSpace(numericValidationError))
         {
@@ -259,12 +264,16 @@ internal sealed class CommandLineOptions
         }
 
         var pipelineMode = defaultPipelineMode;
+        if (pipelineMode != PipelineMode.Native)
+        {
+            pipelineMode = PipelineMode.Native;
+        }
         var pipelineRaw = parsed.GetValueOrDefault("--pipeline");
         if (!string.IsNullOrWhiteSpace(pipelineRaw))
         {
             if (!TryParsePipelineMode(pipelineRaw!, out pipelineMode))
             {
-                return Result.Failure<CommandLineOptions>(Error.Validation("--pipeline must be one of: legacy, native, dual."));
+                return Result.Failure<CommandLineOptions>(Error.Validation("--pipeline must be: native. Legacy and dual modes were removed."));
             }
         }
 
@@ -475,17 +484,11 @@ internal sealed class CommandLineOptions
     {
         switch (value.Trim().ToLowerInvariant())
         {
-            case "legacy":
-                pipelineMode = PipelineMode.Legacy;
-                return true;
             case "native":
                 pipelineMode = PipelineMode.Native;
                 return true;
-            case "dual":
-                pipelineMode = PipelineMode.Dual;
-                return true;
             default:
-                pipelineMode = PipelineMode.Legacy;
+                pipelineMode = PipelineMode.Native;
                 return false;
         }
     }

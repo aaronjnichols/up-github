@@ -5,9 +5,7 @@ namespace UnifiedPlatform.TextExtraction.Core.Models;
 
 public enum PipelineMode
 {
-    Legacy,
-    Native,
-    Dual
+    Native
 }
 
 public sealed record TextExtractionRunOptions
