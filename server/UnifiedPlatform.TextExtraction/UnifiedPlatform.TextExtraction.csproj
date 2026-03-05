@@ -23,9 +23,6 @@
     <Compile Remove="TitleResearchExtractionResponse.cs" />
     <Compile Remove="TitleResearchSampleTransformer.cs" />
     <None Remove="prompts\*.md" />
-    <None Remove="scripts\draw_field_bboxes.py" />
-    <None Remove="scripts\export_runsheet_xlsx.py" />
-    <None Remove="scripts\requirements.txt" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,15 +30,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="prompts\*.md">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="scripts\draw_field_bboxes.py">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="scripts\export_runsheet_xlsx.py">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="scripts\requirements.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

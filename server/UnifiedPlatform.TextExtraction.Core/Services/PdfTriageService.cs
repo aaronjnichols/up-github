@@ -1,13 +1,48 @@
+using Docnet.Core.Models;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using UglyToad.PdfPig;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.TextExtraction.Core.Abstractions;
 using UnifiedPlatform.TextExtraction.Core.Models;
 
 namespace UnifiedPlatform.TextExtraction.Core.Services;
 
+public class ConversionResult
+{
+    public List<byte[]> Pngs { get; set; } = new List<byte[]>();
+    public PdfType PdfType { get; set; }
+    public double AverageCharacters { get; set; }
+}
+
+public enum PdfType
+{
+    Digital,
+    Scanned
+}
+
 public sealed class PdfTriageService : IPdfTriageService
 {
+    public Result<ConversionResult> ConvertPdfToPngs(byte[] bytes, int threshold = 100, int dpi = 150)
+    {
+        try
+        {
+            var (label, avgChars) = Classify(bytes, threshold);
+            var pngs = ConvertPdfToPngs(bytes, dpi);
+
+            return new ConversionResult
+            {
+                Pngs = pngs,
+                PdfType = label,
+                AverageCharacters = avgChars
+            };
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure<ConversionResult>(Error.Internal(ex.Message));
+        }
+    }
+
     public Task<PdfTriageResult> RunAsync(PdfTriageOptions options, CancellationToken cancellationToken = default)
     {
         var source = options.SourceDirectory;
@@ -32,10 +67,10 @@ public sealed class PdfTriageService : IPdfTriageService
             cancellationToken.ThrowIfCancellationRequested();
 
             var (label, avgChars) = Classify(pdfPath, options.Threshold);
-            var destinationDirectory = label == "digital" ? digitalOutput : scannedOutput;
+            var destinationDirectory = label == PdfType.Digital ? digitalOutput : scannedOutput;
             File.Copy(pdfPath, Path.Combine(destinationDirectory, Path.GetFileName(pdfPath)), overwrite: true);
 
-            if (label == "digital")
+            if (label == PdfType.Digital)
             {
                 digitalCount++;
             }
@@ -44,14 +79,21 @@ public sealed class PdfTriageService : IPdfTriageService
                 scannedCount++;
                 if (options.ConvertScanned)
                 {
-                    ConvertPdfToPngs(pdfPath, pngOutput, options.PngDpi);
+                    var pdfBytes = File.ReadAllBytes(pdfPath);
+                    var pngBytes = ConvertPdfToPngs(pdfBytes, options.PngDpi);
+
+                    for (int i = 0; i < pngBytes.Count; i++)
+                    {
+                        var outputPath = Path.Combine(pngOutput, $"{Path.GetFileNameWithoutExtension(pdfPath)}_page{i + i:000}.png");
+                        File.WriteAllBytes(outputPath, pngBytes[i]);
+                    }
                 }
             }
 
             sampleResults.Add(new PdfTriageSampleResult
             {
                 FileName = Path.GetFileName(pdfPath),
-                Label = label,
+                Label = label.ToString(),
                 AverageCharactersPerPage = avgChars
             });
         }
@@ -78,33 +120,41 @@ public sealed class PdfTriageService : IPdfTriageService
             .ToList();
     }
 
-    internal static (string Label, double AvgChars) Classify(string pdfPath, int threshold)
+    internal static (PdfType Label, double AvgChars) Classify(string pdfPath, int threshold)
     {
-        using var document = PdfDocument.Open(pdfPath);
+        byte[] pdfBytes = File.ReadAllBytes(pdfPath);
+
+        return Classify(pdfBytes, threshold);
+    }
+
+    internal static (PdfType Label, double AvgChars) Classify(byte[] pdfBytes, int threshold)
+    {
+        using var document = PdfDocument.Open(pdfBytes);
         if (document.NumberOfPages <= 0)
         {
-            return ("scanned", 0d);
+            return (PdfType.Scanned, 0d);
         }
 
         var totalCharacters = document.GetPages().Sum(page => page.Text?.Length ?? 0);
         var avgCharacters = totalCharacters / (double)document.NumberOfPages;
-        var label = avgCharacters >= threshold ? "digital" : "scanned";
+        var label = avgCharacters >= threshold ? PdfType.Digital : PdfType.Scanned;
+
         return (label, avgCharacters);
     }
 
-    internal static void ConvertPdfToPngs(string pdfPath, string outputDirectory, int dpi)
+    internal static List<byte[]> ConvertPdfToPngs(byte[] pdfBytes, int dpi)
     {
-        Directory.CreateDirectory(outputDirectory);
+        var results = new List<byte[]>();
 
         List<Image<Rgba32>> renderedPages;
         try
         {
-            renderedPages = RenderPagesWithDocnet(pdfPath, dpi);
+            renderedPages = RenderPagesWithDocnet(pdfBytes, dpi);
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException(
-                $"Failed to render PDF '{pdfPath}' to PNG. Conversion aborted to avoid blank fallback images. Ensure Docnet.Core/PDFium runtime is available.",
+                $"Failed to render PDF to PNG. Conversion aborted to avoid blank fallback images. Ensure Docnet.Core/PDFium runtime is available.",
                 ex);
         }
 
@@ -113,8 +163,9 @@ public sealed class PdfTriageService : IPdfTriageService
             for (var index = 0; index < renderedPages.Count; index++)
             {
                 var page = renderedPages[index];
-                var outputPath = Path.Combine(outputDirectory, $"{Path.GetFileNameWithoutExtension(pdfPath)}_page{index + 1:000}.png");
-                page.SaveAsPng(outputPath);
+                using var ms = new MemoryStream();
+                page.SaveAsPng(ms);
+                results.Add(ms.ToArray());
             }
         }
         finally
@@ -124,18 +175,16 @@ public sealed class PdfTriageService : IPdfTriageService
                 page.Dispose();
             }
         }
+
+        return results;
     }
 
-    private static List<Image<Rgba32>> RenderPagesWithDocnet(string pdfPath, int dpi)
+    private static List<Image<Rgba32>> RenderPagesWithDocnet(byte[] pdfBytes, int dpi)
     {
-        var docLibType = Type.GetType("Docnet.Core.DocLib, Docnet.Core")
-            ?? throw new InvalidOperationException("Docnet.Core is required for PDF rendering.");
+        var renderDimensions = CalculateRenderDimensions(pdfBytes, dpi);
+        var docLib = Docnet.Core.DocLib.Instance;
+        var docReader = docLib.GetDocReader(pdfBytes, new PageDimensions(renderDimensions.Width, renderDimensions.Height));
 
-        var docLibInstance = docLibType.GetProperty("Instance")?.GetValue(null)
-            ?? throw new InvalidOperationException("Unable to initialize Docnet DocLib instance.");
-
-        var renderDimensions = CalculateRenderDimensions(pdfPath, dpi);
-        var docReader = CreateDocReader(docLibType, docLibInstance, pdfPath, renderDimensions.Width, renderDimensions.Height);
         try
         {
             var pageCount = (int)(docReader.GetType().GetMethod("GetPageCount")?.Invoke(docReader, null)
@@ -165,9 +214,9 @@ public sealed class PdfTriageService : IPdfTriageService
         }
     }
 
-    private static (int Width, int Height) CalculateRenderDimensions(string pdfPath, int dpi)
+    private static (int Width, int Height) CalculateRenderDimensions(byte[] pdfBytes, int dpi)
     {
-        using var document = PdfDocument.Open(pdfPath);
+        using var document = PdfDocument.Open(pdfBytes);
         var pages = document.GetPages().ToList();
         if (pages.Count == 0)
         {
@@ -178,52 +227,6 @@ public sealed class PdfTriageService : IPdfTriageService
         var width = pages.Max(page => Math.Max(1, (int)Math.Round(page.Width * scale)));
         var height = pages.Max(page => Math.Max(1, (int)Math.Round(page.Height * scale)));
         return (width, height);
-    }
-
-    private static object CreateDocReader(Type docLibType, object instance, string pdfPath, int renderWidth, int renderHeight)
-    {
-        var methods = docLibType.GetMethods().Where(method => method.Name == "GetDocReader").ToList();
-        var pathWithDimensions = methods.FirstOrDefault(method =>
-        {
-            var parameters = method.GetParameters();
-            return parameters.Length == 2 &&
-                   parameters[0].ParameterType == typeof(string) &&
-                   IsDocnetPageDimensionsType(parameters[1].ParameterType);
-        });
-
-        var pathPasswordWithDimensions = methods.FirstOrDefault(method =>
-        {
-            var parameters = method.GetParameters();
-            return parameters.Length == 3 &&
-                   parameters[0].ParameterType == typeof(string) &&
-                   parameters[1].ParameterType == typeof(string) &&
-                   IsDocnetPageDimensionsType(parameters[2].ParameterType);
-        });
-
-        var candidate = pathWithDimensions ?? pathPasswordWithDimensions;
-        if (candidate is null)
-        {
-            throw new InvalidOperationException("No compatible Docnet GetDocReader overload for file paths was found.");
-        }
-
-        var parameters = candidate.GetParameters();
-        var dimensionsParameterIndex = parameters.Length == 2 ? 1 : 2;
-        var dimensionsType = parameters[dimensionsParameterIndex].ParameterType;
-        var dimensions = Activator.CreateInstance(dimensionsType, [Math.Max(1, renderWidth), Math.Max(1, renderHeight)])
-            ?? throw new InvalidOperationException("Unable to instantiate Docnet page dimensions.");
-
-        var invocationArgs = parameters.Length == 2
-            ? new object?[] { pdfPath, dimensions }
-            : [pdfPath, null, dimensions];
-
-        return candidate.Invoke(instance, invocationArgs)
-            ?? throw new InvalidOperationException("Unable to create doc reader for PDF rendering.");
-    }
-
-    private static bool IsDocnetPageDimensionsType(Type type)
-    {
-        var fullName = type.FullName ?? string.Empty;
-        return fullName.Equals("Docnet.Core.Models.PageDimensions", StringComparison.Ordinal);
     }
 
     private static Image<Rgba32> RenderPage(object pageReader)

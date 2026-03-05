@@ -5,7 +5,7 @@ using UnifiedPlatform.Common.Results;
 
 namespace UnifiedPlatform.Common.Services.TextExtraction
 {
-    public class TextExtractor
+    public class TextExtractor : ITextExtractor
     {
         public async Task<Result<T>> ExtractText<T>(TextExtractionOptions options) where T : class, new()
         {
