@@ -106,6 +106,10 @@
     <Build Include="Tables\DueDiligence\ReportRequestFiles.sql" />
     <Build Include="Security\Schemas\Observatory.sql" />
     <Build Include="Tables\Observatory\ObservatoryActivity.sql" />
+    <Build Include="Security\Schemas\Support.sql" />
+    <Build Include="Tables\Support\ErrorCodeMappings.sql" />
+    <Build Include="Tables\Support\SupportArticles.sql" />
+    <Build Include="Tables\Support\TrendingIssueSnapshots.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -125,6 +129,7 @@
     <Folder Include="Tables\SoftwareDeployment" />
     <Folder Include="Tables\TaskTracker" />
     <Folder Include="Scripts\Post-Deployment\TaskTracker\" />
+    <Folder Include="Tables\Support" />
     <Folder Include="Tables\Whiteboard" />
     <Folder Include="Tables\Observatory" />
   </ItemGroup>

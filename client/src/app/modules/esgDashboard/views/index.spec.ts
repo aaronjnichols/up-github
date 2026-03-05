@@ -12,6 +12,7 @@ import {
   DashboardViewModel,
   DataPointViewModel,
   MetricViewModel,
+  SectionViewModel,
   UnitOfMeasureViewModel,
 } from '../../dataDashboards/viewmodels';
 import { EsgDashboardIndex } from './index';
@@ -270,6 +271,54 @@ describe('EsgDashboardIndex', () => {
 
     (component as any).selectDashboard(1);
     expect((component as any).charts()).toEqual([mockCharts[2], mockCharts[0]]);
+  });
+
+  it('should exclude inactive sections from the dashboard content', () => {
+    const mockSections = [
+      {
+        id: 1,
+        dashboardId: 1,
+        title: 'Visible Section',
+        description: null,
+        content: null,
+        displayOrder: 0,
+        columnCount: 2,
+        columnSpan: 1,
+        columnOffset: 0,
+        isCollapsible: false,
+        isCollapsedByDefault: false,
+        isActive: true,
+        createdUtc: 0,
+        createdBy: '',
+        modifiedUtc: 0,
+        modifiedBy: '',
+      },
+      {
+        id: 2,
+        dashboardId: 1,
+        title: 'Hidden Section',
+        description: null,
+        content: null,
+        displayOrder: 1,
+        columnCount: 2,
+        columnSpan: 1,
+        columnOffset: 0,
+        isCollapsible: false,
+        isCollapsedByDefault: false,
+        isActive: false,
+        createdUtc: 0,
+        createdBy: '',
+        modifiedUtc: 0,
+        modifiedBy: '',
+      },
+    ] as SectionViewModel[];
+
+    mockDataDashboardService.getSectionsByDashboard!.mockReturnValue(of(mockSections));
+
+    (component as any).selectDashboard(1);
+
+    expect((component as any).sections()).toEqual([mockSections[0]]);
+    expect((component as any).allDashboardContent()).toEqual([mockSections[0]]);
   });
 
   it('should compute selected dashboard', () => {

@@ -58,6 +58,7 @@ namespace UnifiedPlatform.Service.Workers
             var notifications = await dbContext.Notifications
                 .Where(n => !n.IsDeleted)
                 .Where(n => n.Status == "Pending" || n.Status == "Failed")
+                .Where(n => n.Type != NotificationType.InApp)
                 .Where(n => n.ScheduledSendTimeUtc <= now)
                 .Where(n => n.LockedUntilUtc == null || n.LockedUntilUtc < now)
                 .Where(n => n.NextRetryTimeUtc == null || n.NextRetryTimeUtc <= now)
@@ -90,6 +91,9 @@ namespace UnifiedPlatform.Service.Workers
                         break;
                     case NotificationType.Sms:
                         throw new NotImplementedException("SMS notifications not yet implemented");
+                    case NotificationType.InApp:
+                        await ProcessInAppAsync(notification, dbContext, ct);
+                        return;
                     default:
                         throw new NotSupportedException($"Unknown notification type: {notification.Type}");
                 }
@@ -158,6 +162,22 @@ namespace UnifiedPlatform.Service.Workers
                 recipients,
                 notification.IsHtml,
                 attachmentViewModels);
+        }
+
+        private static async Task ProcessInAppAsync(Notification notification, UnifiedPlatformDataContext dbContext, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(notification.Recipient))
+            {
+                throw new InvalidOperationException($"Notification {notification.Id} has no recipient");
+            }
+
+            notification.Status = "Pending";
+            notification.RetryCount = 0;
+            notification.NextRetryTimeUtc = null;
+            notification.ErrorMessage = null;
+            notification.LockedUntilUtc = null;
+            notification.LockedBy = null;
+            await dbContext.SaveChangesAsync(ct);
         }
     }
 }

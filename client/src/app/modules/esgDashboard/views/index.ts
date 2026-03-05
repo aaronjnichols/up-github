@@ -452,10 +452,13 @@ export class EsgDashboardIndex implements OnInit {
           const activeCharts = (charts || [])
             .filter((c) => c.isActive)
             .sort((a, b) => a.displayOrder - b.displayOrder);
+          const activeSections = (sections || [])
+            .filter((s) => s.isActive)
+            .sort((a, b) => a.displayOrder - b.displayOrder);
           this.charts.set(activeCharts);
           this.cards.set(cards || []);
           this.tables.set(tables || []);
-          this.sections.set(sections || []);
+          this.sections.set(activeSections);
           this.dashboardDateOptions.set(dateOptions || []);
 
           const requests: Observable<ChartMetricViewModel[] | CardAggregationViewModel | null>[] =

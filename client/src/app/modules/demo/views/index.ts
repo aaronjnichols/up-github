@@ -19,7 +19,7 @@ import { type JSONContent } from '@tiptap/core';
 import { ColDef } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import { ButtonCellRenderer } from 'app/components/button/button-cell-renderer';
-import { Card } from 'app/components/card/card';
+import { Card, type CardType } from 'app/components/card/card';
 import { Checkbox } from 'app/components/checkbox/checkbox';
 import { ClipboardButton } from 'app/components/clipboard-button/clipboard-button';
 import { DatePicker } from 'app/components/date-picker/date-picker';
@@ -177,6 +177,33 @@ type DropdownItem = {
               </summary>
               <pre
                 class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="buttonDisabledCode" language="xml"></code></pre>
+            </details>
+          </app-card>
+        </section>
+
+        <section>
+          <app-card title="Card Component">
+            <p class="mb-4 text-sm">CardType visual variants</p>
+            <div class="grid gap-4 md:grid-cols-3">
+              @for (cardType of cardTypes(); track cardType) {
+                <app-card [title]="cardTypeTitle(cardType)" [type]="cardType" classes="h-full">
+                  <p class="text-sm">
+                    The current type is <span class="font-semibold">{{ cardType }}</span
+                    >.
+                  </p>
+                  <p class="text-sm">
+                    Use this variant to match different layout and emphasis needs.
+                  </p>
+                </app-card>
+              }
+            </div>
+            <details class="mt-4">
+              <summary
+                class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                View Code
+              </summary>
+              <pre
+                class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="cardTypeCode" language="xml"></code></pre>
             </details>
           </app-card>
         </section>
@@ -854,6 +881,7 @@ export default class Demo implements OnInit, OnDestroy {
 
   protected readonly selectedDropdownItem = signal<DropdownItem | null>(null);
   protected readonly selectedDropdownItems = signal<DropdownItem[]>([]);
+  protected readonly cardTypes = signal<CardType[]>(['default', 'ghost', 'outlined']);
 
   protected readonly buttonColorCode = `<app-button text="Default" color="Default" />
 <app-button text="Neutral" color="Neutral" />
@@ -889,6 +917,22 @@ export default class Demo implements OnInit, OnDestroy {
 </div>`;
 
   protected readonly buttonDisabledCode = `<app-button text="Disabled Button" color="Primary" [disabled]="true" />`;
+
+  protected readonly cardTypeCode = `<div class="grid gap-4 md:grid-cols-3">
+  @for (cardType of cardTypes(); track cardType) {
+    <app-card [title]="cardTypeTitle(cardType)" [type]="cardType" classes="h-full">
+      <p class="text-sm">The current type is <span class="font-semibold">{{ cardType }}</span>.</p>
+      <p class="text-sm">Use this variant to match different layout and emphasis needs.</p>
+    </app-card>
+  }
+</div>
+
+// In component class:
+protected readonly cardTypes = signal<CardType[]>(['default', 'ghost', 'outlined']);
+
+protected cardTypeTitle(type: CardType): string {
+  return type.charAt(0).toUpperCase() + type.slice(1);
+}`;
 
   protected readonly checkboxCodeHtml = `<div class="flex gap-8">
   <form [formGroup]="checkboxForm" class="space-y-3">
@@ -1358,6 +1402,10 @@ this.toastService.dismissAll();`;
       },
     },
   ];
+
+  protected cardTypeTitle(type: CardType): string {
+    return type.charAt(0).toUpperCase() + type.slice(1);
+  }
 
   onDateRangeSelected(event: { startDate: Date; endDate: Date }) {
     this.selectedDateRange.set(event);

@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -7,6 +8,8 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
 {
     public static class DashboardsEndpoints
     {
+        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
+
         public static void AddDashboardsEndpoints(this WebApplication app, string rootPath = "/")
         {
             var path = UrlExtensions.CombineUrlPath(rootPath, "dashboards");
@@ -30,15 +33,37 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .Produces(StatusCodes.Status404NotFound);
         }
 
-        private static async Task<IResult> GetAllAsync(string? applicationCode, IDashboardsService service)
+        private static async Task<IResult> GetAllAsync(string? applicationCode, bool? includePrivate, IDashboardsService service, HttpContext context)
         {
+            var includePrivateValue = includePrivate ?? false;
+
+            if (includePrivateValue && !IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
             var items = await service.GetAllDashboards(applicationCode);
+            if (!includePrivateValue)
+            {
+                items = items.Where(d => d.IsPublic).ToList();
+            }
             return Results.Ok(items.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetByIdAsync(int id, IDashboardsService service)
+        private static async Task<IResult> GetByIdAsync(int id, bool? includePrivate, IDashboardsService service, HttpContext context)
         {
+            var includePrivateValue = includePrivate ?? false;
+
+            if (includePrivateValue && !IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
             var item = await service.GetDashboardById(id);
+            if (item is not null && !item.IsPublic && !includePrivateValue)
+            {
+                return Results.NotFound();
+            }
             return item == null ? Results.NotFound() : Results.Ok(ToViewModel(item));
         }
 
@@ -78,5 +103,20 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 ModifiedUtc = item.ModifiedUtc,
                 ModifiedBy = item.ModifiedBy
             };
+
+        private static bool IsAdmin(HttpContext context)
+        {
+            if (!context.Items.TryGetValue(ClaimsMiddleware.HttpContextClaimsKey, out var claimsValue))
+            {
+                return false;
+            }
+
+            if (claimsValue is not IEnumerable<string> claims)
+            {
+                return false;
+            }
+
+            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
+        }
     }
 }

@@ -69,13 +69,13 @@
       },
       {
         "Columns": [],
-        "Name": "Metrics",
-        "NewName": "DataDashboardMetrics"
+        "Name": "DateOptions",
+        "NewName": "DataDashboardDateOptions"
       },
       {
         "Columns": [],
-        "Name": "DateOptions",
-        "NewName": "DataDashboardDateOptions"
+        "Name": "Metrics",
+        "NewName": "DataDashboardMetrics"
       },
       {
         "Columns": [],
@@ -111,6 +111,10 @@
   },
   {
     "SchemaName": "DueDiligence",
+    "UseSchemaName": true
+  },
+  {
+    "SchemaName": "Observatory",
     "UseSchemaName": true
   },
   {
@@ -150,7 +154,24 @@
     "UseSchemaName": true
   },
   {
-    "SchemaName": "Observatory",
-    "UseSchemaName": true
+    "SchemaName": "Support",
+    "Tables": [
+      {
+        "Columns": [],
+        "Name": "ErrorCodeMappings",
+        "NewName": "ErrorCodeMappings"
+      },
+      {
+        "Columns": [],
+        "Name": "SupportArticles",
+        "NewName": "SupportArticles"
+      },
+      {
+        "Columns": [],
+        "Name": "TrendingIssueSnapshots",
+        "NewName": "TrendingIssueSnapshots"
+      }
+    ],
+    "UseSchemaName": false
   }
 ]

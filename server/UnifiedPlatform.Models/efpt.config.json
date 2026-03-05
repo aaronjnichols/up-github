@@ -250,6 +250,18 @@
       "ObjectType": 0
     },
     {
+      "Name": "[Support].[ErrorCodeMappings]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[Support].[SupportArticles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[Support].[TrendingIssueSnapshots]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[TaskTracker].[CustomFieldDefinitions]",
       "ObjectType": 0
     },

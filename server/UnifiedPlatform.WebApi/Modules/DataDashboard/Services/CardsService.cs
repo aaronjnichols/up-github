@@ -2,51 +2,171 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 {
     public class CardsService : ICardsService
     {
+        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public CardsService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService)
+        public CardsService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService, IHttpContextAccessor httpContextAccessor)
         {
             _dbContext = dbContext;
             _currentUserService = currentUserService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<List<DataDashboardCard>> GetAllCards()
-            => await _dbContext.DataDashboardCards
+        {
+            var cards = await _dbContext.DataDashboardCards
                 .Where(c => !c.IsDeleted)
                 .Include(c => c.Dashboard)
                 .Include(c => c.CardType)
                 .Include(c => c.Metric)
                 .ToListAsync();
 
+            if (IsAdmin())
+            {
+                return cards;
+            }
+
+            var publicDashboardIds = await _dbContext.DataDashboardDashboards
+                .Where(d => !d.IsDeleted && d.IsPublic)
+                .Select(d => d.Id)
+                .ToHashSetAsync();
+
+            var activeSectionIds = await _dbContext.DataDashboardSections
+                .Where(s => !s.IsDeleted && s.IsActive && publicDashboardIds.Contains(s.DashboardId))
+                .Select(s => s.Id)
+                .ToHashSetAsync();
+
+            return cards
+                .Where(c => c.IsActive
+                    && publicDashboardIds.Contains(c.DashboardId)
+                    && (c.SectionId == null || activeSectionIds.Contains(c.SectionId.Value)))
+                .ToList();
+        }
+
         public async Task<DataDashboardCard?> GetCardById(int id)
-            => await _dbContext.DataDashboardCards
+        {
+            var card = await _dbContext.DataDashboardCards
                 .Include(c => c.Dashboard)
                 .Include(c => c.CardType)
                 .Include(c => c.Metric)
                 .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
+            if (card == null || IsAdmin())
+            {
+                return card;
+            }
+
+            if (!card.IsActive)
+            {
+                return null;
+            }
+
+            var isPublicDashboard = await _dbContext.DataDashboardDashboards
+                .AnyAsync(d => d.Id == card.DashboardId && !d.IsDeleted && d.IsPublic);
+
+            if (!isPublicDashboard)
+            {
+                return null;
+            }
+
+            if (card.SectionId != null)
+            {
+                var hasActiveSection = await _dbContext.DataDashboardSections.AnyAsync(s =>
+                    s.Id == card.SectionId.Value
+                    && s.DashboardId == card.DashboardId
+                    && !s.IsDeleted
+                    && s.IsActive);
+
+                if (!hasActiveSection)
+                {
+                    return null;
+                }
+            }
+
+            return card;
+        }
+
         public async Task<List<DataDashboardCard>> GetCardsByDashboard(int dashboardId)
-            => await _dbContext.DataDashboardCards
+        {
+            if (!IsAdmin())
+            {
+                var isPublicDashboard = await _dbContext.DataDashboardDashboards
+                    .AnyAsync(d => d.Id == dashboardId && !d.IsDeleted && d.IsPublic);
+                if (!isPublicDashboard)
+                {
+                    return [];
+                }
+            }
+
+            var cards = await _dbContext.DataDashboardCards
                 .Where(c => c.DashboardId == dashboardId && !c.IsDeleted)
                 .Include(c => c.CardType)
                 .Include(c => c.Metric)
                 .OrderBy(c => c.DisplayOrder)
                 .ToListAsync();
 
+            if (IsAdmin())
+            {
+                return cards;
+            }
+
+            var activeSectionIds = await _dbContext.DataDashboardSections
+                .Where(s => s.DashboardId == dashboardId && !s.IsDeleted && s.IsActive)
+                .Select(s => s.Id)
+                .ToHashSetAsync();
+
+            return cards
+                .Where(c => c.IsActive
+                    && (c.SectionId == null || activeSectionIds.Contains(c.SectionId.Value)))
+                .ToList();
+        }
+
         public async Task<List<DataDashboardCard>> GetCardsBySection(int sectionId)
-            => await _dbContext.DataDashboardCards
+        {
+            if (!IsAdmin())
+            {
+                var visibleSection = await _dbContext.DataDashboardSections
+                    .Join(
+                        _dbContext.DataDashboardDashboards,
+                        section => section.DashboardId,
+                        dashboard => dashboard.Id,
+                        (section, dashboard) => new { section, dashboard })
+                    .AnyAsync(x =>
+                        x.section.Id == sectionId
+                        && !x.section.IsDeleted
+                        && x.section.IsActive
+                        && !x.dashboard.IsDeleted
+                        && x.dashboard.IsPublic);
+
+                if (!visibleSection)
+                {
+                    return [];
+                }
+            }
+
+            var cards = await _dbContext.DataDashboardCards
                 .Where(c => c.SectionId == sectionId && !c.IsDeleted)
                 .Include(c => c.CardType)
                 .Include(c => c.Metric)
                 .OrderBy(c => c.DisplayOrder)
                 .ToListAsync();
+
+            if (IsAdmin())
+            {
+                return cards;
+            }
+
+            return cards.Where(c => c.IsActive).ToList();
+        }
 
         public async Task<DataDashboardCard> CreateCard(CardViewModel card)
         {
@@ -212,6 +332,17 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             }
 
             return duplicateCard;
+        }
+
+        private bool IsAdmin()
+        {
+            var claimsValue = _httpContextAccessor.HttpContext?.Items[ClaimsMiddleware.HttpContextClaimsKey];
+            if (claimsValue is not IEnumerable<string> claims)
+            {
+                return false;
+            }
+
+            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

@@ -1,4 +1,5 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, OnDestroy } from '@angular/core';
+import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { SignalRService } from './signalr.service';
 
 type NotificationEvent = {
@@ -9,17 +10,37 @@ type NotificationEvent = {
 };
 
 @Injectable({ providedIn: 'root' })
-export class NotificationSignalRService {
+export class NotificationSignalRService implements OnDestroy {
+  private readonly inAppNotificationService = inject(InAppNotificationService);
   private readonly signalR = inject(SignalRService);
+  private unsubscribeNotificationsReceived: (() => void) | null = null;
+  private isConnected = false;
 
   async connect(): Promise<void> {
+    if (this.isConnected) {
+      return;
+    }
     await this.signalR.connect();
     this.setupEventHandlers();
+    this.isConnected = true;
+  }
+
+  disconnect(): void {
+    this.unsubscribeNotificationsReceived?.();
+    this.unsubscribeNotificationsReceived = null;
+    this.isConnected = false;
   }
 
   private setupEventHandlers(): void {
-    this.signalR.on<NotificationEvent>('Notifications_Received', (data) => {
-      alert(`${data.title}: ${data.message || ''}`);
-    });
+    this.unsubscribeNotificationsReceived = this.signalR.on<NotificationEvent>(
+      'Notifications_Received',
+      () => {
+        this.inAppNotificationService.syncNotifications();
+      },
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.disconnect();
   }
 }

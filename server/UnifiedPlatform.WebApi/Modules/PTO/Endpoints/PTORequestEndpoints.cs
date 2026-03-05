@@ -202,90 +202,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return Results.Ok(histories);
         }
 
-        private static async Task<bool> HasAnyRequestAccessAsync(
-            IRequestsService requestsService,
-            IEnumerable<PTORequestViewModel> requests,
-            string username,
-            string scope)
-        {
-            var normalizedScope = string.IsNullOrWhiteSpace(scope) ? "self" : scope.ToLowerInvariant();
-            if (normalizedScope == "director")
-            {
-                var requestedEmployees = requests.Select(x => x.EmployeeNumber);
-                var authResult = await requestsService.CanDirectorAccessEmployeesAsync(requestedEmployees, username);
-                return authResult.IsSuccess && authResult.Value;
-            }
-
-            var uniqueRequests = requests
-                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber))
-                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
-                .Select(x => x.First());
-
-            foreach (var ptoRequest in uniqueRequests)
-            {
-                var authResult = await CheckRequestAccessByScopeAsync(requestsService, ptoRequest, username, normalizedScope);
-                if (authResult.IsSuccess && authResult.Value)
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static async Task<bool> HasAnyHistoryAccessAsync(
-            IRequestsService requestsService,
-            IEnumerable<PTOHistory> histories,
-            string username,
-            string scope)
-        {
-            var normalizedScope = string.IsNullOrWhiteSpace(scope) ? "self" : scope.ToLowerInvariant();
-            if (normalizedScope == "director")
-            {
-                var requestedEmployees = histories.Select(x => x.EmployeeNumber);
-                var authResult = await requestsService.CanDirectorAccessEmployeesAsync(requestedEmployees, username);
-                return authResult.IsSuccess && authResult.Value;
-            }
-
-            var uniqueHistories = histories
-                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber))
-                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
-                .Select(x => x.First());
-
-            foreach (var history in uniqueHistories)
-            {
-                var authResult = await CheckHistoryAccessByScopeAsync(requestsService, history, username, normalizedScope);
-                if (authResult.IsSuccess && authResult.Value)
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static Task<Result<bool>> CheckRequestAccessByScopeAsync(
-            IRequestsService requestsService,
-            PTORequestViewModel ptoRequest,
-            string username,
-            string scope)
-        {
-            return scope switch
-            {
-                "team" => requestsService.CanUserAccessTeamRequestAsync(ptoRequest, username),
-                _ => requestsService.CanUserAccessRequestAsync(ptoRequest, username),
-            };
-        }
-
-        private static Task<Result<bool>> CheckHistoryAccessByScopeAsync(
-            IRequestsService requestsService,
-            PTOHistory history,
-            string username,
-            string scope)
-        {
-            return scope switch
-            {
-                "team" => requestsService.CanUserAccessTeamHistoryAsync(history, username),
-                _ => requestsService.CanUserAccessHistoryAsync(history, username),
-            };
-        }
-
         public static async Task<IResult> AddPTORequest(IFileService fileService,
                                                         ICalendarService calendarService,
                                                         IEmployeesService employeesService,
@@ -310,7 +226,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (holidaysResult.IsFailure)
                 return Results.Problem(holidaysResult.Error.Description);
 
-            var workHoursResult = requestsService.CalculateWorkHours(ptoRequest.StartDate, ptoRequest.EndDate, holidaysResult.Value);
+            var workHoursResult = await requestsService.CalculateWorkHoursAsync(ptoRequest.StartDate, ptoRequest.EndDate, holidaysResult.Value);
             if (workHoursResult.IsFailure)
                 return Results.BadRequest(workHoursResult.Error.Description);
 
@@ -340,15 +256,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 attendees.Add(supervisor.Email);
             }
 
-            CalendarEvent newCalendarEvent = new()
-            {
-                Title = $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
-                StartDate = DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
-                EndDate = DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
-                Description = $"{ptoRequest.EmployeeNotes}",
-                ShowAs = CalendarEventShowAs.Busy,
-                Attendees = attendees
-            };
+            CalendarEvent newCalendarEvent = CreatePtoCalendarEvent(
+                requestsService: requestsService,
+                title: $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
+                startDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
+                endDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
+                description: ptoRequest.EmployeeNotes,
+                attendees: attendees,
+                showAs: CalendarEventShowAs.Free);
 
             try
             {
@@ -418,7 +333,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (holidaysResult.IsFailure)
                 return Results.Problem(holidaysResult.Error.Description);
 
-            var workHoursResult = requestsService.CalculateWorkHours(newRequest.StartDate, newRequest.EndDate, holidaysResult.Value);
+            var workHoursResult = await requestsService.CalculateWorkHoursAsync(newRequest.StartDate, newRequest.EndDate, holidaysResult.Value);
             if (workHoursResult.IsFailure)
                 return Results.BadRequest(workHoursResult.Error.Description);
 
@@ -445,15 +360,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 attendees.Add(supervisor.Email);
             }
 
-            CalendarEvent newCalendarEvent = new()
-            {
-                Title = $"{newRequest.NameToString()} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(newRequest.StartDate):d}",
-                StartDate = DateTimeOffset.FromUnixTimeMilliseconds(newRequest.StartDate),
-                EndDate = DateTimeOffset.FromUnixTimeMilliseconds(newRequest.EndDate),
-                Description = $"{newRequest.EmployeeNotes}",
-                ShowAs = CalendarEventShowAs.Tentative,
-                Attendees = attendees
-            };
+            CalendarEvent newCalendarEvent = CreatePtoCalendarEvent(
+                requestsService: requestsService,
+                title: $"{newRequest.NameToString()} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(newRequest.StartDate):d}",
+                startDate: DateTimeOffset.FromUnixTimeMilliseconds(newRequest.StartDate),
+                endDate: DateTimeOffset.FromUnixTimeMilliseconds(newRequest.EndDate),
+                description: newRequest.EmployeeNotes,
+                attendees: attendees,
+                showAs: CalendarEventShowAs.Free);
 
             var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(oldRequest.Id);
             if (eventIdResult.IsSuccess)
@@ -682,6 +596,114 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                     "Internal" => Results.Problem(error.Description),
                     _ => Results.Problem(error.Description)
                 });
+        }
+
+
+        private static async Task<bool> HasAnyRequestAccessAsync(
+            IRequestsService requestsService,
+            IEnumerable<PTORequestViewModel> requests,
+            string username,
+            string scope)
+        {
+            var normalizedScope = string.IsNullOrWhiteSpace(scope) ? "self" : scope.ToLowerInvariant();
+            if (normalizedScope == "director")
+            {
+                var requestedEmployees = requests.Select(x => x.EmployeeNumber);
+                var authResult = await requestsService.CanDirectorAccessEmployeesAsync(requestedEmployees, username);
+                return authResult.IsSuccess && authResult.Value;
+            }
+
+            var uniqueRequests = requests
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber))
+                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.First());
+
+            foreach (var ptoRequest in uniqueRequests)
+            {
+                var authResult = await CheckRequestAccessByScopeAsync(requestsService, ptoRequest, username, normalizedScope);
+                if (authResult.IsSuccess && authResult.Value)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static async Task<bool> HasAnyHistoryAccessAsync(
+            IRequestsService requestsService,
+            IEnumerable<PTOHistory> histories,
+            string username,
+            string scope)
+        {
+            var normalizedScope = string.IsNullOrWhiteSpace(scope) ? "self" : scope.ToLowerInvariant();
+            if (normalizedScope == "director")
+            {
+                var requestedEmployees = histories.Select(x => x.EmployeeNumber);
+                var authResult = await requestsService.CanDirectorAccessEmployeesAsync(requestedEmployees, username);
+                return authResult.IsSuccess && authResult.Value;
+            }
+
+            var uniqueHistories = histories
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber))
+                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.First());
+
+            foreach (var history in uniqueHistories)
+            {
+                var authResult = await CheckHistoryAccessByScopeAsync(requestsService, history, username, normalizedScope);
+                if (authResult.IsSuccess && authResult.Value)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static Task<Result<bool>> CheckRequestAccessByScopeAsync(
+            IRequestsService requestsService,
+            PTORequestViewModel ptoRequest,
+            string username,
+            string scope)
+        {
+            return scope switch
+            {
+                "team" => requestsService.CanUserAccessTeamRequestAsync(ptoRequest, username),
+                _ => requestsService.CanUserAccessRequestAsync(ptoRequest, username),
+            };
+        }
+
+        private static Task<Result<bool>> CheckHistoryAccessByScopeAsync(
+            IRequestsService requestsService,
+            PTOHistory history,
+            string username,
+            string scope)
+        {
+            return scope switch
+            {
+                "team" => requestsService.CanUserAccessTeamHistoryAsync(history, username),
+                _ => requestsService.CanUserAccessHistoryAsync(history, username),
+            };
+        }
+
+        private static CalendarEvent CreatePtoCalendarEvent(
+            IRequestsService requestsService,
+            string title,
+            DateTimeOffset startDate,
+            DateTimeOffset endDate,
+            string? description,
+            List<string> attendees,
+            CalendarEventShowAs showAs)
+        {
+            var isAllDay = requestsService.IsEventAllDay(startDate, endDate);
+
+            return new CalendarEvent
+            {
+                Title = title,
+                StartDate = startDate,
+                EndDate = endDate,
+                Description = description,
+                ShowAs = showAs,
+                Attendees = attendees,
+                IsAllDay = isAllDay
+            };
         }
     }
 }

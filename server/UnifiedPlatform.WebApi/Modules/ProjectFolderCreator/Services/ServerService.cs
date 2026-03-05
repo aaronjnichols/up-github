@@ -139,34 +139,6 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
                 .OrderBy(name => name);
         }
 
-        public async Task<bool> CreateDirectoryAsync(int serverId, string directoryName)
-        {
-            var server = await _dbContext.ProjectFolderCreatorServers.FindAsync(serverId);
-
-            if (server == null)
-                return false;
-
-            string basePath = $"\\\\{server.Name}\\{server.BaseDirectory}";
-
-            if (!Directory.Exists(basePath))
-                return false;
-
-            string fullPath = Path.Combine(basePath, directoryName);
-
-            if (Directory.Exists(fullPath))
-                return false;
-
-            try
-            {
-                Directory.CreateDirectory(fullPath);
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
         public async Task<bool> ValidateScriptPathAsync(string scriptPath)
         {
             if (string.IsNullOrWhiteSpace(scriptPath))

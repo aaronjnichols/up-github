@@ -98,6 +98,12 @@ if (dueDiligenceWorkerEnabled)
     builder.Services.AddHostedService<DueDiligenceWorker>();
 }
 
+var supportTrendingWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:SupportTrendingWorker:Enabled", true);
+if (supportTrendingWorkerEnabled)
+{
+    builder.Services.AddHostedService<SupportTrendingWorker>();
+}
+
 var host = builder.Build();
 
 try

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.ApplicationInsights.DataContracts;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.Observatory.Services;
@@ -38,7 +39,11 @@ namespace UnifiedPlatform.WebApi.Logging.Services
 
             var trackWithApplicationInsights = !environment.IsDevelopment();
             var stopwatch = Stopwatch.StartNew();
-            var username = currentUserService.GetCurrentUser() ?? "Unauthenticated user";
+            var username = currentUserService.GetCurrentUser();
+            if (string.IsNullOrWhiteSpace(username))
+                username = "Unauthenticated User";
+
+            SetAuthenticatedUserContext(context, username);
             var route = context.Request.Path.Value ?? string.Empty;
             var httpMethod = context.Request.Method;
 
@@ -88,6 +93,19 @@ namespace UnifiedPlatform.WebApi.Logging.Services
         private static bool ShouldExcludePath(PathString path)
         {
             return ExcludedPaths.Any(excluded => path.StartsWithSegments(excluded, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void SetAuthenticatedUserContext(HttpContext context, string username)
+        {
+            var requestTelemetry = context.Features.Get<RequestTelemetry>()
+                ?? (context.Items["Microsoft.ApplicationInsights.RequestTelemetry"] as RequestTelemetry);
+
+            if (requestTelemetry == null)
+                return;
+
+            requestTelemetry.Context.User.AuthenticatedUserId = username;
+            requestTelemetry.Context.User.Id = username;
+            requestTelemetry.Properties["Username"] = username;
         }
 
         private async Task SafeTrackObservatoryRequestAsync(

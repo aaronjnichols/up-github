@@ -65,6 +65,7 @@ namespace UnifiedPlatform.Common.Services
                     Title = item.Subject ?? "",
                     StartDate = ConvertToDateTimeOffset(item.Start!),
                     EndDate = ConvertToDateTimeOffset(item.End!),
+                    IsAllDay = item.IsAllDay ?? false,
                     Location = item.Location?.DisplayName ?? "",
                     Description = item.Body?.Content ?? "",
                     Attendees = item.Attendees != null ? [.. item.Attendees.Select(x => x.EmailAddress?.Address ?? "")] : [],
@@ -75,19 +76,37 @@ namespace UnifiedPlatform.Common.Services
             return results;
         }
 
-        private static Event ToGraphEvent(CalendarEvent calendarEvent)
+        private static Event ToGraphEvent(CalendarEvent calendarEvent, string userTimeZone)
         {
+            bool isAllDay = calendarEvent.IsAllDay;
+            var normalizedTimeZone = string.IsNullOrWhiteSpace(userTimeZone) ? "UTC" : userTimeZone;
+            DateTimeOffset userStart = calendarEvent.StartDate;
+
+            try
+            {
+                var timeZoneInfo = TZConvert.GetTimeZoneInfo(normalizedTimeZone);
+                userStart = TimeZoneInfo.ConvertTime(calendarEvent.StartDate, timeZoneInfo);
+            }
+            catch
+            {
+                normalizedTimeZone = "UTC";
+                userStart = calendarEvent.StartDate.ToUniversalTime();
+            }
+
+            var localStart = userStart.Date;
+
             return new Event
             {
+                IsAllDay = isAllDay,
                 Start = new DateTimeTimeZone
                 {
-                    DateTime = calendarEvent.StartDate.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
-                    TimeZone = "UTC"
+                    DateTime = isAllDay ? localStart.ToString("yyyy-MM-ddT00:00:00.000") : calendarEvent.StartDate.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
+                    TimeZone = isAllDay ? normalizedTimeZone : "UTC"
                 },
                 End = new DateTimeTimeZone
                 {
-                    DateTime = calendarEvent.EndDate.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
-                    TimeZone = "UTC"
+                    DateTime = isAllDay ? localStart.AddDays(1).ToString("yyyy-MM-ddT00:00:00.000") : calendarEvent.EndDate.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fff"),
+                    TimeZone = isAllDay ? normalizedTimeZone : "UTC"
                 },
                 Body = new ItemBody
                 {
@@ -164,7 +183,8 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            Event newEvent = ToGraphEvent(calendarEvent);
+            var timeZoneId = await _graphClientWrapper.ResolveCurrentUserTimeZoneIdAsync(userId, "UTC");
+            Event newEvent = ToGraphEvent(calendarEvent, timeZoneId);
             Event? newGraphEvent = await _graphClientWrapper.CreateEventAsync(userId, newEvent);
 
             if (string.IsNullOrWhiteSpace(newGraphEvent?.Id))
@@ -188,7 +208,8 @@ namespace UnifiedPlatform.Common.Services
             if (string.IsNullOrWhiteSpace(userId))
                 throw new InvalidOperationException($"UserId for '{username}' not found.");
 
-            Event updatedEvent = ToGraphEvent(calendarEvent);
+            var timeZoneId = await _graphClientWrapper.ResolveCurrentUserTimeZoneIdAsync(userId, "UTC");
+            Event updatedEvent = ToGraphEvent(calendarEvent, timeZoneId);
             await _graphClientWrapper.UpdateEventAsync(userId, eventId, updatedEvent);
         }
 

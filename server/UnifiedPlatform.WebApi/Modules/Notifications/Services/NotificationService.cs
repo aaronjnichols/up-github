@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.WebApi.Modules.Notifications.ViewModels;
+using HubNotificationType = UnifiedPlatform.WebApi.Services.NotificationType;
+using IHubNotificationService = UnifiedPlatform.WebApi.Services.INotificationService;
 
 namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
 {
@@ -12,6 +14,7 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
         private readonly INotificationQueueService _notificationQueueService;
         private readonly IConfigurationService _configurationService;
         private readonly IEntraUserService _entraUserService;
+        private readonly IHubNotificationService _hubNotificationService;
         private readonly ILogger<NotificationService> _logger;
 
         public NotificationService(
@@ -19,12 +22,14 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
             INotificationQueueService notificationQueueService,
             IConfigurationService configurationService,
             IEntraUserService entraUserService,
+            IHubNotificationService hubNotificationService,
             ILogger<NotificationService> logger)
         {
             _dbContext = dbContext;
             _notificationQueueService = notificationQueueService;
             _configurationService = configurationService;
             _entraUserService = entraUserService;
+            _hubNotificationService = hubNotificationService;
             _logger = logger;
         }
 
@@ -228,7 +233,35 @@ namespace UnifiedPlatform.WebApi.Modules.Notifications.Services
                     request.Type,
                     request.ScheduledTimeUtc,
                     request.Priority);
+
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                if (!request.ScheduledTimeUtc.HasValue || request.ScheduledTimeUtc.Value <= now)
+                {
+                    try
+                    {
+                        await _hubNotificationService.SendToUserAsync(
+                            recipient,
+                            request.Title,
+                            request.Body,
+                            ToHubNotificationType(request.Type));
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Failed to send in-app notification hub event to {Recipient}", recipient);
+                    }
+                }
             }
+        }
+
+        private static HubNotificationType ToHubNotificationType(InAppNotificationType type)
+        {
+            return type switch
+            {
+                InAppNotificationType.Success => HubNotificationType.Success,
+                InAppNotificationType.Warning => HubNotificationType.Warning,
+                InAppNotificationType.Error => HubNotificationType.Error,
+                _ => HubNotificationType.Info
+            };
         }
     }
 }

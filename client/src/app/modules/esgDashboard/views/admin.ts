@@ -150,7 +150,7 @@ export class EsgDashboardAdminView implements OnInit {
       this.dataDashboardService.getValueTypes('ESG'),
       this.dataDashboardService.getUnitOfMeasures(),
       this.dataDashboardService.getDataPoints('ESG'),
-      this.dataDashboardService.getDashboards('ESG'),
+      this.dataDashboardService.getDashboards('ESG', true),
       this.dataDashboardService.getChartTypes(),
     ])
       .pipe(

@@ -23,10 +23,6 @@ public partial class UnifiedPlatformDataContext
         _currentUserContext = currentUserContext;
     }
 
-    partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
-    {
-    }
-
     public override int SaveChanges()
     {
         UpdateTimestamps();
@@ -96,4 +92,5 @@ public partial class UnifiedPlatformDataContext
             }
         }
     }
+
 }

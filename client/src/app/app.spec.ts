@@ -38,6 +38,7 @@ describe('App', () => {
   };
   let notificationSignalRServiceSpy: {
     connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -66,6 +67,7 @@ describe('App', () => {
     };
     notificationSignalRServiceSpy = {
       connect: vi.fn().mockResolvedValue(undefined),
+      disconnect: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -122,5 +124,15 @@ describe('App', () => {
 
     expect(inAppNotificationServiceSpy.startPolling).not.toHaveBeenCalled();
     expect(notificationSignalRServiceSpy.connect).not.toHaveBeenCalled();
+  });
+
+  it('should stop notification updates on destroy', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.ngOnDestroy();
+
+    expect(inAppNotificationServiceSpy.stopPolling).toHaveBeenCalledTimes(1);
+    expect(notificationSignalRServiceSpy.disconnect).toHaveBeenCalledTimes(1);
   });
 });

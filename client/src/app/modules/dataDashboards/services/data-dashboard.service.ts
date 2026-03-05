@@ -167,10 +167,12 @@ export class DataDashboardService {
     return this.http.delete(`${this.apiUrl}/unitsofmeasure/${id}`);
   }
 
-  getDashboards(applicationCode: string) {
-    return this.http.get<DashboardViewModel[]>(
-      `${this.apiUrl}/dashboards?applicationCode=${applicationCode}`,
-    );
+  getDashboards(applicationCode: string, includePrivate = false) {
+    let params = new HttpParams().set('applicationCode', applicationCode);
+    if (includePrivate) {
+      params = params.set('includePrivate', 'true');
+    }
+    return this.http.get<DashboardViewModel[]>(`${this.apiUrl}/dashboards`, { params });
   }
 
   getDashboardById(id: number) {
@@ -219,8 +221,14 @@ export class DataDashboardService {
     return this.http.delete(`${this.apiUrl}/dateoptions/${id}`);
   }
 
-  getSectionsByDashboard(dashboardId: number) {
-    return this.http.get<SectionViewModel[]>(`${this.apiUrl}/sections/dashboard/${dashboardId}`);
+  getSectionsByDashboard(dashboardId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<SectionViewModel[]>(`${this.apiUrl}/sections/dashboard/${dashboardId}`, {
+      params,
+    });
   }
 
   getSectionById(id: number) {

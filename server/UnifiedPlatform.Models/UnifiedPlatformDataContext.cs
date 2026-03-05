@@ -7,6 +7,7 @@ using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.DueDiligenceSchema;
+using UnifiedPlatform.Models.SupportSchema;
 using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
@@ -90,6 +91,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<EntraUser> EntraUsers { get; set; }
 
+    public virtual DbSet<ErrorCodeMapping> ErrorCodeMappings { get; set; }
+
     public virtual DbSet<FeedbackEntry> FeedbackEntries { get; set; }
 
     public virtual DbSet<FileAttachment> FileAttachments { get; set; }
@@ -130,6 +133,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<SoftwareDeploymentDeployment> SoftwareDeploymentDeployments { get; set; }
 
+    public virtual DbSet<SupportArticle> SupportArticles { get; set; }
+
     public virtual DbSet<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; }
 
     public virtual DbSet<TaskTrackerCustomFieldOption> TaskTrackerCustomFieldOptions { get; set; }
@@ -165,6 +170,8 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<TaskTrackerUserProjectOrder> TaskTrackerUserProjectOrders { get; set; }
 
     public virtual DbSet<TaskTrackerUserSetting> TaskTrackerUserSettings { get; set; }
+
+    public virtual DbSet<TrendingIssueSnapshot> TrendingIssueSnapshots { get; set; }
 
     public virtual DbSet<WhiteboardBoard> WhiteboardBoards { get; set; }
 
@@ -903,6 +910,28 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.UserPrincipalName).HasMaxLength(256);
         });
 
+        modelBuilder.Entity<ErrorCodeMapping>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_Support_ErrorCodeMappings");
+
+            entity.ToTable("ErrorCodeMappings", "Support");
+
+            entity.HasIndex(e => e.ErrorCode, "IX_ErrorCodeMappings_ErrorCode");
+
+            entity.HasIndex(e => e.IsActive, "IX_ErrorCodeMappings_IsActive").HasFilter("[IsActive] = 1");
+
+            entity.HasIndex(e => new { e.ErrorCode, e.ArticleId }, "UQ_Support_ErrorCodeMappings_ErrorCode_ArticleId").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(200);
+            entity.Property(e => e.ErrorCode).HasMaxLength(100);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+
+            entity.HasOne(d => d.Article).WithMany(p => p.ErrorCodeMappings)
+                .HasForeignKey(d => d.ArticleId)
+                .HasConstraintName("FK_ErrorCodeMappings_Article");
+        });
+
         modelBuilder.Entity<FeedbackEntry>(entity =>
         {
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
@@ -1349,6 +1378,25 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ScheduledDate).HasComment("NULL for immediate, datetime for scheduled");
         });
 
+        modelBuilder.Entity<SupportArticle>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_Support_SupportArticles");
+
+            entity.ToTable("SupportArticles", "Support");
+
+            entity.HasIndex(e => e.ModifiedAt, "IX_SupportArticles_ModifiedAt").HasFilter("[Status] = 0");
+
+            entity.HasIndex(e => e.Status, "IX_SupportArticles_Status");
+
+            entity.HasIndex(e => e.Slug, "UQ_Support_SupportArticles_Slug").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.Slug).HasMaxLength(120);
+            entity.Property(e => e.Summary).HasMaxLength(500);
+            entity.Property(e => e.Title).HasMaxLength(200);
+        });
+
         modelBuilder.Entity<TaskTrackerCustomFieldDefinition>(entity =>
         {
             entity.ToTable("CustomFieldDefinitions", "TaskTracker");
@@ -1771,6 +1819,25 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey<TaskTrackerUserSetting>(d => d.EntraUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserSettings_EntraUsers");
+        });
+
+        modelBuilder.Entity<TrendingIssueSnapshot>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_Support_TrendingIssueSnapshots");
+
+            entity.ToTable("TrendingIssueSnapshots", "Support");
+
+            entity.HasIndex(e => e.CapturedAt, "IX_TrendingIssueSnapshots_CapturedAt");
+
+            entity.Property(e => e.DisplayText).HasMaxLength(200);
+            entity.Property(e => e.ErrorCode).HasMaxLength(100);
+            entity.Property(e => e.PercentChange).HasColumnType("decimal(9, 2)");
+            entity.Property(e => e.Summary).HasMaxLength(500);
+            entity.Property(e => e.Title)
+                .HasMaxLength(200)
+                .HasDefaultValue("");
+            entity.Property(e => e.TopExceptionType).HasMaxLength(200);
+            entity.Property(e => e.TopOperationName).HasMaxLength(200);
         });
 
         modelBuilder.Entity<WhiteboardBoard>(entity =>

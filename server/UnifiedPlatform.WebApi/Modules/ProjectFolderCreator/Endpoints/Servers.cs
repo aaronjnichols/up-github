@@ -72,15 +72,6 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 .Produces(StatusCodes.Status404NotFound)
                 .RequireAuthorization(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorUserVerification);
 
-            app.MapPost("/projectfoldercreator/servers/{id}/directories", CreateServerDirectoryAsync)
-                .WithName("CreateServerDirectory")
-                .WithSummary("Create a new subdirectory in the server's base directory")
-                .Produces(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status400BadRequest)
-                .Produces(StatusCodes.Status404NotFound)
-                .Accepts<CreateDirectoryRequest>("application/json")
-                .RequireAuthorization(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorUserVerification);
-
             app.MapPost("/projectfoldercreator/servers/validate-script", ValidateScriptPathAsync)
                 .WithName("ValidateScriptPath")
                 .WithSummary("Validate if a script exists at the given path")
@@ -268,15 +259,6 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
         {
             var directories = await serverService.GetDirectoriesAsync(id);
             return Results.Ok(directories);
-        }
-
-        private static async Task<IResult> CreateServerDirectoryAsync(
-            int id,
-            CreateDirectoryRequest request,
-            IServerService serverService)
-        {
-            var success = await serverService.CreateDirectoryAsync(id, request.DirectoryName);
-            return success ? Results.Ok() : Results.BadRequest("Failed to create directory or directory already exists.");
         }
 
         private static async Task<IResult> ValidateScriptPathAsync(
