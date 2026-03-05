@@ -58,7 +58,7 @@ public class TextExtractionPipelineParsedJsonModeTests
                 InputDirectory = inputDirectory,
                 OutputDirectory = outputDirectory,
                 ParsedJsonPath = parsedJsonPath,
-                WriteOverlays = true,
+                WriteOverlays = false,
                 WriteXlsx = true
             });
 
@@ -67,14 +67,10 @@ public class TextExtractionPipelineParsedJsonModeTests
             var parsedOutputPath = Path.Combine(outputDirectory, "parsed_output.json");
             var runsheetCsvPath = Path.Combine(outputDirectory, "runsheet.csv");
             var runsheetXlsxPath = Path.Combine(outputDirectory, "runsheet.xlsx");
-            var manifestPath = Path.Combine(outputDirectory, "image_manifest.json");
-            var overlayPath = Path.Combine(outputDirectory, "bbox_overlays", "123_page001_bbox.png");
 
             Assert.IsTrue(File.Exists(parsedOutputPath));
             Assert.IsTrue(File.Exists(runsheetCsvPath));
             Assert.IsTrue(File.Exists(runsheetXlsxPath));
-            Assert.IsTrue(File.Exists(manifestPath));
-            Assert.IsTrue(File.Exists(overlayPath));
 
             using var document = JsonDocument.Parse(File.ReadAllText(parsedOutputPath));
             Assert.IsTrue(document.RootElement.TryGetProperty("records", out var records));

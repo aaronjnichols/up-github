@@ -9,11 +9,9 @@ namespace UnifiedPlatform.TextExtraction.Core.Services;
 
 public sealed class TextExtractionPipeline(
     IAdapterRegistry adapterRegistry,
-    IBboxOverlayRenderer overlayRenderer,
     IRunsheetExporter runsheetExporter) : ITextExtractionPipeline
 {
     private readonly IAdapterRegistry _adapterRegistry = adapterRegistry;
-    private readonly IBboxOverlayRenderer _overlayRenderer = overlayRenderer;
     private readonly IRunsheetExporter _runsheetExporter = runsheetExporter;
 
     public async Task<TextExtractionPipelineResult> RunAsync(TextExtractionRunOptions options, CancellationToken cancellationToken = default)
@@ -23,12 +21,10 @@ public sealed class TextExtractionPipeline(
         var parsedOutputPath = Path.Combine(options.OutputDirectory, "parsed_output.json");
         var runsheetCsvPath = Path.Combine(options.OutputDirectory, "runsheet.csv");
         var runsheetXlsxPath = Path.Combine(options.OutputDirectory, "runsheet.xlsx");
-        var overlaysDirectory = Path.Combine(options.OutputDirectory, "bbox_overlays");
-
         TitleResearchExtractionResponse extractionResponse;
         List<string> imagePaths;
         var hasSampleErrors = false;
-        var overlayFailures = new List<string>();
+        var postProcessFailures = new List<string>();
 
         var isParsedJsonMode = !string.IsNullOrWhiteSpace(options.ParsedJsonPath);
         if (isParsedJsonMode)
@@ -44,7 +40,7 @@ public sealed class TextExtractionPipeline(
         }
         else
         {
-            var extractionModeResult = await RunExtractionModeAsync(options, parsedOutputPath, overlaysDirectory, cancellationToken);
+            var extractionModeResult = await RunExtractionModeAsync(options, parsedOutputPath, cancellationToken);
             if (extractionModeResult.IsFailure || extractionModeResult.ExtractionResponse is null)
             {
                 return TextExtractionPipelineResult.Failure(extractionModeResult.FailureReason ?? "Extraction mode failed.");
@@ -53,7 +49,7 @@ public sealed class TextExtractionPipeline(
             extractionResponse = extractionModeResult.ExtractionResponse;
             imagePaths = extractionModeResult.ImagePaths;
             hasSampleErrors = extractionModeResult.HasSampleErrors;
-            overlayFailures = extractionModeResult.OverlayFailures;
+            postProcessFailures = extractionModeResult.OverlayFailures;
         }
 
         await _runsheetExporter.WriteCsvAsync(runsheetCsvPath, extractionResponse, cancellationToken);
@@ -66,21 +62,12 @@ public sealed class TextExtractionPipeline(
             }
             catch (Exception ex)
             {
-                overlayFailures.Add($"xlsx: {ex.Message}");
+                postProcessFailures.Add($"xlsx: {ex.Message}");
             }
         }
 
-        if (options.WriteOverlays && isParsedJsonMode)
-        {
-            var imageManifestPath = Path.Combine(options.OutputDirectory, "image_manifest.json");
-            await WriteJsonFileAsync(imageManifestPath, imagePaths, "image manifest", cancellationToken);
-
-            var parsedOverlayFailures = await _overlayRenderer.RenderAsync(extractionResponse, imagePaths, overlaysDirectory, cancellationToken);
-            overlayFailures.AddRange(parsedOverlayFailures);
-        }
-
         var shouldFailForSampleErrors = options.FailOnChunkError && hasSampleErrors;
-        var shouldFailForPostProcessing = options.FailOnPostProcessError && overlayFailures.Count > 0;
+        var shouldFailForPostProcessing = options.FailOnPostProcessError && postProcessFailures.Count > 0;
 
         return new TextExtractionPipelineResult
         {
@@ -93,11 +80,11 @@ public sealed class TextExtractionPipeline(
             ExtractionResponse = extractionResponse,
             ImagePaths = imagePaths,
             HasSampleErrors = hasSampleErrors,
-            OverlayFailures = overlayFailures,
+            OverlayFailures = postProcessFailures,
             ParsedOutputPath = parsedOutputPath,
             RunsheetCsvPath = runsheetCsvPath,
             RunsheetXlsxPath = runsheetXlsxPath,
-            OverlaysDirectory = overlaysDirectory
+            OverlaysDirectory = string.Empty
         };
     }
 
@@ -134,7 +121,6 @@ public sealed class TextExtractionPipeline(
     private async Task<TextExtractionPipelineResult> RunExtractionModeAsync(
         TextExtractionRunOptions options,
         string parsedOutputPath,
-        string overlaysDirectory,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(options.InputDirectory))
@@ -220,14 +206,6 @@ public sealed class TextExtractionPipeline(
                 return TextExtractionPipelineResult.Failure($"Hard fail policy triggered for sample '{sample.SampleId}'.");
             }
 
-            if (options.WriteOverlays && sampleResult.Response is not null)
-            {
-                await WriteJsonFileAsync(samplePaths.ManifestPath, sample.ImagePaths, $"image manifest for sample '{sample.SampleId}'", cancellationToken);
-
-                var sampleOverlayDirectory = Path.Combine(overlaysDirectory, samplePaths.SafeSampleId);
-                var failures = await _overlayRenderer.RenderAsync(sampleResult.Response, sample.ImagePaths, sampleOverlayDirectory, cancellationToken);
-                overlayFailures.AddRange(failures.Select(failure => $"sample_{samplePaths.SafeSampleId}: {failure}"));
-            }
         }
 
         if (successfulSamplePayloads.Count == 0)
@@ -245,7 +223,7 @@ public sealed class TextExtractionPipeline(
             HasSampleErrors = hasSampleErrors,
             OverlayFailures = overlayFailures,
             ParsedOutputPath = parsedOutputPath,
-            OverlaysDirectory = overlaysDirectory
+            OverlaysDirectory = string.Empty
         };
     }
 

@@ -97,7 +97,7 @@ internal sealed class CommandLineOptions
         ParsedJsonPath = ParsedJsonPath,
         FailOnChunkError = FailOnChunkError,
         FailOnPostProcessError = FailOnPostProcessError,
-        WriteOverlays = true,
+        WriteOverlays = false,
         WriteXlsx = true
     };
 

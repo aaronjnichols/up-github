@@ -14,7 +14,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IExtractionModelAdapter, GoogleGenAiAdapter>();
         services.AddSingleton<IAdapterRegistry, AdapterRegistry>();
 
-        services.AddSingleton<IBboxOverlayRenderer, BboxOverlayRenderer>();
         services.AddSingleton<IRunsheetExporter, RunsheetExporter>();
         services.AddSingleton<IPdfTriageService, PdfTriageService>();
         services.AddSingleton<ITextExtractionPipeline, TextExtractionPipeline>();

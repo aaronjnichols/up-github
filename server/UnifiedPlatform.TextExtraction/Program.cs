@@ -48,16 +48,9 @@ if (!string.IsNullOrWhiteSpace(result.RunsheetXlsxPath))
     Console.WriteLine($"Wrote runsheet xlsx: {result.RunsheetXlsxPath}");
 }
 
-if (result.OverlayFailures.Count == 0)
+if (result.OverlayFailures.Count > 0)
 {
-    if (!string.IsNullOrWhiteSpace(result.OverlaysDirectory))
-    {
-        Console.WriteLine($"Wrote overlays: {result.OverlaysDirectory}");
-    }
-}
-else
-{
-    Console.WriteLine("Overlay generation failed for one or more samples.");
+    Console.WriteLine("Post-processing failed for one or more artifacts.");
     foreach (var failure in result.OverlayFailures)
     {
         Console.WriteLine(failure);
