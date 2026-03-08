@@ -334,6 +334,22 @@
       "ObjectType": 0
     },
     {
+      "Name": "[TitleResearch].[Prompts]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[Requests]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[RequestSetFiles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[RequestSets]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[Whiteboard].[BoardMembers]",
       "ObjectType": 0
     },
@@ -526,6 +542,27 @@
     },
     {
       "SchemaName": "Support",
+      "Tables": [
+        {
+          "Columns": [],
+          "Name": "ErrorCodeMappings",
+          "NewName": "ErrorCodeMappings"
+        },
+        {
+          "Columns": [],
+          "Name": "SupportArticles",
+          "NewName": "SupportArticles"
+        },
+        {
+          "Columns": [],
+          "Name": "TrendingIssueSnapshots",
+          "NewName": "TrendingIssueSnapshots"
+        }
+      ],
+      "UseSchemaName": false
+    },
+    {
+      "SchemaName": "TitleResearch",
       "UseSchemaName": true
     }
   ]

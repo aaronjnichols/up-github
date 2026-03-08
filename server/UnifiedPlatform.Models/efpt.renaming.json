@@ -173,5 +173,9 @@
       }
     ],
     "UseSchemaName": false
+  },
+  {
+    "SchemaName": "TitleResearch",
+    "UseSchemaName": true
   }
 ]

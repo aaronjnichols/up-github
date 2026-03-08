@@ -5,7 +5,8 @@ param(
     [string]$DacpacPath,
     [string]$ConnectionString,
     [string]$Provider = 'mssql',
-    [switch]$AutoUpdateConfig
+    [switch]$AutoUpdateConfig,
+    [switch]$FailOnConfigDrift
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,27 +16,85 @@ function Write-Step {
     Write-Host "`n==> $Message" -ForegroundColor Cyan
 }
 
-function Get-ProjectTables {
+function Get-SqlProjectBuildFiles {
     param(
-        [string]$TablesRoot,
-        [string]$SqlProjectPath
+        [string]$SqlProjectPath,
+        [string]$ProjectRoot
     )
+
     if (-not (Test-Path -LiteralPath $SqlProjectPath)) {
         throw "SQL project file not found: $SqlProjectPath"
     }
 
     [xml]$sqlProject = Get-Content -LiteralPath $SqlProjectPath -Raw
-    $tableSqlFiles = @()
-    foreach ($buildNode in $sqlProject.Project.ItemGroup.Build) {
-        if (-not $buildNode.Include) {
+    $buildFiles = New-Object System.Collections.Generic.List[string]
+    $buildNodes = $sqlProject.SelectNodes('//Build[@Include]')
+    foreach ($buildNode in $buildNodes) {
+        $includeAttribute = $buildNode.Attributes['Include']
+        if ($null -eq $includeAttribute -or [string]::IsNullOrWhiteSpace($includeAttribute.Value)) {
             continue
         }
 
-        $includePath = $buildNode.Include.ToString()
-        if ($includePath -like 'Tables\*.sql') {
-            $tableSqlFiles += (Join-Path $TablesRoot $includePath.Substring('Tables\'.Length))
+        $includePath = $includeAttribute.Value.Replace('/', '\')
+        [void]$buildFiles.Add((Join-Path $ProjectRoot $includePath))
+    }
+
+    return @($buildFiles | Sort-Object -Unique)
+}
+
+function Get-LatestWriteTimeUtc {
+    param([string[]]$Paths)
+
+    $latestWriteTimeUtc = $null
+    foreach ($path in $Paths) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            continue
+        }
+
+        $currentWriteTimeUtc = (Get-Item -LiteralPath $path).LastWriteTimeUtc
+        if ($null -eq $latestWriteTimeUtc -or $currentWriteTimeUtc -gt $latestWriteTimeUtc) {
+            $latestWriteTimeUtc = $currentWriteTimeUtc
         }
     }
+
+    return $latestWriteTimeUtc
+}
+
+function Invoke-SqlProjectBuild {
+    param([string]$SqlProjectPath)
+
+    $buildSucceeded = $false
+
+    Write-Host 'Running dotnet build UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj --configuration Release' -ForegroundColor Yellow
+    & dotnet build $SqlProjectPath --configuration Release --nologo
+    if ($LASTEXITCODE -eq 0) {
+        $buildSucceeded = $true
+    }
+
+    if (-not $buildSucceeded) {
+        $msbuildCommand = Get-Command -Name msbuild -ErrorAction SilentlyContinue
+        if ($null -eq $msbuildCommand) {
+            throw 'Failed to build the SQL project with dotnet build, and msbuild was not found in PATH.'
+        }
+
+        Write-Host 'dotnet build failed. Falling back to msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release' -ForegroundColor Yellow
+        & $msbuildCommand.Source $SqlProjectPath /p:Configuration=Release /nologo
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Failed to build UnifiedPlatform.Data with both dotnet build and msbuild.'
+        }
+    }
+}
+
+function Get-ProjectTables {
+    param(
+        [string]$TablesRoot,
+        [string]$SqlProjectPath,
+        [string]$SqlProjectRoot
+    )
+
+    $tableSqlFiles = @(Get-SqlProjectBuildFiles -SqlProjectPath $SqlProjectPath -ProjectRoot $SqlProjectRoot | Where-Object {
+        $_ -like (Join-Path $TablesRoot '*.sql')
+    })
 
     if ($tableSqlFiles.Count -eq 0) {
         throw "No table SQL files found via Build Include entries in: $SqlProjectPath"
@@ -157,12 +216,14 @@ $scriptPath = Split-Path -Parent $PSCommandPath
 $serverRoot = Split-Path -Parent $scriptPath
 $repoRoot = Split-Path -Parent $serverRoot
 
+$cleanupScriptPath = Join-Path $scriptPath 'cleanup-efcpt-usings.ps1'
 $configPath = Join-Path $serverRoot 'UnifiedPlatform.Models\efcpt-config.json'
 $renamerPath = Join-Path $serverRoot 'UnifiedPlatform.Models\efpt.renaming.json'
 $legacyConfigPath = Join-Path $serverRoot 'UnifiedPlatform.Models\efpt.config.json'
 $legacyCliConfigPath = Join-Path $serverRoot 'UnifiedPlatform.Models\efpt-cli.config.json'
 $tablesRoot = Join-Path $serverRoot 'UnifiedPlatform.Data\Tables'
 $sqlProjectPath = Join-Path $serverRoot 'UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj'
+$sqlProjectRoot = Split-Path -Parent $sqlProjectPath
 $modelsRelativePath = 'UnifiedPlatform.Models'
 $modelsOutputRoot = Join-Path $serverRoot 'UnifiedPlatform.Models'
 
@@ -204,7 +265,7 @@ try {
     }
 
     Write-Step 'Checking model config drift against SQL project tables'
-    $projectTables = Get-ProjectTables -TablesRoot $tablesRoot -SqlProjectPath $sqlProjectPath
+    $projectTables = Get-ProjectTables -TablesRoot $tablesRoot -SqlProjectPath $sqlProjectPath -SqlProjectRoot $sqlProjectRoot
 
     $configJson = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
     if ($null -eq $configJson.tables) {
@@ -224,7 +285,9 @@ try {
 
     $hasDrift = ($missingFromConfig.Count -gt 0) -or ($removedFromProject.Count -gt 0)
 
-    if ($hasDrift -and -not $AutoUpdateConfig) {
+    $shouldAutoUpdateConfig = -not $FailOnConfigDrift
+
+    if ($hasDrift -and -not $shouldAutoUpdateConfig) {
         Write-Host 'Detected table drift between UnifiedPlatform.Data and UnifiedPlatform.Models/efcpt-config.json.' -ForegroundColor Red
 
         if ($missingFromConfig.Count -gt 0) {
@@ -237,17 +300,17 @@ try {
             $removedFromProject | ForEach-Object { Write-Host "  - $_" }
         }
 
-        $rerunCommand = '.\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig'
+        $rerunCommand = '.\scripts\regenerate-ef-models.ps1'
         if ($Source -eq 'db') {
             $rerunCommand += ' -Source db -ConnectionString "<your-connection-string>"'
         }
 
         Write-Host ''
-        Write-Host "Re-run with automatic config updates: $rerunCommand" -ForegroundColor Cyan
+        Write-Host "Re-run without -FailOnConfigDrift to apply automatic config updates: $rerunCommand" -ForegroundColor Cyan
         exit 1
     }
 
-    if ($hasDrift -and $AutoUpdateConfig) {
+    if ($hasDrift -and $shouldAutoUpdateConfig) {
         Write-Step 'Updating efcpt-config.json, efpt.renaming.json, and legacy efpt config files'
 
         $newTableEntries = foreach ($tableName in $projectTables) {
@@ -303,12 +366,26 @@ try {
 
     $inputValue = $null
     if ($Source -eq 'dacpac') {
+        $sqlProjectBuildFiles = Get-SqlProjectBuildFiles -SqlProjectPath $sqlProjectPath -ProjectRoot $sqlProjectRoot
+        $dacpacBuildRequired = -not (Test-Path -LiteralPath $DacpacPath)
+        $dacpacReason = if ($dacpacBuildRequired) { 'DACPAC is missing.' } else { $null }
+
+        if (-not $dacpacBuildRequired) {
+            $latestSqlInputWriteTimeUtc = Get-LatestWriteTimeUtc -Paths (@($sqlProjectPath) + $sqlProjectBuildFiles)
+            $dacpacWriteTimeUtc = (Get-Item -LiteralPath $DacpacPath).LastWriteTimeUtc
+            if ($null -ne $latestSqlInputWriteTimeUtc -and $latestSqlInputWriteTimeUtc -gt $dacpacWriteTimeUtc) {
+                $dacpacBuildRequired = $true
+                $dacpacReason = "DACPAC is stale. Latest SQL project input: $($latestSqlInputWriteTimeUtc.ToLocalTime().ToString('yyyy-MM-dd HH:mm:ss')). Existing DACPAC: $($dacpacWriteTimeUtc.ToLocalTime().ToString('yyyy-MM-dd HH:mm:ss'))."
+            }
+        }
+
+        if ($dacpacBuildRequired) {
+            Write-Step "Building DACPAC before regeneration ($dacpacReason)"
+            Invoke-SqlProjectBuild -SqlProjectPath $sqlProjectPath
+        }
+
         if (-not (Test-Path -LiteralPath $DacpacPath)) {
-            Write-Host "DACPAC not found: $DacpacPath" -ForegroundColor Red
-            Write-Host ''
-            Write-Host 'Build DACPAC with:' -ForegroundColor Yellow
-            Write-Host '  msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release' -ForegroundColor Yellow
-            exit 1
+            throw "DACPAC was not found after building: $DacpacPath"
         }
 
         $inputValue = (Resolve-Path -LiteralPath $DacpacPath).Path
@@ -339,6 +416,14 @@ try {
     & dotnet @efcptArgs
     if ($LASTEXITCODE -ne 0) {
         throw 'efcpt generation failed.'
+    }
+
+    if (Test-Path -LiteralPath $cleanupScriptPath) {
+        Write-Step 'Removing unused schema using directives'
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $cleanupScriptPath -ModelsPath $modelsOutputRoot
+        if ($LASTEXITCODE -ne 0) {
+            throw 'EF model using cleanup failed.'
+        }
     }
 
     Write-Step 'Model changes'

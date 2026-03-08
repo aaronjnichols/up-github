@@ -200,22 +200,19 @@ Use the CLI-first regeneration workflow with `efcpt` and the canonical script.
 ### Automated Workflow (Recommended)
 
 1. Make schema changes in `UnifiedPlatform.Data`.
-2. Build the DACPAC:
-   ```bash
-   cd server
-   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
-   ```
-3. Regenerate models:
+2. Regenerate models:
    ```bash
    cd server
    .\scripts\regenerate-ef-models.ps1
    ```
-4. If config drift is detected, rerun with:
+   The script automatically rebuilds `UnifiedPlatform.Data.dacpac` when the DACPAC is missing or older than the SQL project inputs.
+   It also auto-updates `efcpt-config.json` and `efpt.renaming.json` when table/schema drift is detected.
+3. If you want drift to fail instead of being auto-corrected, run:
    ```bash
-   .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
+   .\scripts\regenerate-ef-models.ps1 -FailOnConfigDrift
    ```
-5. Review generated changes in `UnifiedPlatform.Models`.
-6. Build and test:
+4. Review generated changes in `UnifiedPlatform.Models`.
+5. Build and test:
    ```bash
    dotnet build UnifiedPlatform.sln
    dotnet test UnifiedPlatform.sln
@@ -246,6 +243,7 @@ cd server
 
 ### Troubleshooting
 
-- **DACPAC missing**: run `msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release`.
+- **DACPAC missing or stale**: rerun `.\scripts\regenerate-ef-models.ps1`; it rebuilds the SQL project before scaffolding when needed.
+- **Config drift reported**: use `-FailOnConfigDrift` only when you want the script to stop instead of updating the config files.
 - **Tool restore fails**: run `dotnet tool restore` from `server` and retry.
 - **DB source fails**: verify `-ConnectionString` and SQL access.
