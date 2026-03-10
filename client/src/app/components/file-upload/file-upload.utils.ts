@@ -118,6 +118,7 @@ export async function resolveFilesFromInput(fileList: FileList | null): Promise<
 
 export async function resolveFilesFromDropItems(
   items: DataTransferItemList | DataTransferItem[],
+  allowDirectories: boolean,
 ): Promise<ResolvedUploadFile[]> {
   const resolvedFiles: ResolvedUploadFile[] = [];
 
@@ -127,6 +128,10 @@ export async function resolveFilesFromDropItems(
 
     if (entry) {
       if (entry.isDirectory) {
+        if (!allowDirectories) {
+          continue;
+        }
+
         resolvedFiles.push(
           ...(await readDirectoryEntry(entry as unknown as FileSystemDirectoryEntryLike, '')),
         );
@@ -156,6 +161,13 @@ export async function resolveFilesFromDropItems(
 }
 
 export async function resolveFilesFromDrop(dataTransfer: DataTransfer | null): Promise<ResolvedUploadFile[]> {
+  return resolveFilesFromDropWithDirectories(dataTransfer, true);
+}
+
+export async function resolveFilesFromDropWithDirectories(
+  dataTransfer: DataTransfer | null,
+  allowDirectories: boolean,
+): Promise<ResolvedUploadFile[]> {
   if (!dataTransfer) {
     return [];
   }
@@ -177,7 +189,7 @@ export async function resolveFilesFromDrop(dataTransfer: DataTransfer | null): P
     }
   }
 
-  return resolveFilesFromDropItems(items);
+  return resolveFilesFromDropItems(items, allowDirectories);
 }
 
 export function formatFileSize(bytes: number): string {

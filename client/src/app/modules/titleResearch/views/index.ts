@@ -55,19 +55,12 @@ import {
         <section class="rounded-2xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
           <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div class="space-y-2">
-              <div class="flex items-center gap-2">
-                <div
-                  class="badge badge-outline border-base-300 bg-base-200 px-2.5 py-1 badge-sm text-[11px] font-semibold tracking-[0.18em] text-base-content/60 uppercase">
-                  New Request
-                </div>
-              </div>
               <div class="space-y-1">
                 <h2 class="text-lg font-semibold text-base-content md:text-xl">
                   Submit Title Research Sets
                 </h2>
                 <p class="max-w-2xl text-sm leading-6 text-base-content/70">
-                  Organize uploaded documents by request set, then submit everything together as one
-                  request.
+                  Organize documents by request set, then submit everything together as one request.
                 </p>
               </div>
             </div>
@@ -120,12 +113,14 @@ import {
 
                     <app-file-upload
                       [endpoint]="requestSetFileUploadEndpoint"
+                      [accept]="'.pdf,application/pdf'"
+                      [allowDirectories]="false"
                       [disabled]="isSubmitting()"
                       [compact]="true"
                       [showUploadAction]="false"
                       [browseLabel]="'Choose Files'"
-                      [dropLabel]="'Drop files for this set'"
-                      [hintText]="'Files stay local until you submit the full request.'"
+                      [dropLabel]="'Drop PDF files for this set'"
+                      [hintText]="'PDF files stay local until you submit the full request.'"
                       (queueChanged)="updateRequestSetFiles(requestSet.localId, $event)" />
                   </div>
                 </div>
@@ -149,6 +144,7 @@ import {
                 text="Add Request Set"
                 icon="add"
                 color="Primary"
+                classes="btn-soft"
                 size="Small"
                 [disabled]="isSubmitting()"
                 (click)="addRequestSet()" />
@@ -158,26 +154,21 @@ import {
           <div class="sticky bottom-0 z-10 mt-1">
             <div
               class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 shadow-xl">
-              <div class="text-sm text-base-content/65">
-                Every request set needs a name and at least one file before submission.
-              </div>
-              <div class="flex items-center gap-2">
-                <app-button
-                  text="Reset"
-                  icon="restart_alt"
-                  color="Link"
-                  size="Small"
-                  [disabled]="isSubmitting()"
-                  (click)="resetDraft()" />
-                <app-button
-                  text="Submit Request"
-                  icon="upload"
-                  color="Primary"
-                  size="Small"
-                  [loading]="isSubmitting()"
-                  [disabled]="!canSubmit()"
-                  (click)="submit()" />
-              </div>
+              <app-button
+                text="Reset"
+                icon="restart_alt"
+                color="Ghost"
+                size="Small"
+                [disabled]="isSubmitting()"
+                (click)="resetDraft()" />
+              <app-button
+                text="Submit Request"
+                icon="upload"
+                color="Primary"
+                size="Small"
+                [loading]="isSubmitting()"
+                [disabled]="!canSubmit()"
+                (click)="submit()" />
             </div>
           </div>
         }
@@ -294,7 +285,8 @@ import {
                         [href]="requestSet.outputUrl"
                         target="_blank"
                         rel="noopener noreferrer">
-                        Output
+                        <app-icon iconCode="download" />
+                        Download Runbook
                       </a>
                     }
                   </div>

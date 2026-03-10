@@ -26,7 +26,7 @@ import {
   buildUploadFormData,
   createQueuedUploadFile,
   formatFileSize,
-  resolveFilesFromDrop,
+  resolveFilesFromDropWithDirectories,
   resolveFilesFromInput,
   validateResolvedFile,
 } from 'app/components/file-upload/file-upload.utils';
@@ -181,7 +181,7 @@ export class FileUpload {
   /** Whether the component is interactive. */
   readonly disabled = input(false);
   /** Whether folders can be selected or dropped. */
-  readonly allowDirectories = input(true);
+  readonly allowDirectories = input(false);
   /** Browse action label shown inside the drop zone. */
   readonly browseLabel = input('Browse files');
   /** Primary drag-and-drop instruction shown inside the drop zone. */
@@ -313,7 +313,9 @@ export class FileUpload {
       return;
     }
 
-    await this.addResolvedFiles(await resolveFilesFromDrop(event.dataTransfer));
+    await this.addResolvedFiles(
+      await resolveFilesFromDropWithDirectories(event.dataTransfer, this.allowDirectories()),
+    );
   }
 
   protected removeFile(fileId: string): void {

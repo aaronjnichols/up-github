@@ -99,6 +99,9 @@ describe('FileUpload', () => {
   });
 
   it('flattens folder drops and preserves relative paths', async () => {
+    fixture.componentRef.setInput('allowDirectories', true);
+    fixture.detectChanges();
+
     const file = new File(['a'], 'nested.txt', { type: 'text/plain' });
     const directory = createDirectoryEntry('root', [
       createDirectoryEntry('child', [createFileEntry('nested.txt', file)]),
@@ -108,6 +111,18 @@ describe('FileUpload', () => {
     fixture.detectChanges();
 
     expect(getQueue()[0].relativePath).toBe('root/child/nested.txt');
+  });
+
+  it('ignores folder drops when directories are not allowed', async () => {
+    const file = new File(['a'], 'nested.txt', { type: 'text/plain' });
+    const directory = createDirectoryEntry('root', [
+      createDirectoryEntry('child', [createFileEntry('nested.txt', file)]),
+    ]);
+
+    await component['onDrop'](createDropEvent([createDirectoryItem(directory)]));
+    fixture.detectChanges();
+
+    expect(getQueue()).toHaveLength(0);
   });
 
   it('rejects files that do not match accept rules', async () => {
