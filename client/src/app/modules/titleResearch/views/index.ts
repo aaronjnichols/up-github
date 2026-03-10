@@ -57,7 +57,7 @@ import {
             <div class="space-y-2">
               <div class="flex items-center gap-2">
                 <div
-                  class="badge badge-sm badge-outline border-base-300 bg-base-200 px-2.5 py-1 text-[11px] font-semibold tracking-[0.18em] text-base-content/60 uppercase">
+                  class="badge badge-outline border-base-300 bg-base-200 px-2.5 py-1 badge-sm text-[11px] font-semibold tracking-[0.18em] text-base-content/60 uppercase">
                   New Request
                 </div>
               </div>
@@ -86,7 +86,7 @@ import {
                     <div class="space-y-1">
                       <div class="flex items-center gap-2">
                         <div
-                          class="badge badge-sm badge-outline border-base-300 bg-base-200 px-2.5 py-1 text-[11px] font-semibold tracking-[0.16em] text-base-content/60 uppercase">
+                          class="badge badge-outline border-base-300 bg-base-200 px-2.5 py-1 badge-sm text-[11px] font-semibold tracking-[0.16em] text-base-content/60 uppercase">
                           Set {{ index + 1 }}
                         </div>
                         <div class="text-xs text-base-content/55">
@@ -136,10 +136,12 @@ import {
               class="flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
               <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
                 <span class="font-medium text-base-content">Request sets</span>
-                <span class="badge badge-sm badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs">
+                <span
+                  class="badge badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs badge-sm">
                   {{ requestSets().length }} total
                 </span>
-                <span class="badge badge-sm badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs">
+                <span
+                  class="badge badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs badge-sm">
                   {{ totalDraftFiles() }} file(s)
                 </span>
               </div>
@@ -207,7 +209,9 @@ import {
                     <div class="min-w-0">
                       <div class="truncate text-base font-semibold">{{ request.name }}</div>
                       <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
-                        <span class="badge badge-sm" [class]="getStatusBadgeClasses(request.status)">
+                        <span
+                          class="badge badge-sm"
+                          [class]="getStatusBadgeClasses(request.status)">
                           {{ request.status }}
                         </span>
                         <span>{{ request.requestSetCount }} set(s)</span>
@@ -220,8 +224,8 @@ import {
                     </div>
                     <app-button
                       text="View Details"
-                      icon="visibility"
-                      color="Ghost"
+                      color="Primary"
+                      classes="btn-soft"
                       size="Small"
                       [loading]="loadingRequestId() === request.id"
                       [disabled]="loadingRequestId() !== null"
@@ -274,12 +278,25 @@ import {
                         Set {{ setIndex + 1 }}: {{ requestSet.name }}
                       </div>
                       <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
-                        <span class="badge badge-sm" [class]="getStatusBadgeClasses(requestSet.status)">
+                        <span
+                          class="badge badge-sm"
+                          [class]="getStatusBadgeClasses(requestSet.status)">
                           {{ requestSet.status }}
                         </span>
                         <span>{{ requestSet.files.length }} file(s)</span>
                       </div>
                     </div>
+                    @if (
+                      requestSet.status.trim().toUpperCase() === 'COMPLETED' && requestSet.outputUrl
+                    ) {
+                      <a
+                        class="btn btn-soft btn-sm btn-primary"
+                        [href]="requestSet.outputUrl"
+                        target="_blank"
+                        rel="noopener noreferrer">
+                        Output
+                      </a>
+                    }
                   </div>
 
                   <div class="flex flex-col gap-2">
@@ -289,7 +306,11 @@ import {
                         <div class="min-w-0">
                           <div class="truncate text-sm font-medium">{{ file.fileName }}</div>
                           <div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-70">
-                            <span class="badge badge-sm" [class]="getStatusBadgeClasses(file.status)">{{ file.status }}</span>
+                            <span
+                              class="badge badge-sm"
+                              [class]="getStatusBadgeClasses(file.status)"
+                              >{{ file.status }}</span
+                            >
                             <span>{{ file.fileType }}</span>
                             <span>•</span>
                             <span>{{ formatFileSize(file.fileSize) }}</span>

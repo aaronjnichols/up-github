@@ -31,6 +31,7 @@ namespace UnifiedPlatform.Service.Workers
                     using (var scope = serviceScopeFactory.CreateScope())
                     {
                         var dbContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
+                        var entraUserService = scope.ServiceProvider.GetRequiredService<IEntraUserService>();
                         var notificationQueueService = scope.ServiceProvider.GetRequiredService<INotificationQueueService>();
 
                         var pendingRequests = await dbContext.TitleResearchRequests
@@ -174,6 +175,7 @@ namespace UnifiedPlatform.Service.Workers
                                     set.Status = "PROCESSING";
                                     set.ProcessingStartedUtc = setStartedUtc;
                                     set.ProcessingCompletedUtc = null;
+                                    set.OutputUrl = null;
                                     await dbContext.SaveChangesAsync(stoppingToken);
 
                                     foreach (var file in set.TitleResearchRequestSetFiles)
@@ -240,22 +242,175 @@ namespace UnifiedPlatform.Service.Workers
                                         }
                                     }
 
-                                    var excelFileResult = GenerateExcelFile(records);
-                                    if (excelFileResult.IsSuccess)
+                                    var setStatus = GetAggregateStatus(set.TitleResearchRequestSetFiles);
+
+                                    if (string.Equals(setStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        var excelBlobClient = containerClient.GetBlobClient($"{request.Id}/runsheet.xlsx");
-                                        using var excelStream = new MemoryStream(excelFileResult.Value);
-                                        await excelBlobClient.UploadAsync(excelStream, overwrite: true, cancellationToken: stoppingToken);
-                                        await notificationQueueService.QueueEmailAsync(
-                                            sender: "portal@atwell.com",
-                                            subject: "Title Research Runsheet",
-                                            body: $"The runsheet for your title research request is ready. You can download it here: {excelBlobClient.Uri}",
-                                            recipients: new List<string> { set.ModifiedBy }
-                                        );
-                                        logger.LogInformation("Uploaded Excel runsheet for request {RequestId} to {BlobUri}", request.Id, excelBlobClient.Uri);
+                                        var excelFileResult = GenerateExcelFile(records);
+                                        if (excelFileResult.IsSuccess)
+                                        {
+                                            var excelBlobClient = containerClient.GetBlobClient($"{request.Id}/{set.Id}/runsheet.xlsx");
+                                            using var excelStream = new MemoryStream(excelFileResult.Value);
+                                            await excelBlobClient.UploadAsync(excelStream, overwrite: true, cancellationToken: stoppingToken);
+                                            set.OutputUrl = excelBlobClient.Uri.ToString();
+                                            logger.LogInformation("Uploaded Excel runsheet for request {RequestId} to {BlobUri}", request.Id, excelBlobClient.Uri);
+                                        }
+                                        else
+                                        {
+                                            set.OutputUrl = null;
+                                        }
+                                    }
+                                    else
+                                    {
+                                        set.OutputUrl = null;
                                     }
 
-                                    set.Status = GetAggregateStatus(set.TitleResearchRequestSetFiles);
+                                    var entraUser = string.Empty;
+
+                                    if (entraUserService != null)
+                                        entraUser = await entraUserService.ResolveEmailAsync(request.ModifiedBy ?? request.CreatedBy, stoppingToken);
+
+                                    if (!string.IsNullOrWhiteSpace(entraUser))
+                                    {
+                                        var baseUrl = configuration.GetValue<string>("TitleResearch:PortalBaseUrl") ?? "https://portal.atwell.com";
+                                        var requestLink = $"{baseUrl}/title-research/requests/{request.Id}";
+                                        var body = $"""
+                                            <!DOCTYPE html>
+                                            <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
+                                            <head>
+                                                <meta charset="UTF-8">
+                                                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                                                <meta http-equiv="X-UA-Compatible" content="IE=edge">
+                                                <!--[if mso]>
+                                                <noscript>
+                                                    <xml>
+                                                        <o:OfficeDocumentSettings>
+                                                            <o:PixelsPerInch>96</o:PixelsPerInch>
+                                                        </o:OfficeDocumentSettings>
+                                                    </xml>
+                                                </noscript>
+                                                <![endif]-->
+                                                <title>Title Research Runsheet Ready</title>
+                                            </head>
+                                            <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
+                                                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f8;">
+                                                    <tr>
+                                                        <td align="center" style="padding:40px 16px;">
+                                                            <!--[if mso]>
+                                                            <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td>
+                                                            <![endif]-->
+                                                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
+
+                                                                <!-- Header -->
+                                                                <tr>
+                                                                    <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;padding:32px 40px;border-radius:8px 8px 0 0;">
+                                                                        <h1 style="margin:0;font-size:24px;font-weight:700;color:#ffffff;letter-spacing:0.5px;">
+                                                                            Title Research
+                                                                        </h1>
+                                                                        <p style="margin:6px 0 0 0;font-size:13px;color:#a8c4e0;letter-spacing:1px;text-transform:uppercase;">
+                                                                            Runsheet Notification
+                                                                        </p>
+                                                                    </td>
+                                                                </tr>
+
+                                                                <!-- Body -->
+                                                                <tr>
+                                                                    <td bgcolor="#ffffff" style="background-color:#ffffff;padding:40px 40px 32px 40px;">
+                                                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                                                            <tr>
+                                                                                <td>
+                                                                                    <!-- Status Badge -->
+                                                                                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                                                        <tr>
+                                                                                            <td bgcolor="#e8f5e9" style="background-color:#e8f5e9;padding:6px 14px;border-radius:20px;">
+                                                                                                <p style="margin:0;font-size:12px;font-weight:700;color:#2e7d32;letter-spacing:0.5px;text-transform:uppercase;">
+                                                                                                    &#10003;&nbsp; Completed
+                                                                                                </p>
+                                                                                            </td>
+                                                                                        </tr>
+                                                                                    </table>
+
+                                                                                    <h2 style="margin:20px 0 10px 0;font-size:20px;font-weight:700;color:#1a3a5c;">
+                                                                                        Your Runsheet Is Ready
+                                                                                    </h2>
+                                                                                    <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#444444;">
+                                                                                        Your title research request has been processed and your runsheet is now available for download.
+                                                                                        Click the button below to view your request and download the Excel runsheet.
+                                                                                    </p>
+
+                                                                                    <!-- Divider -->
+                                                                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                                                                        <tr>
+                                                                                            <td style="border-top:1px solid #e8ecf0;padding-bottom:28px;"></td>
+                                                                                        </tr>
+                                                                                    </table>
+
+                                                                                    <!-- CTA Button -->
+                                                                                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                                                        <tr>
+                                                                                            <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;border-radius:6px;">
+                                                                                                <!--[if mso]>
+                                                                                                <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"
+                                                                                                    href="{requestLink}" style="height:46px;v-text-anchor:middle;width:220px;" arcsize="10%"
+                                                                                                    fillcolor="#1a3a5c" stroke="f">
+                                                                                                    <w:anchorlock/>
+                                                                                                    <center style="color:#ffffff;mso-color-alt:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;">
+                                                                                                        View My Request
+                                                                                                    </center>
+                                                                                                </v:roundrect>
+                                                                                                <![endif]-->
+                                                                                                <!--[if !mso]><!-->
+                                                                                                <a href="{requestLink}"
+                                                                                                   style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:700;color:#ffffff !important;
+                                                                                                          text-decoration:none;border-radius:6px;letter-spacing:0.3px;mso-color-alt:#ffffff;">
+                                                                                                    <span style="color:#ffffff;mso-color-alt:#ffffff;">View My Request</span>
+                                                                                                </a>
+                                                                                                <!--<![endif]-->
+                                                                                            </td>
+                                                                                        </tr>
+                                                                                    </table>
+
+                                                                                    <!-- Fallback link -->
+                                                                                    <p style="margin:20px 0 0 0;font-size:12px;color:#888888;">
+                                                                                        If the button above does not work, copy and paste the following link into your browser:<br>
+                                                                                        <a href="{requestLink}" style="color:#1a3a5c;word-break:break-all;">{requestLink}</a>
+                                                                                    </p>
+                                                                                </td>
+                                                                            </tr>
+                                                                        </table>
+                                                                    </td>
+                                                                </tr>
+
+                                                                <!-- Footer -->
+                                                                <tr>
+                                                                    <td bgcolor="#f4f6f8" style="background-color:#f4f6f8;padding:24px 40px;border-radius:0 0 8px 8px;border-top:1px solid #e8ecf0;">
+                                                                        <p style="margin:0;font-size:12px;color:#888888;text-align:center;line-height:1.6;">
+                                                                            This is an automated notification from the Portal.<br>
+                                                                            Please do not reply to this email.
+                                                                        </p>
+                                                                    </td>
+                                                                </tr>
+
+                                                            </table>
+                                                            <!--[if mso]>
+                                                            </td></tr></table>
+                                                            <![endif]-->
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </body>
+                                            </html>
+                                            """;
+
+                                        await notificationQueueService.QueueEmailAsync(
+                                            sender: configuration.GetValue<string>("TitleResearch:Sender") ?? "portal@atwell.com",
+                                            subject: configuration.GetValue<string>("TitleResearch:Subject") ?? "Title Research Runsheet",
+                                            body: body,
+                                            recipients: new List<string> { entraUser },
+                                            isHtml: true
+                                        );
+                                    }
+                                    set.Status = setStatus;
                                     set.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                     await dbContext.SaveChangesAsync(stoppingToken);
                                 }

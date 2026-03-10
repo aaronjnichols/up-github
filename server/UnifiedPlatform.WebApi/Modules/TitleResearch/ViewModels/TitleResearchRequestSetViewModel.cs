@@ -5,6 +5,7 @@ public class TitleResearchRequestSetViewModel
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public string? OutputUrl { get; set; }
     public long CreatedUtc { get; set; }
     public string CreatedBy { get; set; } = string.Empty;
     public long ModifiedUtc { get; set; }

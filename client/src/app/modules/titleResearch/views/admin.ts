@@ -25,9 +25,7 @@ import {
       </ng-template>
 
       <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-        <div class="text-sm opacity-70">
-          View all submitted requests and retrieve files.
-        </div>
+        <div class="text-sm opacity-70">View all submitted requests and retrieve files.</div>
 
         @if (!isAdmin()) {
           <app-card classes="bg-base-100" [hoverable]="false">
@@ -68,13 +66,14 @@ import {
                           {{ request.fileCount }} file(s)
                         </div>
                         <div class="text-xs opacity-60">
-                          Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
+                          Created {{ formatTimestamp(request.createdUtc) }} by
+                          {{ request.createdBy }}
                         </div>
                       </div>
                       <app-button
                         text="View Details"
-                        icon="visibility"
                         color="Primary"
+                        classes="btn-soft"
                         size="Small"
                         [loading]="loadingRequestId() === request.id"
                         [disabled]="loadingRequestId() !== null"
@@ -125,7 +124,8 @@ import {
 
                     <div class="flex flex-col gap-2">
                       @for (file of requestSet.files; track file.id) {
-                        <div class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
+                        <div
+                          class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
                           <div class="min-w-0">
                             <div class="truncate text-sm font-medium">{{ file.fileName }}</div>
                             <div class="text-xs opacity-70">
@@ -137,6 +137,7 @@ import {
                             icon="download"
                             title="Download File"
                             color="Primary"
+                            classes="btn-soft"
                             size="Small"
                             [loading]="isFileDownloading(file.id)"
                             [disabled]="isFileDownloading(file.id)"

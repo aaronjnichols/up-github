@@ -331,6 +331,7 @@ public class TitleResearchRequestsService(
                     Id = x.Id,
                     Name = x.Name,
                     Status = x.Status,
+                    OutputUrl = x.OutputUrl,
                     CreatedUtc = x.CreatedUtc,
                     CreatedBy = x.CreatedBy,
                     ModifiedUtc = x.ModifiedUtc,

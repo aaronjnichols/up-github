@@ -11,6 +11,7 @@
     [ProcessingStartedUtc] BIGINT NULL,
     [ProcessingCompletedUtc] BIGINT NULL,
     [Status] NVARCHAR (50) NOT NULL DEFAULT 'PENDING',
+    [OutputUrl] NVARCHAR (4000) NULL,
     CONSTRAINT [PK_SetRequests] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_RequestSets_Requests] FOREIGN KEY ([RequestId]) REFERENCES [TitleResearch].[Requests]([Id])
 )

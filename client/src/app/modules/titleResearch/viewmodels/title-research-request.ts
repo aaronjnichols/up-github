@@ -32,6 +32,7 @@ export type TitleResearchRequestSetViewModel = {
   id: number;
   name: string;
   status: string;
+  outputUrl: string | null;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;

@@ -1866,6 +1866,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.Name).HasMaxLength(255);
+            entity.Property(e => e.OutputUrl).HasMaxLength(4000);
             entity.Property(e => e.Status)
                 .HasMaxLength(50)
                 .HasDefaultValue("PENDING");

@@ -29,6 +29,8 @@ public partial class TitleResearchRequestSet
 
     public string Status { get; set; } = null!;
 
+    public string? OutputUrl { get; set; }
+
     public virtual TitleResearchRequest Request { get; set; } = null!;
 
     public virtual ICollection<TitleResearchRequestSetFile> TitleResearchRequestSetFiles { get; set; } = new List<TitleResearchRequestSetFile>();
