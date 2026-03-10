@@ -23,4 +23,13 @@ describe('InputText', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should disable the input when disabled is true', () => {
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+
+    expect(input.disabled).toBe(true);
+  });
 });

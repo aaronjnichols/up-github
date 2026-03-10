@@ -15,6 +15,8 @@ namespace UnifiedPlatform.Common.Services
 
         public ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; init; }
 
+        public TitleResearchConfig TitleResearchConfig { get; init; }
+
         public DocumentProcessorConfig DocumentProcessorConfig { get; init; }
 
         public DocumentSearchConfig DocumentSearchConfig { get; init; }
@@ -50,6 +52,11 @@ namespace UnifiedPlatform.Common.Services
             this.ProjectFolderCreatorConfig = new ProjectFolderCreatorConfig
             {
                 ContainerName = config["ProjectFolderCreator:ContainerName"] ?? "portal-projectfoldercreator"
+            };
+
+            this.TitleResearchConfig = new TitleResearchConfig
+            {
+                ContainerName = config["TitleResearch:ContainerName"] ?? "title-research"
             };
 
             this.ProjectLocatorConfig = new ProjectLocatorConfig

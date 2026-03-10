@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using ClosedXML.Attributes;
 
 namespace UnifiedPlatform.Service.Models.TitleResearch;
 
@@ -52,6 +53,7 @@ public class Record
     public string? Comments { get; set; }
 
     [JsonPropertyName("field_bboxes")]
+    [XLColumn(Ignore = true)]
     public FieldBboxes FieldBboxes { get; set; }
 }
 

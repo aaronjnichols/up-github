@@ -12,7 +12,9 @@ export type UserClaims =
   | 'ROLE_ADMIN'
   | 'ROLE_USER'
   | 'SUPPORT_USER'
-  | 'SUPPORT_ADMIN';
+  | 'SUPPORT_ADMIN'
+  | 'TITLERESEARCH_ADMIN'
+  | 'TITLERESEARCH_USER';
 
 export type UserViewModel = {
   id: string;

@@ -37,7 +37,7 @@ import { ElementIdService } from 'app/services/element-id-service';
         [type]="type()"
         [name]="inputName()"
         [id]="inputId()"
-        [disabled]="isDisabled()"
+        [disabled]="disabled() || isDisabled()"
         [value]="value()"
         [placeholder]="placeholder()"
         [class.input-error]="formControl()?.invalid && formControl()?.touched"
@@ -73,6 +73,7 @@ export class InputText implements ControlValueAccessor {
   containerClasses = input<string>('');
   inputClasses = input<string>('');
   autocomplete = input<string>('off');
+  disabled = input(false, { transform: booleanAttribute });
   required = input(false, { transform: booleanAttribute });
 
   generatedId = output<string>();

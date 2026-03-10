@@ -44,10 +44,10 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
 });
 
-builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
-builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
+builder.Services.AddScoped<ICurrentUserService, WorkerUserService>();
+builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
 builder.Services.AddMemoryCache();
-builder.Services.AddSingleton(sp =>
+builder.Services.AddScoped(sp =>
 {
     var config = sp.GetRequiredService<IConfigurationService>();
     var scopes = new[] { "https://graph.microsoft.com/.default" };
@@ -65,8 +65,8 @@ builder.Services.AddScoped<IEmailService, GraphEmailService>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
-builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
-builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
+builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddAzureClients(clientBuilder =>
@@ -102,6 +102,12 @@ var supportTrendingWorkerEnabled = builder.Configuration.GetValue<bool>("Workers
 if (supportTrendingWorkerEnabled)
 {
     builder.Services.AddHostedService<SupportTrendingWorker>();
+}
+
+var titleResearchWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:TitleResearchWorker:Enabled", true);
+if (titleResearchWorkerEnabled && OperatingSystem.IsWindows())
+{
+    builder.Services.AddHostedService<TitleResearchWorker>();
 }
 
 var host = builder.Build();
