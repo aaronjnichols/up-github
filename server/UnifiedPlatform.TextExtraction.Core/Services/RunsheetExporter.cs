@@ -103,6 +103,8 @@ public sealed class RunsheetExporter : IRunsheetExporter
             }
         }
 
+        worksheet.Columns().AdjustToContents();
+
         return workbook;
     }
 

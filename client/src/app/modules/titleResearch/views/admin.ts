@@ -9,6 +9,7 @@ import { TextArea } from 'app/components/textarea/textarea';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { TitleResearchNavBar } from '../components/title-research-nav-bar';
+import { TitleResearchRequestSummaryCard } from '../components/title-research-request-summary-card';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import { saveFile } from '../utils/save-file';
 import { TitleResearchPromptViewModel } from '../viewmodels/title-research-prompt';
@@ -26,7 +27,16 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
 
 @Component({
   selector: 'app-title-research-admin',
-  imports: [Button, Card, FormsModule, Icon, PageComponent, TextArea, TitleResearchNavBar],
+  imports: [
+    Button,
+    Card,
+    FormsModule,
+    Icon,
+    PageComponent,
+    TextArea,
+    TitleResearchNavBar,
+    TitleResearchRequestSummaryCard,
+  ],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -91,30 +101,11 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
               } @else {
                 <div class="grid grid-cols-1 gap-4">
                   @for (request of requestSummaries(); track request.id) {
-                    <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                      <div
-                        class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div class="min-w-0">
-                          <div class="truncate text-base font-semibold">{{ request.name }}</div>
-                          <div class="text-sm opacity-70">
-                            {{ request.status }} • {{ request.requestSetCount }} set(s) •
-                            {{ request.fileCount }} file(s)
-                          </div>
-                          <div class="text-xs opacity-60">
-                            Created {{ formatTimestamp(request.createdUtc) }} by
-                            {{ request.createdBy }}
-                          </div>
-                        </div>
-                        <app-button
-                          text="View Details"
-                          color="Primary"
-                          classes="btn-soft"
-                          size="Small"
-                          [loading]="loadingRequestId() === request.id"
-                          [disabled]="loadingRequestId() !== null"
-                          (click)="openRequest(request.id)" />
-                      </div>
-                    </app-card>
+                    <app-title-research-request-summary-card
+                      [request]="request"
+                      [isLoading]="loadingRequestId() === request.id"
+                      [isDisabled]="loadingRequestId() !== null"
+                      (requestOpened)="openRequest($event)" />
                   }
                 </div>
               }
@@ -166,21 +157,29 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                           <div
                             class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
                             <div class="min-w-0">
-                              <div class="truncate text-sm font-medium">{{ file.fileName }}</div>
+                              <a
+                                class="link link-hover truncate text-sm font-medium link-primary"
+                                href=""
+                                [class.pointer-events-none]="isFileDownloading(file.id)"
+                                [class.opacity-60]="isFileDownloading(file.id)"
+                                (click)="$event.preventDefault(); download(request.id, file)">
+                                {{ file.fileName }}
+                              </a>
                               <div class="text-xs opacity-70">
-                                {{ file.fileType }} • {{ formatFileSize(file.fileSize) }}
+                                Processing: {{ file.status }} • {{ file.fileType }} •
+                                {{ formatFileSize(file.fileSize) }}
                               </div>
+                              @if (file.status.trim().toUpperCase() === 'FAILED' && file.log) {
+                                <div class="mt-2 grid gap-1 text-xs">
+                                  <div class="font-semibold uppercase tracking-[0.16em] text-base-content/60">
+                                    Log
+                                  </div>
+                                  <div class="rounded border border-error/30 bg-error/10 px-2 py-1 whitespace-pre-wrap text-base-content/80">
+                                    {{ file.log }}
+                                  </div>
+                                </div>
+                              }
                             </div>
-                            <app-button
-                              text=""
-                              icon="download"
-                              title="Download File"
-                              color="Primary"
-                              classes="btn-soft"
-                              size="Small"
-                              [loading]="isFileDownloading(file.id)"
-                              [disabled]="isFileDownloading(file.id)"
-                              (click)="download(request.id, file)" />
                           </div>
                         }
                       </div>

@@ -33,6 +33,12 @@ public static class TitleResearchRequestEndpoints
             .Produces<TitleResearchRequestViewModel>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        group.MapGet("/{requestId:int}/runbook", DownloadRequestRunbookAsync)
+            .WithName("DownloadTitleResearchRequestRunbook")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+
         group.MapGet("/{requestId:int}/sets/{requestSetId:int}/files/{fileId:int}/review", GetFileReviewAsync)
             .WithName("GetTitleResearchFileReview")
             .Produces<TitleResearchFileReviewViewModel>(StatusCodes.Status200OK)
@@ -159,6 +165,22 @@ public static class TitleResearchRequestEndpoints
         }
 
         return Results.File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    public static async Task<IResult> DownloadRequestRunbookAsync(
+        int requestId,
+        ITitleResearchRequestsService service,
+        ICurrentUserService currentUserService,
+        IClaimsService claimsService,
+        HttpRequest request)
+    {
+        var currentUser = currentUserService.GetCurrentUser();
+        var isAdmin = await IsAdminAsync(currentUser, claimsService);
+        var result = await service.GetRequestRunbookAsync(requestId, currentUser, isAdmin, request.HttpContext.RequestAborted);
+
+        return result.IsSuccess
+            ? Results.File(result.Value.Content, result.Value.ContentType, result.Value.FileName)
+            : ToErrorResult(result.Error);
     }
 
     public static async Task<IResult> GetFileReviewAsync(

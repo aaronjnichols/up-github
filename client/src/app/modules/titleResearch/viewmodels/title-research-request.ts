@@ -29,6 +29,7 @@ export type TitleResearchRequestFileViewModel = {
   reviewStatus: string;
   reviewedUtc?: number | null;
   reviewedBy?: string | null;
+  log?: string | null;
   hasCorrections: boolean;
   canReview: boolean;
 };
@@ -68,6 +69,7 @@ export type TitleResearchRequestViewModel = {
   id: number;
   name: string;
   status: string;
+  runbookUrl: string | null;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;

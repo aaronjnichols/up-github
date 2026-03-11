@@ -146,6 +146,34 @@ public class TitleResearchRequestEndpointsTests
     }
 
     [TestMethod]
+    public async Task DownloadRequestRunbookAsync_WhenServiceReturnsFile_ReturnsFileResult()
+    {
+        var context = new DefaultHttpContext();
+        var service = new Mock<ITitleResearchRequestsService>();
+        var currentUserService = new Mock<ICurrentUserService>();
+        var claimsService = new Mock<IClaimsService>();
+
+        currentUserService.Setup(x => x.GetCurrentUser()).Returns("owner");
+        claimsService.Setup(x => x.HasClaimAsync("owner", It.IsAny<string>())).ReturnsAsync(false);
+        service.Setup(x => x.GetRequestRunbookAsync(5, "owner", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TitleResearchFileDownload
+            {
+                Content = new MemoryStream(Encoding.UTF8.GetBytes("hello")),
+                FileName = "request.xlsx",
+                ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            });
+
+        var result = await TitleResearchRequestEndpoints.DownloadRequestRunbookAsync(
+            5,
+            service.Object,
+            currentUserService.Object,
+            claimsService.Object,
+            context.Request);
+
+        Assert.IsInstanceOfType(result, typeof(IFileHttpResult));
+    }
+
+    [TestMethod]
     public async Task GetFileReviewAsync_WhenServiceReturnsValidation_ReturnsBadRequest()
     {
         var context = new DefaultHttpContext();

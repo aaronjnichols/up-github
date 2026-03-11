@@ -18,6 +18,7 @@ public class TitleResearchRequestFileViewModel
     public string ReviewStatus { get; set; } = string.Empty;
     public long? ReviewedUtc { get; set; }
     public string? ReviewedBy { get; set; }
+    public string? Log { get; set; }
     public bool HasCorrections { get; set; }
     public bool CanReview { get; set; }
 }

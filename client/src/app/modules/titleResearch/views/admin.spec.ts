@@ -153,4 +153,59 @@ describe('TitleResearchAdmin', () => {
       'SYSTEM prompt saved as a new version.',
     );
   });
+
+  it('should show the file log for failed files in the requests tab', () => {
+    component['selectedRequest'].set({
+      id: 42,
+      name: 'Request 42',
+      status: 'FAILED',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 10,
+          name: 'Parcel A',
+          status: 'FAILED',
+          outputUrl: null,
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'PENDING',
+          reviewedFileCount: 0,
+          reviewableFileCount: 0,
+          files: [
+            {
+              id: 20,
+              requestSetId: 10,
+              fileName: 'alpha.pdf',
+              fileType: 'application/pdf',
+              fileSize: 123,
+              status: 'FAILED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/42/files/20/download',
+              reviewStatus: 'PENDING',
+              reviewedUtc: null,
+              reviewedBy: null,
+              log: 'OpenAI request timed out after 300 seconds.',
+              hasCorrections: false,
+              canReview: false,
+            },
+          ],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Log');
+    expect(fixture.nativeElement.textContent).toContain(
+      'OpenAI request timed out after 300 seconds.',
+    );
+  });
 });

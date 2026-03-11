@@ -28,6 +28,12 @@ public interface ITitleResearchRequestsService
         bool isAdmin,
         CancellationToken cancellationToken = default);
 
+    Task<Result<TitleResearchFileDownload>> GetRequestRunbookAsync(
+        int requestId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<Result<TitleResearchFileReviewViewModel>> GetFileReviewAsync(
         int requestId,
         int requestSetId,

@@ -65,6 +65,7 @@ describe('TitleResearchIndex', () => {
       id: 42,
       name: 'Request 42',
       status: 'COMPLETED',
+      runbookUrl: '/titleresearch/requests/42/runbook',
       createdBy: 'owner',
       createdUtc: 1,
       modifiedBy: 'owner',
@@ -110,7 +111,11 @@ describe('TitleResearchIndex', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Review Set');
     expect(fixture.nativeElement.textContent).toContain('Review File');
+    expect(fixture.nativeElement.textContent).toContain('Download Full Runbook');
     expect(fixture.nativeElement.textContent).not.toContain('PENDING');
+    expect(fixture.nativeElement.textContent).toContain('Pending Review');
+    expect(fixture.nativeElement.textContent).not.toContain('COMPLETED');
+    expect(fixture.nativeElement.textContent).not.toContain('Processing');
   });
 
   it('should hide duplicate review badges when the status matches the review status', () => {
@@ -119,6 +124,7 @@ describe('TitleResearchIndex', () => {
       id: 43,
       name: 'Request 43',
       status: 'PENDING',
+      runbookUrl: null,
       createdBy: 'owner',
       createdUtc: 1,
       modifiedBy: 'owner',
@@ -165,10 +171,196 @@ describe('TitleResearchIndex', () => {
     const pendingBadges = fixture.nativeElement.querySelectorAll(
       '.badge',
     ) as NodeListOf<HTMLElement>;
-    const pendingTexts = Array.from(pendingBadges)
+    const badgeTexts = Array.from(pendingBadges)
       .map((badge) => badge.textContent?.trim())
-      .filter((text) => text === 'PENDING');
+      .filter((text): text is string => Boolean(text));
 
-    expect(pendingTexts).toHaveLength(3);
+    expect(badgeTexts).toContain('PENDING');
+    expect(fixture.nativeElement.textContent).toContain('Processing');
+    expect(fixture.nativeElement.textContent).toContain('PENDING');
+    expect(badgeTexts.filter((text) => text === 'PENDING')).toHaveLength(3);
+  });
+
+  it('should show a compact reviewed indicator instead of reviewed text', () => {
+    component['activeTab'].set('detail');
+    component['selectedRequest'].set({
+      id: 46,
+      name: 'Request 46',
+      status: 'COMPLETED',
+      runbookUrl: '/titleresearch/requests/46/runbook',
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 14,
+          name: 'Parcel E',
+          status: 'COMPLETED',
+          outputUrl: null,
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'REVIEWED',
+          reviewedFileCount: 1,
+          reviewableFileCount: 1,
+          files: [
+            {
+              id: 25,
+              requestSetId: 14,
+              fileName: 'reviewed.pdf',
+              fileType: 'application/pdf',
+              fileSize: 100,
+              status: 'COMPLETED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/46/files/25/download',
+              reviewStatus: 'REVIEWED',
+              reviewedUtc: 2,
+              reviewedBy: 'owner',
+              hasCorrections: false,
+              canReview: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Pending Review');
+    expect(fixture.nativeElement.textContent).not.toContain('REVIEWED');
+    expect(fixture.nativeElement.querySelectorAll('[title="Reviewed"]').length).toBe(2);
+  });
+
+  it('should only show processing labels for incomplete statuses in the detail view', () => {
+    component['activeTab'].set('detail');
+    component['selectedRequest'].set({
+      id: 45,
+      name: 'Request 45',
+      status: 'IN_PROGRESS',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 13,
+          name: 'Parcel D',
+          status: 'COMPLETED',
+          outputUrl: null,
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'PENDING',
+          reviewedFileCount: 0,
+          reviewableFileCount: 1,
+          files: [
+            {
+              id: 23,
+              requestSetId: 13,
+              fileName: 'done.pdf',
+              fileType: 'application/pdf',
+              fileSize: 100,
+              status: 'COMPLETED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/45/files/23/download',
+              reviewStatus: 'PENDING',
+              reviewedUtc: null,
+              reviewedBy: null,
+              hasCorrections: false,
+              canReview: true,
+            },
+            {
+              id: 24,
+              requestSetId: 13,
+              fileName: 'working.pdf',
+              fileType: 'application/pdf',
+              fileSize: 100,
+              status: 'PROCESSING',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/45/files/24/download',
+              reviewStatus: 'PENDING',
+              reviewedUtc: null,
+              reviewedBy: null,
+              hasCorrections: false,
+              canReview: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    fixture.detectChanges();
+
+    const processingLabels = fixture.nativeElement.textContent.match(/Processing/g) ?? [];
+
+    expect(processingLabels).toHaveLength(1);
+  });
+
+  it('should show the file log for failed files in the detail view', () => {
+    component['activeTab'].set('detail');
+    component['selectedRequest'].set({
+      id: 44,
+      name: 'Request 44',
+      status: 'FAILED',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 12,
+          name: 'Parcel C',
+          status: 'FAILED',
+          outputUrl: null,
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'PENDING',
+          reviewedFileCount: 0,
+          reviewableFileCount: 0,
+          files: [
+            {
+              id: 22,
+              requestSetId: 12,
+              fileName: 'gamma.pdf',
+              fileType: 'application/pdf',
+              fileSize: 789,
+              status: 'FAILED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/44/files/22/download',
+              reviewStatus: 'PENDING',
+              reviewedUtc: null,
+              reviewedBy: null,
+              log: 'The worker could not parse page 2.',
+              hasCorrections: false,
+              canReview: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Log');
+    expect(fixture.nativeElement.textContent).toContain('The worker could not parse page 2.');
   });
 });

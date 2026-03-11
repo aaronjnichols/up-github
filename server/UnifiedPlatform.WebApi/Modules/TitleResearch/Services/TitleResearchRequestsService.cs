@@ -28,6 +28,7 @@ public class TitleResearchRequestsService(
     private const string ReviewInProgressStatus = "IN_PROGRESS";
     private const string ReviewReviewedStatus = "REVIEWED";
     private const string DownloadPathFormat = "/titleresearch/requests/{0}/files/{1}/download";
+    private const string RequestRunbookPathFormat = "/titleresearch/requests/{0}/runbook";
     private const string RunsheetContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly Regex DigitsOnlyRegex = new("^[0-9]+$", RegexOptions.Compiled);
@@ -286,6 +287,44 @@ public class TitleResearchRequestsService(
         };
     }
 
+    public async Task<Result<TitleResearchFileDownload>> GetRequestRunbookAsync(
+        int requestId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var requestEntity = await dbContext.TitleResearchRequests
+            .AsNoTracking()
+            .Include(x => x.TitleResearchRequestSets.Where(s => !s.IsDeleted))
+                .ThenInclude(x => x.TitleResearchRequestSetFiles.Where(f => !f.IsDeleted))
+            .FirstOrDefaultAsync(x => x.Id == requestId && !x.IsDeleted, cancellationToken);
+
+        if (requestEntity is null || !CanAccess(requestEntity.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research Request", requestId);
+        }
+
+        var reviewableFiles = requestEntity.TitleResearchRequestSets
+            .SelectMany(x => x.TitleResearchRequestSetFiles)
+            .Where(CanReview)
+            .ToList();
+
+        if (reviewableFiles.Count == 0 || !reviewableFiles.All(IsReviewedFile))
+        {
+            return Error.Validation("The full runbook is not available until all reviewable files are reviewed.");
+        }
+
+        var aggregateResponse = BuildAggregateExtraction(reviewableFiles);
+        var workbookBytes = await runsheetExporter.CreateXlsxAsync(aggregateResponse, cancellationToken);
+
+        return new TitleResearchFileDownload
+        {
+            Content = new MemoryStream(workbookBytes, writable: false),
+            FileName = $"title-research-request-{requestId}-runsheet.xlsx",
+            ContentType = RunsheetContentType
+        };
+    }
+
     public async Task<Result<TitleResearchFileReviewViewModel>> GetFileReviewAsync(
         int requestId,
         int requestSetId,
@@ -491,11 +530,20 @@ public class TitleResearchRequestsService(
     }
 
     private static TitleResearchRequestViewModel MapToDetailViewModel(TitleResearchRequest entity)
-        => new()
+    {
+        var reviewableFiles = entity.TitleResearchRequestSets
+            .SelectMany(x => x.TitleResearchRequestSetFiles)
+            .Where(CanReview)
+            .ToList();
+
+        return new()
         {
             Id = entity.Id,
             Name = entity.Name,
             Status = entity.Status,
+            RunbookUrl = reviewableFiles.Count > 0 && reviewableFiles.All(IsReviewedFile)
+                ? string.Format(RequestRunbookPathFormat, entity.Id)
+                : null,
             CreatedUtc = entity.CreatedUtc,
             CreatedBy = entity.CreatedBy,
             ModifiedUtc = entity.ModifiedUtc,
@@ -507,6 +555,7 @@ public class TitleResearchRequestsService(
                 .Select(MapToSetViewModel)
                 .ToList()
         };
+    }
 
     private static TitleResearchRequestSetViewModel MapToSetViewModel(TitleResearchRequestSet entity)
     {
@@ -553,6 +602,7 @@ public class TitleResearchRequestsService(
             ReviewStatus = entity.ReviewStatus,
             ReviewedUtc = entity.ReviewedUtc,
             ReviewedBy = entity.ReviewedBy,
+            Log = entity.Log,
             HasCorrections = !string.IsNullOrWhiteSpace(entity.CorrectedResponse),
             CanReview = CanReview(entity)
         };

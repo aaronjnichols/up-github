@@ -22,6 +22,7 @@ import { PageComponent } from 'app/components/page/page';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { TitleResearchNavBar } from '../components/title-research-nav-bar';
+import { TitleResearchRequestSummaryCard } from '../components/title-research-request-summary-card';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import { saveFile } from '../utils/save-file';
 import {
@@ -45,6 +46,7 @@ import {
     InputText,
     PageComponent,
     TitleResearchNavBar,
+    TitleResearchRequestSummaryCard,
   ],
   template: `
     <app-page>
@@ -53,22 +55,24 @@ import {
       </ng-template>
 
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:gap-5 md:p-6">
-        <section class="rounded-2xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
-          <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div class="space-y-2">
-              <div class="space-y-1">
-                <h2 class="text-lg font-semibold text-base-content md:text-xl">
-                  Submit Title Research Sets
-                </h2>
-                <p class="max-w-2xl text-sm leading-6 text-base-content/70">
-                  Organize documents by request set, then submit everything together as one request.
-                </p>
+        @if (activeTab() === 'new') {
+          <section
+            class="rounded-2xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
+            <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+              <div class="space-y-2">
+                <div class="space-y-1">
+                  <h2 class="text-lg font-semibold text-base-content md:text-xl">
+                    Submit Title Research Sets
+                  </h2>
+                  <p class="max-w-2xl text-sm leading-6 text-base-content/70">
+                    Organize documents by request set, then submit everything together as one
+                    request.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        @if (activeTab() === 'new') {
           <div class="flex flex-col gap-3">
             @for (requestSet of requestSets(); track requestSet.localId; let index = $index) {
               <app-card
@@ -175,15 +179,23 @@ import {
         }
 
         @if (activeTab() === 'history') {
-          <div class="flex items-center justify-end">
-            <app-button
-              text="Refresh"
-              icon="refresh"
-              color="Ghost"
-              [disabled]="isLoadingRequests()"
-              [loading]="isLoadingRequests()"
-              (click)="loadRequests()" />
-          </div>
+          <section
+            class="rounded-2xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
+            <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+              <div class="flex w-full items-center justify-between space-y-1">
+                <h2 class="text-lg font-semibold text-base-content md:text-xl">
+                  Title Research Sets
+                </h2>
+                <app-button
+                  text="Refresh"
+                  icon="refresh"
+                  color="Ghost"
+                  [disabled]="isLoadingRequests()"
+                  [loading]="isLoadingRequests()"
+                  (click)="loadRequests()" />
+              </div>
+            </div>
+          </section>
 
           @if (isLoadingRequests()) {
             <div class="flex justify-center p-10">
@@ -196,34 +208,11 @@ import {
           } @else {
             <div class="grid grid-cols-1 gap-4">
               @for (request of requestSummaries(); track request.id) {
-                <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                  <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div class="min-w-0">
-                      <div class="truncate text-base font-semibold">{{ request.name }}</div>
-                      <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
-                        <span
-                          class="badge badge-sm"
-                          [class]="getStatusBadgeClasses(request.status)">
-                          {{ request.status }}
-                        </span>
-                        <span>{{ request.requestSetCount }} set(s)</span>
-                        <span>•</span>
-                        <span>{{ request.fileCount }} file(s)</span>
-                      </div>
-                      <div class="text-xs opacity-60">
-                        Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
-                      </div>
-                    </div>
-                    <app-button
-                      text="View Details"
-                      color="Primary"
-                      classes="btn-soft"
-                      size="Small"
-                      [loading]="loadingRequestId() === request.id"
-                      [disabled]="loadingRequestId() !== null"
-                      (click)="openRequest(request.id)" />
-                  </div>
-                </app-card>
+                <app-title-research-request-summary-card
+                  [request]="request"
+                  [isLoading]="loadingRequestId() === request.id"
+                  [isDisabled]="loadingRequestId() !== null"
+                  (requestOpened)="openRequest($event)" />
               }
             </div>
           }
@@ -236,58 +225,108 @@ import {
               icon="arrow_back"
               color="Ghost"
               (click)="switchTab('history')" />
-            <app-button
-              text="Refresh Detail"
-              icon="refresh"
-              color="Ghost"
-              [loading]="loadingRequestId() === request.id"
-              [disabled]="loadingRequestId() !== null"
-              (click)="refreshSelectedRequest(request.id)" />
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              @if (request.runbookUrl) {
+                <app-button
+                  text="Download Full Runbook"
+                  icon="download"
+                  color="Primary"
+                  classes="btn-soft"
+                  size="Small"
+                  [loading]="downloadingRequestRunbookId() === request.id"
+                  [disabled]="downloadingRequestRunbookId() !== null"
+                  (click)="downloadRequestRunbook(request.id)" />
+              }
+              <app-button
+                text="Refresh Detail"
+                icon="refresh"
+                color="Ghost"
+                [loading]="loadingRequestId() === request.id"
+                [disabled]="loadingRequestId() !== null"
+                (click)="refreshSelectedRequest(request.id)" />
+            </div>
           </div>
 
-          <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-            <div class="flex flex-col gap-2">
-              <div class="text-lg font-semibold">{{ request.name }}</div>
-              <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
-                <span class="badge badge-sm" [class]="getStatusBadgeClasses(request.status)">
-                  {{ request.status }}
-                </span>
-                <span>{{ request.requestSets.length }} set(s)</span>
+          <app-card
+            classes="border border-base-300/80 bg-gradient-to-br from-base-100 via-base-100 to-base-200/35 shadow-sm"
+            [hoverable]="false">
+            <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div class="space-y-2">
+                <div class="text-lg font-semibold tracking-tight">{{ request.name }}</div>
+                <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
+                  @if (request.status.trim().toUpperCase() !== 'COMPLETED') {
+                    <span class="badge badge-sm" [class]="getStatusBadgeClasses(request.status)">
+                      {{ request.status }}
+                    </span>
+                  }
+                  <span
+                    class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 text-xs font-medium">
+                    {{ request.requestSets.length }} set(s)
+                  </span>
+                </div>
               </div>
-              <div class="text-xs opacity-60">
+              <div class="text-xs text-base-content/55 md:text-right">
                 Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
               </div>
             </div>
           </app-card>
 
-          <div class="grid grid-cols-1 gap-4">
+          <div class="grid grid-cols-1 gap-3">
             @for (requestSet of request.requestSets; track requestSet.id; let setIndex = $index) {
-              <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+              <app-card
+                classes="border border-base-300/80 bg-base-100 shadow-sm"
+                bodyClasses="gap-3 p-4"
+                [hoverable]="false">
                 <div class="flex flex-col gap-3">
-                  <div class="flex items-center justify-between gap-3">
-                    <div>
-                      <div class="text-base font-semibold">
-                        Set {{ setIndex + 1 }}: {{ requestSet.name }}
-                      </div>
-                      <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
+                  <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div class="min-w-0 space-y-2">
+                      <div class="flex flex-wrap items-center gap-2">
                         <span
-                          class="badge badge-sm"
-                          [class]="getStatusBadgeClasses(requestSet.status)">
-                          {{ requestSet.status }}
+                          class="badge badge-outline border-base-300 bg-base-200/70 px-2 py-1 text-[11px] font-semibold tracking-[0.16em] text-base-content/60 uppercase">
+                          Set {{ setIndex + 1 }}
                         </span>
-                        @if (
+                        <div class="truncate text-base font-semibold tracking-tight">
+                          {{ requestSet.name }}
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
+                        @if (requestSet.status.trim().toUpperCase() !== 'COMPLETED') {
+                          <span
+                            class="rounded-full border border-info/20 bg-info/10 px-2 py-1 font-medium text-info">
+                            Processing
+                          </span>
+                          <span
+                            class="badge badge-sm"
+                            [class]="getStatusBadgeClasses(requestSet.status)">
+                            {{ requestSet.status }}
+                          </span>
+                        }
+                        @if (shouldShowPendingReviewStatus(requestSet.reviewStatus)) {
+                          <span
+                            class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
+                            Pending Review
+                          </span>
+                        } @else if (shouldShowCompletedReviewStatus(requestSet.reviewStatus)) {
+                          <span
+                            class="inline-flex size-7 items-center justify-center rounded-full border border-success/25 bg-success/12 text-success"
+                            title="Reviewed">
+                            <app-icon iconCode="check_circle" />
+                          </span>
+                        } @else if (
                           shouldShowReviewStatusBadge(requestSet.status, requestSet.reviewStatus)
                         ) {
                           <span
-                            class="badge badge-sm"
-                            [class]="getStatusBadgeClasses(requestSet.reviewStatus)">
+                            class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
                             {{ requestSet.reviewStatus }}
                           </span>
                         }
-                        <span>{{ requestSet.files.length }} file(s)</span>
+                        <span
+                          class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
+                          {{ requestSet.files.length }} file(s)
+                        </span>
                         @if (requestSet.reviewableFileCount > 0) {
-                          <span>•</span>
-                          <span>
+                          <span
+                            class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
                             {{ requestSet.reviewedFileCount }}/{{ requestSet.reviewableFileCount }}
                             reviewed
                           </span>
@@ -320,58 +359,91 @@ import {
                     </div>
                   </div>
 
-                  <div class="flex flex-col gap-2">
+                  <div class="grid gap-2">
                     @for (file of requestSet.files; track file.id) {
                       <div
-                        class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
-                        <div class="min-w-0">
-                          <div class="truncate text-sm font-medium">{{ file.fileName }}</div>
-                          <div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-70">
-                            <span
-                              class="badge badge-sm"
-                              [class]="getStatusBadgeClasses(file.status)"
-                              >{{ file.status }}</span
-                            >
-                            @if (
-                              file.canReview &&
-                              shouldShowReviewStatusBadge(file.status, file.reviewStatus)
-                            ) {
+                        class="rounded-2xl border border-base-300/80 bg-base-200/20 px-3 py-3 transition-colors hover:border-base-300 hover:bg-base-200/35">
+                        <div
+                          class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                          <div class="min-w-0 space-y-2">
+                            <a
+                              class="link truncate text-sm font-semibold link-primary link-hover"
+                              href=""
+                              [class.pointer-events-none]="isFileDownloading(file.id)"
+                              [class.opacity-60]="isFileDownloading(file.id)"
+                              (click)="$event.preventDefault(); download(request.id, file)">
+                              {{ file.fileName }}
+                            </a>
+                            <div
+                              class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
+                              @if (file.status.trim().toUpperCase() !== 'COMPLETED') {
+                                <span
+                                  class="rounded-full border border-info/20 bg-info/10 px-2 py-1 font-medium text-info">
+                                  Processing
+                                </span>
+                                <span
+                                  class="badge badge-sm"
+                                  [class]="getStatusBadgeClasses(file.status)">
+                                  {{ file.status }}
+                                </span>
+                              }
+                              @if (
+                                file.canReview && shouldShowPendingReviewStatus(file.reviewStatus)
+                              ) {
+                                <span
+                                  class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
+                                  Pending Review
+                                </span>
+                              } @else if (
+                                file.canReview && shouldShowCompletedReviewStatus(file.reviewStatus)
+                              ) {
+                                <span
+                                  class="inline-flex size-6 items-center justify-center rounded-full border border-success/25 bg-success/12 text-success"
+                                  title="Reviewed">
+                                  <app-icon iconCode="check_circle" />
+                                </span>
+                              } @else if (
+                                file.canReview &&
+                                shouldShowReviewStatusBadge(file.status, file.reviewStatus)
+                              ) {
+                                <span
+                                  class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
+                                  {{ file.reviewStatus }}
+                                </span>
+                              }
                               <span
-                                class="badge badge-sm"
-                                [class]="getStatusBadgeClasses(file.reviewStatus)">
-                                {{ file.reviewStatus }}
+                                class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
+                                {{ file.fileType }}
                               </span>
-                            }
-                            <span>{{ file.fileType }}</span>
-                            <span>•</span>
-                            <span>{{ formatFileSize(file.fileSize) }}</span>
-                            @if (file.hasCorrections) {
-                              <span>•</span>
-                              <span>Draft corrections</span>
+                              <span
+                                class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
+                                {{ formatFileSize(file.fileSize) }}
+                              </span>
+                            </div>
+                            @if (file.status.trim().toUpperCase() === 'FAILED' && file.log) {
+                              <div class="grid gap-1 text-xs">
+                                <div
+                                  class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">
+                                  Log
+                                </div>
+                                <div
+                                  class="rounded-xl border border-error/25 bg-error/10 px-2.5 py-2 whitespace-pre-wrap text-base-content/80">
+                                  {{ file.log }}
+                                </div>
+                              </div>
                             }
                           </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                          @if (file.canReview) {
-                            <app-button
-                              text="Review File"
-                              icon="edit_note"
-                              color="Primary"
-                              classes="btn-soft"
-                              size="Small"
-                              (click)="openFileReview(request.id, requestSet.id, file.id)" />
-                          }
-                          <app-button
-                            text=""
-                            icon="download"
-                            title="Download File"
-                            color="Primary"
-                            classes="btn-soft"
-                            shape="Circle"
-                            size="Small"
-                            [loading]="isFileDownloading(file.id)"
-                            [disabled]="isFileDownloading(file.id)"
-                            (click)="download(request.id, file)" />
+                          <div class="flex items-center justify-end gap-2">
+                            @if (file.canReview) {
+                              <app-button
+                                text="Review File"
+                                icon="edit_note"
+                                color="Primary"
+                                classes="btn-soft"
+                                size="Small"
+                                (click)="openFileReview(request.id, requestSet.id, file.id)" />
+                            }
+                          </div>
                         </div>
                       </div>
                     }
@@ -415,6 +487,7 @@ export class TitleResearchIndex implements OnInit {
     { localId: crypto.randomUUID(), correlationKey: '', files: [] },
   ]);
   protected readonly downloadingFileIds = signal<Set<number>>(new Set<number>());
+  protected readonly downloadingRequestRunbookId = signal<number | null>(null);
 
   protected readonly totalDraftFiles = computed(() =>
     this.requestSets().reduce((total, requestSet) => total + requestSet.files.length, 0),
@@ -634,6 +707,24 @@ export class TitleResearchIndex implements OnInit {
     });
   }
 
+  protected downloadRequestRunbook(requestId: number) {
+    this.downloadingRequestRunbookId.set(requestId);
+    this.titleResearchRequestsService.downloadRequestRunbook(requestId).subscribe({
+      next: (response) => {
+        const fileName = this.resolveFileName(
+          response,
+          `title-research-request-${requestId}-runsheet.xlsx`,
+        );
+        saveFile(response.body ?? new Blob(), fileName);
+        this.downloadingRequestRunbookId.set(null);
+      },
+      error: (error: unknown) => {
+        this.downloadingRequestRunbookId.set(null);
+        this.errorMessage.set(this.toErrorMessage(error));
+      },
+    });
+  }
+
   protected isFileDownloading(fileId: number) {
     return this.downloadingFileIds().has(fileId);
   }
@@ -700,6 +791,14 @@ export class TitleResearchIndex implements OnInit {
     }
 
     return !['COMPLETED', 'COMPLETE', 'SUCCEEDED', 'SUCCESS'].includes(normalizedStatus);
+  }
+
+  protected shouldShowPendingReviewStatus(reviewStatus: string) {
+    return reviewStatus.trim().toUpperCase() === 'PENDING';
+  }
+
+  protected shouldShowCompletedReviewStatus(reviewStatus: string) {
+    return reviewStatus.trim().toUpperCase() === 'REVIEWED';
   }
 
   private syncFromRoute() {

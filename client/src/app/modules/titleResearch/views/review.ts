@@ -19,6 +19,7 @@ import {
   TitleResearchFieldBoundingBoxes,
   TitleResearchFileReviewViewModel,
   TitleResearchRecord,
+  TitleResearchRequestViewModel,
 } from '../viewmodels/title-research-request';
 
 type TitleResearchFieldKey =
@@ -54,6 +55,12 @@ type TitleResearchFieldDefinition = {
   placeholder?: string;
 };
 
+type TitleResearchReviewTarget = {
+  requestId: number;
+  requestSetId: number;
+  fileId: number;
+};
+
 @Component({
   selector: 'app-title-research-review',
   imports: [
@@ -73,39 +80,14 @@ type TitleResearchFieldDefinition = {
         <app-title-research-nav-bar [isAdmin]="false" />
       </ng-template>
 
-      <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 p-4 md:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <app-button
-            text="Back to Request"
-            icon="arrow_back"
-            color="Ghost"
-            (click)="goBackToRequest()" />
-          <div class="flex items-center gap-2">
-            <app-button
-              text="Save"
-              icon="save"
-              color="Primary"
-              classes="btn-soft"
-              [loading]="isSaving()"
-              [disabled]="!canSave()"
-              (click)="save()" />
-            <app-button
-              text="Mark Reviewed"
-              icon="task_alt"
-              color="Primary"
-              [loading]="isCompleting()"
-              [disabled]="!canMarkReviewed()"
-              (click)="markReviewed()" />
-          </div>
-        </div>
-
+      <div class="mx-auto flex w-full flex-col gap-4 p-4 md:p-6">
         @if (isLoading()) {
           <div class="flex justify-center p-10">
             <span class="loading loading-lg loading-spinner"></span>
           </div>
         } @else if (review(); as reviewModel) {
-          <div class="grid gap-4 xl:grid-cols-2">
-            <div class="flex min-h-0 flex-col gap-4">
+          <div class="grid gap-4 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
+            <div class="flex min-h-0 flex-col gap-4 xl:max-w-[500px]">
               <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
                 <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div class="space-y-1">
@@ -148,8 +130,8 @@ type TitleResearchFieldDefinition = {
                   <div class="flex items-center gap-3 text-sm opacity-75">
                     <app-icon iconCode="info" />
                     <span
-                      >All extracted rows were removed. Save this draft before marking the file
-                      reviewed.</span
+                      >All extracted rows were removed. Mark the file reviewed to save these changes
+                      and continue.</span
                     >
                   </div>
                 </app-card>
@@ -199,6 +181,21 @@ type TitleResearchFieldDefinition = {
                   }
                 </form>
               }
+
+              <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
+                <app-button
+                  text="Back to Request"
+                  icon="arrow_back"
+                  color="Ghost"
+                  (click)="goBackToRequest()" />
+                <app-button
+                  [text]="markReviewedButtonText()"
+                  icon="task_alt"
+                  color="Primary"
+                  [loading]="isCompleting()"
+                  [disabled]="!canMarkReviewed()"
+                  (click)="markReviewed()" />
+              </div>
             </div>
 
             <div class="min-h-0 min-w-0">
@@ -271,6 +268,7 @@ export class TitleResearchReview {
   protected readonly isDraftSaved = signal(true);
   protected readonly errorMessage = signal('');
   protected readonly review = signal<TitleResearchFileReviewViewModel | null>(null);
+  protected readonly requestDetail = signal<TitleResearchRequestViewModel | null>(null);
   protected readonly recordBoundingBoxes = signal<TitleResearchFieldBoundingBoxes[]>([]);
   protected readonly viewerPage = signal(1);
   protected readonly activeRecordIndex = signal<number | null>(null);
@@ -314,12 +312,41 @@ export class TitleResearchReview {
     () => this.review() !== null && !this.isLoading() && !this.isSaving() && !this.isCompleting(),
   );
   protected readonly canMarkReviewed = computed(
-    () =>
-      this.review() !== null &&
-      this.isDraftSaved() &&
-      !this.isLoading() &&
-      !this.isSaving() &&
-      !this.isCompleting(),
+    () => this.review() !== null && !this.isLoading() && !this.isSaving() && !this.isCompleting(),
+  );
+  protected readonly nextReviewTarget = computed<TitleResearchReviewTarget | null>(() => {
+    const reviewModel = this.review();
+    const requestDetail = this.requestDetail();
+    if (!reviewModel || !requestDetail) {
+      return null;
+    }
+
+    let currentFileFound = false;
+    for (const requestSet of requestDetail.requestSets) {
+      for (const file of requestSet.files) {
+        if (requestSet.id === reviewModel.requestSetId && file.id === reviewModel.file.id) {
+          currentFileFound = true;
+          continue;
+        }
+
+        if (!currentFileFound) {
+          continue;
+        }
+
+        if (file.canReview && file.reviewStatus.trim().toUpperCase() !== 'REVIEWED') {
+          return {
+            requestId: requestDetail.id,
+            requestSetId: requestSet.id,
+            fileId: file.id,
+          };
+        }
+      }
+    }
+
+    return null;
+  });
+  protected readonly markReviewedButtonText = computed(() =>
+    this.nextReviewTarget() ? 'Mark Reviewed and Continue' : 'Mark Reviewed',
   );
 
   constructor() {
@@ -422,19 +449,51 @@ export class TitleResearchReview {
     if (!reviewModel || !this.canMarkReviewed()) {
       return;
     }
+    const nextReviewTarget = this.nextReviewTarget();
 
     this.isCompleting.set(true);
+    this.isSaving.set(true);
     this.errorMessage.set('');
 
     this.titleResearchRequestsService
-      .completeFileReview(reviewModel.requestId, reviewModel.requestSetId, reviewModel.file.id)
+      .saveFileReview(reviewModel.requestId, reviewModel.requestSetId, reviewModel.file.id, {
+        correctedExtraction: this.buildPayload(),
+      })
       .subscribe({
-        next: (updatedReview) => {
-          this.applyReview(updatedReview);
-          this.isCompleting.set(false);
-          this.toastService.success('File Reviewed', 'The file was marked reviewed.');
+        next: () => {
+          this.titleResearchRequestsService
+            .completeFileReview(
+              reviewModel.requestId,
+              reviewModel.requestSetId,
+              reviewModel.file.id,
+            )
+            .subscribe({
+              next: (updatedReview) => {
+                this.isSaving.set(false);
+                this.isCompleting.set(false);
+                this.toastService.success('File Reviewed', 'The file was marked reviewed.');
+                if (nextReviewTarget) {
+                  this.router.navigate([
+                    '/title-research/requests',
+                    nextReviewTarget.requestId,
+                    'review',
+                    nextReviewTarget.requestSetId,
+                    'files',
+                    nextReviewTarget.fileId,
+                  ]);
+                  return;
+                }
+                this.router.navigate(['/title-research/requests', reviewModel.requestId]);
+              },
+              error: (error: unknown) => {
+                this.isSaving.set(false);
+                this.isCompleting.set(false);
+                this.errorMessage.set(this.toErrorMessage(error));
+              },
+            });
         },
         error: (error: unknown) => {
+          this.isSaving.set(false);
           this.isCompleting.set(false);
           this.errorMessage.set(this.toErrorMessage(error));
         },
@@ -489,6 +548,16 @@ export class TitleResearchReview {
   private loadReview(requestId: number, requestSetId: number, fileId: number) {
     this.isLoading.set(true);
     this.errorMessage.set('');
+    this.requestDetail.set(null);
+
+    this.titleResearchRequestsService.getById(requestId).subscribe({
+      next: (requestDetail) => {
+        this.requestDetail.set(requestDetail);
+      },
+      error: () => {
+        this.requestDetail.set(null);
+      },
+    });
 
     this.titleResearchRequestsService.getFileReview(requestId, requestSetId, fileId).subscribe({
       next: (reviewModel) => {

@@ -483,11 +483,38 @@ public class TitleResearchRequestsServiceTests
     {
         await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenUserIsOwner_ReturnsRequest));
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        dbContext.TitleResearchRequests.Add(new TitleResearchRequest
+        var request = new TitleResearchRequest
         {
             Id = 42,
             Name = "Mine",
             Status = "PENDING",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var requestSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        dbContext.TitleResearchRequestSetFiles.Add(new TitleResearchRequestSetFile
+        {
+            RequestSet = requestSet,
+            FileName = "failed.pdf",
+            FileType = "application/pdf",
+            FileSize = 123,
+            FileUrl = "42/1/failed.pdf",
+            Status = "FAILED",
+            ReviewStatus = "PENDING",
+            Log = "Python worker exited with status 1.",
             CreatedUtc = now,
             CreatedBy = "owner",
             ModifiedUtc = now,
@@ -506,6 +533,97 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(42, result.Value.Id);
+        Assert.IsNull(result.Value.RunbookUrl);
+        Assert.AreEqual("Python worker exited with status 1.", result.Value.RequestSets[0].Files[0].Log);
+    }
+
+    [TestMethod]
+    public async Task GetVisibleByIdAsync_WhenAllReviewableFilesReviewed_ReturnsRequestRunbookUrl()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenAllReviewableFilesReviewed_ReturnsRequestRunbookUrl));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 42,
+            Name = "Mine",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var setOne = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var setTwo = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 2",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        dbContext.TitleResearchRequestSetFiles.AddRange(
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = setOne,
+                FileName = "alpha.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "42/1/alpha.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(1, "Set One"),
+                ReviewStatus = "REVIEWED",
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = setTwo,
+                FileName = "beta.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "42/2/beta.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(1, "Set Two"),
+                ReviewStatus = "REVIEWED",
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.GetVisibleByIdAsync(42, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("/titleresearch/requests/42/runbook", result.Value.RunbookUrl);
     }
 
     [TestMethod]
@@ -911,6 +1029,103 @@ public class TitleResearchRequestsServiceTests
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(0, runsheetExporter.CreateRequests.Count);
         Assert.IsFalse(blobStorage.BlobExists("title-research", $"{file.RequestSet.RequestId}/{file.RequestSetId}/runsheet.xlsx"));
+    }
+
+    [TestMethod]
+    public async Task GetRequestRunbookAsync_WhenAllReviewableFilesReviewed_ReturnsWorkbook()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetRequestRunbookAsync_WhenAllReviewableFilesReviewed_ReturnsWorkbook));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 1,
+            Name = "Mine",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var setOne = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var setTwo = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 2",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+
+        dbContext.TitleResearchRequestSetFiles.AddRange(
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = setOne,
+                FileName = "alpha.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "1/1/alpha.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(1, "Set One"),
+                ReviewStatus = "REVIEWED",
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = setTwo,
+                FileName = "beta.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "1/2/beta.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(2, "Set Two"),
+                ReviewStatus = "REVIEWED",
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        await dbContext.SaveChangesAsync();
+
+        var runsheetExporter = new FakeRunsheetExporter { BytesToReturn = [5, 6, 7] };
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage(),
+            runsheetExporter);
+
+        var result = await service.GetRequestRunbookAsync(1, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("title-research-request-1-runsheet.xlsx", result.Value.FileName);
+        Assert.AreEqual(1, runsheetExporter.CreateRequests.Count);
+        Assert.AreEqual(3, runsheetExporter.CreateRequests[0].Records.Count);
+        using var stream = new MemoryStream();
+        await result.Value.Content.CopyToAsync(stream);
+        CollectionAssert.AreEqual(new byte[] { 5, 6, 7 }, stream.ToArray());
     }
 
     private static async Task<(int requestId, int fileId)> CreateDownloadFixtureAsync(

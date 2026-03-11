@@ -47,6 +47,13 @@ export class TitleResearchRequestsService {
     });
   }
 
+  downloadRequestRunbook(requestId: number) {
+    return this.http.get(`${this.apiUrl}/${requestId}/runbook`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
   getFileReview(requestId: number, requestSetId: number, fileId: number) {
     return this.http.get<TitleResearchFileReviewViewModel>(
       `${this.apiUrl}/${requestId}/sets/${requestSetId}/files/${fileId}/review`,
