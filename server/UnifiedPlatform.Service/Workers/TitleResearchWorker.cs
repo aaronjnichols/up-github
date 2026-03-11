@@ -229,7 +229,7 @@ namespace UnifiedPlatform.Service.Workers
 
                                             var parcelData = JsonSerializer.Deserialize<ParcelData>(parcelDataJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-                                            if (parcelData != null)
+                                            if (parcelData != null && parcelData.Records != null)
                                                 records.AddRange(parcelData.Records);
 
                                             file.Status = "COMPLETED";

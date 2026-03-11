@@ -10,10 +10,10 @@ public class ParcelData
     public string SchemaVersion { get; set; } = "1.0";
 
     [JsonPropertyName("parcel_id")]
-    public string ParcelId { get; set; }
+    public string? ParcelId { get; set; }
 
     [JsonPropertyName("records")]
-    public List<Record> Records { get; set; }
+    public List<Record>? Records { get; set; }
 }
 
 public class Record
@@ -23,11 +23,11 @@ public class Record
 
     [JsonPropertyName("book")]
     [RegularExpression(@"^[0-9]+$", ErrorMessage = "Digits only, no letters or hyphens.")]
-    public string Book { get; set; }
+    public string? Book { get; set; }
 
     [JsonPropertyName("page")]
     [RegularExpression(@"^[0-9]+$", ErrorMessage = "Digits only, no letters or hyphens.")]
-    public string Page { get; set; }
+    public string? Page { get; set; }
 
     [JsonPropertyName("reception")]
     public string? Reception { get; set; }
@@ -54,13 +54,13 @@ public class Record
 
     [JsonPropertyName("field_bboxes")]
     [XLColumn(Ignore = true)]
-    public FieldBboxes FieldBboxes { get; set; }
+    public FieldBboxes? FieldBboxes { get; set; }
 }
 
 public class FieldBboxes
 {
     [JsonPropertyName("instrument")]
-    public Bbox Instrument { get; set; }
+    public Bbox? Instrument { get; set; }
 
     [JsonPropertyName("book")]
     public Bbox? Book { get; set; }
