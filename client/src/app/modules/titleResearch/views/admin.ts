@@ -1,11 +1,5 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
@@ -32,15 +26,7 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
 
 @Component({
   selector: 'app-title-research-admin',
-  imports: [
-    Button,
-    Card,
-    FormsModule,
-    Icon,
-    PageComponent,
-    TextArea,
-    TitleResearchNavBar,
-  ],
+  imports: [Button, Card, FormsModule, Icon, PageComponent, TextArea, TitleResearchNavBar],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -63,7 +49,7 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
             </div>
           </app-card>
         } @else {
-          <div role="tablist" class="tabs-box tabs tabs-sm bg-base-200 p-1">
+          <div role="tablist" class="tabs-box tabs bg-base-200 p-1 tabs-sm">
             <button
               type="button"
               role="tab"
@@ -106,7 +92,8 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                 <div class="grid grid-cols-1 gap-4">
                   @for (request of requestSummaries(); track request.id) {
                     <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                      <div
+                        class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         <div class="min-w-0">
                           <div class="truncate text-base font-semibold">{{ request.name }}</div>
                           <div class="text-sm opacity-70">
@@ -160,7 +147,11 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
               </app-card>
 
               <div class="grid grid-cols-1 gap-4">
-                @for (requestSet of request.requestSets; track requestSet.id; let setIndex = $index) {
+                @for (
+                  requestSet of request.requestSets;
+                  track requestSet.id;
+                  let setIndex = $index
+                ) {
                   <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
                     <div class="flex flex-col gap-3">
                       <div class="text-base font-semibold">
@@ -224,10 +215,13 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                 @for (prompt of promptEditors(); track prompt.promptType) {
                   <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
                     <div class="flex flex-col gap-4">
-                      <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                      <div
+                        class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                         <div class="space-y-1">
                           <div class="text-base font-semibold">{{ prompt.promptType }}</div>
-                          @if (prompt.id !== null && prompt.modifiedUtc !== null && prompt.modifiedBy) {
+                          @if (
+                            prompt.id !== null && prompt.modifiedUtc !== null && prompt.modifiedBy
+                          ) {
                             <div class="text-xs opacity-60">
                               Latest saved {{ formatTimestamp(prompt.modifiedUtc) }} by
                               {{ prompt.modifiedBy }}

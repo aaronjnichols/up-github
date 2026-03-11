@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Button } from 'app/components/button/button';
-import { Icon, IconCode } from 'app/components/icon/icon';
 import {
   FileUploadCompletedEvent,
   FileUploadEndpointConfig,
@@ -30,6 +29,7 @@ import {
   resolveFilesFromInput,
   validateResolvedFile,
 } from 'app/components/file-upload/file-upload.utils';
+import { Icon, IconCode } from 'app/components/icon/icon';
 
 @Component({
   selector: 'app-file-upload',
@@ -64,7 +64,10 @@ import {
           class="pointer-events-none absolute inset-0 bg-radial from-primary/8 via-transparent to-transparent opacity-0 transition-opacity duration-200"
           [class.opacity-100]="isDragging()"></div>
 
-        <div class="relative flex flex-col items-center text-center" [class.gap-3]="compact()" [class.gap-4]="!compact()">
+        <div
+          class="relative flex flex-col items-center text-center"
+          [class.gap-3]="compact()"
+          [class.gap-4]="!compact()">
           <div
             class="flex items-center justify-center border border-base-300 bg-base-100 text-base-content shadow-sm"
             [class]="dropZoneIconClasses()"
@@ -74,13 +77,23 @@ import {
           </div>
 
           <div [class]="compact() ? 'space-y-0.5' : 'space-y-1'">
-            <p class="font-semibold text-base-content" [class.text-sm]="compact()">{{ dropLabel() }}</p>
+            <p class="font-semibold text-base-content" [class.text-sm]="compact()">
+              {{ dropLabel() }}
+            </p>
             @if (hintText()) {
-              <p class="text-base-content/70" [class.text-xs]="compact()" [class.text-sm]="!compact()">{{ hintText() }}</p>
+              <p
+                class="text-base-content/70"
+                [class.text-xs]="compact()"
+                [class.text-sm]="!compact()">
+                {{ hintText() }}
+              </p>
             }
           </div>
 
-          <div class="flex flex-wrap items-center justify-center" [class.gap-2]="compact()" [class.gap-3]="!compact()">
+          <div
+            class="flex flex-wrap items-center justify-center"
+            [class.gap-2]="compact()"
+            [class.gap-3]="!compact()">
             <app-button
               text="{{ browseLabel() }}"
               color="Primary"
@@ -108,14 +121,25 @@ import {
 
       @if (queue().length) {
         <div class="border border-base-300 bg-base-100 shadow-sm" [class]="queuePanelClasses()">
-          <div class="flex flex-wrap items-center justify-between gap-3" [class.mb-3]="compact()" [class.mb-4]="!compact()">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3"
+            [class.mb-3]="compact()"
+            [class.mb-4]="!compact()">
             <div>
               <p class="font-semibold text-base-content">Upload queue</p>
-              <p class="text-base-content/70" [class.text-xs]="compact()" [class.text-sm]="!compact()">
+              <p
+                class="text-base-content/70"
+                [class.text-xs]="compact()"
+                [class.text-sm]="!compact()">
                 {{ validFileCount() }} valid, {{ rejectedFileCount() }} rejected
               </p>
             </div>
-            <div class="text-base-content/70" [class.text-xs]="compact()" [class.text-sm]="!compact()">{{ totalSizeLabel() }}</div>
+            <div
+              class="text-base-content/70"
+              [class.text-xs]="compact()"
+              [class.text-sm]="!compact()">
+              {{ totalSizeLabel() }}
+            </div>
           </div>
 
           <div class="flex flex-col" [class.gap-2]="compact()" [class.gap-3]="!compact()">
@@ -124,30 +148,45 @@ import {
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2">
-                      <app-icon [iconCode]="getStatusIcon(file.status)" [class]="getStatusClass(file.status)" />
-                      <span class="truncate font-medium" [class.text-sm]="compact()">{{ file.name }}</span>
+                      <app-icon
+                        [iconCode]="getStatusIcon(file.status)"
+                        [class]="getStatusClass(file.status)" />
+                      <span class="truncate font-medium" [class.text-sm]="compact()">{{
+                        file.name
+                      }}</span>
                     </div>
                     @if (file.relativePath && file.relativePath !== file.name) {
-                      <p class="mt-1 truncate text-base-content/60" [class.text-xs]="compact()" [class.text-sm]="!compact()">{{ file.relativePath }}</p>
+                      <p
+                        class="mt-1 truncate text-base-content/60"
+                        [class.text-xs]="compact()"
+                        [class.text-sm]="!compact()">
+                        {{ file.relativePath }}
+                      </p>
                     }
-                    <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs uppercase tracking-[0.16em] text-base-content/50">
+                    <div
+                      class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs tracking-[0.16em] text-base-content/50 uppercase">
                       <span>{{ formatFileSize(file.size) }}</span>
                       <span>{{ getStatusLabel(file.status) }}</span>
                     </div>
                     @if (file.status === 'uploading' || file.status === 'success') {
                       <progress
-                        class="progress progress-primary mt-3 w-full"
+                        class="progress mt-3 w-full progress-primary"
                         [value]="file.progress"
                         max="100"></progress>
                     }
                     @if (file.errorMessage) {
-                      <p class="mt-2 text-error" [class.text-xs]="compact()" [class.text-sm]="!compact()">{{ file.errorMessage }}</p>
+                      <p
+                        class="mt-2 text-error"
+                        [class.text-xs]="compact()"
+                        [class.text-sm]="!compact()">
+                        {{ file.errorMessage }}
+                      </p>
                     }
                   </div>
 
                   <button
                     type="button"
-                    class="btn btn-ghost btn-sm btn-square"
+                    class="btn btn-square btn-ghost btn-sm"
                     [disabled]="disabled() || file.status === 'uploading'"
                     [attr.aria-label]="'Remove ' + file.name"
                     (click)="removeFile(file.id)">
@@ -210,8 +249,8 @@ export class FileUpload {
   protected readonly rejectedFileCount = computed(
     () => this.queue().filter((file) => file.status === 'rejected').length,
   );
-  protected readonly hasQueuedFiles = computed(
-    () => this.queue().some((file) => file.status === 'queued'),
+  protected readonly hasQueuedFiles = computed(() =>
+    this.queue().some((file) => file.status === 'queued'),
   );
   protected readonly isUploading = computed(
     () => this.activeBatchUpload() || this.queue().some((file) => file.status === 'uploading'),

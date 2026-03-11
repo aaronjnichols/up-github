@@ -1,10 +1,10 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
-import { vi } from 'vitest';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import { TitleResearchIndex } from './index';
 
@@ -162,7 +162,9 @@ describe('TitleResearchIndex', () => {
 
     fixture.detectChanges();
 
-    const pendingBadges = fixture.nativeElement.querySelectorAll('.badge') as NodeListOf<HTMLElement>;
+    const pendingBadges = fixture.nativeElement.querySelectorAll(
+      '.badge',
+    ) as NodeListOf<HTMLElement>;
     const pendingTexts = Array.from(pendingBadges)
       .map((badge) => badge.textContent?.trim())
       .filter((text) => text === 'PENDING');

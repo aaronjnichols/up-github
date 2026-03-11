@@ -116,7 +116,12 @@ type TitleResearchFieldDefinition = {
                         [class]="getStatusBadgeClasses(reviewModel.file.status)">
                         {{ reviewModel.file.status }}
                       </span>
-                      @if (shouldShowReviewStatusBadge(reviewModel.file.status, reviewModel.file.reviewStatus)) {
+                      @if (
+                        shouldShowReviewStatusBadge(
+                          reviewModel.file.status,
+                          reviewModel.file.reviewStatus
+                        )
+                      ) {
                         <span
                           class="badge badge-sm"
                           [class]="getStatusBadgeClasses(reviewModel.file.reviewStatus)">
@@ -248,7 +253,7 @@ export class TitleResearchReview {
   protected readonly form = new FormGroup({
     records: new FormArray<TitleResearchRecordForm>([]),
   });
-  protected readonly fieldDefinitions: ReadonlyArray<TitleResearchFieldDefinition> = [
+  protected readonly fieldDefinitions: readonly TitleResearchFieldDefinition[] = [
     { key: 'instrument', label: 'Instrument' },
     { key: 'book', label: 'Book' },
     { key: 'page', label: 'Page' },

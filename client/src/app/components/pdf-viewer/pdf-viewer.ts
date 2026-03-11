@@ -37,7 +37,7 @@ type PdfViewerNormalizedBounds = {
 @Component({
   selector: 'app-pdf-viewer',
   template: `
-    <div class="flex min-w-0 w-full flex-col items-center gap-4">
+    <div class="flex w-full min-w-0 flex-col items-center gap-4">
       <div class="flex w-full items-start px-2 pt-2">
         <label class="label -mt-1 flex cursor-pointer items-center gap-3 p-0">
           <span class="label-text text-sm">Bounding Boxes</span>
@@ -63,19 +63,13 @@ type PdfViewerNormalizedBounds = {
           <span class="material-symbols-outlined">chevron_right</span>
         </button>
         <div class="ml-2 flex items-center gap-2">
-          <button
-            class="btn btn-circle btn-sm"
-            [disabled]="zoom() <= minZoom"
-            (click)="zoomOut()">
+          <button class="btn btn-circle btn-sm" [disabled]="zoom() <= minZoom" (click)="zoomOut()">
             <span class="material-symbols-outlined">remove</span>
           </button>
-          <button class="btn btn-ghost btn-sm min-w-20" (click)="resetZoom()">
+          <button class="btn min-w-20 btn-ghost btn-sm" (click)="resetZoom()">
             {{ zoomPercent() }}%
           </button>
-          <button
-            class="btn btn-circle btn-sm"
-            [disabled]="zoom() >= maxZoom"
-            (click)="zoomIn()">
+          <button class="btn btn-circle btn-sm" [disabled]="zoom() >= maxZoom" (click)="zoomIn()">
             <span class="material-symbols-outlined">add</span>
           </button>
         </div>
@@ -88,15 +82,15 @@ type PdfViewerNormalizedBounds = {
           [style.width.px]="scaledCanvasWidth()"
           [style.height.px]="scaledCanvasHeight()">
           <div
-          class="absolute left-0 top-0 origin-top-left"
-          [style.width.px]="canvasDimensions().width"
-          [style.height.px]="canvasDimensions().height"
-          [style.transform]="zoomTransform()">
+            class="absolute top-0 left-0 origin-top-left"
+            [style.width.px]="canvasDimensions().width"
+            [style.height.px]="canvasDimensions().height"
+            [style.transform]="zoomTransform()">
             <canvas #pdfCanvas class="mx-auto block"></canvas>
             <div class="pointer-events-none absolute inset-0">
               @if (showBoundingBoxes() && activeBboxStyle(); as bboxStyle) {
                 <div
-                  class="pdf-bbox-overlay absolute border-2 border-info bg-info/25 box-border"
+                  class="pdf-bbox-overlay absolute box-border border-2 border-info bg-info/25"
                   [style.left]="bboxStyle.left"
                   [style.top]="bboxStyle.top"
                   [style.width]="bboxStyle.width"
@@ -139,8 +133,12 @@ export class PdfViewer implements OnDestroy {
   protected readonly showBoundingBoxes = signal(true);
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
   protected readonly canvasDimensions = signal({ width: 0, height: 0 });
-  protected readonly scaledCanvasWidth = computed(() => this.canvasDimensions().width * this.zoom());
-  protected readonly scaledCanvasHeight = computed(() => this.canvasDimensions().height * this.zoom());
+  protected readonly scaledCanvasWidth = computed(
+    () => this.canvasDimensions().width * this.zoom(),
+  );
+  protected readonly scaledCanvasHeight = computed(
+    () => this.canvasDimensions().height * this.zoom(),
+  );
   protected readonly zoomTransform = computed(() => `scale(${this.zoom()})`);
   protected readonly pageContentBounds = signal<PdfViewerNormalizedBounds | null>(null);
   protected readonly activeBboxRect = computed<PdfViewerNormalizedBounds | null>(() => {
@@ -491,7 +489,10 @@ export class PdfViewer implements OnDestroy {
   }
 
   private setZoom(nextZoom: number) {
-    const clampedZoom = Math.min(this.maxZoom, Math.max(this.minZoom, Math.round(nextZoom * 100) / 100));
+    const clampedZoom = Math.min(
+      this.maxZoom,
+      Math.max(this.minZoom, Math.round(nextZoom * 100) / 100),
+    );
     this.zoom.set(clampedZoom);
   }
 }

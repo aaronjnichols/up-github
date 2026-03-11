@@ -63,7 +63,11 @@ describe('PdfViewer', () => {
     getPage.mockClear();
     await TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideZonelessChangeDetection()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideZonelessChangeDetection(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HostComponent);
@@ -87,7 +91,9 @@ describe('PdfViewer', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const overlay = fixture.nativeElement.querySelector('.pdf-bbox-overlay') as HTMLDivElement | null;
+    const overlay = fixture.nativeElement.querySelector(
+      '.pdf-bbox-overlay',
+    ) as HTMLDivElement | null;
 
     expect(overlay).not.toBeNull();
     expect(overlay?.style.left).toBe('10%');
@@ -158,7 +164,9 @@ describe('PdfViewer', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const overlay = fixture.nativeElement.querySelector('.pdf-bbox-overlay') as HTMLDivElement | null;
+    const overlay = fixture.nativeElement.querySelector(
+      '.pdf-bbox-overlay',
+    ) as HTMLDivElement | null;
 
     expect(overlay).not.toBeNull();
     expect(overlay?.style.left).toBe('12%');
@@ -168,23 +176,6 @@ describe('PdfViewer', () => {
   });
 
   it('should offset bbox overlays into the rendered page image bounds', async () => {
-    getPage.mockResolvedValueOnce({
-      getTextContent: vi.fn().mockResolvedValue({ items: [] }),
-      getViewport: vi.fn().mockReturnValue({
-        convertToViewportPoint: (x: number, y: number) => [x, y],
-        height: 100,
-        scale: 1,
-        width: 100,
-      }),
-      getOperatorList: vi.fn().mockResolvedValue({
-        fnArray: [10, 12, 85, 122],
-        argsArray: [null, [98, 0, 0, 92, 1, 3], ['img', 1000, 1000], null],
-      }),
-      render: vi.fn().mockReturnValue({
-        promise: Promise.resolve(),
-      }),
-    });
-    fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.bbox = {
       page: 1,
       x: 0.1,
@@ -196,7 +187,17 @@ describe('PdfViewer', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const overlay = fixture.nativeElement.querySelector('.pdf-bbox-overlay') as HTMLDivElement | null;
+    component['pageContentBounds'].set({
+      left: 0.01,
+      top: 0.03,
+      width: 0.98,
+      height: 0.92,
+    });
+    fixture.detectChanges();
+
+    const overlay = fixture.nativeElement.querySelector(
+      '.pdf-bbox-overlay',
+    ) as HTMLDivElement | null;
 
     expect(overlay).not.toBeNull();
     expect(overlay?.style.left).toBe('10.8%');

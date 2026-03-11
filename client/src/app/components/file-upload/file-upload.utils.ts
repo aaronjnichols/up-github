@@ -17,7 +17,10 @@ type FileSystemEntryLike = {
 };
 
 type FileSystemFileEntryLike = FileSystemEntryLike & {
-  file: (successCallback: (file: File) => void, errorCallback?: (error: DOMException) => void) => void;
+  file: (
+    successCallback: (file: File) => void,
+    errorCallback?: (error: DOMException) => void,
+  ) => void;
 };
 
 type FileSystemDirectoryEntryLike = FileSystemEntryLike & {
@@ -102,7 +105,9 @@ export function buildUploadFormData(
   return formData;
 }
 
-export async function resolveFilesFromInput(fileList: FileList | null): Promise<ResolvedUploadFile[]> {
+export async function resolveFilesFromInput(
+  fileList: FileList | null,
+): Promise<ResolvedUploadFile[]> {
   if (!fileList) {
     return [];
   }
@@ -160,7 +165,9 @@ export async function resolveFilesFromDropItems(
   return resolvedFiles;
 }
 
-export async function resolveFilesFromDrop(dataTransfer: DataTransfer | null): Promise<ResolvedUploadFile[]> {
+export async function resolveFilesFromDrop(
+  dataTransfer: DataTransfer | null,
+): Promise<ResolvedUploadFile[]> {
   return resolveFilesFromDropWithDirectories(dataTransfer, true);
 }
 
@@ -261,7 +268,9 @@ async function readDirectoryEntry(
   return resolvedFiles;
 }
 
-function readAllDirectoryEntries(entry: FileSystemDirectoryEntryLike): Promise<FileSystemEntryLike[]> {
+function readAllDirectoryEntries(
+  entry: FileSystemDirectoryEntryLike,
+): Promise<FileSystemEntryLike[]> {
   return new Promise((resolve, reject) => {
     const reader = entry.createReader();
     const entries: FileSystemEntryLike[] = [];

@@ -275,7 +275,9 @@ import {
                           [class]="getStatusBadgeClasses(requestSet.status)">
                           {{ requestSet.status }}
                         </span>
-                        @if (shouldShowReviewStatusBadge(requestSet.status, requestSet.reviewStatus)) {
+                        @if (
+                          shouldShowReviewStatusBadge(requestSet.status, requestSet.reviewStatus)
+                        ) {
                           <span
                             class="badge badge-sm"
                             [class]="getStatusBadgeClasses(requestSet.reviewStatus)">
@@ -303,7 +305,8 @@ import {
                           (click)="openFileReview(request.id, requestSet.id, reviewFile.id)" />
                       }
                       @if (
-                        requestSet.status.trim().toUpperCase() === 'COMPLETED' && requestSet.outputUrl
+                        requestSet.status.trim().toUpperCase() === 'COMPLETED' &&
+                        requestSet.outputUrl
                       ) {
                         <a
                           class="btn btn-soft btn-sm btn-primary"

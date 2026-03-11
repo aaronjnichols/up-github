@@ -2,10 +2,10 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { PdfViewer } from 'app/components/pdf-viewer/pdf-viewer';
+import { ToastService } from 'app/components/toast/toast.service';
 import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
-import { ToastService } from 'app/components/toast/toast.service';
-import { PdfViewer } from 'app/components/pdf-viewer/pdf-viewer';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import { TitleResearchFileReviewViewModel } from '../viewmodels/title-research-request';
 import { TitleResearchReview } from './review';
@@ -196,7 +196,8 @@ describe('TitleResearchReview', () => {
     component['selectField'](0, 'instrument');
     fixture.detectChanges();
 
-    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer)).componentInstance as PdfViewer;
+    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer))
+      .componentInstance as PdfViewer;
 
     expect(component['viewerPage']()).toBe(2);
     expect(pdfViewer.pageNumber()).toBe(2);
