@@ -9,8 +9,6 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.TitleResearchSchema;
 using UnifiedPlatform.Service.Models.TitleResearch;
-using UnifiedPlatform.TextExtraction.Core.Abstractions;
-
 namespace UnifiedPlatform.Service.Workers
 {
     [SupportedOSPlatform("windows")]
@@ -18,8 +16,7 @@ namespace UnifiedPlatform.Service.Workers
         IConfiguration configuration,
         ILogger<TitleResearchWorker> logger,
         IServiceScopeFactory serviceScopeFactory,
-        BlobServiceClient blobServiceClient,
-        IRunsheetExporter runsheetExporter
+        BlobServiceClient blobServiceClient
     ) : BackgroundService
     {
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -51,7 +48,8 @@ namespace UnifiedPlatform.Service.Workers
                             if (systemPrompt == null || string.IsNullOrWhiteSpace(systemPrompt.Prompt))
                             {
                                 logger.LogError("No system prompt found for Title Research");
-                                return;
+                                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
+                                continue;
                             }
 
                             var userPrompt = await dbContext.TitleResearchPrompts
@@ -62,7 +60,8 @@ namespace UnifiedPlatform.Service.Workers
                             if (userPrompt == null || string.IsNullOrWhiteSpace(userPrompt.Prompt))
                             {
                                 logger.LogError("No user prompt found for Title Research");
-                                return;
+                                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
+                                continue;
                             }
 
                             var containerClient = blobServiceClient.GetBlobContainerClient(configuration.GetValue<string>("TitleResearch:ContainerName") ?? "title-research");
@@ -222,7 +221,11 @@ namespace UnifiedPlatform.Service.Workers
 
                                             if (string.IsNullOrWhiteSpace(parcelDataJson))
                                             {
-                                                logger.LogError("No response from API request");
+                                                file.Status = "FAILED";
+                                                file.Log = "The model returned an empty response.";
+                                                file.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                                await dbContext.SaveChangesAsync(stoppingToken);
+                                                logger.LogError("No response from API request for file {FileId}", file.Id);
                                                 continue;
                                             }
 
@@ -271,7 +274,7 @@ namespace UnifiedPlatform.Service.Workers
                                                     </xml>
                                                 </noscript>
                                                 <![endif]-->
-                                                <title>Title Research Runsheet Ready</title>
+                                                <title>Title Research Request - Ready for Review</title>
                                             </head>
                                             <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
                                                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f8;">
@@ -305,14 +308,14 @@ namespace UnifiedPlatform.Service.Workers
                                                                                         <tr>
                                                                                             <td bgcolor="#e8f5e9" style="background-color:#e8f5e9;padding:6px 14px;border-radius:20px;">
                                                                                                 <p style="margin:0;font-size:12px;font-weight:700;color:#2e7d32;letter-spacing:0.5px;text-transform:uppercase;">
-                                                                                                    &#10003;&nbsp; Completed
+                                                                                                    &#10003;&nbsp; Processing Completed
                                                                                                 </p>
                                                                                             </td>
                                                                                         </tr>
                                                                                     </table>
 
                                                                                     <h2 style="margin:20px 0 10px 0;font-size:20px;font-weight:700;color:#1a3a5c;">
-                                                                                        Your Runsheet Is Ready
+                                                                                        Your Request Is Ready to Review
                                                                                     </h2>
                                                                                     <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#444444;">
                                                                                         Your title research request has been processed and your runsheet is now available for download.
@@ -385,7 +388,7 @@ namespace UnifiedPlatform.Service.Workers
 
                                         await notificationQueueService.QueueEmailAsync(
                                             sender: configuration.GetValue<string>("TitleResearch:Sender") ?? "portal@atwell.com",
-                                            subject: configuration.GetValue<string>("TitleResearch:Subject") ?? "Title Research Runsheet",
+                                            subject: $"{configuration.GetValue<string>("TitleResearch:Subject") ?? "Title Research Request"} #{request.Id}",
                                             body: body,
                                             recipients: new List<string> { entraUser },
                                             isHtml: true
