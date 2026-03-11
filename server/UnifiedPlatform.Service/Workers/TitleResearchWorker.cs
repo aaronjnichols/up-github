@@ -5,7 +5,6 @@ using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using OpenAI;
-using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.TitleResearchSchema;
@@ -247,29 +246,6 @@ namespace UnifiedPlatform.Service.Workers
                                         }
                                     }
 
-                                    var setStatus = GetAggregateStatus(set.TitleResearchRequestSetFiles);
-
-                                    if (string.Equals(setStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        var excelFileResult = await GenerateExcelFileAsync(records, stoppingToken);
-                                        if (excelFileResult.IsSuccess)
-                                        {
-                                            var excelBlobClient = containerClient.GetBlobClient($"{request.Id}/{set.Id}/runsheet.xlsx");
-                                            using var excelStream = new MemoryStream(excelFileResult.Value);
-                                            await excelBlobClient.UploadAsync(excelStream, overwrite: true, cancellationToken: stoppingToken);
-                                            set.OutputUrl = excelBlobClient.Uri.ToString();
-                                            logger.LogInformation("Uploaded Excel runsheet for request {RequestId} to {BlobUri}", request.Id, excelBlobClient.Uri);
-                                        }
-                                        else
-                                        {
-                                            set.OutputUrl = null;
-                                        }
-                                    }
-                                    else
-                                    {
-                                        set.OutputUrl = null;
-                                    }
-
                                     var entraUser = string.Empty;
 
                                     if (entraUserService != null)
@@ -415,7 +391,7 @@ namespace UnifiedPlatform.Service.Workers
                                             isHtml: true
                                         );
                                     }
-                                    set.Status = setStatus;
+                                    set.Status = GetAggregateStatus(set.TitleResearchRequestSetFiles);
                                     set.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                     await dbContext.SaveChangesAsync(stoppingToken);
                                 }
@@ -433,35 +409,6 @@ namespace UnifiedPlatform.Service.Workers
                 }
 
                 await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
-            }
-        }
-
-        private async Task<Result<byte[]>> GenerateExcelFileAsync(List<Record> records, CancellationToken cancellationToken)
-        {
-            try
-            {
-                var response = new TitleResearchExtractionResponse
-                {
-                    Records = records.Select(record => new TitleResearchRecord
-                    {
-                        Instrument = record.Instrument,
-                        Book = record.Book,
-                        Page = record.Page,
-                        Reception = record.Reception,
-                        DocumentDate = record.DocumentDate,
-                        FilingDate = record.FilingDate,
-                        Grantor = record.Grantor,
-                        Grantee = record.Grantee,
-                        LegalDescription = record.LegalDescription,
-                        Comments = record.Comments
-                    }).ToList()
-                };
-
-                return Result.Success(await runsheetExporter.CreateXlsxAsync(response, cancellationToken));
-            }
-            catch (Exception ex)
-            {
-                return Result.Failure<byte[]>(Error.Internal(ex.Message));
             }
         }
 

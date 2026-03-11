@@ -176,7 +176,7 @@ describe('TitleResearchIndex', () => {
       .filter((text): text is string => Boolean(text));
 
     expect(badgeTexts).toContain('PENDING');
-    expect(fixture.nativeElement.textContent).toContain('Processing');
+    expect(fixture.nativeElement.textContent).not.toContain('Processing');
     expect(fixture.nativeElement.textContent).toContain('PENDING');
     expect(badgeTexts.filter((text) => text === 'PENDING')).toHaveLength(3);
   });
@@ -306,7 +306,7 @@ describe('TitleResearchIndex', () => {
 
     const processingLabels = fixture.nativeElement.textContent.match(/Processing/g) ?? [];
 
-    expect(processingLabels).toHaveLength(1);
+    expect(processingLabels).toHaveLength(0);
   });
 
   it('should show the file log for failed files in the detail view', () => {

@@ -225,26 +225,13 @@ import {
               icon="arrow_back"
               color="Ghost"
               (click)="switchTab('history')" />
-            <div class="flex flex-wrap items-center justify-end gap-2">
-              @if (request.runbookUrl) {
-                <app-button
-                  text="Download Full Runbook"
-                  icon="download"
-                  color="Primary"
-                  classes="btn-soft"
-                  size="Small"
-                  [loading]="downloadingRequestRunbookId() === request.id"
-                  [disabled]="downloadingRequestRunbookId() !== null"
-                  (click)="downloadRequestRunbook(request.id)" />
-              }
-              <app-button
-                text="Refresh Detail"
-                icon="refresh"
-                color="Ghost"
-                [loading]="loadingRequestId() === request.id"
-                [disabled]="loadingRequestId() !== null"
-                (click)="refreshSelectedRequest(request.id)" />
-            </div>
+            <app-button
+              text="Refresh Detail"
+              icon="refresh"
+              color="Ghost"
+              [loading]="loadingRequestId() === request.id"
+              [disabled]="loadingRequestId() !== null"
+              (click)="refreshSelectedRequest(request.id)" />
           </div>
 
           <app-card
@@ -292,16 +279,15 @@ import {
                       <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
                         @if (requestSet.status.trim().toUpperCase() !== 'COMPLETED') {
                           <span
-                            class="rounded-full border border-info/20 bg-info/10 px-2 py-1 font-medium text-info">
-                            Processing
-                          </span>
-                          <span
                             class="badge badge-sm"
                             [class]="getStatusBadgeClasses(requestSet.status)">
                             {{ requestSet.status }}
                           </span>
                         }
-                        @if (shouldShowPendingReviewStatus(requestSet.reviewStatus)) {
+                        @if (
+                          requestSet.status === 'COMPLETED' &&
+                          shouldShowPendingReviewStatus(requestSet.reviewStatus)
+                        ) {
                           <span
                             class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
                             Pending Review
@@ -378,10 +364,6 @@ import {
                               class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
                               @if (file.status.trim().toUpperCase() !== 'COMPLETED') {
                                 <span
-                                  class="rounded-full border border-info/20 bg-info/10 px-2 py-1 font-medium text-info">
-                                  Processing
-                                </span>
-                                <span
                                   class="badge badge-sm"
                                   [class]="getStatusBadgeClasses(file.status)">
                                   {{ file.status }}
@@ -452,6 +434,36 @@ import {
               </app-card>
             }
           </div>
+
+          @if (request.runbookUrl) {
+            <app-card
+              classes="overflow-hidden border border-primary/20 bg-base-100 shadow-md"
+              bodyClasses="gap-3 p-4 md:p-5"
+              [hoverable]="false">
+              <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div class="space-y-1">
+                  <div class="text-xs font-semibold tracking-[0.22em] text-primary uppercase">
+                    Request Export
+                  </div>
+                  <div class="text-lg font-semibold tracking-tight text-base-content">
+                    Download the full request runbook
+                  </div>
+                  <div class="max-w-2xl text-sm leading-6 text-base-content/70">
+                    Export one workbook with the reviewed data from every file across every set in
+                    this request.
+                  </div>
+                </div>
+                <app-button
+                  text="Download Full Runbook"
+                  icon="download"
+                  color="Primary"
+                  classes="btn-wide shadow-sm"
+                  [loading]="downloadingRequestRunbookId() === request.id"
+                  [disabled]="downloadingRequestRunbookId() !== null"
+                  (click)="downloadRequestRunbook(request.id)" />
+              </div>
+            </app-card>
+          }
         }
 
         @if (errorMessage()) {

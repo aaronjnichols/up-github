@@ -164,7 +164,7 @@ import { Icon, IconCode } from 'app/components/icon/icon';
                       </p>
                     }
                     <div
-                      class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs tracking-[0.16em] text-base-content/50 uppercase">
+                      class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-base-content/50 uppercase">
                       <span>{{ formatFileSize(file.size) }}</span>
                       <span>{{ getStatusLabel(file.status) }}</span>
                     </div>
