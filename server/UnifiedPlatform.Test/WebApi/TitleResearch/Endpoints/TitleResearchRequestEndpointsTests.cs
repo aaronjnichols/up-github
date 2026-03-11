@@ -145,6 +145,77 @@ public class TitleResearchRequestEndpointsTests
         Assert.IsInstanceOfType(result, typeof(IFileHttpResult));
     }
 
+    [TestMethod]
+    public async Task GetFileReviewAsync_WhenServiceReturnsValidation_ReturnsBadRequest()
+    {
+        var context = new DefaultHttpContext();
+        var service = new Mock<ITitleResearchRequestsService>();
+        var currentUserService = new Mock<ICurrentUserService>();
+        var claimsService = new Mock<IClaimsService>();
+
+        currentUserService.Setup(x => x.GetCurrentUser()).Returns("owner");
+        claimsService.Setup(x => x.HasClaimAsync("owner", It.IsAny<string>())).ReturnsAsync(false);
+        service.Setup(x => x.GetFileReviewAsync(5, 6, 7, "owner", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<TitleResearchFileReviewViewModel>.Failure(Error.Validation("invalid")));
+
+        var result = await TitleResearchRequestEndpoints.GetFileReviewAsync(5, 6, 7, service.Object, currentUserService.Object, claimsService.Object, context.Request);
+
+        var status = result as IStatusCodeHttpResult;
+        Assert.IsNotNull(status);
+        Assert.AreEqual(StatusCodes.Status400BadRequest, status.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task SaveFileReviewAsync_WhenServiceReturnsViewModel_ReturnsOk()
+    {
+        var context = new DefaultHttpContext();
+        var service = new Mock<ITitleResearchRequestsService>();
+        var currentUserService = new Mock<ICurrentUserService>();
+        var claimsService = new Mock<IClaimsService>();
+
+        currentUserService.Setup(x => x.GetCurrentUser()).Returns("owner");
+        claimsService.Setup(x => x.HasClaimAsync("owner", It.IsAny<string>())).ReturnsAsync(false);
+        service.Setup(x => x.SaveFileReviewAsync(5, 6, 7, It.IsAny<TitleResearchFileReviewUpdateRequest>(), "owner", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TitleResearchFileReviewViewModel { RequestId = 5, RequestSetId = 6 });
+
+        var result = await TitleResearchRequestEndpoints.SaveFileReviewAsync(
+            5,
+            6,
+            7,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse { Records = [] }
+            },
+            service.Object,
+            currentUserService.Object,
+            claimsService.Object,
+            context.Request);
+
+        var status = result as IStatusCodeHttpResult;
+        Assert.IsNotNull(status);
+        Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task CompleteFileReviewAsync_WhenServiceReturnsNotFound_Returns404()
+    {
+        var context = new DefaultHttpContext();
+        var service = new Mock<ITitleResearchRequestsService>();
+        var currentUserService = new Mock<ICurrentUserService>();
+        var claimsService = new Mock<IClaimsService>();
+
+        currentUserService.Setup(x => x.GetCurrentUser()).Returns("owner");
+        claimsService.Setup(x => x.HasClaimAsync("owner", It.IsAny<string>())).ReturnsAsync(false);
+        service.Setup(x => x.CompleteFileReviewAsync(5, 6, 7, "owner", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<TitleResearchFileReviewViewModel>.Failure(Error.NotFound("Title Research File", 7)));
+
+        var result = await TitleResearchRequestEndpoints.CompleteFileReviewAsync(5, 6, 7, service.Object, currentUserService.Object, claimsService.Object, context.Request);
+
+        var status = result as IStatusCodeHttpResult;
+        Assert.IsNotNull(status);
+        Assert.AreEqual(StatusCodes.Status404NotFound, status.StatusCode);
+    }
+
     private static FormFile CreateFile(string fieldName, string fileName, string content)
     {
         var bytes = Encoding.UTF8.GetBytes(content);

@@ -159,6 +159,10 @@ public class TitleResearchChunkMergerTests
         Assert.AreEqual(2, fieldBboxes["filing_date"]!.Page);
         Assert.AreEqual(2, fieldBboxes["grantee"]!.Page);
         Assert.AreEqual(1, fieldBboxes["legal_description"]!.Page);
+        Assert.AreEqual(0.8, fieldBboxes["book"]!.X1!.Value, 0.0001);
+        Assert.AreEqual(0.1, fieldBboxes["book"]!.Y1!.Value, 0.0001);
+        Assert.AreEqual(0.9, fieldBboxes["book"]!.X2!.Value, 0.0001);
+        Assert.AreEqual(0.15, fieldBboxes["book"]!.Y2!.Value, 0.0001);
     }
 
     [TestMethod]
@@ -201,6 +205,10 @@ public class TitleResearchChunkMergerTests
         Assert.AreEqual(20, box.Y, 0.0001);
         Assert.AreEqual(20, box.Width, 0.0001);
         Assert.AreEqual(40, box.Height, 0.0001);
+        Assert.AreEqual(10, box.X1!.Value, 0.0001);
+        Assert.AreEqual(20, box.Y1!.Value, 0.0001);
+        Assert.AreEqual(30, box.X2!.Value, 0.0001);
+        Assert.AreEqual(60, box.Y2!.Value, 0.0001);
     }
 
     [TestMethod]

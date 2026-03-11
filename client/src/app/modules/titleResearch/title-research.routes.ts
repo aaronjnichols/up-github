@@ -19,6 +19,11 @@ export const titleResearchRoutes: Routes = [
     loadComponent: () => import('./views/index').then((m) => m.TitleResearchIndex),
   },
   {
+    path: 'requests/:requestId/review/:requestSetId/files/:fileId',
+    loadComponent: () =>
+      import('./views/review').then((m) => m.TitleResearchReview),
+  },
+  {
     path: 'admin',
     loadComponent: () => import('./views/admin').then((m) => m.TitleResearchAdmin),
   },

@@ -1,4 +1,5 @@
-using Microsoft.AspNetCore.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using UnifiedPlatform.Common.Results;
@@ -6,6 +7,8 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.Models.TitleResearchSchema;
+using UnifiedPlatform.TextExtraction.Core.Abstractions;
+using UnifiedPlatform.TextExtraction.Core.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
@@ -14,10 +17,43 @@ public class TitleResearchRequestsService(
     UnifiedPlatformDataContext dbContext,
     ICurrentUserService currentUserService,
     IConfigurationService configurationService,
-    ITitleResearchBlobStorage blobStorage) : ITitleResearchRequestsService
+    ITitleResearchBlobStorage blobStorage,
+    IRunsheetExporter runsheetExporter) : ITitleResearchRequestsService
 {
     private const string PendingStatus = "PENDING";
+    private const string ProcessingStatus = "PROCESSING";
+    private const string CompletedStatus = "COMPLETED";
+    private const string FailedStatus = "FAILED";
+    private const string ReviewPendingStatus = "PENDING";
+    private const string ReviewInProgressStatus = "IN_PROGRESS";
+    private const string ReviewReviewedStatus = "REVIEWED";
     private const string DownloadPathFormat = "/titleresearch/requests/{0}/files/{1}/download";
+    private const string RunsheetContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly Regex DigitsOnlyRegex = new("^[0-9]+$", RegexOptions.Compiled);
+    private static readonly Regex IsoDateRegex = new("^\\d{4}-\\d{2}-\\d{2}$", RegexOptions.Compiled);
+    private static readonly string[] EditableFields =
+    [
+        "instrument",
+        "book",
+        "page",
+        "reception",
+        "document_date",
+        "filing_date",
+        "grantor",
+        "grantee",
+        "legal_description",
+        "comments"
+    ];
+
+    public TitleResearchRequestsService(
+        UnifiedPlatformDataContext dbContext,
+        ICurrentUserService currentUserService,
+        IConfigurationService configurationService,
+        ITitleResearchBlobStorage blobStorage)
+        : this(dbContext, currentUserService, configurationService, blobStorage, new RunsheetExporter())
+    {
+    }
 
     public string GetContainerName() => configurationService.TitleResearchConfig.ContainerName;
 
@@ -111,6 +147,7 @@ public class TitleResearchRequestsService(
                         FileSize = uploadedFile.Length,
                         FileUrl = blobPath,
                         Status = PendingStatus,
+                        ReviewStatus = ReviewPendingStatus,
                         CreatedUtc = now,
                         CreatedBy = currentUser,
                         ModifiedUtc = now,
@@ -235,7 +272,7 @@ public class TitleResearchRequestsService(
             return Error.NotFound("Title Research File", fileId);
         }
 
-        var stream = await blobStorage.OpenReadAsync(GetContainerName(), fileEntity.FileUrl, cancellationToken);
+        var stream = await blobStorage.OpenReadAsync(GetContainerName(), GetBlobPath(fileEntity, requestId, fileEntity.RequestSetId), cancellationToken);
         if (stream is null)
         {
             return Error.NotFound("Title Research Blob", fileEntity.FileUrl);
@@ -247,6 +284,147 @@ public class TitleResearchRequestsService(
             FileName = fileEntity.FileName,
             ContentType = string.IsNullOrWhiteSpace(fileEntity.FileType) ? "application/octet-stream" : fileEntity.FileType
         };
+    }
+
+    public async Task<Result<TitleResearchFileReviewViewModel>> GetFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var fileEntity = await GetReviewFileEntityAsync(requestId, requestSetId, fileId, cancellationToken);
+
+        if (fileEntity is null || !CanAccess(fileEntity.RequestSet.Request.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research File", fileId);
+        }
+
+        return CreateReviewViewModel(fileEntity);
+    }
+
+    public async Task<Result<TitleResearchFileReviewViewModel>> SaveFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        TitleResearchFileReviewUpdateRequest request,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var fileEntity = await GetReviewFileEntityAsync(requestId, requestSetId, fileId, cancellationToken);
+
+        if (fileEntity is null || !CanAccess(fileEntity.RequestSet.Request.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research File", fileId);
+        }
+
+        var originalResult = GetOriginalExtraction(fileEntity);
+        if (originalResult.IsFailure)
+        {
+            return Result.Failure<TitleResearchFileReviewViewModel>(originalResult.Error);
+        }
+
+        if (request.CorrectedExtraction is null)
+        {
+            return Error.Validation("Corrected extraction is required.");
+        }
+
+        var normalizedResult = NormalizeExtraction(request.CorrectedExtraction, originalResult.Value.SchemaVersion, originalResult.Value.ParcelId);
+        if (normalizedResult.IsFailure)
+        {
+            return Result.Failure<TitleResearchFileReviewViewModel>(normalizedResult.Error);
+        }
+
+        var wasSetReviewed = string.Equals(GetSetReviewStatus(fileEntity.RequestSet.TitleResearchRequestSetFiles), ReviewReviewedStatus, StringComparison.OrdinalIgnoreCase);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        fileEntity.CorrectedResponse = JsonSerializer.Serialize(normalizedResult.Value);
+        fileEntity.ReviewStatus = ReviewInProgressStatus;
+        fileEntity.ReviewedUtc = null;
+        fileEntity.ReviewedBy = null;
+        fileEntity.ModifiedUtc = now;
+        fileEntity.ModifiedBy = username;
+
+        if (wasSetReviewed)
+        {
+            fileEntity.RequestSet.OutputUrl = null;
+            fileEntity.RequestSet.ModifiedUtc = now;
+            fileEntity.RequestSet.ModifiedBy = username;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return CreateReviewViewModel(fileEntity);
+    }
+
+    public async Task<Result<TitleResearchFileReviewViewModel>> CompleteFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var fileEntity = await GetReviewFileEntityAsync(requestId, requestSetId, fileId, cancellationToken);
+
+        if (fileEntity is null || !CanAccess(fileEntity.RequestSet.Request.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research File", fileId);
+        }
+
+        var effectiveResult = GetEffectiveExtraction(fileEntity);
+        if (effectiveResult.IsFailure)
+        {
+            return Result.Failure<TitleResearchFileReviewViewModel>(effectiveResult.Error);
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        fileEntity.ReviewStatus = ReviewReviewedStatus;
+        fileEntity.ReviewedUtc = now;
+        fileEntity.ReviewedBy = username;
+        fileEntity.ModifiedUtc = now;
+        fileEntity.ModifiedBy = username;
+
+        if (AreAllFilesReviewed(fileEntity.RequestSet.TitleResearchRequestSetFiles))
+        {
+            var aggregateResponse = BuildAggregateExtraction(fileEntity.RequestSet.TitleResearchRequestSetFiles);
+            var workbookBytes = await runsheetExporter.CreateXlsxAsync(aggregateResponse, cancellationToken);
+            await using var stream = new MemoryStream(workbookBytes, writable: false);
+            fileEntity.RequestSet.OutputUrl = await blobStorage.UploadAsync(
+                GetContainerName(),
+                $"{requestId}/{requestSetId}/runsheet.xlsx",
+                stream,
+                RunsheetContentType,
+                cancellationToken);
+            fileEntity.RequestSet.ModifiedUtc = now;
+            fileEntity.RequestSet.ModifiedBy = username;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return CreateReviewViewModel(fileEntity);
+    }
+
+    private async Task<TitleResearchRequestSetFile?> GetReviewFileEntityAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.TitleResearchRequestSetFiles
+            .Include(x => x.RequestSet)
+                .ThenInclude(x => x.Request)
+            .Include(x => x.RequestSet)
+                .ThenInclude(x => x.TitleResearchRequestSetFiles.Where(f => !f.IsDeleted))
+            .FirstOrDefaultAsync(
+                x => x.Id == fileId
+                    && !x.IsDeleted
+                    && x.RequestSetId == requestSetId
+                    && !x.RequestSet.IsDeleted
+                    && x.RequestSet.RequestId == requestId
+                    && !x.RequestSet.Request.IsDeleted,
+                cancellationToken);
     }
 
     private static bool CanAccess(string createdBy, string username, bool isAdmin)
@@ -326,38 +504,386 @@ public class TitleResearchRequestsService(
             ProcessingCompletedUtc = entity.ProcessingCompletedUtc,
             RequestSets = entity.TitleResearchRequestSets
                 .OrderBy(x => x.Id)
-                .Select(x => new TitleResearchRequestSetViewModel
-                {
-                    Id = x.Id,
-                    Name = x.Name,
-                    Status = x.Status,
-                    OutputUrl = x.OutputUrl,
-                    CreatedUtc = x.CreatedUtc,
-                    CreatedBy = x.CreatedBy,
-                    ModifiedUtc = x.ModifiedUtc,
-                    ModifiedBy = x.ModifiedBy,
-                    ProcessingStartedUtc = x.ProcessingStartedUtc,
-                    ProcessingCompletedUtc = x.ProcessingCompletedUtc,
-                    Files = x.TitleResearchRequestSetFiles
-                        .OrderBy(f => f.Id)
-                        .Select(f => new TitleResearchRequestFileViewModel
-                        {
-                            Id = f.Id,
-                            RequestSetId = f.RequestSetId,
-                            FileName = f.FileName,
-                            FileType = f.FileType,
-                            FileSize = f.FileSize,
-                            Status = f.Status,
-                            CreatedUtc = f.CreatedUtc,
-                            CreatedBy = f.CreatedBy,
-                            ModifiedUtc = f.ModifiedUtc,
-                            ModifiedBy = f.ModifiedBy,
-                            ProcessingStartedUtc = f.ProcessingStartedUtc,
-                            ProcessingCompletedUtc = f.ProcessingCompletedUtc,
-                            DownloadUrl = string.Format(DownloadPathFormat, entity.Id, f.Id)
-                        })
-                        .ToList()
-                })
+                .Select(MapToSetViewModel)
                 .ToList()
         };
+
+    private static TitleResearchRequestSetViewModel MapToSetViewModel(TitleResearchRequestSet entity)
+    {
+        var files = entity.TitleResearchRequestSetFiles
+            .OrderBy(f => f.Id)
+            .Select(f => MapToFileViewModel(entity.RequestId, f))
+            .ToList();
+
+        return new TitleResearchRequestSetViewModel
+        {
+            Id = entity.Id,
+            Name = entity.Name,
+            Status = entity.Status,
+            OutputUrl = entity.OutputUrl,
+            CreatedUtc = entity.CreatedUtc,
+            CreatedBy = entity.CreatedBy,
+            ModifiedUtc = entity.ModifiedUtc,
+            ModifiedBy = entity.ModifiedBy,
+            ProcessingStartedUtc = entity.ProcessingStartedUtc,
+            ProcessingCompletedUtc = entity.ProcessingCompletedUtc,
+            ReviewStatus = GetSetReviewStatus(entity.TitleResearchRequestSetFiles),
+            ReviewedFileCount = entity.TitleResearchRequestSetFiles.Count(IsReviewedFile),
+            ReviewableFileCount = entity.TitleResearchRequestSetFiles.Count(CanReview),
+            Files = files
+        };
+    }
+
+    private static TitleResearchRequestFileViewModel MapToFileViewModel(int requestId, TitleResearchRequestSetFile entity)
+        => new()
+        {
+            Id = entity.Id,
+            RequestSetId = entity.RequestSetId,
+            FileName = entity.FileName,
+            FileType = entity.FileType,
+            FileSize = entity.FileSize,
+            Status = entity.Status,
+            CreatedUtc = entity.CreatedUtc,
+            CreatedBy = entity.CreatedBy,
+            ModifiedUtc = entity.ModifiedUtc,
+            ModifiedBy = entity.ModifiedBy,
+            ProcessingStartedUtc = entity.ProcessingStartedUtc,
+            ProcessingCompletedUtc = entity.ProcessingCompletedUtc,
+            DownloadUrl = string.Format(DownloadPathFormat, requestId, entity.Id),
+            ReviewStatus = entity.ReviewStatus,
+            ReviewedUtc = entity.ReviewedUtc,
+            ReviewedBy = entity.ReviewedBy,
+            HasCorrections = !string.IsNullOrWhiteSpace(entity.CorrectedResponse),
+            CanReview = CanReview(entity)
+        };
+
+    private static string GetSetReviewStatus(IEnumerable<TitleResearchRequestSetFile> files)
+    {
+        var reviewableFiles = files.Where(CanReview).ToList();
+        if (reviewableFiles.Count == 0)
+        {
+            return ReviewPendingStatus;
+        }
+
+        if (reviewableFiles.All(IsReviewedFile))
+        {
+            return ReviewReviewedStatus;
+        }
+
+        if (reviewableFiles.Any(file =>
+            string.Equals(file.ReviewStatus, ReviewInProgressStatus, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(file.ReviewStatus, ReviewReviewedStatus, StringComparison.OrdinalIgnoreCase) ||
+            !string.IsNullOrWhiteSpace(file.CorrectedResponse)))
+        {
+            return ReviewInProgressStatus;
+        }
+
+        return ReviewPendingStatus;
+    }
+
+    private static bool IsReviewedFile(TitleResearchRequestSetFile file)
+        => CanReview(file) && string.Equals(file.ReviewStatus, ReviewReviewedStatus, StringComparison.OrdinalIgnoreCase);
+
+    private static bool AreAllFilesReviewed(IEnumerable<TitleResearchRequestSetFile> files)
+    {
+        var reviewableFiles = files.Where(CanReview).ToList();
+        return reviewableFiles.Count > 0 && reviewableFiles.All(IsReviewedFile);
+    }
+
+    private static bool CanReview(TitleResearchRequestSetFile file)
+        => string.Equals(file.Status, CompletedStatus, StringComparison.OrdinalIgnoreCase) && TryDeserializeExtraction(file.Response, out _);
+
+    private static Result<TitleResearchExtractionResponse> GetOriginalExtraction(TitleResearchRequestSetFile file)
+    {
+        if (!string.Equals(file.Status, CompletedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation("Only completed files can be reviewed.");
+        }
+
+        if (TryDeserializeExtraction(file.Response, out var extraction))
+        {
+            return extraction!;
+        }
+
+        return Error.Validation("The original extraction payload is not available for review.");
+    }
+
+    private static Error? TryGetCorrectedExtraction(TitleResearchRequestSetFile file, out TitleResearchExtractionResponse? extraction)
+    {
+        extraction = null;
+        if (string.IsNullOrWhiteSpace(file.CorrectedResponse))
+        {
+            return null;
+        }
+
+        if (TryDeserializeExtraction(file.CorrectedResponse, out extraction))
+        {
+            return null;
+        }
+
+        extraction = null;
+        return Error.Validation("The corrected extraction payload is invalid.");
+    }
+
+    private static Result<TitleResearchExtractionResponse> GetEffectiveExtraction(TitleResearchRequestSetFile file)
+    {
+        var correctedError = TryGetCorrectedExtraction(file, out var correctedExtraction);
+        if (correctedError is not null)
+        {
+            return Result.Failure<TitleResearchExtractionResponse>(correctedError);
+        }
+
+        if (correctedExtraction is not null)
+        {
+            return correctedExtraction;
+        }
+
+        return GetOriginalExtraction(file);
+    }
+
+    private static Result<TitleResearchFileReviewViewModel> CreateReviewViewModel(TitleResearchRequestSetFile fileEntity)
+    {
+        var original = GetOriginalExtraction(fileEntity);
+        if (original.IsFailure)
+        {
+            return Result.Failure<TitleResearchFileReviewViewModel>(original.Error);
+        }
+
+        var correctedError = TryGetCorrectedExtraction(fileEntity, out var correctedExtraction);
+        if (correctedError is not null)
+        {
+            return Result.Failure<TitleResearchFileReviewViewModel>(correctedError);
+        }
+
+        return new TitleResearchFileReviewViewModel
+        {
+            RequestId = fileEntity.RequestSet.RequestId,
+            RequestSetId = fileEntity.RequestSetId,
+            RequestSet = MapToSetViewModel(fileEntity.RequestSet),
+            File = MapToFileViewModel(fileEntity.RequestSet.RequestId, fileEntity),
+            OriginalExtraction = original.Value,
+            CorrectedExtraction = correctedExtraction,
+            EffectiveExtraction = correctedExtraction ?? original.Value
+        };
+    }
+
+    private static bool TryDeserializeExtraction(string? json, out TitleResearchExtractionResponse? extraction)
+    {
+        extraction = null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
+        try
+        {
+            extraction = JsonSerializer.Deserialize<TitleResearchExtractionResponse>(json, JsonOptions);
+        }
+        catch (JsonException)
+        {
+            extraction = null;
+            return false;
+        }
+
+        return extraction is not null && extraction.Records is not null;
+    }
+
+    private static Result<TitleResearchExtractionResponse> NormalizeExtraction(
+        TitleResearchExtractionResponse extraction,
+        string? schemaVersion,
+        string? parcelId)
+    {
+        var normalizedRecords = new List<TitleResearchRecord>(extraction.Records.Count);
+
+        foreach (var record in extraction.Records)
+        {
+            var normalizedRecord = NormalizeRecord(record);
+            if (normalizedRecord.IsFailure)
+            {
+                return Result.Failure<TitleResearchExtractionResponse>(normalizedRecord.Error);
+            }
+
+            normalizedRecords.Add(normalizedRecord.Value);
+        }
+
+        return new TitleResearchExtractionResponse
+        {
+            SchemaVersion = schemaVersion,
+            ParcelId = parcelId,
+            Records = normalizedRecords
+        };
+    }
+
+    private static Result<TitleResearchRecord> NormalizeRecord(TitleResearchRecord record)
+    {
+        var book = NormalizeValue(record.Book);
+        if (book is not null && !DigitsOnlyRegex.IsMatch(book))
+        {
+            return Error.Validation("Book must contain only digits.");
+        }
+
+        var page = NormalizeValue(record.Page);
+        if (page is not null && !DigitsOnlyRegex.IsMatch(page))
+        {
+            return Error.Validation("Page must contain only digits.");
+        }
+
+        var documentDate = NormalizeValue(record.DocumentDate);
+        if (documentDate is not null && !IsoDateRegex.IsMatch(documentDate))
+        {
+            return Error.Validation("Document date must use YYYY-MM-DD format.");
+        }
+
+        var filingDate = NormalizeValue(record.FilingDate);
+        if (filingDate is not null && !IsoDateRegex.IsMatch(filingDate))
+        {
+            return Error.Validation("Filing date must use YYYY-MM-DD format.");
+        }
+
+        var fieldBoundingBoxes = NormalizeFieldBoundingBoxes(record.FieldBoundingBoxes);
+        if (fieldBoundingBoxes.IsFailure)
+        {
+            return Result.Failure<TitleResearchRecord>(fieldBoundingBoxes.Error);
+        }
+
+        return new TitleResearchRecord
+        {
+            Instrument = NormalizeValue(record.Instrument),
+            Book = book,
+            Page = page,
+            Reception = NormalizeValue(record.Reception),
+            DocumentDate = documentDate,
+            FilingDate = filingDate,
+            Grantor = NormalizeValue(record.Grantor),
+            Grantee = NormalizeValue(record.Grantee),
+            LegalDescription = NormalizeValue(record.LegalDescription),
+            Comments = NormalizeValue(record.Comments),
+            FieldBoundingBoxes = fieldBoundingBoxes.Value
+        };
+    }
+
+    private static Result<Dictionary<string, TitleResearchBoundingBox?>?> NormalizeFieldBoundingBoxes(
+        Dictionary<string, TitleResearchBoundingBox?>? fieldBoundingBoxes)
+    {
+        if (fieldBoundingBoxes is null)
+        {
+            return Result.Success<Dictionary<string, TitleResearchBoundingBox?>?>(null);
+        }
+
+        var normalized = new Dictionary<string, TitleResearchBoundingBox?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in EditableFields)
+        {
+            if (!fieldBoundingBoxes.TryGetValue(field, out var box))
+            {
+                continue;
+            }
+
+            if (box is null)
+            {
+                normalized[field] = null;
+                continue;
+            }
+
+            if (box.Page <= 0)
+            {
+                return Error.Validation($"Bounding box page for '{field}' must be greater than 0.");
+            }
+
+            if (!IsNormalizedValue(box.X) || !IsNormalizedValue(box.Y) || !IsNormalizedValue(box.Width) || !IsNormalizedValue(box.Height))
+            {
+                return Error.Validation($"Bounding box values for '{field}' must be between 0 and 1.");
+            }
+
+            normalized[field] = new TitleResearchBoundingBox
+            {
+                Page = box.Page,
+                X = box.X,
+                Y = box.Y,
+                Width = box.Width,
+                Height = box.Height,
+                X1 = box.X1,
+                Y1 = box.Y1,
+                X2 = box.X2,
+                Y2 = box.Y2
+            };
+        }
+
+        return normalized;
+    }
+
+    private static bool IsNormalizedValue(double value)
+        => value >= 0 && value <= 1;
+
+    private static string? NormalizeValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return value.Trim();
+    }
+
+    private static TitleResearchExtractionResponse BuildAggregateExtraction(IEnumerable<TitleResearchRequestSetFile> files)
+    {
+        var effectiveExtractions = files
+            .Where(CanReview)
+            .Select(GetEffectiveExtraction)
+            .Where(result => result.IsSuccess)
+            .Select(result => result.Value)
+            .ToList();
+
+        return new TitleResearchExtractionResponse
+        {
+            SchemaVersion = effectiveExtractions.Select(x => x.SchemaVersion).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+            ParcelId = effectiveExtractions.Select(x => x.ParcelId).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+            Records = effectiveExtractions.SelectMany(x => x.Records).ToList()
+        };
+    }
+
+    private static string GetBlobPath(TitleResearchRequestSetFile file, int requestId, int requestSetId)
+    {
+        if (Uri.TryCreate(file.FileUrl, UriKind.Absolute, out var absoluteUri))
+        {
+            return $"{requestId}/{requestSetId}/{absoluteUri.Segments.Last().TrimEnd('/')}";
+        }
+
+        return file.FileUrl.TrimStart('/');
+    }
+
+    private static string GetAggregateStatus(IEnumerable<TitleResearchRequestSetFile> files)
+    {
+        var statuses = files.Select(x => x.Status).ToList();
+        if (statuses.Count == 0)
+        {
+            return FailedStatus;
+        }
+
+        if (statuses.Any(status => string.Equals(status, FailedStatus, StringComparison.OrdinalIgnoreCase)))
+        {
+            return FailedStatus;
+        }
+
+        return statuses.All(status => string.Equals(status, CompletedStatus, StringComparison.OrdinalIgnoreCase))
+            ? CompletedStatus
+            : ProcessingStatus;
+    }
+
+    private static string GetAggregateStatus(IEnumerable<TitleResearchRequestSet> sets)
+    {
+        var statuses = sets.Select(x => x.Status).ToList();
+        if (statuses.Count == 0)
+        {
+            return FailedStatus;
+        }
+
+        if (statuses.Any(status => string.Equals(status, FailedStatus, StringComparison.OrdinalIgnoreCase)))
+        {
+            return FailedStatus;
+        }
+
+        return statuses.All(status => string.Equals(status, CompletedStatus, StringComparison.OrdinalIgnoreCase))
+            ? CompletedStatus
+            : ProcessingStatus;
+    }
 }

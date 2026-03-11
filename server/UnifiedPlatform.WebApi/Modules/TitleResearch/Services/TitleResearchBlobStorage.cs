@@ -1,7 +1,6 @@
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
-using Microsoft.AspNetCore.Http;
 
 namespace UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 
@@ -24,6 +23,31 @@ public class TitleResearchBlobStorage(BlobServiceClient blobServiceClient) : ITi
                 }
             },
             cancellationToken);
+    }
+
+    public async Task<string> UploadAsync(string containerName, string blobPath, Stream content, string contentType, CancellationToken cancellationToken = default)
+    {
+        var containerClient = blobServiceClient.GetBlobContainerClient(containerName);
+        await containerClient.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
+
+        var blobClient = containerClient.GetBlobClient(blobPath);
+        await blobClient.DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        if (content.CanSeek)
+        {
+            content.Position = 0;
+        }
+        await blobClient.UploadAsync(
+            content,
+            new BlobUploadOptions
+            {
+                HttpHeaders = new BlobHttpHeaders
+                {
+                    ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType
+                }
+            },
+            cancellationToken);
+
+        return blobClient.Uri.ToString();
     }
 
     public async Task<Stream?> OpenReadAsync(string containerName, string blobPath, CancellationToken cancellationToken = default)

@@ -15,4 +15,9 @@ public class TitleResearchRequestFileViewModel
     public long? ProcessingStartedUtc { get; set; }
     public long? ProcessingCompletedUtc { get; set; }
     public string DownloadUrl { get; set; } = string.Empty;
+    public string ReviewStatus { get; set; } = string.Empty;
+    public long? ReviewedUtc { get; set; }
+    public string? ReviewedBy { get; set; }
+    public bool HasCorrections { get; set; }
+    public bool CanReview { get; set; }
 }

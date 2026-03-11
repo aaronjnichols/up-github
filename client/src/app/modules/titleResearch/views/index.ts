@@ -28,6 +28,7 @@ import {
   TitleResearchDraftFile,
   TitleResearchRequestFileViewModel,
   TitleResearchRequestSetDraft,
+  TitleResearchRequestSetViewModel,
   TitleResearchRequestSubmission,
   TitleResearchRequestSummaryViewModel,
   TitleResearchRequestViewModel,
@@ -274,21 +275,46 @@ import {
                           [class]="getStatusBadgeClasses(requestSet.status)">
                           {{ requestSet.status }}
                         </span>
+                        @if (shouldShowReviewStatusBadge(requestSet.status, requestSet.reviewStatus)) {
+                          <span
+                            class="badge badge-sm"
+                            [class]="getStatusBadgeClasses(requestSet.reviewStatus)">
+                            {{ requestSet.reviewStatus }}
+                          </span>
+                        }
                         <span>{{ requestSet.files.length }} file(s)</span>
+                        @if (requestSet.reviewableFileCount > 0) {
+                          <span>•</span>
+                          <span>
+                            {{ requestSet.reviewedFileCount }}/{{ requestSet.reviewableFileCount }}
+                            reviewed
+                          </span>
+                        }
                       </div>
                     </div>
-                    @if (
-                      requestSet.status.trim().toUpperCase() === 'COMPLETED' && requestSet.outputUrl
-                    ) {
-                      <a
-                        class="btn btn-soft btn-sm btn-primary"
-                        [href]="requestSet.outputUrl"
-                        target="_blank"
-                        rel="noopener noreferrer">
-                        <app-icon iconCode="download" />
-                        Download Runbook
-                      </a>
-                    }
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                      @if (getPrimaryReviewFile(requestSet); as reviewFile) {
+                        <app-button
+                          text="Review Set"
+                          icon="fact_check"
+                          color="Primary"
+                          classes="btn-soft"
+                          size="Small"
+                          (click)="openFileReview(request.id, requestSet.id, reviewFile.id)" />
+                      }
+                      @if (
+                        requestSet.status.trim().toUpperCase() === 'COMPLETED' && requestSet.outputUrl
+                      ) {
+                        <a
+                          class="btn btn-soft btn-sm btn-primary"
+                          [href]="requestSet.outputUrl"
+                          target="_blank"
+                          rel="noopener noreferrer">
+                          <app-icon iconCode="download" />
+                          Download Runbook
+                        </a>
+                      }
+                    </div>
                   </div>
 
                   <div class="flex flex-col gap-2">
@@ -303,22 +329,47 @@ import {
                               [class]="getStatusBadgeClasses(file.status)"
                               >{{ file.status }}</span
                             >
+                            @if (
+                              file.canReview &&
+                              shouldShowReviewStatusBadge(file.status, file.reviewStatus)
+                            ) {
+                              <span
+                                class="badge badge-sm"
+                                [class]="getStatusBadgeClasses(file.reviewStatus)">
+                                {{ file.reviewStatus }}
+                              </span>
+                            }
                             <span>{{ file.fileType }}</span>
                             <span>•</span>
                             <span>{{ formatFileSize(file.fileSize) }}</span>
+                            @if (file.hasCorrections) {
+                              <span>•</span>
+                              <span>Draft corrections</span>
+                            }
                           </div>
                         </div>
-                        <app-button
-                          text=""
-                          icon="download"
-                          title="Download File"
-                          color="Primary"
-                          classes="btn-soft"
-                          shape="Circle"
-                          size="Small"
-                          [loading]="isFileDownloading(file.id)"
-                          [disabled]="isFileDownloading(file.id)"
-                          (click)="download(request.id, file)" />
+                        <div class="flex items-center gap-2">
+                          @if (file.canReview) {
+                            <app-button
+                              text="Review File"
+                              icon="edit_note"
+                              color="Primary"
+                              classes="btn-soft"
+                              size="Small"
+                              (click)="openFileReview(request.id, requestSet.id, file.id)" />
+                          }
+                          <app-button
+                            text=""
+                            icon="download"
+                            title="Download File"
+                            color="Primary"
+                            classes="btn-soft"
+                            shape="Circle"
+                            size="Small"
+                            [loading]="isFileDownloading(file.id)"
+                            [disabled]="isFileDownloading(file.id)"
+                            (click)="download(request.id, file)" />
+                        </div>
                       </div>
                     }
                   </div>
@@ -526,6 +577,17 @@ export class TitleResearchIndex implements OnInit {
     this.loadRequestDetail(requestId);
   }
 
+  protected openFileReview(requestId: number, requestSetId: number, fileId: number) {
+    this.router.navigate([
+      '/title-research/requests',
+      requestId,
+      'review',
+      requestSetId,
+      'files',
+      fileId,
+    ]);
+  }
+
   private loadRequestDetail(requestId: number) {
     this.loadingRequestId.set(requestId);
     this.errorMessage.set('');
@@ -612,6 +674,29 @@ export class TitleResearchIndex implements OnInit {
       default:
         return 'badge-outline';
     }
+  }
+
+  protected getPrimaryReviewFile(requestSet: TitleResearchRequestSetViewModel) {
+    return (
+      requestSet.files.find(
+        (file) => file.canReview && file.reviewStatus.trim().toUpperCase() !== 'REVIEWED',
+      ) ?? requestSet.files.find((file) => file.canReview)
+    );
+  }
+
+  protected shouldShowReviewStatusBadge(status: string, reviewStatus: string) {
+    const normalizedStatus = status.trim().toUpperCase();
+    const normalizedReviewStatus = reviewStatus.trim().toUpperCase();
+
+    if (normalizedReviewStatus.length === 0) {
+      return false;
+    }
+
+    if (normalizedReviewStatus === normalizedStatus) {
+      return false;
+    }
+
+    return !['COMPLETED', 'COMPLETE', 'SUCCEEDED', 'SUCCESS'].includes(normalizedStatus);
   }
 
   private syncFromRoute() {

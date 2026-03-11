@@ -1,23 +1,46 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { PageComponent } from 'app/components/page/page';
+import { TextArea } from 'app/components/textarea/textarea';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { TitleResearchNavBar } from '../components/title-research-nav-bar';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import { saveFile } from '../utils/save-file';
+import { TitleResearchPromptViewModel } from '../viewmodels/title-research-prompt';
 import {
   TitleResearchRequestFileViewModel,
   TitleResearchRequestSummaryViewModel,
   TitleResearchRequestViewModel,
 } from '../viewmodels/title-research-request';
 
+type AdminTab = 'requests' | 'prompts';
+
+type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
+  draftPrompt: string;
+};
+
 @Component({
   selector: 'app-title-research-admin',
-  imports: [Button, Card, Icon, PageComponent, TitleResearchNavBar],
+  imports: [
+    Button,
+    Card,
+    FormsModule,
+    Icon,
+    PageComponent,
+    TextArea,
+    TitleResearchNavBar,
+  ],
   template: `
     <app-page>
       <ng-template #navBar>
@@ -25,7 +48,12 @@ import {
       </ng-template>
 
       <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-        <div class="text-sm opacity-70">View all submitted requests and retrieve files.</div>
+        <div class="space-y-2">
+          <div class="text-lg font-semibold">Title Research Admin</div>
+          <div class="text-sm opacity-70">
+            Review submitted requests and manage the versioned prompts used by the worker.
+          </div>
+        </div>
 
         @if (!isAdmin()) {
           <app-card classes="bg-base-100" [hoverable]="false">
@@ -35,120 +63,201 @@ import {
             </div>
           </app-card>
         } @else {
-          @if (!selectedRequest()) {
-            <div class="flex items-center justify-end">
-              <app-button
-                text="Refresh"
-                icon="refresh"
-                color="Ghost"
-                [loading]="isLoading()"
-                [disabled]="isLoading()"
-                (click)="loadRequests()" />
-            </div>
+          <div role="tablist" class="tabs-box tabs tabs-sm bg-base-200 p-1">
+            <button
+              type="button"
+              role="tab"
+              class="tab text-xs font-bold uppercase transition-all"
+              [class.tab-active]="activeTab() === 'requests'"
+              (click)="setActiveTab('requests')">
+              Requests
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab text-xs font-bold uppercase transition-all"
+              [class.tab-active]="activeTab() === 'prompts'"
+              (click)="setActiveTab('prompts')">
+              Prompts
+            </button>
+          </div>
 
-            @if (isLoading()) {
-              <div class="flex justify-center p-10">
-                <span class="loading loading-lg loading-spinner"></span>
+          @if (activeTab() === 'requests') {
+            @if (!selectedRequest()) {
+              <div class="flex items-center justify-end">
+                <app-button
+                  text="Refresh"
+                  icon="refresh"
+                  color="Ghost"
+                  [loading]="isLoadingRequests()"
+                  [disabled]="isLoadingRequests()"
+                  (click)="loadRequests()" />
               </div>
-            } @else if (requestSummaries().length === 0) {
-              <app-card classes="bg-base-100" [hoverable]="false">
-                <div class="text-sm opacity-70">No requests found.</div>
-              </app-card>
-            } @else {
-              <div class="grid grid-cols-1 gap-4">
-                @for (request of requestSummaries(); track request.id) {
-                  <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                      <div class="min-w-0">
-                        <div class="truncate text-base font-semibold">{{ request.name }}</div>
-                        <div class="text-sm opacity-70">
-                          {{ request.status }} • {{ request.requestSetCount }} set(s) •
-                          {{ request.fileCount }} file(s)
+
+              @if (isLoadingRequests()) {
+                <div class="flex justify-center p-10">
+                  <span class="loading loading-lg loading-spinner"></span>
+                </div>
+              } @else if (requestSummaries().length === 0) {
+                <app-card classes="bg-base-100" [hoverable]="false">
+                  <div class="text-sm opacity-70">No requests found.</div>
+                </app-card>
+              } @else {
+                <div class="grid grid-cols-1 gap-4">
+                  @for (request of requestSummaries(); track request.id) {
+                    <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+                      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                        <div class="min-w-0">
+                          <div class="truncate text-base font-semibold">{{ request.name }}</div>
+                          <div class="text-sm opacity-70">
+                            {{ request.status }} • {{ request.requestSetCount }} set(s) •
+                            {{ request.fileCount }} file(s)
+                          </div>
+                          <div class="text-xs opacity-60">
+                            Created {{ formatTimestamp(request.createdUtc) }} by
+                            {{ request.createdBy }}
+                          </div>
                         </div>
-                        <div class="text-xs opacity-60">
-                          Created {{ formatTimestamp(request.createdUtc) }} by
-                          {{ request.createdBy }}
-                        </div>
+                        <app-button
+                          text="View Details"
+                          color="Primary"
+                          classes="btn-soft"
+                          size="Small"
+                          [loading]="loadingRequestId() === request.id"
+                          [disabled]="loadingRequestId() !== null"
+                          (click)="openRequest(request.id)" />
                       </div>
-                      <app-button
-                        text="View Details"
-                        color="Primary"
-                        classes="btn-soft"
-                        size="Small"
-                        [loading]="loadingRequestId() === request.id"
-                        [disabled]="loadingRequestId() !== null"
-                        (click)="openRequest(request.id)" />
+                    </app-card>
+                  }
+                </div>
+              }
+            } @else if (selectedRequest(); as request) {
+              <div class="flex items-center justify-between gap-3">
+                <app-button
+                  text="Back to Queue"
+                  icon="arrow_back"
+                  color="Ghost"
+                  (click)="selectedRequest.set(null)" />
+                <app-button
+                  text="Refresh Detail"
+                  icon="refresh"
+                  color="Ghost"
+                  [loading]="loadingRequestId() === request.id"
+                  [disabled]="loadingRequestId() !== null"
+                  (click)="openRequest(request.id)" />
+              </div>
+
+              <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+                <div class="flex flex-col gap-2">
+                  <div class="text-lg font-semibold">{{ request.name }}</div>
+                  <div class="text-sm opacity-70">
+                    {{ request.status }} • {{ request.requestSets.length }} set(s)
+                  </div>
+                  <div class="text-xs opacity-60">
+                    Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
+                  </div>
+                </div>
+              </app-card>
+
+              <div class="grid grid-cols-1 gap-4">
+                @for (requestSet of request.requestSets; track requestSet.id; let setIndex = $index) {
+                  <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+                    <div class="flex flex-col gap-3">
+                      <div class="text-base font-semibold">
+                        Set {{ setIndex + 1 }}: {{ requestSet.name }}
+                      </div>
+                      <div class="text-sm opacity-70">
+                        {{ requestSet.status }} • {{ requestSet.files.length }} file(s)
+                      </div>
+
+                      <div class="flex flex-col gap-2">
+                        @for (file of requestSet.files; track file.id) {
+                          <div
+                            class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
+                            <div class="min-w-0">
+                              <div class="truncate text-sm font-medium">{{ file.fileName }}</div>
+                              <div class="text-xs opacity-70">
+                                {{ file.fileType }} • {{ formatFileSize(file.fileSize) }}
+                              </div>
+                            </div>
+                            <app-button
+                              text=""
+                              icon="download"
+                              title="Download File"
+                              color="Primary"
+                              classes="btn-soft"
+                              size="Small"
+                              [loading]="isFileDownloading(file.id)"
+                              [disabled]="isFileDownloading(file.id)"
+                              (click)="download(request.id, file)" />
+                          </div>
+                        }
+                      </div>
                     </div>
                   </app-card>
                 }
               </div>
             }
-          } @else if (selectedRequest(); as request) {
-            <div class="flex items-center justify-between gap-3">
+          }
+
+          @if (activeTab() === 'prompts') {
+            <div class="flex items-center justify-end">
               <app-button
-                text="Back to Queue"
-                icon="arrow_back"
-                color="Ghost"
-                (click)="selectedRequest.set(null)" />
-              <app-button
-                text="Refresh Detail"
+                text="Refresh"
                 icon="refresh"
                 color="Ghost"
-                [loading]="loadingRequestId() === request.id"
-                [disabled]="loadingRequestId() !== null"
-                (click)="openRequest(request.id)" />
+                [loading]="isLoadingPrompts()"
+                [disabled]="isLoadingPrompts()"
+                (click)="loadPrompts()" />
             </div>
 
-            <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-              <div class="flex flex-col gap-2">
-                <div class="text-lg font-semibold">{{ request.name }}</div>
-                <div class="text-sm opacity-70">
-                  {{ request.status }} • {{ request.requestSets.length }} set(s)
-                </div>
-                <div class="text-xs opacity-60">
-                  Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
-                </div>
+            @if (isLoadingPrompts()) {
+              <div class="flex justify-center p-10">
+                <span class="loading loading-lg loading-spinner"></span>
               </div>
-            </app-card>
-
-            <div class="grid grid-cols-1 gap-4">
-              @for (requestSet of request.requestSets; track requestSet.id; let setIndex = $index) {
-                <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                  <div class="flex flex-col gap-3">
-                    <div class="text-base font-semibold">
-                      Set {{ setIndex + 1 }}: {{ requestSet.name }}
-                    </div>
-                    <div class="text-sm opacity-70">
-                      {{ requestSet.status }} • {{ requestSet.files.length }} file(s)
-                    </div>
-
-                    <div class="flex flex-col gap-2">
-                      @for (file of requestSet.files; track file.id) {
-                        <div
-                          class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
-                          <div class="min-w-0">
-                            <div class="truncate text-sm font-medium">{{ file.fileName }}</div>
-                            <div class="text-xs opacity-70">
-                              {{ file.fileType }} • {{ formatFileSize(file.fileSize) }}
+            } @else if (promptEditors().length === 0) {
+              <app-card classes="bg-base-100" [hoverable]="false">
+                <div class="text-sm opacity-70">No prompts found.</div>
+              </app-card>
+            } @else {
+              <div class="grid grid-cols-1 gap-4">
+                @for (prompt of promptEditors(); track prompt.promptType) {
+                  <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+                    <div class="flex flex-col gap-4">
+                      <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                        <div class="space-y-1">
+                          <div class="text-base font-semibold">{{ prompt.promptType }}</div>
+                          @if (prompt.id !== null && prompt.modifiedUtc !== null && prompt.modifiedBy) {
+                            <div class="text-xs opacity-60">
+                              Latest saved {{ formatTimestamp(prompt.modifiedUtc) }} by
+                              {{ prompt.modifiedBy }}
                             </div>
-                          </div>
-                          <app-button
-                            text=""
-                            icon="download"
-                            title="Download File"
-                            color="Primary"
-                            classes="btn-soft"
-                            size="Small"
-                            [loading]="isFileDownloading(file.id)"
-                            [disabled]="isFileDownloading(file.id)"
-                            (click)="download(request.id, file)" />
+                          } @else {
+                            <div class="text-xs opacity-60">No saved prompt yet for this type.</div>
+                          }
                         </div>
-                      }
+                        <app-button
+                          text="Update Prompt"
+                          icon="save"
+                          color="Primary"
+                          classes="btn-soft"
+                          size="Small"
+                          [loading]="isSavingPrompt(prompt.promptType)"
+                          [disabled]="!canSavePrompt(prompt)"
+                          (click)="savePrompt(prompt.promptType)" />
+                      </div>
+
+                      <app-textarea
+                        label="Prompt"
+                        [rows]="10"
+                        [ngModel]="prompt.draftPrompt"
+                        [disabled]="isSavingPrompt(prompt.promptType)"
+                        (ngModelChange)="updatePromptDraft(prompt.promptType, $event)" />
                     </div>
-                  </div>
-                </app-card>
-              }
-            </div>
+                  </app-card>
+                }
+              </div>
+            }
           }
         }
 
@@ -169,11 +278,15 @@ export class TitleResearchAdmin implements OnInit {
   private readonly toastService = inject(ToastService);
 
   protected readonly isAdmin = signal(false);
-  protected readonly isLoading = signal(false);
+  protected readonly activeTab = signal<AdminTab>('requests');
+  protected readonly isLoadingRequests = signal(false);
+  protected readonly isLoadingPrompts = signal(false);
   protected readonly loadingRequestId = signal<number | null>(null);
   protected readonly errorMessage = signal('');
   protected readonly selectedRequest = signal<TitleResearchRequestViewModel | null>(null);
   protected readonly requestSummaries = signal<TitleResearchRequestSummaryViewModel[]>([]);
+  protected readonly promptEditors = signal<TitleResearchPromptEditor[]>([]);
+  protected readonly savingPromptTypes = signal<Set<string>>(new Set<string>());
   protected readonly downloadingFileIds = signal<Set<number>>(new Set<number>());
 
   ngOnInit() {
@@ -183,6 +296,7 @@ export class TitleResearchAdmin implements OnInit {
         this.isAdmin.set(admin);
         if (admin) {
           this.loadRequests();
+          this.loadPrompts();
         }
       },
       error: () => {
@@ -191,20 +305,47 @@ export class TitleResearchAdmin implements OnInit {
     });
   }
 
+  protected setActiveTab(tab: AdminTab) {
+    this.activeTab.set(tab);
+  }
+
   protected loadRequests() {
     if (!this.isAdmin()) {
       return;
     }
-    this.isLoading.set(true);
+    this.isLoadingRequests.set(true);
     this.errorMessage.set('');
     this.titleResearchRequestsService.getAll().subscribe({
       next: (requests) => {
         this.requestSummaries.set(requests);
-        this.isLoading.set(false);
+        this.isLoadingRequests.set(false);
       },
       error: (error: unknown) => {
         this.errorMessage.set(this.toErrorMessage(error));
-        this.isLoading.set(false);
+        this.isLoadingRequests.set(false);
+      },
+    });
+  }
+
+  protected loadPrompts() {
+    if (!this.isAdmin()) {
+      return;
+    }
+    this.isLoadingPrompts.set(true);
+    this.errorMessage.set('');
+    this.titleResearchRequestsService.getLatestPrompts().subscribe({
+      next: (prompts) => {
+        this.promptEditors.set(
+          prompts.map((prompt) => ({
+            ...prompt,
+            draftPrompt: prompt.prompt,
+          })),
+        );
+        this.isLoadingPrompts.set(false);
+      },
+      error: (error: unknown) => {
+        this.errorMessage.set(this.toErrorMessage(error));
+        this.isLoadingPrompts.set(false);
       },
     });
   }
@@ -222,6 +363,85 @@ export class TitleResearchAdmin implements OnInit {
         this.loadingRequestId.set(null);
       },
     });
+  }
+
+  protected updatePromptDraft(promptType: string, draftPrompt: string) {
+    this.promptEditors.update((current) =>
+      current.map((prompt) =>
+        prompt.promptType === promptType ? { ...prompt, draftPrompt } : prompt,
+      ),
+    );
+  }
+
+  protected savePrompt(promptType: string) {
+    const prompt = this.promptEditors().find((item) => item.promptType === promptType);
+    if (!prompt || !this.canSavePrompt(prompt)) {
+      return;
+    }
+
+    const nextPrompt = prompt.draftPrompt.trim();
+    this.savingPromptTypes.update((current) => {
+      const next = new Set(current);
+      next.add(promptType);
+      return next;
+    });
+    this.errorMessage.set('');
+
+    this.titleResearchRequestsService
+      .createPrompt({
+        promptType,
+        prompt: nextPrompt,
+      })
+      .subscribe({
+        next: (savedPrompt) => {
+          this.promptEditors.update((current) =>
+            current.map((item) =>
+              item.promptType === promptType
+                ? {
+                    ...savedPrompt,
+                    draftPrompt: savedPrompt.prompt,
+                  }
+                : item,
+            ),
+          );
+          this.savingPromptTypes.update((current) => {
+            const next = new Set(current);
+            next.delete(promptType);
+            return next;
+          });
+          this.toastService.success(
+            'Prompt Updated',
+            `${savedPrompt.promptType} prompt saved as a new version.`,
+          );
+        },
+        error: (error: unknown) => {
+          this.savingPromptTypes.update((current) => {
+            const next = new Set(current);
+            next.delete(promptType);
+            return next;
+          });
+          const message = this.toErrorMessage(error);
+          this.errorMessage.set(message);
+          this.toastService.error('Prompt Update Failed', message);
+        },
+      });
+  }
+
+  protected canSavePrompt(prompt: TitleResearchPromptEditor) {
+    if (this.isLoadingPrompts() || this.isSavingPrompt(prompt.promptType)) {
+      return false;
+    }
+
+    const draftPrompt = prompt.draftPrompt.trim();
+    if (draftPrompt.length === 0) {
+      return false;
+    }
+
+    return draftPrompt !== prompt.prompt.trim();
+  }
+
+  protected isSavingPrompt(promptType: string) {
+    return this.savingPromptTypes().has(promptType);
   }
 
   protected download(requestId: number, file: TitleResearchRequestFileViewModel) {

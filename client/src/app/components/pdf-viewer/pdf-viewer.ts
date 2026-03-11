@@ -1,8 +1,11 @@
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
+  inject,
   input,
   OnDestroy,
   signal,
@@ -10,11 +13,41 @@ import {
 } from '@angular/core';
 import * as pdfjsLib from 'pdfjs-dist';
 import { TextItem } from 'pdfjs-dist/types/src/display/api';
+import { firstValueFrom } from 'rxjs';
+
+export type PdfViewerBoundingBox = {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  x1?: number | null;
+  y1?: number | null;
+  x2?: number | null;
+  y2?: number | null;
+};
+
+type PdfViewerNormalizedBounds = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
 
 @Component({
   selector: 'app-pdf-viewer',
   template: `
-    <div class="flex flex-col items-center gap-4">
+    <div class="flex min-w-0 w-full flex-col items-center gap-4">
+      <div class="flex w-full items-start px-2 pt-2">
+        <label class="label -mt-1 flex cursor-pointer items-center gap-3 p-0">
+          <span class="label-text text-sm">Bounding Boxes</span>
+          <input
+            class="toggle toggle-info toggle-sm"
+            type="checkbox"
+            [checked]="showBoundingBoxes()"
+            (change)="toggleBoundingBoxes()" />
+        </label>
+      </div>
       <div class="flex items-center gap-4 pt-4">
         <button
           class="btn btn-circle btn-sm"
@@ -29,11 +62,49 @@ import { TextItem } from 'pdfjs-dist/types/src/display/api';
           (click)="nextPage()">
           <span class="material-symbols-outlined">chevron_right</span>
         </button>
+        <div class="ml-2 flex items-center gap-2">
+          <button
+            class="btn btn-circle btn-sm"
+            [disabled]="zoom() <= minZoom"
+            (click)="zoomOut()">
+            <span class="material-symbols-outlined">remove</span>
+          </button>
+          <button class="btn btn-ghost btn-sm min-w-20" (click)="resetZoom()">
+            {{ zoomPercent() }}%
+          </button>
+          <button
+            class="btn btn-circle btn-sm"
+            [disabled]="zoom() >= maxZoom"
+            (click)="zoomIn()">
+            <span class="material-symbols-outlined">add</span>
+          </button>
+        </div>
       </div>
 
       <div
-        class="no-scrollbar relative max-h-[90vh] min-h-0 overflow-auto border border-base-300 bg-base-200 shadow-inner">
-        <canvas #pdfCanvas class="mx-auto block max-w-full"></canvas>
+        class="relative max-h-[90vh] min-h-0 w-full overflow-auto border border-base-300 bg-base-200 shadow-inner">
+        <div
+          class="relative mx-auto"
+          [style.width.px]="scaledCanvasWidth()"
+          [style.height.px]="scaledCanvasHeight()">
+          <div
+          class="absolute left-0 top-0 origin-top-left"
+          [style.width.px]="canvasDimensions().width"
+          [style.height.px]="canvasDimensions().height"
+          [style.transform]="zoomTransform()">
+            <canvas #pdfCanvas class="mx-auto block"></canvas>
+            <div class="pointer-events-none absolute inset-0">
+              @if (showBoundingBoxes() && activeBboxStyle(); as bboxStyle) {
+                <div
+                  class="pdf-bbox-overlay absolute border-2 border-info bg-info/25 box-border"
+                  [style.left]="bboxStyle.left"
+                  [style.top]="bboxStyle.top"
+                  [style.width]="bboxStyle.width"
+                  [style.height]="bboxStyle.height"></div>
+              }
+            </div>
+          </div>
+        </div>
         @if (isLoading()) {
           <div class="absolute inset-0 flex items-center justify-center bg-base-100/50">
             <span class="loading loading-lg loading-spinner"></span>
@@ -57,11 +128,84 @@ export class PdfViewer implements OnDestroy {
   /** Additional texts to highlight on the page. */
   readonly highlightTexts = input<string[]>();
 
+  /** A normalized page/x/y/width/height overlay to render on the active page. */
+  readonly bbox = input<PdfViewerBoundingBox | null>(null);
+
   protected readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('pdfCanvas');
   protected readonly currentPage = signal(1);
   protected readonly totalPages = signal(0);
   protected readonly isLoading = signal(false);
+  protected readonly zoom = signal(1);
+  protected readonly showBoundingBoxes = signal(true);
+  protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
+  protected readonly canvasDimensions = signal({ width: 0, height: 0 });
+  protected readonly scaledCanvasWidth = computed(() => this.canvasDimensions().width * this.zoom());
+  protected readonly scaledCanvasHeight = computed(() => this.canvasDimensions().height * this.zoom());
+  protected readonly zoomTransform = computed(() => `scale(${this.zoom()})`);
+  protected readonly pageContentBounds = signal<PdfViewerNormalizedBounds | null>(null);
+  protected readonly activeBboxRect = computed<PdfViewerNormalizedBounds | null>(() => {
+    const bbox = this.bbox();
+    const contentBounds = this.pageContentBounds();
+    if (!bbox || bbox.page !== this.currentPage()) {
+      return null;
+    }
+
+    const bounds = contentBounds ?? {
+      left: 0,
+      top: 0,
+      width: 1,
+      height: 1,
+    };
+
+    const hasCornerBox =
+      bbox.x1 !== null &&
+      bbox.x1 !== undefined &&
+      bbox.y1 !== null &&
+      bbox.y1 !== undefined &&
+      bbox.x2 !== null &&
+      bbox.x2 !== undefined &&
+      bbox.y2 !== null &&
+      bbox.y2 !== undefined;
+
+    if (hasCornerBox) {
+      const left = Math.min(bbox.x1!, bbox.x2!);
+      const top = Math.min(bbox.y1!, bbox.y2!);
+      const right = Math.max(bbox.x1!, bbox.x2!);
+      const bottom = Math.max(bbox.y1!, bbox.y2!);
+
+      return {
+        left: bounds.left + left * bounds.width,
+        top: bounds.top + top * bounds.height,
+        width: Math.max(0, right - left) * bounds.width,
+        height: Math.max(0, bottom - top) * bounds.height,
+      };
+    }
+
+    return {
+      left: bounds.left + bbox.x * bounds.width,
+      top: bounds.top + bbox.y * bounds.height,
+      width: bbox.width * bounds.width,
+      height: bbox.height * bounds.height,
+    };
+  });
+  protected readonly activeBboxStyle = computed(() => {
+    const rect = this.activeBboxRect();
+    if (!rect) {
+      return null;
+    }
+
+    return {
+      left: `${rect.left * 100}%`,
+      top: `${rect.top * 100}%`,
+      width: `${rect.width * 100}%`,
+      height: `${rect.height * 100}%`,
+    };
+  });
+  private readonly http = inject(HttpClient);
   private pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
+  private objectUrl: string | null = null;
+  protected readonly minZoom = 0.75;
+  protected readonly maxZoom = 3;
 
   constructor() {
     pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/pdf.worker.min.mjs';
@@ -86,13 +230,17 @@ export class PdfViewer implements OnDestroy {
     if (this.pdfDoc) {
       this.pdfDoc.destroy();
     }
+    this.releaseObjectUrl();
   }
 
   private async loadDocument(url: string) {
     this.isLoading.set(true);
     this.pdfDoc = null;
+    this.totalPages.set(0);
+    this.releaseObjectUrl();
     try {
-      const loadingTask = pdfjsLib.getDocument(url);
+      const sourceUrl = await this.resolveDocumentSource(url);
+      const loadingTask = pdfjsLib.getDocument(sourceUrl);
       this.pdfDoc = await loadingTask.promise;
       this.totalPages.set(this.pdfDoc.numPages);
 
@@ -104,6 +252,16 @@ export class PdfViewer implements OnDestroy {
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  private async resolveDocumentSource(url: string) {
+    if (url.startsWith('blob:')) {
+      return url;
+    }
+
+    const blob = await firstValueFrom(this.http.get(url, { responseType: 'blob' }));
+    this.objectUrl = URL.createObjectURL(blob);
+    return this.objectUrl;
   }
 
   private async renderPage(pageNumber: number) {
@@ -118,6 +276,11 @@ export class PdfViewer implements OnDestroy {
 
     canvas.height = viewport.height;
     canvas.width = viewport.width;
+    this.canvasDimensions.set({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    this.pageContentBounds.set(await this.resolvePageContentBounds(page, viewport));
 
     const renderContext = {
       canvasContext: context,
@@ -201,5 +364,134 @@ export class PdfViewer implements OnDestroy {
       this.currentPage.set(newPage);
       this.renderPage(newPage);
     }
+  }
+
+  protected zoomOut() {
+    this.setZoom(this.zoom() - 0.25);
+  }
+
+  protected zoomIn() {
+    this.setZoom(this.zoom() + 0.25);
+  }
+
+  protected resetZoom() {
+    this.setZoom(1);
+  }
+
+  protected toggleBoundingBoxes() {
+    this.showBoundingBoxes.update((showBoundingBoxes) => !showBoundingBoxes);
+  }
+
+  private releaseObjectUrl() {
+    if (this.objectUrl) {
+      URL.revokeObjectURL(this.objectUrl);
+      this.objectUrl = null;
+    }
+  }
+
+  private async resolvePageContentBounds(
+    page: pdfjsLib.PDFPageProxy,
+    viewport: pdfjsLib.PageViewport,
+  ): Promise<PdfViewerNormalizedBounds | null> {
+    const opList = await page.getOperatorList();
+    const ops = pdfjsLib.OPS;
+    const stack: number[][] = [];
+    let transform = [1, 0, 0, 1, 0, 0];
+    let largestBounds: PdfViewerNormalizedBounds | null = null;
+    let largestArea = 0;
+
+    for (let index = 0; index < opList.fnArray.length; index++) {
+      const fn = opList.fnArray[index];
+      const args = opList.argsArray[index];
+
+      if (fn === ops.save) {
+        stack.push([...transform]);
+        continue;
+      }
+
+      if (fn === ops.restore) {
+        transform = stack.pop() ?? [1, 0, 0, 1, 0, 0];
+        continue;
+      }
+
+      if (fn === ops.transform && Array.isArray(args) && args.length === 6) {
+        transform = this.multiplyTransforms(transform, args);
+        continue;
+      }
+
+      if (
+        fn !== ops.paintImageXObject &&
+        fn !== ops.paintInlineImageXObject &&
+        fn !== ops.paintImageMaskXObject
+      ) {
+        continue;
+      }
+
+      const bounds = this.toNormalizedBounds(transform, viewport);
+      if (!bounds) {
+        continue;
+      }
+
+      const area = bounds.width * bounds.height;
+      if (area <= largestArea) {
+        continue;
+      }
+
+      largestBounds = bounds;
+      largestArea = area;
+    }
+
+    return largestBounds;
+  }
+
+  private multiplyTransforms(left: number[], right: number[]) {
+    const [a1, b1, c1, d1, e1, f1] = left;
+    const [a2, b2, c2, d2, e2, f2] = right;
+
+    return [
+      a1 * a2 + c1 * b2,
+      b1 * a2 + d1 * b2,
+      a1 * c2 + c1 * d2,
+      b1 * c2 + d1 * d2,
+      a1 * e2 + c1 * f2 + e1,
+      b1 * e2 + d1 * f2 + f1,
+    ];
+  }
+
+  private toNormalizedBounds(transform: number[], viewport: pdfjsLib.PageViewport) {
+    const corners = [
+      this.applyTransform(transform, 0, 0),
+      this.applyTransform(transform, 1, 0),
+      this.applyTransform(transform, 0, 1),
+      this.applyTransform(transform, 1, 1),
+    ].map(([x, y]) => viewport.convertToViewportPoint(x, y));
+
+    const xs = corners.map(([x]) => x);
+    const ys = corners.map(([, y]) => y);
+    const left = Math.max(0, Math.min(...xs) / viewport.width);
+    const top = Math.max(0, Math.min(...ys) / viewport.height);
+    const right = Math.min(1, Math.max(...xs) / viewport.width);
+    const bottom = Math.min(1, Math.max(...ys) / viewport.height);
+
+    if (right <= left || bottom <= top) {
+      return null;
+    }
+
+    return {
+      left,
+      top,
+      width: right - left,
+      height: bottom - top,
+    };
+  }
+
+  private applyTransform(transform: number[], x: number, y: number) {
+    const [a, b, c, d, e, f] = transform;
+    return [a * x + c * y + e, b * x + d * y + f] as const;
+  }
+
+  private setZoom(nextZoom: number) {
+    const clampedZoom = Math.min(this.maxZoom, Math.max(this.minZoom, Math.round(nextZoom * 100) / 100));
+    this.zoom.set(clampedZoom);
   }
 }

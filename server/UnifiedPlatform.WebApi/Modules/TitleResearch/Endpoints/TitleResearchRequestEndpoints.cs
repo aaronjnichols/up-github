@@ -4,7 +4,6 @@ using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Security;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
@@ -32,6 +31,23 @@ public static class TitleResearchRequestEndpoints
         group.MapGet("/{requestId:int}", GetByIdAsync)
             .WithName("GetTitleResearchRequestById")
             .Produces<TitleResearchRequestViewModel>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{requestId:int}/sets/{requestSetId:int}/files/{fileId:int}/review", GetFileReviewAsync)
+            .WithName("GetTitleResearchFileReview")
+            .Produces<TitleResearchFileReviewViewModel>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{requestId:int}/sets/{requestSetId:int}/files/{fileId:int}/review", SaveFileReviewAsync)
+            .WithName("SaveTitleResearchFileReview")
+            .Produces<TitleResearchFileReviewViewModel>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{requestId:int}/sets/{requestSetId:int}/files/{fileId:int}/review/complete", CompleteFileReviewAsync)
+            .WithName("CompleteTitleResearchFileReview")
+            .Produces<TitleResearchFileReviewViewModel>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapGet("/{requestId:int}/files/{fileId:int}/download", DownloadAsync)
@@ -145,14 +161,85 @@ public static class TitleResearchRequestEndpoints
         return Results.File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
+    public static async Task<IResult> GetFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        ITitleResearchRequestsService service,
+        ICurrentUserService currentUserService,
+        IClaimsService claimsService,
+        HttpRequest request)
+    {
+        var currentUser = currentUserService.GetCurrentUser();
+        var isAdmin = await IsAdminAsync(currentUser, claimsService);
+        var result = await service.GetFileReviewAsync(requestId, requestSetId, fileId, currentUser, isAdmin, request.HttpContext.RequestAborted);
+
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : ToErrorResult(result.Error);
+    }
+
+    public static async Task<IResult> SaveFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        [FromBody] TitleResearchFileReviewUpdateRequest saveRequest,
+        ITitleResearchRequestsService service,
+        ICurrentUserService currentUserService,
+        IClaimsService claimsService,
+        HttpRequest request)
+    {
+        var currentUser = currentUserService.GetCurrentUser();
+        var isAdmin = await IsAdminAsync(currentUser, claimsService);
+        var result = await service.SaveFileReviewAsync(
+            requestId,
+            requestSetId,
+            fileId,
+            saveRequest,
+            currentUser,
+            isAdmin,
+            request.HttpContext.RequestAborted);
+
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : ToErrorResult(result.Error);
+    }
+
+    public static async Task<IResult> CompleteFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        ITitleResearchRequestsService service,
+        ICurrentUserService currentUserService,
+        IClaimsService claimsService,
+        HttpRequest request)
+    {
+        var currentUser = currentUserService.GetCurrentUser();
+        var isAdmin = await IsAdminAsync(currentUser, claimsService);
+        var result = await service.CompleteFileReviewAsync(
+            requestId,
+            requestSetId,
+            fileId,
+            currentUser,
+            isAdmin,
+            request.HttpContext.RequestAborted);
+
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : ToErrorResult(result.Error);
+    }
+
     private static async Task<bool> IsAdminAsync(string currentUser, IClaimsService claimsService)
         => await claimsService.HasClaimAsync(currentUser, ModuleRoleType.Admin.ToClaimName("TitleResearch"));
 
     private static IResult ToErrorResult(Error error)
         => error.Code switch
         {
+            "NotFound" => Results.NotFound(error.Description),
             "Validation" => Results.BadRequest(error.Description),
             "Conflict" => Results.Conflict(error.Description),
+            "Unauthorized" => Results.Unauthorized(),
+            "Forbidden" => Results.Forbid(),
             _ => Results.Problem(error.Description)
         };
 }

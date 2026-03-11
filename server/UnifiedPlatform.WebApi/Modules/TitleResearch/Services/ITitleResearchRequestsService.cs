@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
@@ -24,6 +23,31 @@ public interface ITitleResearchRequestsService
 
     Task<Result<TitleResearchFileDownload>> GetDownloadAsync(
         int requestId,
+        int fileId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<TitleResearchFileReviewViewModel>> GetFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<TitleResearchFileReviewViewModel>> SaveFileReviewAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        TitleResearchFileReviewUpdateRequest request,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<TitleResearchFileReviewViewModel>> CompleteFileReviewAsync(
+        int requestId,
+        int requestSetId,
         int fileId,
         string username,
         bool isAdmin,

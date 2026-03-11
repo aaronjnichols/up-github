@@ -1,4 +1,5 @@
 using Azure.Identity;
+using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Logging.EventLog;
@@ -8,6 +9,8 @@ using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
 using UnifiedPlatform.Service.Workers;
+using UnifiedPlatform.TextExtraction.Core.Abstractions;
+using UnifiedPlatform.TextExtraction.Core.Services;
 
 var settings = new HostApplicationBuilderSettings
 {
@@ -67,11 +70,12 @@ builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
 builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
 builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
+builder.Services.AddSingleton<IRunsheetExporter, RunsheetExporter>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
+builder.Services.AddSingleton(_ => CreateBlobServiceClient(azureConnectionString));
 builder.Services.AddAzureClients(clientBuilder =>
 {
-    clientBuilder.AddBlobServiceClient(azureConnectionString);
 });
 
 var projectFolderCreatorWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:ProjectFolderCreatorWorker:Enabled", true);
@@ -128,3 +132,12 @@ catch (Exception ex)
     logger.LogCritical(ex, "Application terminated unexpectedly");
     throw;
 }
+
+static bool IsAzuriteConnectionString(string connectionString)
+    => connectionString.Contains("devstoreaccount1", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("127.0.0.1:10000", StringComparison.OrdinalIgnoreCase);
+
+static BlobServiceClient CreateBlobServiceClient(string connectionString)
+    => IsAzuriteConnectionString(connectionString)
+        ? new BlobServiceClient(connectionString, new BlobClientOptions(BlobClientOptions.ServiceVersion.V2023_11_03))
+        : new BlobServiceClient(connectionString);

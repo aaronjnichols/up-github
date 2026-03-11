@@ -1,4 +1,6 @@
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.TextExtraction.Core.Abstractions;
+using UnifiedPlatform.TextExtraction.Core.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Security;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 
@@ -26,11 +28,14 @@ public class Module : BaseModule
         });
 
         builder.Services.AddScoped<ITitleResearchBlobStorage, TitleResearchBlobStorage>();
+        builder.Services.AddScoped<ITitleResearchPromptsService, TitleResearchPromptsService>();
         builder.Services.AddScoped<ITitleResearchRequestsService, TitleResearchRequestsService>();
+        builder.Services.AddSingleton<IRunsheetExporter, RunsheetExporter>();
     }
 
     public override void Configure(WebApplication app)
     {
+        TitleResearchPromptEndpoints.AddTitleResearchPromptEndpoints(app, this);
         TitleResearchRequestEndpoints.AddTitleResearchRequestEndpoints(app, this);
     }
 }

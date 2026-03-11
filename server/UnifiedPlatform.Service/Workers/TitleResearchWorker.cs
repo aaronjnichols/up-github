@@ -2,7 +2,6 @@
 using System.Runtime.Versioning;
 using System.Text.Json;
 using Azure.Storage.Blobs;
-using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using OpenAI;
@@ -11,6 +10,7 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.TitleResearchSchema;
 using UnifiedPlatform.Service.Models.TitleResearch;
+using UnifiedPlatform.TextExtraction.Core.Abstractions;
 
 namespace UnifiedPlatform.Service.Workers
 {
@@ -19,7 +19,8 @@ namespace UnifiedPlatform.Service.Workers
         IConfiguration configuration,
         ILogger<TitleResearchWorker> logger,
         IServiceScopeFactory serviceScopeFactory,
-        BlobServiceClient blobServiceClient
+        BlobServiceClient blobServiceClient,
+        IRunsheetExporter runsheetExporter
     ) : BackgroundService
     {
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -149,10 +150,14 @@ namespace UnifiedPlatform.Service.Workers
                                           "required": ["page", "x", "y", "width", "height"],
                                           "properties": {
                                             "page": { "type": "integer", "minimum": 1 },
-                                            "x": { "type": "number", "minimum": 0, "maximum": 1 },
-                                            "y": { "type": "number", "minimum": 0, "maximum": 1 },
-                                            "width": { "type": "number", "minimum": 0, "maximum": 1 },
-                                            "height": { "type": "number", "minimum": 0, "maximum": 1 }
+                                            "x": { "type": "number" },
+                                            "y": { "type": "number" },
+                                            "width": { "type": "number" },
+                                            "height": { "type": "number" },
+                                            "x1": { "type": "number" },
+                                            "y1": { "type": "number" },
+                                            "x2": { "type": "number" },
+                                            "y2": { "type": "number" }
                                           }
                                         }
                                       }
@@ -246,7 +251,7 @@ namespace UnifiedPlatform.Service.Workers
 
                                     if (string.Equals(setStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        var excelFileResult = GenerateExcelFile(records);
+                                        var excelFileResult = await GenerateExcelFileAsync(records, stoppingToken);
                                         if (excelFileResult.IsSuccess)
                                         {
                                             var excelBlobClient = containerClient.GetBlobClient($"{request.Id}/{set.Id}/runsheet.xlsx");
@@ -431,18 +436,28 @@ namespace UnifiedPlatform.Service.Workers
             }
         }
 
-        private static Result<byte[]> GenerateExcelFile(List<Record> records)
+        private async Task<Result<byte[]>> GenerateExcelFileAsync(List<Record> records, CancellationToken cancellationToken)
         {
             try
             {
-                using var wb = new XLWorkbook();
-                var worksheet = wb.AddWorksheet("Runsheet");
-                var table = worksheet.FirstCell().InsertTable(records, "Parcel Data", true);
-                worksheet.Columns().AdjustToContents();
-                var resultBytes = new MemoryStream();
-                wb.SaveAs(resultBytes);
+                var response = new TitleResearchExtractionResponse
+                {
+                    Records = records.Select(record => new TitleResearchRecord
+                    {
+                        Instrument = record.Instrument,
+                        Book = record.Book,
+                        Page = record.Page,
+                        Reception = record.Reception,
+                        DocumentDate = record.DocumentDate,
+                        FilingDate = record.FilingDate,
+                        Grantor = record.Grantor,
+                        Grantee = record.Grantee,
+                        LegalDescription = record.LegalDescription,
+                        Comments = record.Comments
+                    }).ToList()
+                };
 
-                return Result.Success(resultBytes.ToArray());
+                return Result.Success(await runsheetExporter.CreateXlsxAsync(response, cancellationToken));
             }
             catch (Exception ex)
             {

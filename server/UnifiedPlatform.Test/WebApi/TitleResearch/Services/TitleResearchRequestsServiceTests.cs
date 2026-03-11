@@ -5,6 +5,7 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.Models.TitleResearchSchema;
+using UnifiedPlatform.TextExtraction.Core.Abstractions;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
@@ -71,6 +72,14 @@ public class TitleResearchRequestsServiceTests
             return Task.CompletedTask;
         }
 
+        public Task<string> UploadAsync(string containerName, string blobPath, Stream content, string contentType, CancellationToken cancellationToken = default)
+        {
+            using var memoryStream = new MemoryStream();
+            content.CopyTo(memoryStream);
+            _blobs[$"{containerName}/{blobPath}"] = memoryStream.ToArray();
+            return Task.FromResult($"https://example.invalid/{containerName}/{blobPath}");
+        }
+
         public Task<Stream?> OpenReadAsync(string containerName, string blobPath, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(
@@ -83,6 +92,29 @@ public class TitleResearchRequestsServiceTests
         {
             _blobs.Remove($"{containerName}/{blobPath}");
             return Task.CompletedTask;
+        }
+
+        public bool BlobExists(string containerName, string blobPath) => _blobs.ContainsKey($"{containerName}/{blobPath}");
+
+        public byte[]? GetBlob(string containerName, string blobPath)
+            => _blobs.TryGetValue($"{containerName}/{blobPath}", out var value) ? value : null;
+    }
+
+    private sealed class FakeRunsheetExporter : IRunsheetExporter
+    {
+        public List<TitleResearchExtractionResponse> CreateRequests { get; } = [];
+        public byte[] BytesToReturn { get; set; } = [1, 2, 3];
+
+        public Task WriteCsvAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task WriteXlsxAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<byte[]> CreateXlsxAsync(TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
+        {
+            CreateRequests.Add(response);
+            return Task.FromResult(BytesToReturn);
         }
     }
 
@@ -542,6 +574,7 @@ public class TitleResearchRequestsServiceTests
             FileSize = 123,
             FileUrl = "1/2/alpha.pdf",
             Status = "PENDING",
+            ReviewStatus = "PENDING",
             CreatedUtc = now,
             CreatedBy = "owner",
             ModifiedUtc = now,
@@ -639,6 +672,247 @@ public class TitleResearchRequestsServiceTests
         Assert.AreEqual("NotFound", result.Error.Code);
     }
 
+    [TestMethod]
+    public async Task SaveFileReviewAsync_WhenBookContainsNonDigits_ReturnsValidation()
+    {
+        await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_WhenBookContainsNonDigits_ReturnsValidation));
+        var blobStorage = new FakeBlobStorage();
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage,
+            new FakeRunsheetExporter());
+
+        var file = await CreateReviewFixtureAsync(dbContext);
+
+        var result = await service.SaveFileReviewAsync(
+            file.RequestSet.RequestId,
+            file.RequestSetId,
+            file.Id,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse
+                {
+                    Records =
+                    [
+                        new TitleResearchRecord
+                        {
+                            Instrument = "Instrument A",
+                            Book = "12A"
+                        }
+                    ]
+                }
+            },
+            "owner",
+            false);
+
+        Assert.IsTrue(result.IsFailure);
+        Assert.AreEqual("Validation", result.Error.Code);
+        StringAssert.Contains(result.Error.Description, "Book");
+    }
+
+    [TestMethod]
+    public async Task SaveFileReviewAsync_PersistsCorrectedPayloadAndKeepsOriginalResponse()
+    {
+        await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_PersistsCorrectedPayloadAndKeepsOriginalResponse));
+        var blobStorage = new FakeBlobStorage();
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage,
+            new FakeRunsheetExporter());
+
+        var file = await CreateReviewFixtureAsync(dbContext);
+        var originalResponse = file.Response;
+
+        var result = await service.SaveFileReviewAsync(
+            file.RequestSet.RequestId,
+            file.RequestSetId,
+            file.Id,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse
+                {
+                    Records =
+                    [
+                        new TitleResearchRecord
+                        {
+                            Instrument = "Updated Instrument",
+                            Book = "123",
+                            FieldBoundingBoxes = new Dictionary<string, TitleResearchBoundingBox?>
+                            {
+                                ["instrument"] = new() { Page = 1, X = 0.1, Y = 0.2, Width = 0.3, Height = 0.4 }
+                            }
+                        }
+                    ]
+                }
+            },
+            "owner",
+            false);
+
+        Assert.IsTrue(result.IsSuccess);
+
+        var savedFile = await dbContext.TitleResearchRequestSetFiles.SingleAsync(x => x.Id == file.Id);
+        Assert.AreEqual(originalResponse, savedFile.Response);
+        Assert.AreEqual("IN_PROGRESS", savedFile.ReviewStatus);
+        Assert.IsNotNull(savedFile.CorrectedResponse);
+        StringAssert.Contains(savedFile.CorrectedResponse, "Updated Instrument");
+    }
+
+    [TestMethod]
+    public async Task SaveFileReviewAsync_RemovingRecordsPersistsOnlyRemainingRows()
+    {
+        await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_RemovingRecordsPersistsOnlyRemainingRows));
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage(),
+            new FakeRunsheetExporter());
+
+        var file = await CreateReviewFixtureAsync(dbContext, recordCount: 2);
+
+        var result = await service.SaveFileReviewAsync(
+            file.RequestSet.RequestId,
+            file.RequestSetId,
+            file.Id,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse
+                {
+                    Records =
+                    [
+                        new TitleResearchRecord
+                        {
+                            Instrument = "Only Remaining Row",
+                            FieldBoundingBoxes = new Dictionary<string, TitleResearchBoundingBox?>
+                            {
+                                ["instrument"] = new() { Page = 1, X = 0.1, Y = 0.2, Width = 0.3, Height = 0.4 }
+                            }
+                        }
+                    ]
+                }
+            },
+            "owner",
+            false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(1, result.Value.EffectiveExtraction.Records.Count);
+        Assert.AreEqual("Only Remaining Row", result.Value.EffectiveExtraction.Records[0].Instrument);
+    }
+
+    [TestMethod]
+    public async Task SaveFileReviewAsync_WhenReviewedFileEditedAgain_ResetsReviewStatusAndClearsSetOutput()
+    {
+        await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_WhenReviewedFileEditedAgain_ResetsReviewStatusAndClearsSetOutput));
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage(),
+            new FakeRunsheetExporter());
+
+        var file = await CreateReviewFixtureAsync(
+            dbContext,
+            reviewStatus: "REVIEWED",
+            reviewedUtc: 123,
+            reviewedBy: "owner",
+            setOutputUrl: "https://example.invalid/title-research/1/2/runsheet.xlsx",
+            includeReviewedSibling: true);
+
+        var result = await service.SaveFileReviewAsync(
+            file.RequestSet.RequestId,
+            file.RequestSetId,
+            file.Id,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse
+                {
+                    Records =
+                    [
+                        new TitleResearchRecord
+                        {
+                            Instrument = "Reopened",
+                            FieldBoundingBoxes = new Dictionary<string, TitleResearchBoundingBox?>
+                            {
+                                ["instrument"] = new() { Page = 1, X = 0.1, Y = 0.2, Width = 0.3, Height = 0.4 }
+                            }
+                        }
+                    ]
+                }
+            },
+            "owner",
+            false);
+
+        Assert.IsTrue(result.IsSuccess);
+
+        var savedFile = await dbContext.TitleResearchRequestSetFiles.Include(x => x.RequestSet).SingleAsync(x => x.Id == file.Id);
+        Assert.AreEqual("IN_PROGRESS", savedFile.ReviewStatus);
+        Assert.IsNull(savedFile.ReviewedUtc);
+        Assert.IsNull(savedFile.ReviewedBy);
+        Assert.IsNull(savedFile.RequestSet.OutputUrl);
+    }
+
+    [TestMethod]
+    public async Task CompleteFileReviewAsync_WhenFinalReviewedFile_RegeneratesAndUploadsRunsheet()
+    {
+        await using var dbContext = CreateDbContext(nameof(CompleteFileReviewAsync_WhenFinalReviewedFile_RegeneratesAndUploadsRunsheet));
+        var blobStorage = new FakeBlobStorage();
+        var runsheetExporter = new FakeRunsheetExporter { BytesToReturn = [9, 8, 7] };
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage,
+            runsheetExporter);
+
+        var file = await CreateReviewFixtureAsync(dbContext, reviewStatus: "PENDING", includeReviewedSibling: true);
+
+        var result = await service.CompleteFileReviewAsync(file.RequestSet.RequestId, file.RequestSetId, file.Id, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("REVIEWED", result.Value.File.ReviewStatus);
+        Assert.AreEqual(1, runsheetExporter.CreateRequests.Count);
+        Assert.AreEqual(2, runsheetExporter.CreateRequests[0].Records.Count);
+        Assert.IsTrue(blobStorage.BlobExists("title-research", $"{file.RequestSet.RequestId}/{file.RequestSetId}/runsheet.xlsx"));
+    }
+
+    [TestMethod]
+    public async Task CompleteFileReviewAsync_WhenMoreFilesRemain_DoesNotRegenerateRunsheet()
+    {
+        await using var dbContext = CreateDbContext(nameof(CompleteFileReviewAsync_WhenMoreFilesRemain_DoesNotRegenerateRunsheet));
+        var blobStorage = new FakeBlobStorage();
+        var runsheetExporter = new FakeRunsheetExporter();
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage,
+            runsheetExporter);
+
+        var file = await CreateReviewFixtureAsync(dbContext, reviewStatus: "PENDING", includePendingSibling: true);
+
+        var result = await service.CompleteFileReviewAsync(file.RequestSet.RequestId, file.RequestSetId, file.Id, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(0, runsheetExporter.CreateRequests.Count);
+        Assert.IsFalse(blobStorage.BlobExists("title-research", $"{file.RequestSet.RequestId}/{file.RequestSetId}/runsheet.xlsx"));
+    }
+
     private static async Task<(int requestId, int fileId)> CreateDownloadFixtureAsync(
         UnifiedPlatformDataContext dbContext,
         FakeBlobStorage blobStorage)
@@ -675,6 +949,7 @@ public class TitleResearchRequestsServiceTests
             FileSize = 123,
             FileUrl = "1/2/alpha.pdf",
             Status = "PENDING",
+            ReviewStatus = "PENDING",
             CreatedUtc = now,
             CreatedBy = "owner",
             ModifiedUtc = now,
@@ -691,5 +966,132 @@ public class TitleResearchRequestsServiceTests
             CreateFile("file-a", "alpha.pdf", "application/pdf", "alpha"));
 
         return (request.Id, fileEntity.Id);
+    }
+
+    private static async Task<TitleResearchRequestSetFile> CreateReviewFixtureAsync(
+        UnifiedPlatformDataContext dbContext,
+        int recordCount = 1,
+        string reviewStatus = "PENDING",
+        long? reviewedUtc = null,
+        string? reviewedBy = null,
+        string? setOutputUrl = null,
+        bool includeReviewedSibling = false,
+        bool includePendingSibling = false)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Name = "Review Request",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+
+        var requestSet = new TitleResearchRequestSet
+        {
+            Name = "Set 1",
+            Request = request,
+            Status = "COMPLETED",
+            OutputUrl = setOutputUrl,
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+
+        var primaryFile = new TitleResearchRequestSetFile
+        {
+            RequestSet = requestSet,
+            FileName = "alpha.pdf",
+            FileType = "application/pdf",
+            FileSize = 123,
+            FileUrl = "1/2/alpha.pdf",
+            Status = "COMPLETED",
+            Response = CreateExtractionJson(recordCount, "Original"),
+            ReviewStatus = reviewStatus,
+            ReviewedUtc = reviewedUtc,
+            ReviewedBy = reviewedBy,
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+
+        dbContext.TitleResearchRequestSetFiles.Add(primaryFile);
+
+        if (includeReviewedSibling)
+        {
+            dbContext.TitleResearchRequestSetFiles.Add(new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "beta.pdf",
+                FileType = "application/pdf",
+                FileSize = 124,
+                FileUrl = "1/2/beta.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(1, "Sibling Reviewed"),
+                ReviewStatus = "REVIEWED",
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        }
+
+        if (includePendingSibling)
+        {
+            dbContext.TitleResearchRequestSetFiles.Add(new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "gamma.pdf",
+                FileType = "application/pdf",
+                FileSize = 125,
+                FileUrl = "1/2/gamma.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(1, "Sibling Pending"),
+                ReviewStatus = "PENDING",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        }
+
+        await dbContext.SaveChangesAsync();
+        return await dbContext.TitleResearchRequestSetFiles
+            .Include(x => x.RequestSet)
+                .ThenInclude(x => x.Request)
+            .SingleAsync(x => x.Id == primaryFile.Id);
+    }
+
+    private static string CreateExtractionJson(int recordCount, string prefix)
+    {
+        var records = Enumerable.Range(1, recordCount)
+            .Select(index => new TitleResearchRecord
+            {
+                Instrument = $"{prefix} {index}",
+                Book = $"{100 + index}",
+                FieldBoundingBoxes = new Dictionary<string, TitleResearchBoundingBox?>
+                {
+                    ["instrument"] = new() { Page = 1, X = 0.1, Y = 0.2, Width = 0.3, Height = 0.4 }
+                }
+            })
+            .ToList();
+
+        return System.Text.Json.JsonSerializer.Serialize(new TitleResearchExtractionResponse
+        {
+            SchemaVersion = "1.0",
+            ParcelId = "parcel-1",
+            Records = records
+        });
     }
 }

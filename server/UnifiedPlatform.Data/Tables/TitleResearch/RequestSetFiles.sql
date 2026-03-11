@@ -15,6 +15,10 @@
     [ProcessingCompletedUtc] BIGINT NULL,
     [Status] NVARCHAR (50) NOT NULL DEFAULT 'PENDING',
     [Response] NVARCHAR(MAX) NULL,
+    [CorrectedResponse] NVARCHAR(MAX) NULL,
+    [ReviewStatus] NVARCHAR(50) NOT NULL DEFAULT 'PENDING',
+    [ReviewedUtc] BIGINT NULL,
+    [ReviewedBy] NVARCHAR(50) NULL,
     [Log] NVARCHAR (MAX) NULL,
     CONSTRAINT [PK_SetRequestFiles] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_RequestSetFiles_RequestSets] FOREIGN KEY ([RequestSetId]) REFERENCES [TitleResearch].[RequestSets]([Id])

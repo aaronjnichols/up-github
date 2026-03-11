@@ -26,6 +26,11 @@ export type TitleResearchRequestFileViewModel = {
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
   downloadUrl: string;
+  reviewStatus: string;
+  reviewedUtc?: number | null;
+  reviewedBy?: string | null;
+  hasCorrections: boolean;
+  canReview: boolean;
 };
 
 export type TitleResearchRequestSetViewModel = {
@@ -39,6 +44,9 @@ export type TitleResearchRequestSetViewModel = {
   modifiedBy: string;
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
+  reviewStatus: string;
+  reviewedFileCount: number;
+  reviewableFileCount: number;
   files: TitleResearchRequestFileViewModel[];
 };
 
@@ -67,6 +75,68 @@ export type TitleResearchRequestViewModel = {
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
   requestSets: TitleResearchRequestSetViewModel[];
+};
+
+export type TitleResearchBoundingBox = {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  x1?: number | null;
+  y1?: number | null;
+  x2?: number | null;
+  y2?: number | null;
+};
+
+export type TitleResearchFieldBoundingBoxes = Partial<
+  Record<
+    | 'instrument'
+    | 'book'
+    | 'page'
+    | 'reception'
+    | 'document_date'
+    | 'filing_date'
+    | 'grantor'
+    | 'grantee'
+    | 'legal_description'
+    | 'comments',
+    TitleResearchBoundingBox | null
+  >
+>;
+
+export type TitleResearchRecord = {
+  instrument?: string | null;
+  book?: string | null;
+  page?: string | null;
+  reception?: string | null;
+  document_date?: string | null;
+  filing_date?: string | null;
+  grantor?: string | null;
+  grantee?: string | null;
+  legal_description?: string | null;
+  comments?: string | null;
+  field_bboxes?: TitleResearchFieldBoundingBoxes | null;
+};
+
+export type TitleResearchExtractionResponse = {
+  schema_version?: string | null;
+  parcel_id?: string | null;
+  records: TitleResearchRecord[];
+};
+
+export type TitleResearchFileReviewViewModel = {
+  requestId: number;
+  requestSetId: number;
+  requestSet: TitleResearchRequestSetViewModel;
+  file: TitleResearchRequestFileViewModel;
+  originalExtraction: TitleResearchExtractionResponse | null;
+  correctedExtraction: TitleResearchExtractionResponse | null;
+  effectiveExtraction: TitleResearchExtractionResponse;
+};
+
+export type TitleResearchFileReviewUpdateRequest = {
+  correctedExtraction: TitleResearchExtractionResponse;
 };
 
 export type TitleResearchDraftFile = {

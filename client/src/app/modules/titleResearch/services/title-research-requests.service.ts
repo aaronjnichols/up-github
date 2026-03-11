@@ -2,6 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from 'environments/environment';
 import {
+  TitleResearchPromptCreateRequest,
+  TitleResearchPromptViewModel,
+} from '../viewmodels/title-research-prompt';
+import {
+  TitleResearchFileReviewUpdateRequest,
+  TitleResearchFileReviewViewModel,
   TitleResearchRequestSubmission,
   TitleResearchRequestSummaryViewModel,
   TitleResearchRequestViewModel,
@@ -13,6 +19,7 @@ import {
 export class TitleResearchRequestsService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/titleresearch/requests`;
+  private readonly promptsApiUrl = `${environment.apiUrl}/titleresearch/prompts`;
 
   getAll() {
     return this.http.get<TitleResearchRequestSummaryViewModel[]>(this.apiUrl);
@@ -38,5 +45,38 @@ export class TitleResearchRequestsService {
       observe: 'response',
       responseType: 'blob',
     });
+  }
+
+  getFileReview(requestId: number, requestSetId: number, fileId: number) {
+    return this.http.get<TitleResearchFileReviewViewModel>(
+      `${this.apiUrl}/${requestId}/sets/${requestSetId}/files/${fileId}/review`,
+    );
+  }
+
+  saveFileReview(
+    requestId: number,
+    requestSetId: number,
+    fileId: number,
+    request: TitleResearchFileReviewUpdateRequest,
+  ) {
+    return this.http.put<TitleResearchFileReviewViewModel>(
+      `${this.apiUrl}/${requestId}/sets/${requestSetId}/files/${fileId}/review`,
+      request,
+    );
+  }
+
+  completeFileReview(requestId: number, requestSetId: number, fileId: number) {
+    return this.http.post<TitleResearchFileReviewViewModel>(
+      `${this.apiUrl}/${requestId}/sets/${requestSetId}/files/${fileId}/review/complete`,
+      {},
+    );
+  }
+
+  getLatestPrompts() {
+    return this.http.get<TitleResearchPromptViewModel[]>(this.promptsApiUrl);
+  }
+
+  createPrompt(request: TitleResearchPromptCreateRequest) {
+    return this.http.post<TitleResearchPromptViewModel>(this.promptsApiUrl, request);
   }
 }

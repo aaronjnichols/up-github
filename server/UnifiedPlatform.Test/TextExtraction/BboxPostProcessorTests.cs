@@ -21,7 +21,11 @@ public class BboxPostProcessorTests
                             X = 345,
                             Y = 68,
                             Width = 315,
-                            Height = 18
+                            Height = 18,
+                            X1 = 345,
+                            Y1 = 68,
+                            X2 = 660,
+                            Y2 = 86
                         }
                     }
                 }
@@ -35,6 +39,10 @@ public class BboxPostProcessorTests
         Assert.AreEqual(0.068, box.Y, 0.0001);
         Assert.AreEqual(0.315, box.Width, 0.0001);
         Assert.AreEqual(0.018, box.Height, 0.0001);
+        Assert.AreEqual(0.345, box.X1!.Value, 0.0001);
+        Assert.AreEqual(0.068, box.Y1!.Value, 0.0001);
+        Assert.AreEqual(0.66, box.X2!.Value, 0.0001);
+        Assert.AreEqual(0.086, box.Y2!.Value, 0.0001);
         Assert.AreEqual(1, normalized.Warnings.Count);
     }
 

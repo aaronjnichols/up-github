@@ -37,6 +37,14 @@ public partial class TitleResearchRequestSetFile
 
     public string? Response { get; set; }
 
+    public string? CorrectedResponse { get; set; }
+
+    public string ReviewStatus { get; set; } = null!;
+
+    public long? ReviewedUtc { get; set; }
+
+    public string? ReviewedBy { get; set; }
+
     public string? Log { get; set; }
 
     public virtual TitleResearchRequestSet RequestSet { get; set; } = null!;

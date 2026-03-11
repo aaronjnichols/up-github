@@ -12,5 +12,8 @@ public class TitleResearchRequestSetViewModel
     public string ModifiedBy { get; set; } = string.Empty;
     public long? ProcessingStartedUtc { get; set; }
     public long? ProcessingCompletedUtc { get; set; }
+    public string ReviewStatus { get; set; } = string.Empty;
+    public int ReviewedFileCount { get; set; }
+    public int ReviewableFileCount { get; set; }
     public List<TitleResearchRequestFileViewModel> Files { get; set; } = [];
 }
