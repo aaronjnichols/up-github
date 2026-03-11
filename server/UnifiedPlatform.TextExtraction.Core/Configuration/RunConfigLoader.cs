@@ -1,4 +1,3 @@
-using System.Globalization;
 using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.TextExtraction.Core.Models;
 using YamlDotNet.Serialization;

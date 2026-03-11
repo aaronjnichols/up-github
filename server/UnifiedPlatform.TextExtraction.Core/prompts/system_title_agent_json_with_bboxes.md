@@ -24,6 +24,7 @@ You are an expert Title Research Agent. Extract structured real estate data from
 - Each bbox must include:
   - `page`: 1-based page index within the provided images.
   - `x`, `y`, `width`, `height`: normalized floats in `[0, 1]` relative to the page image.
+- Include `x1`, `y1`, `x2`, `y2` when possible as normalized left/top/right/bottom corners for the same box.
 - If a value is `null`, its bbox must be `null`.
 - Use the tightest box that encloses the text evidence for that field.
 - CRITICAL unit rule: never output pixel coordinates and never output 0..1000 coordinates.

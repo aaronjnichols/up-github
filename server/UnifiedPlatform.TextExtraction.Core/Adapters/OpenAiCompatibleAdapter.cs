@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using UnifiedPlatform.Common.Services.TextExtraction;
 using UnifiedPlatform.TextExtraction.Core.Abstractions;
 using UnifiedPlatform.TextExtraction.Core.Models;
 

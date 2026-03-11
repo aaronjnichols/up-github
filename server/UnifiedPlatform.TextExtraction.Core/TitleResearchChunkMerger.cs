@@ -181,7 +181,8 @@ public static class TitleResearchChunkMerger
         }
 
         var (x, y, width, height) = xywh.Value;
-        return BuildBox(page.Value + pageOffset, x, y, width, height);
+        var corners = ExtractCorners(rawBox, x, y, width, height);
+        return BuildBox(page.Value + pageOffset, x, y, width, height, corners.X1, corners.Y1, corners.X2, corners.Y2);
     }
 
     private static TitleResearchRecord MergeRecordCandidates(List<Candidate> candidates)
@@ -431,7 +432,8 @@ public static class TitleResearchChunkMerger
         }
 
         var (x, y, width, height) = xywh.Value;
-        return BuildBox(page.Value, x, y, width, height);
+        var corners = ExtractCorners(box, x, y, width, height);
+        return BuildBox(page.Value, x, y, width, height, corners.X1, corners.Y1, corners.X2, corners.Y2);
     }
 
     private static int? ParseBoxPage(TitleResearchBoundingBox rawBox)
@@ -488,7 +490,35 @@ public static class TitleResearchChunkMerger
         return (x, y, width, height);
     }
 
-    private static TitleResearchBoundingBox BuildBox(int page, double x, double y, double width, double height)
+    private static (double X1, double Y1, double X2, double Y2) ExtractCorners(
+        TitleResearchBoundingBox rawBox,
+        double x,
+        double y,
+        double width,
+        double height)
+    {
+        if (rawBox.X1 is not null && rawBox.Y1 is not null && rawBox.X2 is not null && rawBox.Y2 is not null)
+        {
+            return (
+                Math.Min(rawBox.X1.Value, rawBox.X2.Value),
+                Math.Min(rawBox.Y1.Value, rawBox.Y2.Value),
+                Math.Max(rawBox.X1.Value, rawBox.X2.Value),
+                Math.Max(rawBox.Y1.Value, rawBox.Y2.Value));
+        }
+
+        return (x, y, x + width, y + height);
+    }
+
+    private static TitleResearchBoundingBox BuildBox(
+        int page,
+        double x,
+        double y,
+        double width,
+        double height,
+        double x1,
+        double y1,
+        double x2,
+        double y2)
     {
         return new TitleResearchBoundingBox
         {
@@ -496,7 +526,11 @@ public static class TitleResearchChunkMerger
             X = x,
             Y = y,
             Width = width,
-            Height = height
+            Height = height,
+            X1 = x1,
+            Y1 = y1,
+            X2 = x2,
+            Y2 = y2
         };
     }
 

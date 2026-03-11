@@ -41,12 +41,38 @@ public sealed class RunsheetExporter : IRunsheetExporter
 
     public Task WriteXlsxAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
     {
+        var workbook = CreateWorkbook(response);
+        using (workbook)
+        {
+            var outputDirectory = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrWhiteSpace(outputDirectory))
+            {
+                Directory.CreateDirectory(outputDirectory);
+            }
+            workbook.SaveAs(outputPath);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<byte[]> CreateXlsxAsync(TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
+    {
+        using var workbook = CreateWorkbook(response);
+        using var memoryStream = new MemoryStream();
+        workbook.SaveAs(memoryStream);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(memoryStream.ToArray());
+    }
+
+    private static XLWorkbook CreateWorkbook(TitleResearchExtractionResponse response)
+    {
         var rows = response.Records
             .OrderBy(record => SortReception(record.Reception).Group)
             .ThenBy(record => SortReception(record.Reception).Value, StringComparer.Ordinal)
             .ToList();
 
-        using var workbook = new XLWorkbook();
+        var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("Runsheet");
 
         for (var col = 0; col < CanonicalFields.Length; col++)
@@ -77,15 +103,7 @@ public sealed class RunsheetExporter : IRunsheetExporter
             }
         }
 
-        var outputDirectory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrWhiteSpace(outputDirectory))
-        {
-            Directory.CreateDirectory(outputDirectory);
-        }
-        workbook.SaveAs(outputPath);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return Task.CompletedTask;
+        return workbook;
     }
 
     private static (int Group, string Value) SortReception(string? reception)

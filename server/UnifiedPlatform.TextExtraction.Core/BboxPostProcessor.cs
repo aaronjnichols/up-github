@@ -186,6 +186,10 @@ public static class BboxPostProcessor
         var y = rawBox.Y > 1 ? rawBox.Y / 1000.0 : rawBox.Y;
         var width = rawBox.Width > 1 ? rawBox.Width / 1000.0 : rawBox.Width;
         var height = rawBox.Height > 1 ? rawBox.Height / 1000.0 : rawBox.Height;
+        double? x1 = rawBox.X1 is null ? null : rawBox.X1.Value > 1 ? rawBox.X1.Value / 1000.0 : rawBox.X1.Value;
+        double? y1 = rawBox.Y1 is null ? null : rawBox.Y1.Value > 1 ? rawBox.Y1.Value / 1000.0 : rawBox.Y1.Value;
+        double? x2 = rawBox.X2 is null ? null : rawBox.X2.Value > 1 ? rawBox.X2.Value / 1000.0 : rawBox.X2.Value;
+        double? y2 = rawBox.Y2 is null ? null : rawBox.Y2.Value > 1 ? rawBox.Y2.Value / 1000.0 : rawBox.Y2.Value;
 
         return new TitleResearchBoundingBox
         {
@@ -193,7 +197,11 @@ public static class BboxPostProcessor
             X = x,
             Y = y,
             Width = width,
-            Height = height
+            Height = height,
+            X1 = x1,
+            Y1 = y1,
+            X2 = x2,
+            Y2 = y2
         };
     }
 

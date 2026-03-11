@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using UnifiedPlatform.Common.Services.TextExtraction;
 using UnifiedPlatform.TextExtraction.Core.Abstractions;
 using UnifiedPlatform.TextExtraction.Core.Adapters;
 using UnifiedPlatform.TextExtraction.Core.Models;

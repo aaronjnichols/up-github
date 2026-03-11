@@ -26,7 +26,11 @@ Use this exact schema:
           "x": "float 0..1",
           "y": "float 0..1",
           "width": "float 0..1",
-          "height": "float 0..1"
+          "height": "float 0..1",
+          "x1": "optional float 0..1 left edge",
+          "y1": "optional float 0..1 top edge",
+          "x2": "optional float 0..1 right edge",
+          "y2": "optional float 0..1 bottom edge"
         },
         "book": "bbox object or null",
         "page": "bbox object or null",
@@ -48,6 +52,7 @@ Bounding box rules:
   - `x` and `y`: top-left corner
   - `width` and `height`: box size
   - all values in `[0,1]`
+- If you include `x1`, `y1`, `x2`, `y2`, they must describe the same rectangle as left/top/right/bottom corners in `[0,1]`.
 - Use the page index for where the value was read (`page` is 1-based across provided pages).
 - Keep boxes reasonably tight around the source text.
 - CRITICAL unit rule: never output pixels and never output a 0..1000 grid.
