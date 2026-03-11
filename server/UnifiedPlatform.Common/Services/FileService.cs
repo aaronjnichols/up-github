@@ -1,6 +1,5 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Graph.Models;
 using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Models;
