@@ -468,7 +468,7 @@ export class TitleResearchReview {
               reviewModel.file.id,
             )
             .subscribe({
-              next: (updatedReview) => {
+              next: () => {
                 this.isSaving.set(false);
                 this.isCompleting.set(false);
                 this.toastService.success('File Reviewed', 'The file was marked reviewed.');

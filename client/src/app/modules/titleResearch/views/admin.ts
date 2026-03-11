@@ -158,7 +158,7 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                             class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
                             <div class="min-w-0">
                               <a
-                                class="link link-hover truncate text-sm font-medium link-primary"
+                                class="link truncate text-sm font-medium link-primary link-hover"
                                 href=""
                                 [class.pointer-events-none]="isFileDownloading(file.id)"
                                 [class.opacity-60]="isFileDownloading(file.id)"
@@ -171,10 +171,12 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                               </div>
                               @if (file.status.trim().toUpperCase() === 'FAILED' && file.log) {
                                 <div class="mt-2 grid gap-1 text-xs">
-                                  <div class="font-semibold uppercase tracking-[0.16em] text-base-content/60">
+                                  <div
+                                    class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">
                                     Log
                                   </div>
-                                  <div class="rounded border border-error/30 bg-error/10 px-2 py-1 whitespace-pre-wrap text-base-content/80">
+                                  <div
+                                    class="rounded border border-error/30 bg-error/10 px-2 py-1 whitespace-pre-wrap text-base-content/80">
                                     {{ file.log }}
                                   </div>
                                 </div>
