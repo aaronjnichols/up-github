@@ -17,6 +17,7 @@ describe('TitleResearchAdmin', () => {
     getAll: ReturnType<typeof vi.fn>;
     getById: ReturnType<typeof vi.fn>;
     getLatestPrompts: ReturnType<typeof vi.fn>;
+    retry: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
@@ -76,6 +77,7 @@ describe('TitleResearchAdmin', () => {
           },
         ]),
       ),
+      retry: vi.fn(),
     };
 
     toastService = {
@@ -206,6 +208,113 @@ describe('TitleResearchAdmin', () => {
     expect(fixture.nativeElement.textContent).toContain('Log');
     expect(fixture.nativeElement.textContent).toContain(
       'OpenAI request timed out after 300 seconds.',
+    );
+  });
+
+  it('should retry failed requests and update the detail state', () => {
+    titleResearchRequestsService.retry.mockReturnValue(
+      of({
+        id: 42,
+        name: 'Request 42',
+        status: 'PENDING',
+        runbookUrl: null,
+        createdBy: 'owner',
+        createdUtc: 1,
+        modifiedBy: 'admin',
+        modifiedUtc: 2,
+        requestSets: [
+          {
+            id: 10,
+            name: 'Parcel A',
+            status: 'PENDING',
+            outputUrl: null,
+            createdBy: 'owner',
+            createdUtc: 1,
+            modifiedBy: 'admin',
+            modifiedUtc: 2,
+            reviewStatus: 'PENDING',
+            reviewedFileCount: 0,
+            reviewableFileCount: 0,
+            files: [
+              {
+                id: 20,
+                requestSetId: 10,
+                fileName: 'alpha.pdf',
+                fileType: 'application/pdf',
+                fileSize: 123,
+                status: 'PENDING',
+                createdBy: 'owner',
+                createdUtc: 1,
+                modifiedBy: 'admin',
+                modifiedUtc: 2,
+                downloadUrl: '/titleresearch/requests/42/files/20/download',
+                reviewStatus: 'PENDING',
+                reviewedUtc: null,
+                reviewedBy: null,
+                log: null,
+                hasCorrections: false,
+                canReview: false,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    component['selectedRequest'].set({
+      id: 42,
+      name: 'Request 42',
+      status: 'FAILED',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 10,
+          name: 'Parcel A',
+          status: 'FAILED',
+          outputUrl: null,
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'PENDING',
+          reviewedFileCount: 0,
+          reviewableFileCount: 0,
+          files: [
+            {
+              id: 20,
+              requestSetId: 10,
+              fileName: 'alpha.pdf',
+              fileType: 'application/pdf',
+              fileSize: 123,
+              status: 'FAILED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/42/files/20/download',
+              reviewStatus: 'PENDING',
+              reviewedUtc: null,
+              reviewedBy: null,
+              log: 'failed',
+              hasCorrections: false,
+              canReview: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    component['retryRequest'](42);
+
+    expect(titleResearchRequestsService.retry).toHaveBeenCalledWith(42);
+    expect(component['selectedRequest']()?.status).toBe('PENDING');
+    expect(component['selectedRequest']()?.requestSets[0].files[0].status).toBe('PENDING');
+    expect(toastService.success).toHaveBeenCalledWith(
+      'Request Retried',
+      'Request 42 was reset to pending.',
     );
   });
 });

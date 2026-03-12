@@ -657,6 +657,148 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
+    public async Task RetryFailedStatusesAsync_WhenRequestContainsFailedStatuses_ResetsOnlyFailedEntities()
+    {
+        await using var dbContext = CreateDbContext(nameof(RetryFailedStatusesAsync_WhenRequestContainsFailedStatuses_ResetsOnlyFailedEntities));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 42,
+            Name = "Retry Me",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            ProcessingStartedUtc = now - 100,
+            ProcessingCompletedUtc = now - 50,
+            IsDeleted = false
+        };
+        var failedSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Failed Set",
+            Status = "FAILED",
+            OutputUrl = "https://example.invalid/runsheet.xlsx",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            ProcessingStartedUtc = now - 100,
+            ProcessingCompletedUtc = now - 50,
+            IsDeleted = false
+        };
+        var completedSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Completed Set",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            ProcessingStartedUtc = now - 100,
+            ProcessingCompletedUtc = now - 50,
+            IsDeleted = false
+        };
+
+        dbContext.TitleResearchRequestSetFiles.AddRange(
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = failedSet,
+                FileName = "failed.pdf",
+                FileType = "application/pdf",
+                FileSize = 10,
+                FileUrl = "42/1/failed.pdf",
+                Status = "FAILED",
+                ReviewStatus = "PENDING",
+                Log = "boom",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                ProcessingStartedUtc = now - 100,
+                ProcessingCompletedUtc = now - 50,
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = completedSet,
+                FileName = "completed.pdf",
+                FileType = "application/pdf",
+                FileSize = 10,
+                FileUrl = "42/2/completed.pdf",
+                Status = "COMPLETED",
+                ReviewStatus = "PENDING",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                ProcessingStartedUtc = now - 100,
+                ProcessingCompletedUtc = now - 50,
+                IsDeleted = false
+            });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("admin"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.RetryFailedStatusesAsync(42, "admin", true);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("PENDING", result.Value.Status);
+        Assert.AreEqual("PENDING", result.Value.RequestSets.Single(x => x.Name == "Failed Set").Status);
+        Assert.AreEqual("PENDING", result.Value.RequestSets.Single(x => x.Name == "Failed Set").Files.Single().Status);
+        Assert.AreEqual("COMPLETED", result.Value.RequestSets.Single(x => x.Name == "Completed Set").Status);
+        Assert.AreEqual("COMPLETED", result.Value.RequestSets.Single(x => x.Name == "Completed Set").Files.Single().Status);
+
+        var savedRequest = await dbContext.TitleResearchRequests
+            .Include(x => x.TitleResearchRequestSets)
+                .ThenInclude(x => x.TitleResearchRequestSetFiles)
+            .SingleAsync(x => x.Id == 42);
+        Assert.AreEqual("PENDING", savedRequest.Status);
+        Assert.IsNull(savedRequest.ProcessingStartedUtc);
+        Assert.IsNull(savedRequest.ProcessingCompletedUtc);
+        Assert.AreEqual("PENDING", savedRequest.TitleResearchRequestSets.Single(x => x.Name == "Failed Set").Status);
+        Assert.IsNull(savedRequest.TitleResearchRequestSets.Single(x => x.Name == "Failed Set").OutputUrl);
+        Assert.IsNull(savedRequest.TitleResearchRequestSets.Single(x => x.Name == "Failed Set").TitleResearchRequestSetFiles.Single().Log);
+        Assert.AreEqual("COMPLETED", savedRequest.TitleResearchRequestSets.Single(x => x.Name == "Completed Set").Status);
+    }
+
+    [TestMethod]
+    public async Task RetryFailedStatusesAsync_WhenUserIsNotAdmin_ReturnsForbidden()
+    {
+        await using var dbContext = CreateDbContext(nameof(RetryFailedStatusesAsync_WhenUserIsNotAdmin_ReturnsForbidden));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        dbContext.TitleResearchRequests.Add(new TitleResearchRequest
+        {
+            Id = 42,
+            Name = "Retry Me",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.RetryFailedStatusesAsync(42, "owner", false);
+
+        Assert.IsTrue(result.IsFailure);
+        Assert.AreEqual("Forbidden", result.Error.Code);
+    }
+
+    [TestMethod]
     public async Task GetDownloadAsync_WhenBlobMissing_ReturnsNotFound()
     {
         await using var dbContext = CreateDbContext(nameof(GetDownloadAsync_WhenBlobMissing_ReturnsNotFound));

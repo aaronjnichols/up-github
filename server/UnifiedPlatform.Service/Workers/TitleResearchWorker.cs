@@ -171,7 +171,8 @@ namespace UnifiedPlatform.Service.Workers
                                 request.ProcessingCompletedUtc = null;
                                 await dbContext.SaveChangesAsync(stoppingToken);
 
-                                foreach (var set in request.TitleResearchRequestSets)
+                                foreach (var set in request.TitleResearchRequestSets
+                                    .Where(x => string.Equals(x.Status, "PENDING", StringComparison.OrdinalIgnoreCase)))
                                 {
                                     var records = new List<Record>();
                                     var setStartedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -181,7 +182,8 @@ namespace UnifiedPlatform.Service.Workers
                                     set.OutputUrl = null;
                                     await dbContext.SaveChangesAsync(stoppingToken);
 
-                                    foreach (var file in set.TitleResearchRequestSetFiles)
+                                    foreach (var file in set.TitleResearchRequestSetFiles
+                                        .Where(x => string.Equals(x.Status, "PENDING", StringComparison.OrdinalIgnoreCase)))
                                     {
                                         try
                                         {

@@ -116,13 +116,25 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                   icon="arrow_back"
                   color="Ghost"
                   (click)="selectedRequest.set(null)" />
-                <app-button
-                  text="Refresh Detail"
-                  icon="refresh"
-                  color="Ghost"
-                  [loading]="loadingRequestId() === request.id"
-                  [disabled]="loadingRequestId() !== null"
-                  (click)="openRequest(request.id)" />
+                <div class="flex items-center gap-2">
+                  @if (canRetryRequest(request)) {
+                    <app-button
+                      text="Retry"
+                      icon="refresh"
+                      color="Warning"
+                      classes="btn-soft"
+                      [loading]="retryingRequestId() === request.id"
+                      [disabled]="loadingRequestId() !== null || retryingRequestId() !== null"
+                      (click)="retryRequest(request.id)" />
+                  }
+                  <app-button
+                    text="Refresh Detail"
+                    icon="refresh"
+                    color="Ghost"
+                    [loading]="loadingRequestId() === request.id"
+                    [disabled]="loadingRequestId() !== null || retryingRequestId() !== null"
+                    (click)="openRequest(request.id)" />
+                </div>
               </div>
 
               <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
@@ -277,6 +289,7 @@ export class TitleResearchAdmin implements OnInit {
   protected readonly isLoadingRequests = signal(false);
   protected readonly isLoadingPrompts = signal(false);
   protected readonly loadingRequestId = signal<number | null>(null);
+  protected readonly retryingRequestId = signal<number | null>(null);
   protected readonly errorMessage = signal('');
   protected readonly selectedRequest = signal<TitleResearchRequestViewModel | null>(null);
   protected readonly requestSummaries = signal<TitleResearchRequestSummaryViewModel[]>([]);
@@ -437,6 +450,54 @@ export class TitleResearchAdmin implements OnInit {
 
   protected isSavingPrompt(promptType: string) {
     return this.savingPromptTypes().has(promptType);
+  }
+
+  protected canRetryRequest(request: TitleResearchRequestViewModel) {
+    if (this.loadingRequestId() !== null || this.retryingRequestId() !== null) {
+      return false;
+    }
+
+    if (request.status.trim().toUpperCase() === 'FAILED') {
+      return true;
+    }
+
+    return request.requestSets.some(
+      (requestSet) =>
+        requestSet.status.trim().toUpperCase() === 'FAILED' ||
+        requestSet.files.some((file) => file.status.trim().toUpperCase() === 'FAILED'),
+    );
+  }
+
+  protected retryRequest(requestId: number) {
+    this.retryingRequestId.set(requestId);
+    this.errorMessage.set('');
+    this.titleResearchRequestsService.retry(requestId).subscribe({
+      next: (request) => {
+        this.selectedRequest.set(request);
+        this.requestSummaries.update((current) =>
+          current.map((summary) =>
+            summary.id === request.id
+              ? {
+                  ...summary,
+                  status: request.status,
+                  modifiedUtc: request.modifiedUtc,
+                  modifiedBy: request.modifiedBy,
+                  processingStartedUtc: request.processingStartedUtc,
+                  processingCompletedUtc: request.processingCompletedUtc,
+                }
+              : summary,
+          ),
+        );
+        this.retryingRequestId.set(null);
+        this.toastService.success('Request Retried', `Request ${request.id} was reset to pending.`);
+      },
+      error: (error: unknown) => {
+        this.retryingRequestId.set(null);
+        const message = this.toErrorMessage(error);
+        this.errorMessage.set(message);
+        this.toastService.error('Retry Failed', message);
+      },
+    });
   }
 
   protected download(requestId: number, file: TitleResearchRequestFileViewModel) {

@@ -248,6 +248,80 @@ public class TitleResearchRequestsService(
         return MapToDetailViewModel(entity);
     }
 
+    public async Task<Result<TitleResearchRequestViewModel>> RetryFailedStatusesAsync(
+        int requestId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        if (!isAdmin)
+        {
+            return Error.Forbidden("Only Title Research admins can retry requests.");
+        }
+
+        var entity = await dbContext.TitleResearchRequests
+            .Include(x => x.TitleResearchRequestSets.Where(s => !s.IsDeleted))
+                .ThenInclude(x => x.TitleResearchRequestSetFiles.Where(f => !f.IsDeleted))
+            .FirstOrDefaultAsync(x => x.Id == requestId && !x.IsDeleted, cancellationToken);
+
+        if (entity is null || !CanAccess(entity.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research Request", requestId);
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var hasChanges = false;
+
+        foreach (var requestSet in entity.TitleResearchRequestSets)
+        {
+            foreach (var file in requestSet.TitleResearchRequestSetFiles)
+            {
+                if (!string.Equals(file.Status, FailedStatus, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                file.Status = PendingStatus;
+                file.Log = null;
+                file.ProcessingStartedUtc = null;
+                file.ProcessingCompletedUtc = null;
+                file.ModifiedUtc = now;
+                file.ModifiedBy = username;
+                hasChanges = true;
+            }
+
+            if (!string.Equals(requestSet.Status, FailedStatus, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            requestSet.Status = PendingStatus;
+            requestSet.OutputUrl = null;
+            requestSet.ProcessingStartedUtc = null;
+            requestSet.ProcessingCompletedUtc = null;
+            requestSet.ModifiedUtc = now;
+            requestSet.ModifiedBy = username;
+            hasChanges = true;
+        }
+
+        if (string.Equals(entity.Status, FailedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            entity.Status = PendingStatus;
+            entity.ProcessingStartedUtc = null;
+            entity.ProcessingCompletedUtc = null;
+            entity.ModifiedUtc = now;
+            entity.ModifiedBy = username;
+            hasChanges = true;
+        }
+
+        if (hasChanges)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return MapToDetailViewModel(entity);
+    }
+
     public async Task<Result<TitleResearchFileDownload>> GetDownloadAsync(
         int requestId,
         int fileId,

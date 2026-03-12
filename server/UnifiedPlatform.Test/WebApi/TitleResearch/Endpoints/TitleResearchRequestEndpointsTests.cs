@@ -123,6 +123,26 @@ public class TitleResearchRequestEndpointsTests
     }
 
     [TestMethod]
+    public async Task RetryFailedStatusesAsync_WhenServiceReturnsRequest_ReturnsOk()
+    {
+        var context = new DefaultHttpContext();
+        var service = new Mock<ITitleResearchRequestsService>();
+        var currentUserService = new Mock<ICurrentUserService>();
+        var claimsService = new Mock<IClaimsService>();
+
+        currentUserService.Setup(x => x.GetCurrentUser()).Returns("owner");
+        claimsService.Setup(x => x.HasClaimAsync("owner", It.IsAny<string>())).ReturnsAsync(false);
+        service.Setup(x => x.RetryFailedStatusesAsync(12, "owner", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TitleResearchRequestViewModel { Id = 12, Name = "Request 12", Status = "PENDING", RequestSets = [] });
+
+        var result = await TitleResearchRequestEndpoints.RetryFailedStatusesAsync(12, service.Object, currentUserService.Object, claimsService.Object, context.Request);
+
+        var status = result as IStatusCodeHttpResult;
+        Assert.IsNotNull(status);
+        Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+    }
+
+    [TestMethod]
     public async Task DownloadAsync_WhenServiceReturnsFile_ReturnsFileResult()
     {
         var context = new DefaultHttpContext();

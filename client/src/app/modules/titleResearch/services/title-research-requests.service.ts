@@ -29,6 +29,10 @@ export class TitleResearchRequestsService {
     return this.http.get<TitleResearchRequestViewModel>(`${this.apiUrl}/${id}`);
   }
 
+  retry(requestId: number) {
+    return this.http.post<TitleResearchRequestViewModel>(`${this.apiUrl}/${requestId}/retry`, {});
+  }
+
   create(submission: TitleResearchRequestSubmission, filesByKey: Record<string, File>) {
     const formData = new FormData();
     formData.append('request', JSON.stringify(submission));
