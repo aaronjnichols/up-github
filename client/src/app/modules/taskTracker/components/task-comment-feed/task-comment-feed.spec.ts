@@ -36,6 +36,16 @@ describe('TaskCommentFeed', () => {
       isDeleted: false,
     },
   ];
+  const commentsForTask11: TaskComment[] = [
+    {
+      id: 11,
+      taskId: 11,
+      author: { id: 'user-4', email: 'user4@atwell.com', displayName: 'User 4' },
+      content: 'task 11 comment',
+      createdAtUtc: 1700003000000,
+      isDeleted: false,
+    },
+  ];
 
   const user: UserViewModel = {
     id: 'user-1',
@@ -44,10 +54,15 @@ describe('TaskCommentFeed', () => {
   };
 
   const commentServiceMock = {
-    getComments: vi.fn(() => of(comments)),
-    createComment: vi.fn(),
-    updateComment: vi.fn(),
-    deleteComment: vi.fn(),
+    getComments: vi.fn((taskId: number) => {
+      if (taskId === 11) {
+        return of(commentsForTask11);
+      }
+      return of(comments);
+    }),
+    createComment: vi.fn(() => of(undefined)),
+    updateComment: vi.fn(() => of(undefined)),
+    deleteComment: vi.fn(() => of(undefined)),
   };
 
   const currentUserServiceMock = {
@@ -63,7 +78,12 @@ describe('TaskCommentFeed', () => {
 
   beforeEach(async () => {
     onCommentCreatedHandler = undefined;
-    commentServiceMock.getComments.mockReturnValue(of(comments));
+    commentServiceMock.getComments.mockImplementation((taskId: number) => {
+      if (taskId === 11) {
+        return of(commentsForTask11);
+      }
+      return of(comments);
+    });
 
     TestBed.overrideComponent(TaskCommentFeed, {
       set: { template: '' },
@@ -107,5 +127,57 @@ describe('TaskCommentFeed', () => {
 
     const ids = component['sortedComments']().map((comment) => comment.id);
     expect(ids).toEqual([3, 2, 1]);
+  });
+
+  it('should not allow editing comments authored by other users', () => {
+    component['startEditing'](comments[1]);
+
+    expect(component['editingCommentId']()).toBeNull();
+  });
+
+  it('should not call updateComment when saving another users comment', () => {
+    component['editCommentContent'].set('Updated content');
+
+    component['saveEdit'](comments[1]);
+
+    expect(commentServiceMock.updateComment).not.toHaveBeenCalled();
+  });
+
+  it('should treat comment as mine when runtime email field matches author email', () => {
+    component['currentUser'] = {
+      ...user,
+      id: 'different-id',
+      email: 'user1@atwell.com',
+    } as UserViewModel;
+
+    expect(component['isMyComment'](comments[0])).toBe(true);
+  });
+
+  it('should not treat comment as mine when only display name matches', () => {
+    component['currentUser'] = {
+      ...user,
+      id: 'different-id',
+      name: 'User 1',
+    };
+
+    expect(component['isMyComment'](comments[0])).toBe(false);
+  });
+
+  it('should not treat comment as mine when only the account alias matches', () => {
+    component['currentUser'] = {
+      ...user,
+      id: 'different-id',
+      name: 'ATWELL\\user1',
+    };
+
+    expect(component['isMyComment'](comments[0])).toBe(false);
+  });
+
+  it('should reload comments when taskId input changes', () => {
+    fixture.componentRef.setInput('taskId', 11);
+    fixture.detectChanges();
+
+    expect(commentServiceMock.getComments).toHaveBeenCalledWith(11);
+    expect(component['comments']()).toEqual(commentsForTask11);
   });
 });

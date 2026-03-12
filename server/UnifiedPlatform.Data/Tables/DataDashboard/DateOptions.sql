@@ -22,6 +22,5 @@ CREATE TABLE [DataDashboard].[DateOptions] (
         REFERENCES [DataDashboard].[Dashboards] ([Id]),
     CONSTRAINT [FK_DataDashboard_DateOptions_Sections] FOREIGN KEY ([SectionId])
         REFERENCES [DataDashboard].[Sections] ([Id]),
-    CONSTRAINT [CK_DataDashboard_DateOptions_DateRangeType]
-        CHECK ([DateRangeType] IN ('Relative', 'Quarterly', 'Monthly', 'Annual', 'Custom'))
+    CONSTRAINT [CK_DataDashboard_DateOptions_DateRangeType] CHECK ([DateRangeType]='Custom' OR [DateRangeType]='Annual' OR [DateRangeType]='Monthly' OR [DateRangeType]='Quarterly' OR [DateRangeType]='Relative')
 );

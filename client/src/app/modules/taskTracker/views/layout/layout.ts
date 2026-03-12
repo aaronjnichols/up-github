@@ -6,8 +6,10 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { Button } from 'app/components/button/button';
 import { SignalRService } from 'app/services/signalr/signalr.service';
 
 import { Modal } from 'app/components/modal/modal';
@@ -19,7 +21,15 @@ import { Project } from '../../viewmodels/task';
 
 @Component({
   selector: 'app-task-tracker-layout',
-  imports: [CommonModule, Modal, PageComponent, ProjectForm, RouterOutlet, TaskTrackerSidebar],
+  imports: [
+    Button,
+    CommonModule,
+    Modal,
+    PageComponent,
+    ProjectForm,
+    RouterOutlet,
+    TaskTrackerSidebar,
+  ],
   template: `
     <app-page>
       <div class="flex h-full min-h-0 w-full overflow-hidden bg-base-200/30">
@@ -37,9 +47,27 @@ import { Project } from '../../viewmodels/task';
         height="Large">
         @if (showProjectModal()) {
           <app-project-form
+            [showActions]="false"
             (submitted)="onProjectFormSubmit($event)"
             (cancelled)="showProjectModal.set(false)" />
         }
+        <ng-template #footer>
+          <div
+            class="flex flex-col gap-3 border-t border-base-200 px-4 pt-4 sm:flex-row sm:items-center sm:justify-end">
+            <div class="flex justify-end gap-3">
+              <app-button
+                color="Ghost"
+                text="Cancel"
+                classes="font-bold"
+                (click)="showProjectModal.set(false)" />
+              <app-button
+                text="Create Project"
+                classes="px-8"
+                [disabled]="projectFormComponent()?.submitDisabled() ?? true"
+                (click)="projectFormComponent()?.submit()" />
+            </div>
+          </div>
+        </ng-template>
       </app-modal>
     </app-page>
   `,
@@ -53,8 +81,8 @@ export class TaskTrackerLayout {
   private readonly signalR = inject(SignalRService);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly projectFormComponent = viewChild(ProjectForm);
   protected readonly showProjectModal = signal(false);
-
   private signalRInitialized = false;
   private previousProjectIds = new Set<number>();
   private wasReconnecting = false;

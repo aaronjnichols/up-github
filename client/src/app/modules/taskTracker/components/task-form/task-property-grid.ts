@@ -10,7 +10,11 @@ import { TagPicker } from '../tag-picker/tag-picker';
   selector: 'app-task-property-grid',
   imports: [CommonModule, Icon, MemberPicker, ReactiveFormsModule, TagPicker],
   template: `
-    <div [formGroup]="form()" class="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
+    <div
+      [formGroup]="form()"
+      class="grid grid-cols-1 gap-y-4"
+      [class.gap-x-8]="!singleColumn()"
+      [class.md:grid-cols-2]="!singleColumn()">
       @if (isProjectBound() && showAssignees()) {
         <div class="form-control">
           <span
@@ -27,53 +31,59 @@ import { TagPicker } from '../tag-picker/tag-picker';
         </div>
       }
 
-      <div class="form-control">
-        <label
-          for="dueDate"
-          class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
-          <app-icon iconCode="event" class="text-sm" />
-          Due Date
-        </label>
-        <input
-          id="dueDate"
-          type="date"
-          formControlName="dueDate"
-          class="input-bordered input w-full transition-all focus:input-primary" />
-      </div>
+      @if (showDueDate()) {
+        <div class="form-control">
+          <label
+            for="dueDate"
+            class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
+            <app-icon iconCode="event" class="text-sm" />
+            Due Date
+          </label>
+          <input
+            id="dueDate"
+            type="date"
+            formControlName="dueDate"
+            class="input-bordered input w-full transition-all focus:input-primary" />
+        </div>
+      }
 
-      <div class="form-control">
-        <label
-          for="priority"
-          class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
-          <app-icon iconCode="priority_high" class="text-sm" />
-          Priority
-        </label>
-        <select
-          id="priority"
-          formControlName="priority"
-          class="select-bordered select w-full transition-all focus:select-primary">
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-        </select>
-      </div>
+      @if (showPriority()) {
+        <div class="form-control">
+          <label
+            for="priority"
+            class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
+            <app-icon iconCode="priority_high" class="text-sm" />
+            Priority
+          </label>
+          <select
+            id="priority"
+            formControlName="priority"
+            class="select-bordered select w-full transition-all focus:select-primary">
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+          </select>
+        </div>
+      }
 
-      <div class="form-control md:col-span-2">
-        <span
-          class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
-          <app-icon iconCode="label_outline" class="text-sm" />
-          Tags
-        </span>
-        <app-tag-picker
-          [tags]="selectedTags()"
-          [availableTags]="availableTags()"
-          [showCreateNew]="showCreateNewTag()"
-          (tagAdded)="tagAdded.emit($event)"
-          (tagRemoved)="tagRemoved.emit($event)"
-          (tagCreated)="tagCreated.emit($event)"
-          (createNewClicked)="manageTagsClicked.emit()"
-          (searchChanged)="tagSearchChanged.emit($event)" />
-      </div>
+      @if (showTags()) {
+        <div class="form-control md:col-span-2">
+          <span
+            class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
+            <app-icon iconCode="label_outline" class="text-sm" />
+            Tags
+          </span>
+          <app-tag-picker
+            [tags]="selectedTags()"
+            [availableTags]="availableTags()"
+            [showCreateNew]="showCreateNewTag()"
+            (tagAdded)="tagAdded.emit($event)"
+            (tagRemoved)="tagRemoved.emit($event)"
+            (tagCreated)="tagCreated.emit($event)"
+            (createNewClicked)="manageTagsClicked.emit()"
+            (searchChanged)="tagSearchChanged.emit($event)" />
+        </div>
+      }
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,6 +104,18 @@ export class TaskPropertyGrid {
 
   /** Whether to show assignee controls */
   readonly showAssignees = input<boolean>(true);
+
+  /** Whether to show the due date field */
+  readonly showDueDate = input<boolean>(true);
+
+  /** Whether to show the priority field */
+  readonly showPriority = input<boolean>(true);
+
+  /** Whether to show the tags field */
+  readonly showTags = input<boolean>(true);
+
+  /** Whether to force a single column layout */
+  readonly singleColumn = input<boolean>(false);
 
   /** Currently selected tags */
   readonly selectedTags = input.required<Tag[]>();

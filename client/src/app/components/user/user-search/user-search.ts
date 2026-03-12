@@ -3,15 +3,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  ViewChild,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Avatar } from 'app/components/avatar/avatar';
 import { Icon } from 'app/components/icon/icon';
 import { UserSearchResult } from 'app/models/user';
+import { toAssigneeEmailKey } from 'app/modules/taskTracker/utils/assignee-email-key';
 import { UserSearchService } from 'app/services/user-search/user-search.service';
 import {
   debounceTime,
@@ -24,14 +26,12 @@ import {
   tap,
 } from 'rxjs';
 
-import { Avatar } from 'app/components/avatar/avatar';
-
 /**
  * Outlook/Teams-style People Picker for searching users via Microsoft Graph API.
  */
 @Component({
   selector: 'app-user-search',
-  imports: [CommonModule, ReactiveFormsModule, Icon, Avatar],
+  imports: [Avatar, CommonModule, Icon, ReactiveFormsModule],
   template: `
     <div class="relative w-full" #searchContainer>
       <div
@@ -40,8 +40,8 @@ import { Avatar } from 'app/components/avatar/avatar';
         <input
           type="text"
           [formControl]="searchControl"
-          placeholder="Search for people..."
-          class="flex-1 border-none bg-transparent text-sm outline-none"
+          [placeholder]="placeholder()"
+          class="w-full flex-1 border-none bg-transparent text-sm outline-none"
           (click)="$event.stopPropagation()"
           (focus)="onFocus()"
           (keydown)="onKeyDown($event)" />
@@ -123,24 +123,23 @@ export class UserSearch {
   private readonly userSearchService = inject(UserSearchService);
   private readonly elementRef = inject(ElementRef);
 
-  @ViewChild('searchContainer') searchContainer!: ElementRef;
-
   /** Optional list of users to search locally. If not provided, will search via API. */
   readonly userOptions = input<UserSearchResult[] | null>(null);
-
   /** If true, only search within userOptions and don't call the API. */
   readonly onlyShowOptions = input<boolean>(false);
-
   /** List of emails to exclude from search results. */
   readonly excludeEmails = input<string[]>([]);
-
   /** The module path for the API endpoint (e.g., 'task-tracker' or 'whiteboard') */
   readonly modulePath = input<string>('task-tracker');
+
+  /** Optional placeholder text for the search input. */
+  readonly placeholder = input<string>('Search for people...');
 
   /** Emits when a user is selected */
   readonly userSelected = output<UserSearchResult>();
 
-  protected readonly searchControl = new FormControl('');
+  protected readonly searchContainer = viewChild<ElementRef>('searchContainer');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly searchResults = signal<UserSearchResult[]>([]);
   protected readonly isSearching = signal(false);
   protected readonly showDropdown = signal(false);
@@ -219,8 +218,10 @@ export class UserSearch {
       )
       .subscribe({
         next: ({ results, loading }) => {
-          const excluded = new Set(this.excludeEmails().map((e) => e.toLowerCase()));
-          const filteredResults = results.filter((u) => !excluded.has(u.email.toLowerCase()));
+          const excluded = new Set(this.excludeEmails().map((email) => toAssigneeEmailKey(email)));
+          const filteredResults = results.filter(
+            (user) => !excluded.has(toAssigneeEmailKey(user.email)),
+          );
           this.searchResults.set(filteredResults);
           this.isSearching.set(loading);
           const currentIndex = this.activeIndex();

@@ -14,11 +14,16 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { JSONContent } from '@tiptap/core';
-import { forkJoin, startWith } from 'rxjs';
+import { forkJoin, map, startWith } from 'rxjs';
 
 import { Button } from 'app/components/button/button';
+import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
-import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import {
+  RichTextEditor,
+  type RichTextToolbarConfig,
+} from 'app/components/rich-text-editor/rich-text-editor';
+import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { TaskTrackerStore } from '../../services/store';
 import { TaskService } from '../../services/task-service';
 import { normalizeDateOnlyString, toNoonIsoDateString } from '../../utils/date-utils';
@@ -27,10 +32,19 @@ import { TaskCustomFieldValue } from '../../viewmodels/custom-field';
 import { StatusDefinition, Tag, Task, TaskAssignee, UserSearchResult } from '../../viewmodels/task';
 import { CustomFieldInput } from '../custom-field-input/custom-field-input';
 import { TagManager } from '../tag-manager/tag-manager';
+import { TagPicker } from '../tag-picker/tag-picker';
 import { TaskCommentFeed } from '../task-comment-feed/task-comment-feed';
 import { TaskFormHeader } from './task-form-header';
 import { TaskHistoryView } from './task-history-view';
-import { TaskPropertyGrid } from './task-property-grid';
+import { TaskSubTasksPanel } from './task-sub-tasks-panel';
+
+const TASK_DESCRIPTION_RICH_TEXT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
+  textColor: false,
+  textOpacity: false,
+  fontSize: false,
+  undo: false,
+  redo: false,
+};
 
 @Component({
   selector: 'app-task-form',
@@ -38,14 +52,17 @@ import { TaskPropertyGrid } from './task-property-grid';
     Button,
     CommonModule,
     CustomFieldInput,
+    DropDown,
     Icon,
+    MemberPicker,
     ReactiveFormsModule,
     RichTextEditor,
     TagManager,
+    TagPicker,
     TaskCommentFeed,
     TaskFormHeader,
     TaskHistoryView,
-    TaskPropertyGrid,
+    TaskSubTasksPanel,
   ],
   styles: [
     `
@@ -54,246 +71,397 @@ import { TaskPropertyGrid } from './task-property-grid';
         scrollbar-color: oklch(var(--bc) / 0.1) transparent;
       }
       .custom-scrollbar::-webkit-scrollbar {
-        width: 4px;
+        width: 6px;
       }
       .custom-scrollbar::-webkit-scrollbar-track {
         background: transparent;
       }
       .custom-scrollbar::-webkit-scrollbar-thumb {
-        background-color: oklch(var(--bc) / 0.1);
-        border-radius: 10px;
+        background-color: oklch(var(--bc) / 0.15);
+        border-radius: 12px;
       }
       .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-        background-color: oklch(var(--bc) / 0.2);
+        background-color: oklch(var(--bc) / 0.25);
       }
-      .compact-picker ::ng-deep .flex-col.gap-6 {
-        gap: 0.5rem !important;
+      .sidebar-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: oklch(var(--bc) / 0.45);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 0.5rem;
       }
-      .compact-picker ::ng-deep .relative.pb-2 {
-        padding-bottom: 0 !important;
+      .sidebar-value {
+        margin-bottom: 1.5rem;
+      }
+      .sidebar-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: oklch(var(--bc) / 0.08) transparent;
+      }
+      .sidebar-scroll::-webkit-scrollbar {
+        width: 4px;
+      }
+      .sidebar-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .sidebar-scroll::-webkit-scrollbar-thumb {
+        background-color: oklch(var(--bc) / 0.1);
+        border-radius: 10px;
       }
     `,
   ],
   template: `
-    <div class="flex h-full flex-col overflow-hidden bg-base-100 text-base-content">
+    <div
+      class="relative flex h-full flex-col overflow-hidden bg-base-100 font-sans text-base-content selection:bg-primary/20">
       <form [formGroup]="taskForm" (ngSubmit)="onSubmit()" class="flex h-full flex-col">
-        <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          <app-task-form-header
-            [task]="task()"
-            [status]="taskForm.get('status')?.value ?? 'To Do'"
-            [projectName]="currentProjectName()"
-            [canChangeProject]="canChangeProject()"
-            [isSubmitting]="isSubmitting()"
-            [readOnly]="readOnly()"
-            [subTasksEnabled]="subTasksEnabled()"
-            [hasSubTasks]="(task()?.subTasks?.length ?? 0) > 0"
-            [parentTaskOptions]="parentTaskOptions()"
-            [currentParentTaskId]="formValue()?.parentTaskId ?? null"
-            (statusToggle)="toggleStatus()"
-            (moveProject)="onMoveToProject($event)"
-            (parentTaskChanged)="taskForm.patchValue({ parentTaskId: $event })"
-            (delete)="deleted.emit(task()!)" />
+        <!-- Main Scrollable Content Area -->
+        <div class="flex min-h-0 flex-1 flex-col" [class.lg:flex-row]="!stackedLayout()">
+          <!-- Left Side: Main Content -->
+          <div
+            class="custom-scrollbar h-full min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-24 md:px-10 md:pt-8"
+            [class.lg:px-12]="!stackedLayout()"
+            [class.lg:px-5]="stackedLayout()"
+            [class.lg:pt-10]="!stackedLayout()"
+            [class.lg:pt-6]="stackedLayout()">
+            <app-task-form-header
+              [task]="task()"
+              [status]="taskForm.get('status')?.value ?? 'To Do'"
+              [projectName]="currentProjectName()"
+              [parentTaskTitle]="parentTaskBreadcrumbTitle()"
+              [showParentTaskBreadcrumb]="showParentTaskBreadcrumb()"
+              [canChangeProject]="canChangeProject()"
+              [isSubmitting]="isSubmitting()"
+              [readOnly]="readOnly()"
+              [subTasksEnabled]="subTasksEnabled()"
+              [hasSubTasks]="(task()?.subTasks?.length ?? 0) > 0"
+              [parentTaskOptions]="parentTaskOptions()"
+              [currentParentTaskId]="formValue()?.parentTaskId ?? null"
+              [sidebarVisible]="sidebarVisible()"
+              [showCloseButton]="!stackedLayout()"
+              [showSidebarToggle]="!stackedLayout()"
+              (closeRequested)="cancelled.emit()"
+              (sidebarToggle)="onSidebarToggle()"
+              (moveProject)="onMoveToProject($event)"
+              (parentTaskChanged)="taskForm.patchValue({ parentTaskId: $event })"
+              (parentTaskClicked)="onParentTaskClicked($event)"
+              (delete)="deleted.emit(task()!)" />
 
-          @if (!task() && destinationSelectionRequired()) {
+            @if (!task() && effectiveDestinationSelectionRequired()) {
+              <div class="mb-8 flex items-center gap-3 border-b border-base-200 pb-4">
+                <app-icon iconCode="folder_open" class="text-[18px] text-base-content/40" />
+                <select
+                  id="newTaskDestination"
+                  class="select w-full max-w-xs select-ghost select-sm font-medium text-base-content/80 hover:bg-base-200/50 focus:bg-base-200/50 focus:ring-0 focus:outline-none"
+                  [value]="newTaskDestination()"
+                  [disabled]="readOnly()"
+                  (change)="onNewTaskDestinationChanged($event)">
+                  <option value="" disabled>Select destination (Project or Personal)</option>
+                  <option value="personal">Personal Task</option>
+                  @for (project of destinationProjects(); track project.id) {
+                    <option [value]="'project:' + project.id">{{ project.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+
             <div class="mb-4">
-              <label
-                for="newTaskDestination"
-                class="label-text mb-2 flex items-center gap-2 text-xs font-bold text-base-content/40 uppercase">
-                <app-icon iconCode="folder" class="text-sm" />
-                Task Destination
-              </label>
-              <select
-                id="newTaskDestination"
-                class="select-bordered select w-full transition-all focus:select-primary"
-                [value]="newTaskDestination()"
-                [disabled]="readOnly()"
-                (change)="onNewTaskDestinationChanged($event)">
-                <option value="">Select destination (Project or Personal)</option>
-                <option value="personal">Personal Task</option>
-                @for (project of destinationProjects(); track project.id) {
-                  <option [value]="'project:' + project.id">Project: {{ project.name }}</option>
-                }
-              </select>
+              <input
+                #titleInput
+                type="text"
+                formControlName="title"
+                placeholder="Task title"
+                class="w-full bg-transparent py-1 text-2xl font-bold tracking-tight text-base-content placeholder:text-base-content/25 focus:outline-none"
+                [class.text-error]="
+                  taskForm.get('title')?.invalid && taskForm.get('title')?.touched
+                " />
             </div>
-          }
 
-          <div class="mb-4">
-            <input
-              #titleInput
-              type="text"
-              formControlName="title"
-              placeholder="Task name"
-              class="w-full border-none bg-transparent px-0 text-2xl leading-tight font-bold tracking-tight outline-none placeholder:text-base-content/20 focus:outline-none"
-              [class.text-error]="
-                taskForm.get('title')?.invalid && taskForm.get('title')?.touched
-              " />
-          </div>
-
-          <div class="mb-4 flex items-center gap-3">
-            <span class="text-xs font-bold tracking-wider text-base-content/50 uppercase"
-              >Status</span
-            >
-            <div class="flex flex-wrap gap-1.5">
-              @for (status of availableStatuses(); track status.id) {
-                @if (!status.isSystem || status.name !== 'Completed') {
-                  <button
-                    type="button"
-                    class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all"
-                    [class.border-primary]="taskForm.get('status')?.value === status.name"
-                    [class.bg-primary/10]="taskForm.get('status')?.value === status.name"
-                    [class.border-base-300]="taskForm.get('status')?.value !== status.name"
-                    [class.hover:bg-base-200]="taskForm.get('status')?.value !== status.name"
-                    (click)="taskForm.patchValue({ status: status.name })">
-                    <span
-                      class="inline-block h-2 w-2 rounded-full"
-                      [style.background-color]="status.color"></span>
-                    {{ status.name }}
-                  </button>
-                }
-              }
+            <div class="mb-4">
+              <app-rich-text-editor
+                formControlName="description"
+                placeholder="Add more detail to this task..."
+                [minHeight]="200"
+                [toolbarConfig]="descriptionToolbarConfig"
+                class="border-none"
+                [control]="$any(taskForm.get('description'))" />
             </div>
-          </div>
 
-          <div class="mb-6">
-            <app-rich-text-editor
-              formControlName="description"
-              label="Description"
-              placeholder="Add a detailed description..."
-              [minHeight]="200"
-              [control]="$any(taskForm.get('description'))" />
-          </div>
+            @if (stackedLayout()) {
+              <section class="mb-4 rounded-xl border border-base-200/70 bg-base-100/30 p-3">
+                <div class="grid grid-cols-1 gap-3">
+                  <app-dropdown
+                    [items]="filteredStatuses()"
+                    [selectedItem]="currentStatusObject()"
+                    (selectionChange)="onStatusSelected($event)"
+                    [controlSize]="34"
+                    [itemSize]="36"
+                    [clearable]="false"
+                    class="w-full">
+                    <ng-template #selected let-status>
+                      <div class="flex items-center gap-2">
+                        <div
+                          class="h-2 w-2 rounded-full"
+                          [style.background-color]="status?.color || '#ccc'"></div>
+                        <span class="text-[13px] font-semibold">{{
+                          status?.name || 'Select Status'
+                        }}</span>
+                      </div>
+                    </ng-template>
+                    <ng-template #item let-status>
+                      <div class="flex items-center gap-2 px-3 py-1.5">
+                        <div
+                          class="h-2 w-2 rounded-full"
+                          [style.background-color]="status.color"></div>
+                        <span class="text-[13px] font-medium">{{ status.name }}</span>
+                      </div>
+                    </ng-template>
+                  </app-dropdown>
 
-          <!-- Custom Fields Section (under Description) -->
-          @if (projectCustomFields().length > 0) {
-            <div class="mb-8 grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
-              @for (field of projectCustomFields(); track field.id) {
-                <div>
-                  <app-custom-field-input
-                    [field]="field"
-                    [value]="getCustomFieldValue(field.id)"
-                    [touched]="customFieldsTouched().has(field.id)"
-                    (valueChange)="onCustomFieldValueChange(field.id, $event)" />
+                  @if (showAssigneeField()) {
+                    <app-member-picker
+                      [members]="selectedAssignees()"
+                      [userOptions]="projectUserOptions() || []"
+                      [onlyShowOptions]="!!projectIdSignal()"
+                      (memberAdded)="onAssigneeAdded($any($event))"
+                      (memberRemoved)="onAssigneeRemoved($any($event))" />
+                  } @else {
+                    <div
+                      class="rounded-xl border border-base-200/60 bg-base-100/40 px-3 py-2 text-center text-[12px] text-base-content/45 italic">
+                      Select a project to assign users
+                    </div>
+                  }
+
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="sidebar-label" for="task-priority-mobile"
+                        ><app-icon iconCode="flag" class="text-[14px]" /> Priority</label
+                      >
+                      <select
+                        id="task-priority-mobile"
+                        formControlName="priority"
+                        class="select h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 select-sm text-[13px] font-semibold hover:border-base-300 focus:ring-0">
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="sidebar-label" for="task-due-date-mobile"
+                        ><app-icon iconCode="calendar_today" class="text-[14px]" /> Due Date</label
+                      >
+                      <input
+                        id="task-due-date-mobile"
+                        type="date"
+                        formControlName="dueDate"
+                        class="input input-sm h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 text-[13px] font-semibold hover:border-base-300 focus:ring-0" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="sidebar-label">
+                      <app-icon iconCode="label_outline" class="text-[14px]" />
+                      Tags
+                    </div>
+                    <app-tag-picker
+                      [tags]="selectedTags()"
+                      [availableTags]="availableTags()"
+                      [showCreateNew]="false"
+                      (tagAdded)="onTagAddedEvent($event)"
+                      (tagRemoved)="onTagRemovedEvent($event)"
+                      (tagCreated)="onTagCreatedEvent($event)"
+                      (createNewClicked)="showTagManager.set(true)"
+                      (searchChanged)="tagError.set(null)" />
+                  </div>
+
+                  @if (projectCustomFields().length > 0) {
+                    <div class="border-t border-base-200 pt-3">
+                      <div class="sidebar-label mb-3 flex items-center gap-2">
+                        <app-icon iconCode="list_alt" class="text-[14px]" />
+                        Custom Properties
+                      </div>
+                      <div class="space-y-4">
+                        @for (field of projectCustomFields(); track field.id) {
+                          <app-custom-field-input
+                            [field]="field"
+                            [value]="getCustomFieldValue(field.id)"
+                            [touched]="customFieldsTouched().has(field.id)"
+                            (valueChange)="onCustomFieldValueChange(field.id, $event)" />
+                        }
+                      </div>
+                    </div>
+                  }
                 </div>
-              }
-            </div>
-          }
+              </section>
+            }
 
-          <div class="mb-6">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between rounded-lg bg-base-200/30 px-4 py-2.5 text-left transition-colors hover:bg-base-200/50"
-              (click)="detailsExpanded.set(!detailsExpanded())">
-              <div class="flex items-center gap-2">
-                <app-icon iconCode="tune" class="text-base text-base-content/50" />
-                <span class="text-sm font-semibold text-base-content/70">Additional Details</span>
-              </div>
-              <app-icon
-                [iconCode]="detailsExpanded() ? 'expand_less' : 'expand_more'"
-                class="text-base-content/50" />
-            </button>
+            @if (
+              task() &&
+              !task()?.parentTaskId &&
+              (subTasksEnabled() || (task()?.subTasks?.length ?? 0) > 0)
+            ) {
+              <app-task-sub-tasks-panel
+                [subTasks]="task()?.subTasks ?? []"
+                [canAddSubTasks]="subTasksEnabled()"
+                [readOnly]="readOnly()"
+                (addSubTaskClicked)="onAddSubTask()"
+                (subTaskClicked)="onSubTaskClick($event)" />
+            }
 
-            @if (detailsExpanded()) {
-              <div class="animate-in fade-in slide-in-from-top-2 mt-4 duration-200">
-                <app-task-property-grid
-                  [form]="taskForm"
-                  [selectedAssignees]="selectedAssignees()"
-                  [projectMembers]="projectUserOptions() || []"
-                  [isProjectBound]="!!projectIdSignal()"
-                  [showAssignees]="showAssigneeField()"
-                  [selectedTags]="selectedTags()"
-                  [availableTags]="availableTags()"
-                  [showCreateNewTag]="false"
-                  (assigneeAdded)="onAssigneeAdded($event)"
-                  (assigneeRemoved)="onAssigneeRemoved($event)"
-                  (tagAdded)="onTagAdded($event)"
-                  (tagRemoved)="onTagRemoved($event)"
-                  (tagCreated)="onTagCreated($event)"
-                  (manageTagsClicked)="showTagManager.set(true)"
-                  (tagSearchChanged)="tagError.set(null)" />
-              </div>
+            @if (task()) {
+              <app-task-comment-feed [taskId]="task()!.id" [projectId]="projectIdSignal()" />
+              <app-task-history-view [taskId]="task()!.id" />
             }
           </div>
 
-          <!-- Sub-tasks Section -->
-          @if (task() && subTasksEnabled() && !task()?.parentTaskId) {
+          <!-- Right Side: Metadata Sidebar -->
+          @if (!stackedLayout()) {
             <div
-              class="mb-8 overflow-hidden rounded-xl border border-base-content/10 bg-base-200/5">
-              <div
-                class="flex items-center justify-between border-b border-base-content/10 bg-base-200/30 px-4 py-2">
-                <div class="flex items-center gap-2">
-                  <app-icon iconCode="checklist" class="text-sm text-base-content/50" />
-                  <span class="text-[10px] font-bold tracking-widest text-base-content/60 uppercase"
-                    >Sub-tasks ({{ task()?.subTasks?.length || 0 }})</span
-                  >
+              class="bg-base-50/10 h-full shrink-0 overflow-hidden border-l border-base-200 transition-all duration-300"
+              [class.w-0]="!sidebarVisible()"
+              [class.opacity-0]="!sidebarVisible()"
+              [class.invisible]="!sidebarVisible()"
+              [class.border-l-0]="!sidebarVisible()"
+              [class.w-full]="sidebarVisible()"
+              [class.lg:w-[250px]]="sidebarVisible()">
+              <div class="sidebar-scroll h-full overflow-y-auto px-4">
+                <div class="mb-6 flex items-center justify-end">
+                  <button
+                    type="button"
+                    class="btn btn-circle text-base-content/30 btn-ghost btn-xs hover:bg-base-200 hover:text-base-content/70"
+                    (click)="sidebarVisible.set(false)">
+                    <app-icon iconCode="chevron_right" class="text-xl" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  class="btn h-7 gap-1 text-[10px] font-bold text-primary uppercase btn-ghost btn-xs hover:bg-primary/10"
-                  (click)="onAddSubTask()">
-                  <app-icon iconCode="add" class="text-[14px]" />
-                  Add
-                </button>
-              </div>
 
-              <div class="custom-scrollbar max-h-48 divide-y divide-base-content/5 overflow-y-auto">
-                @for (subTask of task()?.subTasks; track subTask.id) {
-                  <div
-                    class="group flex cursor-pointer items-center justify-between px-4 py-2.5 transition-colors hover:bg-base-200/50"
-                    role="button"
-                    tabindex="0"
-                    (click)="onSubTaskClick(subTask.id)"
-                    (keydown.enter)="onSubTaskClick(subTask.id)">
-                    <div class="flex items-center gap-3">
-                      <app-icon
-                        [iconCode]="subTask.completedAt ? 'check_circle' : 'circle'"
-                        [class.text-success]="!!subTask.completedAt"
-                        [class.text-base-content/20]="!subTask.completedAt"
-                        class="text-sm" />
-                      <span
-                        class="text-sm transition-colors group-hover:text-primary"
-                        [class.text-base-content/40]="!!subTask.completedAt"
-                        [class.line-through]="!!subTask.completedAt"
-                        >{{ subTask.title }}</span
-                      >
-                    </div>
-                    <app-icon
-                      iconCode="chevron_right"
-                      class="text-sm opacity-0 transition-opacity group-hover:opacity-40" />
+                <div class="sidebar-value">
+                  <div class="py-1">
+                    <app-dropdown
+                      [items]="filteredStatuses()"
+                      [selectedItem]="currentStatusObject()"
+                      (selectionChange)="onStatusSelected($event)"
+                      [controlSize]="36"
+                      [itemSize]="36"
+                      [clearable]="false"
+                      class="w-full">
+                      <ng-template #selected let-status>
+                        <div class="flex items-center gap-2">
+                          <div
+                            class="h-2 w-2 rounded-full"
+                            [style.background-color]="status?.color || '#ccc'"></div>
+                          <span class="text-[13px] font-semibold">{{
+                            status?.name || 'Select Status'
+                          }}</span>
+                        </div>
+                      </ng-template>
+                      <ng-template #item let-status>
+                        <div class="flex items-center gap-2 px-3 py-1.5">
+                          <div
+                            class="h-2 w-2 rounded-full"
+                            [style.background-color]="status.color"></div>
+                          <span class="text-[13px] font-medium">{{ status.name }}</span>
+                        </div>
+                      </ng-template>
+                    </app-dropdown>
                   </div>
-                } @empty {
-                  <div class="px-4 py-6 text-center">
-                    <p class="text-[11px] font-medium text-base-content/30 italic">
-                      No sub-tasks yet. Break this task into smaller pieces.
-                    </p>
+                </div>
+
+                <div class="sidebar-value">
+                  @if (showAssigneeField()) {
+                    <app-member-picker
+                      [members]="selectedAssignees()"
+                      [userOptions]="projectUserOptions() || []"
+                      [onlyShowOptions]="!!projectIdSignal()"
+                      (memberAdded)="onAssigneeAdded($any($event))"
+                      (memberRemoved)="onAssigneeRemoved($any($event))" />
+                  } @else {
+                    <div
+                      class="rounded-xl border border-base-200/60 bg-base-100/40 p-3 shadow-sm transition-all hover:border-base-300 hover:bg-base-100/60">
+                      <div class="py-2 text-center text-[13px] text-base-content/40 italic">
+                        Select a project to assign users
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <div class="sidebar-value">
+                  <label class="sidebar-label" for="task-priority-sidebar"
+                    ><app-icon iconCode="flag" class="text-[14px]" /> Priority</label
+                  >
+                  <select
+                    id="task-priority-sidebar"
+                    formControlName="priority"
+                    class="select h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 select-sm text-[13px] font-semibold hover:border-base-300 focus:ring-0">
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                  </select>
+                </div>
+
+                <div class="sidebar-value">
+                  <label class="sidebar-label" for="task-due-date-sidebar"
+                    ><app-icon iconCode="calendar_today" class="text-[14px]" /> Due Date</label
+                  >
+                  <input
+                    id="task-due-date-sidebar"
+                    type="date"
+                    formControlName="dueDate"
+                    class="input input-sm h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 text-[13px] font-semibold hover:border-base-300 focus:ring-0" />
+                </div>
+
+                <div class="sidebar-value">
+                  <div class="sidebar-label">
+                    <app-icon iconCode="label_outline" class="text-[14px]" />
+                    Tags
+                  </div>
+                  <app-tag-picker
+                    [tags]="selectedTags()"
+                    [availableTags]="availableTags()"
+                    [showCreateNew]="false"
+                    (tagAdded)="onTagAddedEvent($event)"
+                    (tagRemoved)="onTagRemovedEvent($event)"
+                    (tagCreated)="onTagCreatedEvent($event)"
+                    (createNewClicked)="showTagManager.set(true)"
+                    (searchChanged)="tagError.set(null)" />
+                </div>
+
+                @if (projectCustomFields().length > 0) {
+                  <div class="sidebar-value mt-4 border-t border-base-200 pt-8">
+                    <div class="sidebar-label mb-5 flex items-center gap-2">
+                      <app-icon iconCode="list_alt" class="text-[14px]" />
+                      Custom Properties
+                    </div>
+                    <div class="space-y-6">
+                      @for (field of projectCustomFields(); track field.id) {
+                        <app-custom-field-input
+                          [field]="field"
+                          [value]="getCustomFieldValue(field.id)"
+                          [touched]="customFieldsTouched().has(field.id)"
+                          (valueChange)="onCustomFieldValueChange(field.id, $event)" />
+                      }
+                    </div>
                   </div>
                 }
               </div>
-            </div>
-          }
-
-          <!-- Task History at the bottom -->
-          @if (task()) {
-            <div class="mt-8 border-t border-base-content/5 pt-8">
-              <app-task-comment-feed [taskId]="task()!.id" [projectId]="projectIdSignal()" />
-              <app-task-history-view [taskId]="task()!.id" />
             </div>
           }
         </div>
 
-        <div class="flex shrink-0 items-center justify-between border-t border-base-200 px-6 py-4">
-          <div class="text-[10px] font-bold tracking-widest text-base-content/30 uppercase">
-            @if (task()) {
-              Created by {{ task()?.createdBy }}
-            }
-          </div>
-          <div class="flex gap-3">
-            <app-button color="Ghost" size="Small" text="Cancel" (click)="cancelled.emit()" />
+        <!-- Sticky Footer -->
+        <div
+          class="absolute right-0 bottom-0 left-0 z-20 flex shrink-0 items-center justify-end border-t border-base-200 bg-base-100/90 px-6 py-4 backdrop-blur-xl md:px-8">
+          <div class="flex items-center gap-3">
+            <app-button color="Ghost" size="Medium" text="Cancel" (click)="cancelled.emit()" />
             @if (!readOnly()) {
               <app-button
                 type="submit"
-                size="Small"
+                size="Medium"
+                color="Primary"
+                classes="btn-soft"
                 text="{{ task() ? 'Save Changes' : 'Create Task' }}"
-                classes="px-6 shadow-lg shadow-primary/20"
+                classes="px-10 font-bold transition-transform active:scale-95"
                 [disabled]="
                   taskForm.invalid ||
                   isSubmitting() ||
@@ -307,21 +475,42 @@ import { TaskPropertyGrid } from './task-property-grid';
         </div>
       </form>
 
-      <!-- Tag Manager Modal -->
       <div class="modal modal-bottom sm:modal-middle" [class.modal-open]="showTagManager()">
-        <div class="modal-box max-w-2xl bg-base-100 p-6 shadow-2xl">
-          <app-tag-manager
-            [tags]="availableTags()"
-            [projectId]="task()?.projectId ?? undefined"
-            (formChanged)="onTagFormChanged()"
-            (tagCreated)="onTagCreatedFromManager($event)"
-            (tagUpdated)="onTagUpdated($event.id, $event.tag)"
-            (tagDeleted)="onTagDeleted($event)"
-            [allowCancel]="true" />
-          <div class="modal-action">
-            <button class="btn btn-ghost btn-sm" (click)="showTagManager.set(false)">Close</button>
+        <div class="modal-box max-w-2xl overflow-hidden rounded-xl bg-base-100 p-0 shadow-2xl">
+          <div
+            class="bg-base-50 flex items-center justify-between border-b border-base-200 px-6 py-4">
+            <h3 class="text-sm font-semibold text-base-content/80">Manage Tags</h3>
+            <button
+              class="btn btn-circle text-base-content/50 btn-ghost transition-colors btn-xs hover:text-base-content"
+              (click)="showTagManager.set(false)">
+              <app-icon iconCode="close" class="text-[18px]" />
+            </button>
+          </div>
+          <div class="p-6">
+            <app-tag-manager
+              [tags]="availableTags()"
+              [projectId]="task()?.projectId ?? undefined"
+              (formChanged)="onTagFormChanged()"
+              (tagCreated)="onTagCreatedFromManager($event)"
+              (tagUpdated)="onTagUpdated($event.id, $event.tag)"
+              (tagDeleted)="onTagDeleted($event)"
+              [allowCancel]="true" />
+            <div class="modal-action mt-6">
+              <button
+                class="btn text-[13px] font-medium btn-ghost btn-sm"
+                (click)="showTagManager.set(false)">
+                Close
+              </button>
+            </div>
           </div>
         </div>
+        <button
+          type="button"
+          aria-label="Close tag manager"
+          class="modal-backdrop bg-base-content/10 backdrop-blur-[2px]"
+          (click)="showTagManager.set(false)"
+          (keydown.enter)="showTagManager.set(false)"
+          (keydown.space)="showTagManager.set(false)"></button>
       </div>
     </div>
   `,
@@ -348,11 +537,20 @@ export class TaskForm {
   /** Pre-selected parent task ID */
   readonly parentTaskId = input<number | null>(null);
 
+  /** Whether the parent task is currently open in another panel */
+  readonly parentTaskOpen = input(false);
+
   /** Whether form should be rendered in read-only mode */
   readonly readOnly = input(false);
 
   /** Whether new-task destination selection is required */
   readonly destinationSelectionRequired = input(false);
+
+  /** Whether to use stacked condensed metadata layout */
+  readonly stackedLayout = input(false);
+
+  /** Whether the metadata sidebar should be visible by default */
+  readonly defaultSidebarVisible = input(true);
 
   /** Emitted when the form is submitted */
   readonly submitted = output<Partial<Task>>();
@@ -365,6 +563,9 @@ export class TaskForm {
 
   /** Emitted when a sub-task is clicked */
   readonly subTaskClicked = output<number>();
+
+  /** Emitted when the parent breadcrumb is clicked */
+  readonly parentTaskClicked = output<number>();
 
   /** Emitted when the user wants to add a sub-task to this parent */
   readonly addSubTask = output<number>();
@@ -386,14 +587,20 @@ export class TaskForm {
   protected readonly selectedAssignees = signal<
     { userId: string; email: string; displayName: string; photoUrl?: string }[]
   >([]);
+  protected readonly sidebarVisible = signal(true);
   protected readonly selectedTags = signal<Tag[]>([]);
   protected readonly tagError = signal<string | null>(null);
 
   protected readonly customFieldValues = signal<TaskCustomFieldValue[]>([]);
   protected readonly customFieldsTouched = signal<Set<number>>(new Set());
+  protected readonly initialTaskSnapshot = signal<string | null>(null);
+  protected readonly descriptionToolbarConfig = TASK_DESCRIPTION_RICH_TEXT_TOOLBAR_CONFIG;
 
   protected readonly formValue = toSignal(
-    this.taskForm.valueChanges.pipe(startWith(this.taskForm.value)),
+    this.taskForm.valueChanges.pipe(
+      startWith(this.taskForm.getRawValue()),
+      map(() => this.taskForm.getRawValue()),
+    ),
   );
 
   protected readonly showTagManager = signal(false);
@@ -439,84 +646,49 @@ export class TaskForm {
           (projectId ? t.projectId === Number(projectId) : !t.projectId),
       );
   });
+  protected readonly currentTaskSnapshot = computed(() => {
+    if (!this.task()) {
+      return null;
+    }
+    const currentForm = this.formValue();
+    if (!currentForm) {
+      return null;
+    }
+    return JSON.stringify({
+      title: currentForm.title ?? '',
+      description: this.normalizeDescriptionForComparison(currentForm.description),
+      dueDate: normalizeDateOnlyString(currentForm.dueDate),
+      priority: currentForm.priority ?? 'Medium',
+      projectId: currentForm.projectId ?? null,
+      status: currentForm.status ?? 'To Do',
+      parentTaskId: currentForm.parentTaskId ?? null,
+      assigneeEmails: this.selectedAssignees()
+        .map((a) => a.email.toLowerCase())
+        .sort(),
+      tagIds: this.selectedTags()
+        .map((t) => t.id)
+        .sort((a, b) => a - b),
+      customFields: this.customFieldValues()
+        .map((v) => ({
+          id: v.customFieldDefinitionId,
+          text: v.textValue,
+          num: v.numberValue,
+          opt: v.optionId,
+          bool: v.booleanValue,
+        }))
+        .sort((a, b) => a.id - b.id),
+    });
+  });
 
   protected readonly hasChanges = computed(() => {
     const task = this.task();
     if (!task) return true;
-
-    const currentForm = this.formValue();
-    if (!currentForm) return false;
-
-    const titleChanged = currentForm.title !== task.title;
-    const currentDescValue = currentForm.description;
-    const currentDesc =
-      typeof currentDescValue === 'string'
-        ? currentDescValue || ''
-        : currentDescValue
-          ? JSON.stringify(currentDescValue)
-          : '';
-    const initialDesc = task.description || '';
-    const descChanged = currentDesc !== initialDesc;
-    const priorityChanged = currentForm.priority !== task.priority;
-    const projectChanged = (currentForm.projectId ?? null) !== (task.projectId ?? null);
-    const statusChanged = currentForm.status !== task.status;
-
-    const date1 = normalizeDateOnlyString(currentForm.dueDate);
-    const date2 = normalizeDateOnlyString(task.dueDate);
-    const dateChanged = date1 !== date2;
-
-    const initialAssigneeEmails = new Set(
-      (task.assignees || []).map((a) => a.user.email.toLowerCase()),
-    );
-    const currentAssigneeEmails = new Set(
-      this.selectedAssignees().map((a) => a.email.toLowerCase()),
-    );
-    const assigneesChanged =
-      initialAssigneeEmails.size !== currentAssigneeEmails.size ||
-      [...currentAssigneeEmails].some((email) => !initialAssigneeEmails.has(email));
-
-    const initialTagIds = new Set((task.tags || []).map((t) => t.id));
-    const currentTagIds = new Set(this.selectedTags().map((t) => t.id));
-    const tagsChanged =
-      initialTagIds.size !== currentTagIds.size ||
-      [...currentTagIds].some((id) => !initialTagIds.has(id));
-
-    // Custom fields comparison
-    const initialFields = JSON.stringify(
-      (task.customFieldValues || [])
-        .map((v) => ({
-          id: v.customFieldDefinitionId,
-          text: v.textValue,
-          num: v.numberValue,
-          opt: v.optionId,
-          bool: v.booleanValue,
-        }))
-        .sort((a, b) => a.id - b.id),
-    );
-    const currentFields = JSON.stringify(
-      this.customFieldValues()
-        .map((v) => ({
-          id: v.customFieldDefinitionId,
-          text: v.textValue,
-          num: v.numberValue,
-          opt: v.optionId,
-          bool: v.booleanValue,
-        }))
-        .sort((a, b) => a.id - b.id),
-    );
-    const fieldsChanged = initialFields !== currentFields;
-
-    return (
-      titleChanged ||
-      descChanged ||
-      priorityChanged ||
-      projectChanged ||
-      statusChanged ||
-      dateChanged ||
-      assigneesChanged ||
-      tagsChanged ||
-      fieldsChanged
-    );
+    const initialSnapshot = this.initialTaskSnapshot();
+    const currentSnapshot = this.currentTaskSnapshot();
+    if (!initialSnapshot || !currentSnapshot) {
+      return false;
+    }
+    return initialSnapshot !== currentSnapshot;
   });
 
   protected readonly projectUserOptions = computed<UserSearchResult[] | null>(() => {
@@ -543,6 +715,10 @@ export class TaskForm {
   });
 
   protected readonly canChangeProject = computed(() => {
+    const parentTaskId = this.formValue()?.parentTaskId ?? this.task()?.parentTaskId ?? null;
+    if (parentTaskId) {
+      return false;
+    }
     const task = this.task();
     if (!task || !task.projectId) return true;
 
@@ -556,6 +732,22 @@ export class TaskForm {
     const project = this.store.projects().find((p) => p.id === Number(projectId));
     return project?.name || 'Unknown Project';
   });
+  protected readonly parentTaskBreadcrumbTitle = computed(() => {
+    const parentTaskId = this.formValue()?.parentTaskId ?? this.task()?.parentTaskId ?? null;
+    if (!parentTaskId) {
+      return null;
+    }
+    const task = this.task();
+    if (task?.parentTaskId === parentTaskId && task.parentTaskTitle?.trim()) {
+      return task.parentTaskTitle.trim();
+    }
+    const parentTask = this.store.tasks().find((t) => t.id === parentTaskId);
+    return parentTask?.title ?? `#${parentTaskId}`;
+  });
+  protected readonly showParentTaskBreadcrumb = computed(() => {
+    const parentTaskId = this.formValue()?.parentTaskId ?? this.task()?.parentTaskId ?? null;
+    return !!parentTaskId && !this.parentTaskOpen();
+  });
 
   protected readonly projectCustomFields = computed(() => {
     const projectId = this.projectIdSignal();
@@ -564,6 +756,11 @@ export class TaskForm {
   });
 
   protected readonly projectIdSignal = computed(() => this.formValue()?.projectId ?? null);
+  protected readonly effectiveDestinationSelectionRequired = computed(
+    () =>
+      this.destinationSelectionRequired() &&
+      !(this.formValue()?.parentTaskId ?? this.task()?.parentTaskId ?? this.parentTaskId()),
+  );
 
   protected readonly hasRequiredCustomFields = computed(() => {
     const fields = this.projectCustomFields();
@@ -609,16 +806,35 @@ export class TaskForm {
 
     return statuses;
   });
+
+  protected readonly filteredStatuses = computed(() => {
+    return this.availableStatuses();
+  });
+
+  protected readonly currentStatusObject = computed(() => {
+    const currentName = this.formValue()?.status;
+    return this.availableStatuses().find((s) => s.name === currentName) || null;
+  });
+
   protected readonly destinationProjects = computed(() => this.store.projects());
   protected readonly hasRequiredDestinationSelection = computed(
-    () => !this.destinationSelectionRequired() || !!this.newTaskDestination(),
+    () => !this.effectiveDestinationSelectionRequired() || !!this.newTaskDestination(),
   );
 
   private tagsLoaded = false;
+  private baselineCaptureToken = 0;
 
   constructor() {
     effect(() => {
-      if (this.detailsExpanded() && !this.projectIdSignal() && !this.tagsLoaded) {
+      if (this.stackedLayout()) {
+        this.sidebarVisible.set(true);
+        return;
+      }
+      this.sidebarVisible.set(this.defaultSidebarVisible());
+    });
+
+    effect(() => {
+      if (!this.projectIdSignal() && !this.tagsLoaded) {
         this.tagsLoaded = true;
         this.store.loadMyTags();
       }
@@ -627,8 +843,10 @@ export class TaskForm {
     effect(() => {
       const projectId = this.projectIdSignal();
       if (projectId) {
+        this.store.loadProjectStatuses(Number(projectId));
         this.store.loadProjectCustomFields(Number(projectId));
       } else {
+        this.store.loadPersonalStatuses();
         this.store.loadPersonalCustomFields();
       }
     });
@@ -660,16 +878,23 @@ export class TaskForm {
         );
 
         this.selectedTags.set(task.tags ?? []);
+        if ((task.tags?.length ?? 0) > 0 || (task.assignees?.length ?? 0) > 0) {
+          this.detailsExpanded.set(true);
+        }
         this.customFieldValues.set(task.customFieldValues ?? []);
         this.customFieldsTouched.set(new Set());
       } else {
+        const initialParentTaskId = this.parentTaskId() ?? null;
+        const initialProjectId = this.projectId() ?? null;
         this.taskForm.reset({
           priority: 'Medium',
           status: 'To Do',
-          projectId: this.projectId() ?? null,
-          parentTaskId: this.parentTaskId() ?? null,
+          projectId: initialProjectId,
+          parentTaskId: initialParentTaskId,
         });
-        if (this.destinationSelectionRequired()) {
+        if (initialParentTaskId) {
+          this.newTaskDestination.set(initialProjectId ? `project:${initialProjectId}` : '');
+        } else if (this.effectiveDestinationSelectionRequired()) {
           this.newTaskDestination.set('');
         } else {
           this.newTaskDestination.set(
@@ -678,22 +903,36 @@ export class TaskForm {
         }
         this.selectedAssignees.set([]);
         this.selectedTags.set([]);
+        this.detailsExpanded.set(false);
         this.customFieldValues.set([]);
         this.customFieldsTouched.set(new Set());
+        this.initialTaskSnapshot.set(null);
       }
 
       if (this.readOnly()) {
         this.taskForm.disable({ emitEvent: false });
-      } else if (task && !this.canChangeProject()) {
+      } else if ((task || this.parentTaskId()) && !this.canChangeProject()) {
         this.taskForm.enable({ emitEvent: false });
         this.taskForm.get('projectId')?.disable({ emitEvent: false });
       } else {
         this.taskForm.enable({ emitEvent: false });
       }
+      this.taskForm.markAsPristine();
+      this.taskForm.markAsUntouched();
 
+      const captureToken = ++this.baselineCaptureToken;
       setTimeout(() => {
-        this.titleInput()?.nativeElement.focus();
-      }, 50);
+        if (captureToken !== this.baselineCaptureToken) {
+          return;
+        }
+        this.initialTaskSnapshot.set(this.currentTaskSnapshot());
+      });
+
+      if (!task) {
+        setTimeout(() => {
+          this.titleInput()?.nativeElement.focus();
+        }, 50);
+      }
     });
   }
 
@@ -707,6 +946,26 @@ export class TaskForm {
       }
     }
     return description;
+  }
+
+  private normalizeDescriptionForComparison(
+    description: JSONContent | string | null | undefined,
+  ): string {
+    if (!description) {
+      return '';
+    }
+    if (typeof description === 'string') {
+      const trimmed = description.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          return JSON.stringify(JSON.parse(trimmed));
+        } catch {
+          return description;
+        }
+      }
+      return description;
+    }
+    return JSON.stringify(description);
   }
 
   protected onAssigneeAdded(member: {
@@ -787,16 +1046,6 @@ export class TaskForm {
       });
   }
 
-  protected onTagColorChanged(event: { id: number; color: string }) {
-    if (this.readOnly()) {
-      return;
-    }
-    this.store.updateTag(event.id, { color: event.color });
-    this.selectedTags.update((tags) =>
-      tags.map((t) => (t.id === event.id ? { ...t, color: event.color } : t)),
-    );
-  }
-
   protected onMoveToProject(projectId: number | null, event?: Event) {
     if (this.readOnly()) {
       return;
@@ -812,14 +1061,28 @@ export class TaskForm {
     if (this.readOnly()) {
       return;
     }
+    if (!this.stackedLayout()) {
+      this.sidebarVisible.set(false);
+    }
     const task = this.task();
     if (task) {
       this.addSubTask.emit(task.id);
     }
   }
 
+  protected onSidebarToggle() {
+    if (this.stackedLayout()) {
+      return;
+    }
+    this.sidebarVisible.set(!this.sidebarVisible());
+  }
+
   protected onSubTaskClick(subTaskId: number) {
     this.subTaskClicked.emit(subTaskId);
+  }
+
+  protected onParentTaskClicked(parentTaskId: number) {
+    this.parentTaskClicked.emit(parentTaskId);
   }
 
   protected moveTaskToProject(projectId: number | null) {
@@ -909,15 +1172,22 @@ export class TaskForm {
     }
   }
 
-  protected toggleStatus() {
+  protected onStatusSelected(status: StatusDefinition) {
     if (this.readOnly()) {
       return;
     }
-    const currentStatus = this.taskForm.get('status')?.value;
-    const firstStatus =
-      this.availableStatuses().find((s) => s.name !== 'Completed')?.name ?? 'To Do';
-    const newStatus = currentStatus === 'Completed' ? firstStatus : 'Completed';
-    this.taskForm.patchValue({ status: newStatus });
+
+    const subTasks = this.task()?.subTasks ?? [];
+    const incompleteSubTasks = subTasks.filter((st) => !st.completedAt);
+
+    if (status.name === 'Completed' && incompleteSubTasks.length > 0) {
+      const confirmMessage = `Marking this task as completed will also mark all ${incompleteSubTasks.length} incomplete sub-tasks as completed. Continue?`;
+      if (confirm(confirmMessage)) {
+        this.taskForm.patchValue({ status: status.name });
+      }
+    } else {
+      this.taskForm.patchValue({ status: status.name });
+    }
   }
 
   protected onCustomFieldValueChange(definitionId: number, value: TaskCustomFieldValue | null) {
@@ -994,7 +1264,7 @@ export class TaskForm {
     if (this.readOnly()) {
       return;
     }
-    if (this.destinationSelectionRequired() && !this.newTaskDestination()) {
+    if (this.effectiveDestinationSelectionRequired() && !this.newTaskDestination()) {
       return;
     }
     if (this.taskForm.invalid || !this.hasRequiredCustomFields()) {
@@ -1011,7 +1281,7 @@ export class TaskForm {
     }
 
     this.isSubmitting.set(true);
-    const formValue = this.taskForm.value;
+    const formValue = this.taskForm.getRawValue();
 
     const result: Partial<Task> = {
       title: formValue.title!,
@@ -1049,6 +1319,18 @@ export class TaskForm {
     this.tagError.set(null);
   }
 
+  protected onTagAddedEvent(event: Tag) {
+    this.onTagAdded(event);
+  }
+
+  protected onTagRemovedEvent(event: number) {
+    this.onTagRemoved(event);
+  }
+
+  protected onTagCreatedEvent(event: string) {
+    this.onTagCreated(event);
+  }
+
   protected onTagCreatedFromManager(tag: Partial<Tag>) {
     if (this.readOnly()) {
       return;
@@ -1081,6 +1363,9 @@ export class TaskForm {
 
   protected onNewTaskDestinationChanged(event: Event) {
     if (this.readOnly()) {
+      return;
+    }
+    if (!this.canChangeProject()) {
       return;
     }
     const value = (event.target as HTMLSelectElement).value;

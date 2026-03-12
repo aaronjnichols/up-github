@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { Icon } from 'app/components/icon/icon';
 
@@ -25,34 +25,17 @@ import { TagSearch } from '../tag-search/tag-search';
           (searchChanged)="searchChanged.emit($event)" />
       </div>
 
-      <div class="flex flex-wrap gap-3">
-        @for (tag of tags(); track tag.id) {
-          <div class="relative">
+      @if (tags().length > 0) {
+        <div class="flex flex-wrap gap-3">
+          @for (tag of tags(); track tag.id) {
             <app-tag-item
               [tag]="tag"
               [removable]="true"
-              [editable]="true"
               [clickable]="false"
-              (dotClick)="activeColorPicker.set(activeColorPicker() === tag.id ? null : tag.id)"
               (remove)="removeTag($event.tag)" />
-
-            @if (activeColorPicker() === tag.id) {
-              <div
-                class="animate-in fade-in zoom-in-95 absolute bottom-full left-0 z-60 mb-2 flex w-32 flex-wrap gap-1.5 rounded-xl border border-base-300 bg-base-100 p-2 shadow-2xl">
-                @for (c of presetColors; track c) {
-                  <button
-                    type="button"
-                    class="h-4 w-4 rounded-full border border-base-300 transition-all hover:scale-110 active:scale-95"
-                    [style.background-color]="c"
-                    (click)="changeTagColor(tag, c)">
-                    <span class="sr-only">{{ c }}</span>
-                  </button>
-                }
-              </div>
-            }
-          </div>
-        }
-      </div>
+          }
+        </div>
+      }
 
       @if (showCreateNew()) {
         <button
@@ -95,26 +78,8 @@ export class TagPicker {
   /** Emits when the "Create New Tag" button is clicked */
   readonly createNewClicked = output<void>();
 
-  /** Emits when a tag's color is changed */
-  readonly tagColorChanged = output<{ id: number; color: string }>();
-
   /** Emits when the search input changes */
   readonly searchChanged = output<string>();
-
-  protected readonly activeColorPicker = signal<number | null>(null);
-
-  protected readonly presetColors = [
-    '#ae132a',
-    '#1c2b39',
-    '#475d76',
-    '#6e80a9',
-    '#72808a',
-    '#e1b74c',
-    '#2563eb',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-  ];
 
   protected onTagSelected(tag: Tag) {
     this.tagAdded.emit(tag);
@@ -122,10 +87,5 @@ export class TagPicker {
 
   protected removeTag(tag: Tag) {
     this.tagRemoved.emit(tag.id);
-  }
-
-  protected changeTagColor(tag: Tag, color: string) {
-    this.tagColorChanged.emit({ id: tag.id, color });
-    this.activeColorPicker.set(null);
   }
 }

@@ -21,6 +21,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 
 import { ToastService } from 'app/components/toast/toast.service';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
+import { forkJoin } from 'rxjs';
 import { BoardCardSettings } from '../../components/board-card-settings/board-card-settings';
 import { CustomFieldManager } from '../../components/custom-field-manager/custom-field-manager';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
@@ -28,16 +29,45 @@ import { ProjectForm } from '../../components/project-form/project-form';
 import { StatusManager } from '../../components/status-manager/status-manager';
 import { TagManager } from '../../components/tag-manager/tag-manager';
 import { TaskBoard } from '../../components/task-board/task-board';
+import { TaskEditorShell } from '../../components/task-editor-shell/task-editor-shell';
 import { TaskFilterPanel } from '../../components/task-filter-panel/task-filter-panel';
 import { TaskForm } from '../../components/task-form/task-form';
 import { TaskListColumnSettingsModal } from '../../components/task-list-column-settings-modal/task-list-column-settings-modal';
 import { TaskList } from '../../components/task-list/task-list';
+import { TaskSyncState } from '../../components/task-sync-state/task-sync-state';
+import {
+  TaskTrackerTabOption,
+  TaskTrackerTabs,
+} from '../../components/task-tracker-tabs/task-tracker-tabs';
 import { TaskTrackerStore } from '../../services/store';
 import { toAssigneeEmailKey } from '../../utils/assignee-email-key';
 import { BoardCardField, DEFAULT_BOARD_CARD_FIELDS } from '../../viewmodels/board-config';
 import { CreateCustomFieldRequest, UpdateCustomFieldRequest } from '../../viewmodels/custom-field';
 import { Project, Tag, Task, TaskAssignee } from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
+
+type ProjectSettingsTab = 'board' | 'columns' | 'details' | 'fields' | 'statuses' | 'tags' | 'team';
+type ProjectViewTab = 'list' | 'board';
+
+const PROJECT_VIEW_TABS = [
+  { value: 'list', label: 'List' },
+  { value: 'board', label: 'Board' },
+] satisfies readonly TaskTrackerTabOption[];
+
+const PROJECT_MEMBER_SETTINGS_TABS = [
+  { value: 'details', label: 'General' },
+  { value: 'columns', label: 'Layout & Columns' },
+] satisfies readonly TaskTrackerTabOption[];
+
+const PROJECT_ADMIN_SETTINGS_TABS = [
+  { value: 'details', label: 'General' },
+  { value: 'columns', label: 'Layout & Columns' },
+  { value: 'team', label: 'Team Members' },
+  { value: 'fields', label: 'Custom Fields' },
+  { value: 'statuses', label: 'Statuses' },
+  { value: 'tags', label: 'Tags' },
+  { value: 'board', label: 'Board' },
+] satisfies readonly TaskTrackerTabOption[];
 
 @Component({
   selector: 'app-project-view',
@@ -55,14 +85,17 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
     StatusManager,
     TagManager,
     TaskBoard,
+    TaskEditorShell,
     TaskFilterPanel,
     TaskForm,
     TaskList,
     TaskListColumnSettingsModal,
+    TaskSyncState,
+    TaskTrackerTabs,
   ],
   template: `
     <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-2">
-      <header class="mb-4 flex items-center justify-between">
+      <header class="mb-4 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <div class="flex items-center gap-3">
             <h1
@@ -75,110 +108,125 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
           </p>
         </div>
 
-        <div class="flex items-center gap-2 self-start">
-          <app-button
-            color="Ghost"
-            shape="Circle"
-            icon="keyboard"
-            text=""
-            classes="border border-base-300 bg-base-100 shadow-sm"
-            (click)="showShortcutsModal.set(true)"
-            title="Keyboard Shortcuts (?)" />
-          <app-button
-            color="Ghost"
-            shape="Circle"
-            icon="settings"
-            text=""
-            classes="border border-base-300 bg-base-100 shadow-sm"
-            (click)="onManageSettings()"
-            title="Project Settings" />
+        <div class="flex min-w-0 flex-wrap items-start justify-end gap-2 xl:flex-1">
+          <app-task-filter-panel
+            #filterPanel
+            [compact]="true"
+            [taskFilter]="store.taskFilter()"
+            [hideCompleted]="store.hideCompleted()"
+            [assigneeOptions]="projectMemberFilterOptions()"
+            [selectedAssigneeEmails]="selectedAssigneeEmails()"
+            [subTasksToggleVisible]="viewTab() === 'board' && currentProjectSubTasksEnabled()"
+            [showSubTasks]="effectiveShowSubTasksOnBoard()"
+            (taskFilterChange)="store.taskFilter.set($event)"
+            (hideCompletedChange)="store.hideCompleted.set($event)"
+            (assigneeToggled)="toggleAssigneeFilter($event)"
+            (assigneeCleared)="clearAssigneeFilter()"
+            (searchNavigationRequested)="onSearchKeyDown($event)"
+            (showSubTasksChange)="showSubTasksOnBoard.set($event)" />
+
+          <div class="flex items-center gap-2">
+            <app-button
+              color="Ghost"
+              shape="Circle"
+              icon="keyboard"
+              text=""
+              classes="border border-base-300 bg-base-100 shadow-sm"
+              (click)="showShortcutsModal.set(true)"
+              title="Keyboard Shortcuts (?)" />
+            <app-button
+              color="Ghost"
+              shape="Circle"
+              icon="settings"
+              text=""
+              classes="border border-base-300 bg-base-100 shadow-sm"
+              (click)="onManageSettings()"
+              title="Project Settings" />
+          </div>
         </div>
       </header>
 
       <div class="mb-4">
-        <div class="tabs-box tabs bg-base-300/50">
-          <button
-            class="tab text-xs font-bold uppercase transition-all"
-            [class.tab-active]="viewTab() === 'list'"
-            (click)="viewTab.set('list')">
-            List
-          </button>
-          <button
-            class="tab text-xs font-bold uppercase transition-all"
-            [class.tab-active]="viewTab() === 'board'"
-            (click)="viewTab.set('board')">
-            Board
-          </button>
-        </div>
+        <app-task-tracker-tabs
+          [tabs]="viewTabs"
+          [activeTab]="viewTab()"
+          (activeTabChange)="setViewTab($event)" />
       </div>
-
-      <app-task-filter-panel
-        #filterPanel
-        [taskFilter]="store.taskFilter()"
-        [hideCompleted]="store.hideCompleted()"
-        [assigneeOptions]="projectMemberFilterOptions()"
-        [selectedAssigneeEmails]="selectedAssigneeEmails()"
-        [subTasksToggleVisible]="viewTab() === 'board' && currentProjectSubTasksEnabled()"
-        [showSubTasks]="effectiveShowSubTasksOnBoard()"
-        (taskFilterChange)="store.taskFilter.set($event)"
-        (hideCompletedChange)="store.hideCompleted.set($event)"
-        (assigneeToggled)="toggleAssigneeFilter($event)"
-        (assigneeCleared)="clearAssigneeFilter()"
-        (searchNavigationRequested)="onSearchKeyDown($event)"
-        (showSubTasksChange)="showSubTasksOnBoard.set($event)" />
 
       <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <div
-          class="flex h-full min-h-0 flex-1 flex-col overflow-hidden border border-base-300 bg-base-100 px-2 py-2 shadow-2xl shadow-base-300/50">
-          <div class="relative flex-1 overflow-hidden bg-base-200/50">
-            @switch (viewTab()) {
-              @case ('list') {
-                @if (store.loadingTasks()) {
-                  <div class="flex h-full flex-col items-center justify-center gap-4 opacity-40">
-                    <span class="loading loading-lg loading-spinner text-primary"></span>
-                    <span class="text-[10px] font-black tracking-[0.2em] uppercase"
-                      >Synchronizing Data</span
-                    >
-                  </div>
-                } @else {
-                  <app-task-list
-                    #taskList
+          class="flex h-full min-h-0 flex-1 overflow-hidden border border-base-300 bg-base-100 px-2 py-2 shadow-2xl shadow-base-300/50">
+          <app-task-editor-shell
+            class="min-h-0 min-w-0 flex-1"
+            [(visible)]="showTaskModal"
+            [mobileTitle]="editingTask() ? 'Edit Task' : 'New Task'"
+            mobileHeight="ExtraLarge"
+            mobileWidth="ExtraLarge"
+            [mobileOverflowVisible]="true"
+            (closed)="onCloseTaskModal()">
+            <div taskEditorMain class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+              @switch (viewTab()) {
+                @case ('list') {
+                  @if (store.loadingTasks()) {
+                    <app-task-sync-state />
+                  } @else {
+                    <app-task-list
+                      #taskList
+                      [tasks]="tasks()"
+                      [isLoading]="store.loadingTasks()"
+                      [personalSubTasksEnabled]="store.userSettings().subTasksEnabled"
+                      [projectSubTasksEnabled]="projectSubTasksEnabled()"
+                      [projectSubTaskAssigneesEnabled]="projectSubTaskAssigneesEnabled()"
+                      [visibleColumns]="store.visibleColumns()"
+                      [statusDefinitions]="store.currentStatuses()"
+                      [assigneeOptions]="projectAssigneeOptions()"
+                      (toggleComplete)="onToggleTaskStatus($event)"
+                      (assigneesChanged)="onListTaskAssigneesChanged($event)"
+                      (edit)="onEditTask($event)"
+                      (priorityChanged)="onListTaskPriorityChanged($event)"
+                      (dueDateChanged)="onListTaskDueDateChanged($event)"
+                      (statusChanged)="onListTaskStatusChanged($event)"
+                      (taskReordered)="onTaskReordered($event)"
+                      (addTask)="onCreateTask()"
+                      (createSubTask)="onCreateSubTask($event)"
+                      (refresh)="store.loadProjectTasks(projectId()!)" />
+                  }
+                }
+                @case ('board') {
+                  <app-task-board
                     [tasks]="tasks()"
-                    [isLoading]="store.loadingTasks()"
+                    [statusDefinitions]="store.currentStatuses()"
+                    [visibleFields]="boardCardFields()"
                     [personalSubTasksEnabled]="store.userSettings().subTasksEnabled"
                     [projectSubTasksEnabled]="projectSubTasksEnabled()"
-                    [projectSubTaskAssigneesEnabled]="projectSubTaskAssigneesEnabled()"
-                    [visibleColumns]="store.visibleColumns()"
-                    [statusDefinitions]="store.currentStatuses()"
-                    [assigneeOptions]="projectAssigneeOptions()"
-                    (toggleComplete)="onToggleTaskStatus($event)"
-                    (assigneesChanged)="onListTaskAssigneesChanged($event)"
-                    (edit)="onEditTask($event)"
-                    (priorityChanged)="onListTaskPriorityChanged($event)"
-                    (dueDateChanged)="onListTaskDueDateChanged($event)"
-                    (statusChanged)="onListTaskStatusChanged($event)"
-                    (taskReordered)="onTaskReordered($event)"
-                    (addTask)="onCreateTask()"
+                    [isLoading]="store.loadingTasks()"
+                    (taskClicked)="onEditTask($event)"
                     (createSubTask)="onCreateSubTask($event)"
-                    (refresh)="store.loadProjectTasks(projectId()!)" />
+                    (taskStatusChanged)="onTaskStatusChanged($event)"
+                    (taskReordered)="onTaskReordered($event)"
+                    (addTask)="onCreateTask()" />
                 }
               }
-              @case ('board') {
-                <app-task-board
-                  [tasks]="tasks()"
-                  [statusDefinitions]="store.currentStatuses()"
-                  [visibleFields]="boardCardFields()"
-                  [personalSubTasksEnabled]="store.userSettings().subTasksEnabled"
-                  [projectSubTasksEnabled]="projectSubTasksEnabled()"
-                  [isLoading]="store.loadingTasks()"
-                  (taskClicked)="onEditTask($event)"
-                  (createSubTask)="onCreateSubTask($event)"
-                  (taskStatusChanged)="onTaskStatusChanged($event)"
-                  (taskReordered)="onTaskReordered($event)"
-                  (addTask)="onCreateTask()" />
+            </div>
+
+            <ng-template #taskEditor let-layout>
+              @if (showTaskModal()) {
+                <app-task-form
+                  [class]="layout === 'desktop' ? 'h-full' : 'min-h-0 flex-1'"
+                  [task]="editingTask()"
+                  [projectId]="projectId()"
+                  [parentTaskId]="creatingParentTaskId()"
+                  [stackedLayout]="layout === 'mobile'"
+                  [defaultSidebarVisible]="true"
+                  (submitted)="onTaskFormSubmit($event)"
+                  (cancelled)="onCloseTaskModal()"
+                  (deleted)="onDeleteTask($event)"
+                  (subTaskClicked)="onEditTaskById($event)"
+                  (parentTaskClicked)="onEditTaskById($event)"
+                  (addSubTask)="onAddSubTaskFromEditModal($event)" />
               }
-            }
-          </div>
+            </ng-template>
+          </app-task-editor-shell>
         </div>
 
         <!-- Settings Modal -->
@@ -192,73 +240,27 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
           @if (showSettingsModal()) {
             <div class="flex h-full min-h-0 flex-col overflow-hidden">
               <div class="sticky -top-4 z-10 -mx-4 bg-base-100 px-4 pt-4 pb-2">
-                <div class="tabs-box tabs bg-base-300/50">
-                  <button
-                    class="tab text-xs font-bold uppercase transition-all"
-                    [class.tab-active]="settingsTab() === 'details'"
-                    (click)="settingsTab.set('details')">
-                    General
-                  </button>
-                  <button
-                    class="tab text-xs font-bold uppercase transition-all"
-                    [class.tab-active]="settingsTab() === 'columns'"
-                    (click)="settingsTab.set('columns')">
-                    Layout & Columns
-                  </button>
-                  @if (isAdmin()) {
-                    <button
-                      class="tab text-xs font-bold uppercase transition-all"
-                      [class.tab-active]="settingsTab() === 'team'"
-                      (click)="settingsTab.set('team')">
-                      Team members
-                    </button>
-                    <button
-                      class="tab text-xs font-bold uppercase transition-all"
-                      [class.tab-active]="settingsTab() === 'fields'"
-                      (click)="settingsTab.set('fields')">
-                      Custom Fields
-                    </button>
-                    <button
-                      class="tab text-xs font-bold uppercase transition-all"
-                      [class.tab-active]="settingsTab() === 'statuses'"
-                      (click)="settingsTab.set('statuses')">
-                      Statuses
-                    </button>
-                    <button
-                      class="tab text-xs font-bold uppercase transition-all"
-                      [class.tab-active]="settingsTab() === 'tags'"
-                      (click)="settingsTab.set('tags')">
-                      Tags
-                    </button>
-                    <button
-                      class="tab text-xs font-bold uppercase transition-all"
-                      [class.tab-active]="settingsTab() === 'board'"
-                      (click)="settingsTab.set('board')">
-                      Board
-                    </button>
-                  }
-                </div>
+                <app-task-tracker-tabs
+                  [tabs]="settingsTabs()"
+                  [activeTab]="settingsTab()"
+                  (activeTabChange)="setSettingsTab($event)" />
               </div>
 
               <div class="min-h-0 flex-1 overflow-y-auto px-2 py-4">
                 @switch (settingsTab()) {
                   @case ('details') {
                     <div class="space-y-4">
-                      <div>
-                        <p class="text-xs text-base-content/50">
-                          Project name, description, and template options.
-                        </p>
-                      </div>
                       <div
                         class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                         <app-project-form
                           [project]="project()!"
+                          [showActions]="false"
                           (submitted)="onProjectFormSubmit($event)"
                           (cancelled)="showSettingsModal.set(false)"
                           (deleted)="onDeleteProject()" />
 
                         <div
-                          class="h-fit rounded-xl border border-base-300 bg-base-200/50 p-6 xl:sticky xl:top-4 xl:pt-11">
+                          class="h-fit rounded-xl border border-base-300 bg-base-200/50 p-6 xl:sticky xl:top-4 xl:mt-5">
                           <h3
                             class="mb-2 text-sm font-bold tracking-wider text-base-content/50 uppercase">
                             Project Templates
@@ -378,63 +380,35 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
               </div>
             </div>
           }
-        </app-modal>
-
-        <!-- Task Modal -->
-        <app-modal
-          [(visible)]="showTaskModal"
-          [title]="editingTask() ? 'Edit Task' : 'New Task'"
-          [overflowVisible]="true"
-          height="ExtraLarge"
-          [width]="isSubTaskPanelOpen() ? 'Full' : 'ExtraLarge'">
-          @if (showTaskModal()) {
-            <div class="flex h-full max-h-full min-h-0 items-stretch gap-4 overflow-hidden">
-              <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                <app-task-form
-                  class="min-h-0 flex-1"
-                  [task]="editingTask()"
-                  [projectId]="projectId()"
-                  [parentTaskId]="creatingParentTaskId()"
-                  (submitted)="onTaskFormSubmit($event)"
-                  (cancelled)="onCloseTaskModal()"
-                  (deleted)="onDeleteTask($event)"
-                  (subTaskClicked)="onEditTaskById($event)"
-                  (addSubTask)="onAddSubTaskFromEditModal($event)" />
-              </div>
-              @if (isSubTaskPanelOpen()) {
-                <div
-                  class="flex h-full min-h-0 w-full max-w-xl min-w-0 flex-col overflow-hidden border-l border-base-300 pl-4">
-                  <div
-                    class="mb-3 flex shrink-0 items-center justify-between rounded-lg border border-base-300/70 bg-base-200/30 px-3 py-2">
-                    <div class="min-w-0">
-                      <p
-                        class="text-[10px] font-bold tracking-wider text-base-content/45 uppercase">
-                        Sub-task Panel
-                      </p>
-                      <p class="truncate text-xs text-base-content/65">
-                        {{ selectedSubTask() ? 'You are editing a sub-task' : 'Create a sub-task' }}
-                      </p>
-                    </div>
+          <ng-template #footer>
+            @if (settingsTab() === 'details') {
+              <div
+                class="flex flex-col gap-3 border-t border-base-200 px-4 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  @if (project()) {
                     <app-button
-                      color="Ghost"
+                      color="Error"
                       size="Small"
-                      icon="west"
-                      text="Back to Parent"
-                      classes="border border-base-300 bg-base-100 hover:bg-base-200"
-                      (click)="onCloseSubTaskPanel()" />
-                  </div>
-                  <app-task-form
-                    class="min-h-0 flex-1"
-                    [task]="selectedSubTask()"
-                    [projectId]="subTaskPanelProjectId()"
-                    [parentTaskId]="subTaskPanelParentTaskId()"
-                    (submitted)="onSubTaskFormSubmit($event)"
-                    (cancelled)="onCloseSubTaskPanel()"
-                    (deleted)="onDeleteSubTask($event)" />
+                      text="Delete Project"
+                      classes="btn-outline border-error/40 bg-error/5 hover:bg-error/10"
+                      (click)="onDeleteProject()" />
+                  }
                 </div>
-              }
-            </div>
-          }
+                <div class="flex justify-end gap-3">
+                  <app-button
+                    color="Ghost"
+                    text="Cancel"
+                    classes="font-bold"
+                    (click)="showSettingsModal.set(false)" />
+                  <app-button
+                    text="Update Project"
+                    classes="px-8 font-black tracking-wide shadow-lg shadow-primary/30"
+                    [disabled]="projectFormComponent()?.submitDisabled() ?? true"
+                    (click)="projectFormComponent()?.submit()" />
+                </div>
+              </div>
+            }
+          </ng-template>
         </app-modal>
 
         <app-modal
@@ -580,19 +554,17 @@ export class ProjectView implements OnInit {
   protected readonly currentUserService = inject(CurrentUserService);
 
   protected readonly filterPanel = viewChild(TaskFilterPanel);
+  protected readonly projectFormComponent = viewChild(ProjectForm);
   protected readonly taskListComponent = viewChild(TaskList);
 
   protected readonly projectId = signal<number | null>(null);
+  protected readonly routeTaskId = signal<number | null>(null);
   protected readonly showTaskModal = signal(false);
   protected readonly showShortcutsModal = signal(false);
   protected readonly showSettingsModal = signal(false);
-  protected readonly settingsTab = signal<
-    'board' | 'columns' | 'details' | 'fields' | 'statuses' | 'tags' | 'team'
-  >('details');
-  protected readonly viewTab = signal<'list' | 'board'>('list');
+  protected readonly settingsTab = signal<ProjectSettingsTab>('details');
+  protected readonly viewTab = signal<ProjectViewTab>('list');
   protected readonly editingTask = signal<Task | null>(null);
-  protected readonly selectedSubTaskId = signal<number | null>(null);
-  protected readonly creatingSubTaskInPanel = signal(false);
   protected readonly creatingParentTaskId = signal<number | null>(null);
   protected readonly tagError = signal<string | null>(null);
   protected readonly showSaveTemplateModal = signal(false);
@@ -603,6 +575,11 @@ export class ProjectView implements OnInit {
   protected readonly saveTemplateError = signal<string | null>(null);
   protected readonly currentUserEmail = signal<string | null>(null);
   protected readonly showSubTasksOnBoard = signal<boolean | null>(null);
+  protected readonly settingsTabs = computed(() =>
+    this.isAdmin() ? PROJECT_ADMIN_SETTINGS_TABS : PROJECT_MEMBER_SETTINGS_TABS,
+  );
+  protected readonly viewTabs = PROJECT_VIEW_TABS;
+  private invalidRouteTaskId: number | null = null;
   protected readonly effectiveShowSubTasksOnBoard = computed(
     () => this.showSubTasksOnBoard() ?? !this.store.userSettings().hideSubTasksInBoard,
   );
@@ -622,31 +599,6 @@ export class ProjectView implements OnInit {
   protected readonly projectTasks = computed(() =>
     this.store.tasks().filter((t) => t.projectId === this.projectId()),
   );
-  protected readonly selectedSubTask = computed(() => {
-    const selectedSubTaskId = this.selectedSubTaskId();
-    if (!selectedSubTaskId) {
-      return null;
-    }
-    return this.store.tasks().find((task) => task.id === selectedSubTaskId) ?? null;
-  });
-  protected readonly selectedSubTaskProjectId = computed(
-    () => this.selectedSubTask()?.projectId ?? null,
-  );
-  protected readonly isSubTaskPanelOpen = computed(
-    () => !!this.selectedSubTask() || this.creatingSubTaskInPanel(),
-  );
-  protected readonly subTaskPanelProjectId = computed(
-    () => this.selectedSubTaskProjectId() ?? this.editingTask()?.projectId ?? this.projectId(),
-  );
-  protected readonly subTaskPanelParentTaskId = computed(() => {
-    if (this.selectedSubTask()) {
-      return this.selectedSubTask()?.parentTaskId ?? null;
-    }
-    if (this.creatingSubTaskInPanel()) {
-      return this.editingTask()?.id ?? null;
-    }
-    return null;
-  });
 
   protected readonly tasks = computed(() => {
     let tasks = this.store.tasks().filter((t) => t.projectId === this.projectId());
@@ -754,6 +706,12 @@ export class ProjectView implements OnInit {
 
   constructor() {
     effect(() => {
+      if (this.showTaskModal()) {
+        this.store.projectSidebarCollapsed.set(true);
+      }
+    });
+
+    effect(() => {
       const loading = this.store.loadingTasks();
 
       if (!loading) {
@@ -774,18 +732,72 @@ export class ProjectView implements OnInit {
         });
       }
     });
+
+    effect(() => {
+      const projectId = this.projectId();
+      const routeTaskId = this.routeTaskId();
+      const tasks = this.store.tasks();
+      const loadingTasks = this.store.loadingTasks();
+
+      if (!projectId) {
+        return;
+      }
+
+      if (routeTaskId === null) {
+        this.invalidRouteTaskId = null;
+        if (this.showTaskModal() && !!this.editingTask()) {
+          this.closeTaskModalState();
+        }
+        return;
+      }
+
+      const routeTask = tasks.find(
+        (task) => task.id === routeTaskId && task.projectId === projectId,
+      );
+      if (routeTask) {
+        this.invalidRouteTaskId = null;
+        this.openTaskModal(routeTask);
+        if (this.viewTab() === 'list') {
+          setTimeout(() => {
+            this.taskListComponent()?.focusTaskById(routeTask.id);
+          });
+        }
+        return;
+      }
+
+      if (loadingTasks || this.invalidRouteTaskId === routeTaskId) {
+        return;
+      }
+
+      this.invalidRouteTaskId = routeTaskId;
+      this.toastService.error(
+        'Task Not Found',
+        'The requested task does not exist in this project.',
+      );
+      this.navigateToProjectRoute(true);
+    });
   }
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
       this.currentUserEmail.set(user.name || null);
     });
-    this.route.params.subscribe((params) => {
-      const id = +params['projectId'];
-      this.projectId.set(id);
-      this.store.loadProjectCustomFields(id);
-      this.store.selectProject(id);
-      this.store.loadProject(id);
+    this.route.paramMap.subscribe((params) => {
+      const projectId = this.parseRouteId(params.get('projectId'));
+      if (!projectId) {
+        return;
+      }
+      const previousProjectId = this.projectId();
+      const projectChanged = previousProjectId !== projectId;
+      const taskId = this.parseRouteId(params.get('taskId'));
+
+      this.projectId.set(projectId);
+      this.routeTaskId.set(taskId);
+
+      if (projectChanged) {
+        this.store.selectProject(projectId);
+        this.store.loadProject(projectId);
+      }
     });
   }
 
@@ -836,6 +848,14 @@ export class ProjectView implements OnInit {
       this.store.loadProjectColumns(id);
     }
     this.showSettingsModal.set(true);
+  }
+
+  protected setSettingsTab(tab: string) {
+    this.settingsTab.set(tab as ProjectSettingsTab);
+  }
+
+  protected setViewTab(tab: string) {
+    this.viewTab.set(tab as ProjectViewTab);
   }
 
   protected onManageTeam() {
@@ -968,50 +988,28 @@ export class ProjectView implements OnInit {
 
   protected onCreateTask() {
     this.editingTask.set(null);
-    this.selectedSubTaskId.set(null);
-    this.creatingSubTaskInPanel.set(false);
     this.creatingParentTaskId.set(null);
+    this.clearTaskRoute();
     this.showTaskModal.set(true);
   }
 
   protected onCreateSubTask(parentTaskId: number) {
     this.creatingParentTaskId.set(parentTaskId);
-    this.selectedSubTaskId.set(null);
-    this.creatingSubTaskInPanel.set(false);
     this.editingTask.set(null);
+    this.clearTaskRoute();
     this.showTaskModal.set(true);
   }
 
   protected onAddSubTaskFromEditModal(parentTaskId: number) {
-    const editingTask = this.editingTask();
-    if (!editingTask || editingTask.id !== parentTaskId || editingTask.parentTaskId) {
-      this.onCreateSubTask(parentTaskId);
-      return;
-    }
-    this.selectedSubTaskId.set(null);
-    this.creatingParentTaskId.set(null);
-    this.creatingSubTaskInPanel.set(true);
+    this.onCreateSubTask(parentTaskId);
   }
 
   protected onEditTask(task: Task) {
-    this.editingTask.set(task);
-    this.selectedSubTaskId.set(null);
-    this.creatingSubTaskInPanel.set(false);
-    this.creatingParentTaskId.set(null);
-    this.showTaskModal.set(true);
+    this.navigateToTaskRoute(task.id);
   }
 
   protected onEditTaskById(taskId: number) {
-    const parentTask = this.editingTask();
-    if (!parentTask || parentTask.parentTaskId) {
-      return;
-    }
-    const subTask = this.store.tasks().find((task) => task.id === taskId);
-    if (!subTask || subTask.parentTaskId !== parentTask.id) {
-      return;
-    }
-    this.creatingSubTaskInPanel.set(false);
-    this.selectedSubTaskId.set(subTask.id);
+    this.navigateToTaskRoute(taskId);
   }
 
   protected onToggleTaskStatus(task: Task) {
@@ -1125,15 +1123,6 @@ export class ProjectView implements OnInit {
     }
   }
 
-  protected onDeleteSubTask(task: Task) {
-    if (confirm(`Are you sure you want to delete "${task.title}"?`)) {
-      this.store.deleteTask(task.id).subscribe(() => {
-        this.onCloseSubTaskPanel();
-        this.refreshEditingTask();
-      });
-    }
-  }
-
   protected onTaskFormSubmit(taskData: Partial<Task>) {
     const editingTask = this.editingTask();
     const obs = editingTask
@@ -1149,6 +1138,7 @@ export class ProjectView implements OnInit {
         if (editingTask) {
           this.taskListComponent()?.updateTask(updatedTask);
         }
+        this.completePendingSubTasks(editingTask, taskData);
         this.onCloseTaskModal();
         this.editingTask.set(null);
       },
@@ -1232,52 +1222,104 @@ export class ProjectView implements OnInit {
       });
   }
 
-  protected onSubTaskFormSubmit(taskData: Partial<Task>) {
-    const selectedSubTask = this.selectedSubTask();
-    if (!selectedSubTask && !this.creatingSubTaskInPanel()) {
+  protected onCloseTaskModal() {
+    const hasTaskRoute = this.routeTaskId() !== null;
+    this.closeTaskModalState();
+    if (hasTaskRoute) {
+      this.routeTaskId.set(null);
+      this.navigateToProjectRoute();
+    }
+  }
+
+  private openTaskModal(task: Task) {
+    const hydratedTask = this.hydrateTaskWithSubTasks(task);
+    if (this.editingTask()?.id === hydratedTask.id && this.showTaskModal()) {
       return;
     }
-    const obs = selectedSubTask
-      ? this.store.updateTask(selectedSubTask.id, taskData)
-      : this.store.createTask({
-          ...taskData,
-          projectId: this.subTaskPanelProjectId()!,
-          parentTaskId: this.subTaskPanelParentTaskId() ?? undefined,
-        });
+    this.editingTask.set(hydratedTask);
+    this.creatingParentTaskId.set(null);
+    this.showTaskModal.set(true);
+  }
 
-    obs.subscribe({
-      next: (updatedTask) => {
-        if (!selectedSubTask) {
-          this.creatingSubTaskInPanel.set(false);
-          this.selectedSubTaskId.set(updatedTask.id);
-        }
-        this.taskListComponent()?.updateTask(updatedTask);
-        this.refreshEditingTask();
+  private closeTaskModalState() {
+    this.showTaskModal.set(false);
+    this.editingTask.set(null);
+    this.creatingParentTaskId.set(null);
+  }
+
+  private clearTaskRoute() {
+    if (this.routeTaskId() === null) {
+      return;
+    }
+    this.routeTaskId.set(null);
+    this.navigateToProjectRoute();
+  }
+
+  private completePendingSubTasks(editingTask: Task | null, taskData: Partial<Task>) {
+    if (!editingTask || editingTask.status === 'Completed' || taskData.status !== 'Completed') {
+      return;
+    }
+    const incompleteSubTaskIds =
+      editingTask.subTasks
+        ?.filter((subTask) => !subTask.completedAt)
+        .map((subTask) => subTask.id) ?? [];
+    if (incompleteSubTaskIds.length === 0) {
+      return;
+    }
+    forkJoin(incompleteSubTaskIds.map((subTaskId) => this.store.completeTask(subTaskId))).subscribe(
+      {
+        error: (err) => {
+          const message = err.error?.error || 'Failed to update one or more sub-tasks';
+          this.toastService.error('Update Failed', message);
+        },
       },
-      error: (err) => {
-        const message = err.error?.error || 'Failed to save task. Please try again.';
-        this.toastService.error('Save Failed', message);
-      },
+    );
+  }
+
+  private navigateToTaskRoute(taskId: number, replaceUrl = false) {
+    const projectId = this.projectId();
+    if (!projectId) {
+      return;
+    }
+    void this.router.navigate(['/task-tracker', 'projects', projectId, 'tasks', taskId], {
+      replaceUrl,
     });
   }
 
-  protected onCloseTaskModal() {
-    this.showTaskModal.set(false);
-    this.onCloseSubTaskPanel();
-  }
-
-  protected onCloseSubTaskPanel() {
-    this.creatingSubTaskInPanel.set(false);
-    this.selectedSubTaskId.set(null);
-  }
-
-  protected refreshEditingTask() {
-    const editingTaskId = this.editingTask()?.id;
-    if (!editingTaskId) {
+  private navigateToProjectRoute(replaceUrl = false) {
+    const projectId = this.projectId();
+    if (!projectId) {
       return;
     }
-    const latestEditingTask = this.store.tasks().find((task) => task.id === editingTaskId) ?? null;
-    this.editingTask.set(latestEditingTask);
+    void this.router.navigate(['/task-tracker', 'projects', projectId], { replaceUrl });
+  }
+
+  private parseRouteId(value: string | null): number | null {
+    if (!value) {
+      return null;
+    }
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  private hydrateTaskWithSubTasks(task: Task): Task {
+    if (task.parentTaskId) {
+      return task;
+    }
+    const subTasks = this.store
+      .tasks()
+      .filter((candidate) => candidate.parentTaskId === task.id)
+      .map((subTask) => ({
+        id: subTask.id,
+        title: subTask.title,
+        status: subTask.status,
+        priority: subTask.priority,
+        dueDate: subTask.dueDate,
+        assignees: subTask.assignees,
+        completedAt: subTask.completedAt,
+        orderIndex: subTask.orderIndex,
+      }));
+    return { ...task, subTasks };
   }
 
   protected onMemberAdded(member: {

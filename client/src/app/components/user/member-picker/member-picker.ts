@@ -15,6 +15,7 @@ import { UserSearchResult } from 'app/models/user';
 import { UserSearch } from '../user-search/user-search';
 
 import { Avatar } from 'app/components/avatar/avatar';
+import { toAssigneeEmailKey } from 'app/modules/taskTracker/utils/assignee-email-key';
 
 /**
  * Component for picking team members and assigning roles or adding as task assignees.
@@ -30,6 +31,7 @@ import { Avatar } from 'app/components/avatar/avatar';
           [onlyShowOptions]="onlyShowOptions()"
           [excludeEmails]="excludeEmails()"
           [modulePath]="modulePath()"
+          [placeholder]="placeholder()"
           (userSelected)="onUserSelected($event)" />
       </div>
 
@@ -53,7 +55,7 @@ import { Avatar } from 'app/components/avatar/avatar';
               [photoUrl]="member.photoUrl"
               [displayName]="member.displayName"
               [size]="24" />
-            <span class="text-sm font-medium">{{ member.displayName }}</span>
+            <span class="text-xs font-medium">{{ member.displayName }}</span>
 
             @if (showRoleSelector()) {
               <div class="divider mx-0 divider-horizontal h-4 self-center"></div>
@@ -70,9 +72,9 @@ import { Avatar } from 'app/components/avatar/avatar';
 
             <button
               type="button"
-              class="flex h-5 w-5 items-center justify-center rounded-full transition-colors hover:bg-error hover:text-error-content"
+              class="flex h-4 w-4 items-center justify-center rounded-full transition-colors hover:bg-error hover:text-error-content"
               (click)="$event.stopPropagation(); removeMember(member)">
-              <app-icon iconCode="close" class="text-xs" />
+              <app-icon iconCode="close" class="text-xs!" [size]="16" />
             </button>
           </div>
         }
@@ -106,6 +108,9 @@ export class MemberPicker {
 
   /** The module path for the API endpoint (e.g., 'task-tracker' or 'whiteboard') */
   readonly modulePath = input<string>('task-tracker');
+
+  /** Optional placeholder text for the search input. */
+  readonly placeholder = input<string>('Assign to...');
 
   /** If true, only search within userOptions and don't call the API. */
   readonly onlyShowOptions = input<boolean>(false);
@@ -171,7 +176,8 @@ export class MemberPicker {
   );
 
   protected onUserSelected(user: UserSearchResult) {
-    if (this.selectedMembers().some((m) => m.email === user.email)) return;
+    const userEmailKey = toAssigneeEmailKey(user.email);
+    if (this.selectedMembers().some((m) => toAssigneeEmailKey(m.email) === userEmailKey)) return;
 
     const newMember = {
       userId: user.id,

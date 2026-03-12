@@ -25,6 +25,7 @@ import {
   ICellEditorParams,
   ICellRendererParams,
   IsRowValidDropPositionParams,
+  RowClickedEvent,
   RowDragEndEvent,
   themeQuartz,
   ValueFormatterParams,
@@ -61,6 +62,7 @@ type AssigneeOption = { id: string; email: string; displayName: string; photoUrl
           [theme]="theme()"
           (gridReady)="onGridReady($event)"
           (cellClicked)="onCellClicked($event)"
+          (rowClicked)="onRowClicked($event)"
           (cellValueChanged)="onCellValueChanged($event)"
           (rowDragEnd)="onRowDragEnd($event)"></ag-grid-angular>
 
@@ -83,7 +85,7 @@ type AssigneeOption = { id: string; email: string; displayName: string; photoUrl
         }
       </div>
 
-      <div class="mt-2 flex items-center justify-between bg-base-100/95">
+      <div class="mt-2 flex items-center justify-between bg-base-100/95 px-2">
         <button
           id="addTaskButton"
           (click)="addTask.emit()"
@@ -177,6 +179,8 @@ export class TaskList {
   private readonly themeSwitcher = inject(ThemeSwitcher);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private gridApi?: GridApi<Task>;
+  private pendingFocusedTaskId: number | null = null;
+  private suppressNextRowClickEdit = false;
 
   protected readonly focusedTaskId = signal<number | null>(null);
 
@@ -494,19 +498,12 @@ export class TaskList {
                 : col.columnKey === 'system:AssignedTo'
                   ? {
                       values: (params: ICellEditorParams<Task>) => {
-                        const all = [
+                        return [
                           '__unassigned__',
                           ...this.getEligibleAssignees(params.data).map(
                             (assignee) => assignee.email,
                           ),
                         ];
-                        const assignedEmails = new Set(
-                          (params.data?.assignees ?? []).map((a) => a.user.email.toLowerCase()),
-                        );
-                        return all.filter(
-                          (email) =>
-                            email === '__unassigned__' || !assignedEmails.has(email.toLowerCase()),
-                        );
                       },
                       cellRenderer: TaskAssigneeOptionRenderer,
                       cellRendererParams: {
@@ -607,24 +604,60 @@ export class TaskList {
   private readonly rowDataEffect = effect(() => {
     const rowData = this.tasks();
     this.gridApi?.setGridOption('rowData', rowData);
+    if (this.pendingFocusedTaskId !== null) {
+      this.tryFocusTaskById(this.pendingFocusedTaskId);
+    }
   });
 
   protected onGridReady(params: GridReadyEvent<Task>): void {
     this.gridApi = params.api;
+    if (this.pendingFocusedTaskId !== null) {
+      this.tryFocusTaskById(this.pendingFocusedTaskId);
+      return;
+    }
     this.focusFirstTask();
   }
 
   protected onCellClicked(event: CellClickedEvent<Task>): void {
-    if (event.data) {
-      this.focusedTaskId.set(event.data.id);
-      if (this.canEditColumn(event.data, event.column.getColId()) && event.rowIndex !== null) {
+    const clickedTask = this.resolveTaskFromCellClickEvent(event);
+    if (clickedTask) {
+      this.focusedTaskId.set(clickedTask.id);
+      if (
+        event.data &&
+        this.canEditColumn(event.data, event.column.getColId()) &&
+        event.rowIndex !== null
+      ) {
+        this.suppressNextRowClickEdit = true;
         this.gridApi?.startEditingCell({
           rowIndex: event.rowIndex,
           colKey: event.column.getColId(),
         });
         return;
       }
-      this.edit.emit(event.data);
+      this.edit.emit(clickedTask);
+    }
+  }
+
+  protected onRowClicked(event: RowClickedEvent<Task>): void {
+    if (this.suppressNextRowClickEdit) {
+      this.suppressNextRowClickEdit = false;
+      return;
+    }
+    const clickedTask = event.data;
+    if (!clickedTask) {
+      return;
+    }
+    const clickTarget = event.event?.target;
+    const columnId =
+      clickTarget instanceof HTMLElement
+        ? (clickTarget.closest('.ag-cell')?.getAttribute('col-id') ?? '')
+        : '';
+    if (columnId && this.canEditColumn(clickedTask, columnId) && event.rowIndex !== null) {
+      return;
+    }
+    if (!columnId) {
+      this.focusedTaskId.set(clickedTask.id);
+      this.edit.emit(clickedTask);
     }
   }
 
@@ -740,11 +773,7 @@ export class TaskList {
 
   private focusAndSelectTask(task: Task): void {
     this.focusedTaskId.set(task.id);
-    const node = this.gridApi?.getRowNode(task.id.toString());
-    if (node) {
-      node.setSelected(true);
-      this.gridApi?.ensureIndexVisible(node.rowIndex!);
-    }
+    this.tryFocusTaskById(task.id);
   }
 
   public focusFirstTask(focusNatively = false): void {
@@ -761,6 +790,16 @@ export class TaskList {
       if (focusNatively) {
         this.elementRef.nativeElement.focus();
       }
+    }
+  }
+
+  public focusTaskById(taskId: number): void {
+    if (!Number.isInteger(taskId) || taskId <= 0) {
+      return;
+    }
+    this.focusedTaskId.set(taskId);
+    if (!this.tryFocusTaskById(taskId)) {
+      this.pendingFocusedTaskId = taskId;
     }
   }
 
@@ -807,6 +846,17 @@ export class TaskList {
     return !this.isTaskReadOnly(task);
   }
 
+  private tryFocusTaskById(taskId: number): boolean {
+    const node = this.gridApi?.getRowNode(taskId.toString());
+    if (!node) {
+      return false;
+    }
+    node.setSelected(true);
+    this.gridApi?.ensureIndexVisible(node.rowIndex!);
+    this.pendingFocusedTaskId = null;
+    return true;
+  }
+
   private canEditColumn(task: Task | null | undefined, columnKey: string): boolean {
     if (this.isTaskReadOnly(task)) {
       return false;
@@ -825,6 +875,37 @@ export class TaskList {
 
   private isTaskReadOnly(task: Task | null | undefined): boolean {
     return !!task && this.readOnlyTaskIds().has(task.id);
+  }
+
+  private resolveTaskFromCellClickEvent(event: CellClickedEvent<Task>): Task | null {
+    if (event.data) {
+      return event.data;
+    }
+    if (event.node?.data) {
+      return event.node.data;
+    }
+    if (event.rowIndex !== null && event.rowIndex !== undefined) {
+      const rowTask = this.gridApi?.getDisplayedRowAtIndex(event.rowIndex)?.data;
+      if (rowTask) {
+        return rowTask;
+      }
+    }
+    const nodeId = Number.parseInt(event.node?.id ?? '', 10);
+    if (Number.isInteger(nodeId)) {
+      const nodeTask = this.tasks().find((task) => task.id === nodeId);
+      if (nodeTask) {
+        return nodeTask;
+      }
+    }
+    const key = event.node?.key;
+    if (!key) {
+      return null;
+    }
+    const taskId = Number.parseInt(key, 10);
+    if (!Number.isInteger(taskId)) {
+      return null;
+    }
+    return this.tasks().find((task) => task.id === taskId) ?? null;
   }
 
   private getSortableValue(
@@ -910,17 +991,24 @@ export class TaskList {
   }
 
   private getEligibleAssignees(task: Task | null | undefined): AssigneeOption[] {
+    const assignedEmails = new Set(
+      (task?.assignees ?? []).map((assignee) => assignee.user.email.toLowerCase()),
+    );
     const projectId = task?.projectId;
     if (projectId) {
       const projectAssignees = this.projectAssigneeOptions().get(projectId);
       if (projectAssignees) {
-        return [...projectAssignees].sort((a, b) => a.displayName.localeCompare(b.displayName));
+        return [...projectAssignees]
+          .filter((assignee) => !assignedEmails.has(assignee.email.toLowerCase()))
+          .sort((a, b) => a.displayName.localeCompare(b.displayName));
       }
       if (this.enforceProjectAssigneeOptions()) {
         return [];
       }
     }
-    return this.availableAssignees();
+    return this.availableAssignees().filter(
+      (assignee) => !assignedEmails.has(assignee.email.toLowerCase()),
+    );
   }
 
   private toIsoDateString(value: unknown): string | null {

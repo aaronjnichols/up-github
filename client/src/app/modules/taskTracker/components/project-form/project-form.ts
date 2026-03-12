@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControlStatus, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { InputText } from 'app/components/input-text/input-text';
@@ -28,10 +28,6 @@ import { Project } from '../../viewmodels/task';
       [formGroup]="projectForm"
       (ngSubmit)="onSubmit()"
       class="relative overflow-hidden rounded-2xl [box-shadow:0_20px_60px_-44px_oklch(var(--p)/0.9),0_1px_0_oklch(var(--bc)/0.1)_inset] [background:linear-gradient(150deg,oklch(var(--b2)/0.82),oklch(var(--b1)/0.96)_48%),linear-gradient(0deg,oklch(var(--b1)/0.95),oklch(var(--b1)/0.95))] sm:rounded-[1.25rem] sm:p-6">
-      <div
-        class="pointer-events-none absolute [inset:-30%_32%_auto_-30%] h-[220px] rounded-full [background:radial-gradient(circle,oklch(var(--in)/0.2)_0%,transparent_72%)]"></div>
-      <div
-        class="pointer-events-none absolute [inset:auto_-22%_-34%_42%] h-[280px] rounded-full [background:radial-gradient(circle,oklch(var(--p)/0.2)_0%,transparent_74%)]"></div>
       <div class="relative z-10 space-y-5 sm:space-y-6">
         @if (!project()) {
           <div class="grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
@@ -39,7 +35,7 @@ import { Project } from '../../viewmodels/task';
               class="rounded-2xl border border-base-content/12 p-4 [box-shadow:0_14px_35px_-30px_oklch(0_0_0/0.95),0_1px_0_oklch(var(--bc)/0.08)_inset] [background:linear-gradient(115deg,oklch(var(--b1)/0.85),oklch(var(--b1)/0.55)),linear-gradient(0deg,oklch(var(--b1)/0.6),oklch(var(--b1)/0.6))] sm:p-5">
               <div class="mb-4">
                 <p
-                  class="flex items-center gap-[0.55rem] text-[0.68rem] font-black tracking-[0.2em] text-base-content/58 uppercase">
+                  class="flex items-center gap-2 text-xs font-semibold tracking-wide text-base-content/60 uppercase">
                   <app-icon iconCode="edit_square" [size]="16" class="text-primary/78" />
                   Core Details
                 </p>
@@ -52,7 +48,7 @@ import { Project } from '../../viewmodels/task';
                   placeholder="Name your project"
                   [required]="true"
                   [formControl]="$any(projectForm.get('name'))"
-                  inputClasses="text-lg font-black tracking-tight" />
+                  inputClasses="text-lg" />
                 <app-textarea
                   formControlName="description"
                   label="Description"
@@ -66,7 +62,7 @@ import { Project } from '../../viewmodels/task';
                 class="rounded-2xl border border-base-content/12 p-4 [box-shadow:0_14px_35px_-30px_oklch(0_0_0/0.95),0_1px_0_oklch(var(--bc)/0.08)_inset] [background:linear-gradient(115deg,oklch(var(--b1)/0.85),oklch(var(--b1)/0.55)),linear-gradient(0deg,oklch(var(--b1)/0.6),oklch(var(--b1)/0.6))] sm:p-5">
                 <div class="mb-3">
                   <p
-                    class="flex items-center gap-[0.55rem] text-[0.68rem] font-black tracking-[0.2em] text-base-content/58 uppercase">
+                    class="flex items-center gap-2 text-xs font-semibold tracking-wide text-base-content/60 uppercase">
                     <app-icon iconCode="lan" [size]="16" class="text-primary/78" />
                     Workflow
                   </p>
@@ -75,7 +71,7 @@ import { Project } from '../../viewmodels/task';
                   <label
                     class="group flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-base-content/12 px-4 py-3 transition-all [background:linear-gradient(145deg,oklch(var(--b2)/0.9),oklch(var(--b1)/0.55))] hover:border-primary/45 hover:bg-primary/8">
                     <div class="space-y-1">
-                      <p class="text-sm font-black tracking-tight text-base-content/84">
+                      <p class="text-sm font-bold tracking-tight text-base-content/80">
                         Enable Sub-tasks
                       </p>
                       <p class="text-xs leading-relaxed font-medium text-base-content/56">
@@ -93,7 +89,7 @@ import { Project } from '../../viewmodels/task';
                     [class.cursor-pointer]="!isSubTaskAssigneeOverridesDisabled()"
                     [class.opacity-60]="isSubTaskAssigneeOverridesDisabled()">
                     <div class="space-y-1">
-                      <p class="text-sm font-black tracking-tight text-base-content/84">
+                      <p class="text-sm font-bold tracking-tight text-base-content/80">
                         Allow Sub-task Assignee Overrides
                       </p>
                       <p class="text-xs leading-relaxed font-medium text-base-content/56">
@@ -113,7 +109,7 @@ import { Project } from '../../viewmodels/task';
                 <div class="space-y-3">
                   <div>
                     <p
-                      class="flex items-center gap-[0.55rem] text-[0.68rem] font-black tracking-[0.2em] text-base-content/58 uppercase">
+                      class="flex items-center gap-2 text-xs font-semibold tracking-wide text-base-content/60 uppercase">
                       <app-icon iconCode="rocket_launch" [size]="16" class="text-primary/78" />
                       Optional Accelerator
                     </p>
@@ -125,9 +121,9 @@ import { Project } from '../../viewmodels/task';
                     id="templateSelect"
                     class="select-bordered select h-11 w-full rounded-xl border-base-content/20 bg-base-100/82 font-semibold focus:border-primary/65 focus:outline-none"
                     formControlName="templateId">
-                    <option [value]="null">No Template (Blank Project)</option>
+                    <option [ngValue]="null">No Template (Blank Project)</option>
                     @for (template of templates(); track template.id) {
-                      <option [value]="template.id">{{ template.name }}</option>
+                      <option [ngValue]="template.id">{{ template.name }}</option>
                     }
                   </select>
                   <p class="px-1 text-xs text-base-content/54">
@@ -142,7 +138,7 @@ import { Project } from '../../viewmodels/task';
             class="rounded-2xl border border-base-content/12 p-4 [box-shadow:0_14px_35px_-30px_oklch(0_0_0/0.95),0_1px_0_oklch(var(--bc)/0.08)_inset] [background:linear-gradient(115deg,oklch(var(--b1)/0.85),oklch(var(--b1)/0.55)),linear-gradient(0deg,oklch(var(--b1)/0.6),oklch(var(--b1)/0.6))] sm:p-5">
             <div class="mb-4">
               <p
-                class="flex items-center gap-[0.55rem] text-[0.68rem] font-black tracking-[0.2em] text-base-content/58 uppercase">
+                class="flex items-center gap-2 text-xs font-semibold tracking-wide text-base-content/60 uppercase">
                 <app-icon iconCode="edit_square" [size]="16" class="text-primary/78" />
                 Core Details
               </p>
@@ -155,7 +151,7 @@ import { Project } from '../../viewmodels/task';
                 placeholder="Name your project"
                 [required]="true"
                 [formControl]="$any(projectForm.get('name'))"
-                inputClasses="text-lg font-black tracking-tight" />
+                inputClasses="text-lg" />
               <app-textarea
                 formControlName="description"
                 label="Description"
@@ -168,7 +164,7 @@ import { Project } from '../../viewmodels/task';
             class="rounded-2xl border border-base-content/12 p-4 [box-shadow:0_14px_35px_-30px_oklch(0_0_0/0.95),0_1px_0_oklch(var(--bc)/0.08)_inset] [background:linear-gradient(115deg,oklch(var(--b1)/0.85),oklch(var(--b1)/0.55)),linear-gradient(0deg,oklch(var(--b1)/0.6),oklch(var(--b1)/0.6))] sm:p-5">
             <div class="mb-3">
               <p
-                class="flex items-center gap-[0.55rem] text-[0.68rem] font-black tracking-[0.2em] text-base-content/58 uppercase">
+                class="flex items-center gap-2 text-xs font-semibold tracking-wide text-base-content/60 uppercase">
                 <app-icon iconCode="lan" [size]="16" class="text-primary/78" />
                 Workflow
               </p>
@@ -177,7 +173,7 @@ import { Project } from '../../viewmodels/task';
               <label
                 class="group flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-base-content/12 px-4 py-3 transition-all [background:linear-gradient(145deg,oklch(var(--b2)/0.9),oklch(var(--b1)/0.55))] hover:border-primary/45 hover:bg-primary/8">
                 <div class="space-y-1">
-                  <p class="text-sm font-black tracking-tight text-base-content/84">
+                  <p class="text-sm font-bold tracking-tight text-base-content/84">
                     Enable Sub-tasks
                   </p>
                   <p class="text-xs leading-relaxed font-medium text-base-content/56">
@@ -195,7 +191,7 @@ import { Project } from '../../viewmodels/task';
                 [class.cursor-pointer]="!isSubTaskAssigneeOverridesDisabled()"
                 [class.opacity-60]="isSubTaskAssigneeOverridesDisabled()">
                 <div class="space-y-1">
-                  <p class="text-sm font-black tracking-tight text-base-content/84">
+                  <p class="text-sm font-bold tracking-tight text-base-content/84">
                     Allow Sub-task Assignee Overrides
                   </p>
                   <p class="text-xs leading-relaxed font-medium text-base-content/56">
@@ -211,8 +207,7 @@ import { Project } from '../../viewmodels/task';
           </section>
         }
 
-        <div
-          class="mt-2 flex flex-col gap-3 border-t border-base-content/14 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        @if (showActions()) {
           <div>
             @if (project()) {
               <app-button
@@ -232,11 +227,11 @@ import { Project } from '../../viewmodels/task';
             <app-button
               type="submit"
               text="{{ project() ? 'Update Project' : 'Create Project' }}"
-              classes="px-8 font-black tracking-wide shadow-lg shadow-primary/30"
-              [disabled]="projectForm.invalid || isSubmitting() || !hasChanges()"
+              classes="px-8"
+              [disabled]="submitDisabled()"
               [loading]="isSubmitting()" />
           </div>
-        </div>
+        }
       </div>
     </form>
   `,
@@ -251,6 +246,7 @@ export class ProjectForm {
   private readonly fb = inject(FormBuilder);
 
   readonly project = input<Project | null>(null);
+  readonly showActions = input(true);
 
   readonly submitted = output<Partial<Project>>();
   readonly cancelled = output<void>();
@@ -274,6 +270,10 @@ export class ProjectForm {
       map(() => this.projectForm.getRawValue()),
     ),
   );
+  protected readonly formStatus = toSignal(
+    this.projectForm.statusChanges.pipe(startWith(this.projectForm.status as FormControlStatus)),
+    { requireSync: true },
+  );
   protected readonly isSubTaskAssigneeOverridesDisabled = computed(
     () => !this.formValue()?.subTasksEnabled,
   );
@@ -293,6 +293,9 @@ export class ProjectForm {
 
     return nameChanged || descChanged || subTasksChanged || subTaskAssigneesChanged;
   });
+  readonly submitDisabled = computed(
+    () => this.formStatus() !== 'VALID' || this.isSubmitting() || !this.hasChanges(),
+  );
 
   constructor() {
     effect(() => {
@@ -334,6 +337,9 @@ export class ProjectForm {
 
     this.isSubmitting.set(true);
     this.submitted.emit(this.projectForm.getRawValue() as Partial<Project>);
+  }
+  submit() {
+    this.onSubmit();
   }
 
   protected onDelete() {

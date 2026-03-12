@@ -65,6 +65,16 @@ export class TaskTrackerStore {
   private readonly syncSourceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   private readonly syncChannel =
     typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('task-tracker-task-sync');
+  private readonly loadingProjectColumns = new Set<number>();
+  private readonly loadingProjectCustomFields = new Set<number>();
+  private readonly loadingProjectStatuses = new Set<number>();
+  private loadingPersonalColumns = false;
+  private loadingPersonalCustomFields = false;
+  private hasLoadedPersonalCustomFields = false;
+  private loadingPersonalStatuses = false;
+  private loadingTeamColumns = false;
+  private loadingUserSettings = false;
+  private hasLoadedUserSettings = false;
 
   private readonly defaultColumns: TaskListColumnViewModel[] = [
     {
@@ -164,6 +174,7 @@ export class TaskTrackerStore {
   readonly loadingTasks = signal(false);
   readonly loadingProjects = signal(false);
   readonly loadingTemplates = signal(false);
+  readonly projectSidebarCollapsed = signal(false);
   readonly selectedProjectId = signal<number | null>(null);
   readonly taskViewContext = signal<'myTasks' | 'myTeam' | 'project'>('myTasks');
   readonly hideCompleted = signal(true);
@@ -285,10 +296,25 @@ export class TaskTrackerStore {
       });
   }
 
-  loadUserSettings() {
-    this.userSettingsService.getSettings().subscribe((settings) => {
-      this.userSettings.set(settings);
-    });
+  loadUserSettings(force = false) {
+    if (!force && this.hasLoadedUserSettings) {
+      return;
+    }
+    if (this.loadingUserSettings) {
+      return;
+    }
+    this.loadingUserSettings = true;
+    this.userSettingsService
+      .getSettings()
+      .pipe(
+        finalize(() => {
+          this.loadingUserSettings = false;
+        }),
+      )
+      .subscribe((settings) => {
+        this.userSettings.set(settings);
+        this.hasLoadedUserSettings = true;
+      });
   }
 
   updateUserSettings(patch: Partial<UserSettings>) {
@@ -1017,6 +1043,7 @@ export class TaskTrackerStore {
     }
     this.taskViewContext.set('myTeam');
     this.selectedProjectId.set(null);
+    this.loadMyProjects();
     this.loadTeamColumns();
     this.tasks.set([]);
     this.loadUserSettings();
@@ -1030,10 +1057,24 @@ export class TaskTrackerStore {
     this.loadMyTeamTasks();
   }
 
-  loadProjectColumns(projectId: number) {
-    this.taskListColumnService.getColumns(projectId).subscribe((response) => {
-      this.setProjectColumns(projectId, response.columns);
-    });
+  loadProjectColumns(projectId: number, force = false) {
+    if (!force && this.projectColumns().has(projectId)) {
+      return;
+    }
+    if (this.loadingProjectColumns.has(projectId)) {
+      return;
+    }
+    this.loadingProjectColumns.add(projectId);
+    this.taskListColumnService
+      .getColumns(projectId)
+      .pipe(
+        finalize(() => {
+          this.loadingProjectColumns.delete(projectId);
+        }),
+      )
+      .subscribe((response) => {
+        this.setProjectColumns(projectId, response.columns);
+      });
   }
 
   setProjectColumns(projectId: number, columns: TaskListColumnViewModel[]) {
@@ -1064,12 +1105,26 @@ export class TaskTrackerStore {
       .pipe(tap((response) => this.setProjectColumns(projectId, response.columns)));
   }
 
-  loadPersonalColumns() {
-    this.taskListColumnService.getPersonalColumns().subscribe((response) => {
-      this.personalColumns.set(
-        this.normalizeColumns(response.columns).sort((a, b) => a.sortOrder - b.sortOrder),
-      );
-    });
+  loadPersonalColumns(force = false) {
+    if (!force && this.personalColumns().length > 0) {
+      return;
+    }
+    if (this.loadingPersonalColumns) {
+      return;
+    }
+    this.loadingPersonalColumns = true;
+    this.taskListColumnService
+      .getPersonalColumns()
+      .pipe(
+        finalize(() => {
+          this.loadingPersonalColumns = false;
+        }),
+      )
+      .subscribe((response) => {
+        this.personalColumns.set(
+          this.normalizeColumns(response.columns).sort((a, b) => a.sortOrder - b.sortOrder),
+        );
+      });
   }
 
   savePersonalColumns(columns: TaskListColumnViewModel[]) {
@@ -1095,12 +1150,26 @@ export class TaskTrackerStore {
     );
   }
 
-  loadTeamColumns() {
-    this.taskListColumnService.getTeamColumns().subscribe((response) => {
-      this.teamColumns.set(
-        this.normalizeColumns(response.columns).sort((a, b) => a.sortOrder - b.sortOrder),
-      );
-    });
+  loadTeamColumns(force = false) {
+    if (!force && this.teamColumns().length > 0) {
+      return;
+    }
+    if (this.loadingTeamColumns) {
+      return;
+    }
+    this.loadingTeamColumns = true;
+    this.taskListColumnService
+      .getTeamColumns()
+      .pipe(
+        finalize(() => {
+          this.loadingTeamColumns = false;
+        }),
+      )
+      .subscribe((response) => {
+        this.teamColumns.set(
+          this.normalizeColumns(response.columns).sort((a, b) => a.sortOrder - b.sortOrder),
+        );
+      });
   }
 
   saveTeamColumns(columns: TaskListColumnViewModel[]) {
@@ -1321,24 +1390,53 @@ export class TaskTrackerStore {
   }
 
   // Custom Fields
-  loadProjectCustomFields(projectId: number) {
-    this.customFieldService.getProjectCustomFields(projectId).subscribe((fields) => {
-      this.projectCustomFields.update((map) => {
-        const newMap = new Map(map);
-        newMap.set(projectId, fields);
-        return newMap;
+  loadProjectCustomFields(projectId: number, force = false) {
+    if (!force && this.projectCustomFields().has(projectId)) {
+      return;
+    }
+    if (this.loadingProjectCustomFields.has(projectId)) {
+      return;
+    }
+    this.loadingProjectCustomFields.add(projectId);
+    this.customFieldService
+      .getProjectCustomFields(projectId)
+      .pipe(
+        finalize(() => {
+          this.loadingProjectCustomFields.delete(projectId);
+        }),
+      )
+      .subscribe((fields) => {
+        this.projectCustomFields.update((map) => {
+          const newMap = new Map(map);
+          newMap.set(projectId, fields);
+          return newMap;
+        });
       });
-    });
   }
 
   getCustomFieldsForProject(projectId: number): CustomFieldDefinition[] {
     return this.projectCustomFields().get(projectId) ?? [];
   }
 
-  loadPersonalCustomFields() {
-    this.customFieldService.getPersonalCustomFields().subscribe((fields) => {
-      this.personalCustomFields.set(fields);
-    });
+  loadPersonalCustomFields(force = false) {
+    if (!force && this.hasLoadedPersonalCustomFields) {
+      return;
+    }
+    if (this.loadingPersonalCustomFields) {
+      return;
+    }
+    this.loadingPersonalCustomFields = true;
+    this.customFieldService
+      .getPersonalCustomFields()
+      .pipe(
+        finalize(() => {
+          this.loadingPersonalCustomFields = false;
+        }),
+      )
+      .subscribe((fields) => {
+        this.personalCustomFields.set(fields);
+        this.hasLoadedPersonalCustomFields = true;
+      });
   }
 
   reorderPersonalCustomFields(ids: number[]) {
@@ -1357,11 +1455,11 @@ export class TaskTrackerStore {
     return this.customFieldService.createCustomField(request).pipe(
       tap(() => {
         if (request.projectId) {
-          this.loadProjectCustomFields(request.projectId);
-          this.loadProjectColumns(request.projectId);
+          this.loadProjectCustomFields(request.projectId, true);
+          this.loadProjectColumns(request.projectId, true);
         } else {
-          this.loadPersonalCustomFields();
-          this.loadPersonalColumns();
+          this.loadPersonalCustomFields(true);
+          this.loadPersonalColumns(true);
         }
       }),
     );
@@ -1371,11 +1469,11 @@ export class TaskTrackerStore {
     return this.customFieldService.updateCustomField(id, request).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectCustomFields(projectId);
-          this.loadProjectColumns(projectId);
+          this.loadProjectCustomFields(projectId, true);
+          this.loadProjectColumns(projectId, true);
         } else {
-          this.loadPersonalCustomFields();
-          this.loadPersonalColumns();
+          this.loadPersonalCustomFields(true);
+          this.loadPersonalColumns(true);
         }
       }),
     );
@@ -1385,11 +1483,11 @@ export class TaskTrackerStore {
     return this.customFieldService.deleteCustomField(id).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectCustomFields(projectId);
-          this.loadProjectColumns(projectId);
+          this.loadProjectCustomFields(projectId, true);
+          this.loadProjectColumns(projectId, true);
         } else {
-          this.loadPersonalCustomFields();
-          this.loadPersonalColumns();
+          this.loadPersonalCustomFields(true);
+          this.loadPersonalColumns(true);
         }
       }),
     );
@@ -1399,9 +1497,9 @@ export class TaskTrackerStore {
     return this.customFieldService.addOption(fieldId, value).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectCustomFields(projectId);
+          this.loadProjectCustomFields(projectId, true);
         } else {
-          this.loadPersonalCustomFields();
+          this.loadPersonalCustomFields(true);
         }
       }),
     );
@@ -1411,41 +1509,69 @@ export class TaskTrackerStore {
     return this.customFieldService.deleteOption(optionId).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectCustomFields(projectId);
+          this.loadProjectCustomFields(projectId, true);
         } else {
-          this.loadPersonalCustomFields();
+          this.loadPersonalCustomFields(true);
         }
       }),
     );
   }
 
-  loadProjectStatuses(projectId: number) {
-    this.statusService.getProjectStatuses(projectId).subscribe((statuses) => {
-      this.projectStatuses.update((map) => {
-        const newMap = new Map(map);
-        newMap.set(projectId, statuses);
-        return newMap;
+  loadProjectStatuses(projectId: number, force = false) {
+    if (!force && this.projectStatuses().has(projectId)) {
+      return;
+    }
+    if (this.loadingProjectStatuses.has(projectId)) {
+      return;
+    }
+    this.loadingProjectStatuses.add(projectId);
+    this.statusService
+      .getProjectStatuses(projectId)
+      .pipe(
+        finalize(() => {
+          this.loadingProjectStatuses.delete(projectId);
+        }),
+      )
+      .subscribe((statuses) => {
+        this.projectStatuses.update((map) => {
+          const newMap = new Map(map);
+          newMap.set(projectId, statuses);
+          return newMap;
+        });
       });
-    });
   }
 
   getStatusesForProject(projectId: number): StatusDefinition[] {
     return this.projectStatuses().get(projectId) ?? [];
   }
 
-  loadPersonalStatuses() {
-    this.statusService.getPersonalStatuses().subscribe((statuses) => {
-      this.personalStatuses.set(statuses);
-    });
+  loadPersonalStatuses(force = false) {
+    if (!force && this.personalStatuses().length > 0) {
+      return;
+    }
+    if (this.loadingPersonalStatuses) {
+      return;
+    }
+    this.loadingPersonalStatuses = true;
+    this.statusService
+      .getPersonalStatuses()
+      .pipe(
+        finalize(() => {
+          this.loadingPersonalStatuses = false;
+        }),
+      )
+      .subscribe((statuses) => {
+        this.personalStatuses.set(statuses);
+      });
   }
 
   createStatus(request: { projectId?: number; name: string; color: string }) {
     return this.statusService.createStatus(request).pipe(
       tap(() => {
         if (request.projectId) {
-          this.loadProjectStatuses(request.projectId);
+          this.loadProjectStatuses(request.projectId, true);
         } else {
-          this.loadPersonalStatuses();
+          this.loadPersonalStatuses(true);
         }
       }),
     );
@@ -1455,9 +1581,9 @@ export class TaskTrackerStore {
     return this.statusService.updateStatus(id, request).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectStatuses(projectId);
+          this.loadProjectStatuses(projectId, true);
         } else {
-          this.loadPersonalStatuses();
+          this.loadPersonalStatuses(true);
         }
       }),
     );
@@ -1467,9 +1593,9 @@ export class TaskTrackerStore {
     return this.statusService.deleteStatus(id).pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectStatuses(projectId);
+          this.loadProjectStatuses(projectId, true);
         } else {
-          this.loadPersonalStatuses();
+          this.loadPersonalStatuses(true);
         }
       }),
     );
@@ -1483,9 +1609,9 @@ export class TaskTrackerStore {
     return reorder$.pipe(
       tap(() => {
         if (projectId) {
-          this.loadProjectStatuses(projectId);
+          this.loadProjectStatuses(projectId, true);
         } else {
-          this.loadPersonalStatuses();
+          this.loadPersonalStatuses(true);
         }
       }),
     );

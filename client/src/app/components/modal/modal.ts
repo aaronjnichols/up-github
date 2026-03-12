@@ -99,6 +99,7 @@ export class Modal {
 
   closed = output<void>();
   opened = output<void>();
+  private wasVisible: boolean | null = null;
 
   boxClasses = computed(() => {
     const classes = new Set<string>();
@@ -157,11 +158,19 @@ export class Modal {
   constructor() {
     effect(() => {
       const isVisible = this.visible();
+      if (this.wasVisible === null) {
+        this.wasVisible = isVisible;
+        return;
+      }
+      if (isVisible === this.wasVisible) {
+        return;
+      }
       if (isVisible) {
         this.opened.emit();
       } else {
         this.closed.emit();
       }
+      this.wasVisible = isVisible;
     });
   }
 }

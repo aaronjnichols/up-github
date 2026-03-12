@@ -29,7 +29,7 @@ import { TagItem } from '../tag-item/tag-item';
   template: `
     <div class="relative w-full" cdkOverlayOrigin #origin="cdkOverlayOrigin">
       <div
-        class="flex items-center gap-2 rounded-lg border bg-base-100 px-3 py-2 transition-all duration-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary"
+        class="flex items-center rounded-lg border bg-base-100 px-3 py-2 transition-all duration-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary"
         [class.border-error]="error()">
         <app-icon iconCode="search" class="text-sm text-base-content/50" />
         <input
