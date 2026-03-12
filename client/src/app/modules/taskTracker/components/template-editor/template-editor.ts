@@ -24,6 +24,16 @@ import { ProjectTemplate } from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
 import { CustomFieldManager } from '../custom-field-manager/custom-field-manager';
 import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/task-list-column-settings-modal';
+import { TaskTrackerTabOption, TaskTrackerTabs } from '../task-tracker-tabs/task-tracker-tabs';
+
+type TemplateEditorTab = 'details' | 'members' | 'columns' | 'danger';
+
+const TEMPLATE_EDITOR_TABS = [
+  { value: 'details', label: 'General' },
+  { value: 'members', label: 'Members' },
+  { value: 'columns', label: 'Columns' },
+  { value: 'danger', label: 'Danger Zone', tone: 'danger' },
+] satisfies readonly TaskTrackerTabOption[];
 
 @Component({
   selector: 'app-template-editor',
@@ -35,43 +45,22 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
     Icon,
     InputText,
     MemberPicker,
+    TaskTrackerTabs,
     TaskListColumnSettingsModal,
     TextArea,
   ],
   template: `
     <div class="flex flex-col">
-      <!-- Navigation Tabs -->
-      <div class="tabs-box mb-8 tabs bg-base-300/50">
-        <button
-          class="tab text-xs font-bold uppercase transition-all"
-          [class.tab-active]="activeTab() === 'details'"
-          (click)="activeTab.set('details')">
-          General
-        </button>
-        <button
-          class="tab text-xs font-bold uppercase transition-all"
-          [class.tab-active]="activeTab() === 'members'"
-          (click)="activeTab.set('members')">
-          Members
-        </button>
-        <button
-          class="tab text-xs font-bold uppercase transition-all"
-          [class.tab-active]="activeTab() === 'columns'"
-          (click)="activeTab.set('columns')">
-          Columns
-        </button>
-        <button
-          class="tab text-xs font-bold text-error uppercase transition-all"
-          [class.tab-active]="activeTab() === 'danger'"
-          (click)="activeTab.set('danger')">
-          Danger Zone
-        </button>
+      <div class="mb-8">
+        <app-task-tracker-tabs
+          [tabs]="tabs"
+          [activeTab]="activeTab()"
+          (activeTabChange)="setActiveTab($event)" />
       </div>
 
       <div class="min-h-[300px]">
         @if (activeTab() === 'details') {
           <div class="animate-in fade-in slide-in-from-bottom-2 space-y-8 duration-300">
-            <!-- General Information -->
             <div class="space-y-4">
               <app-input-text
                 label="TEMPLATE NAME"
@@ -194,7 +183,6 @@ import { TaskListColumnSettingsModal } from '../task-list-column-settings-modal/
         }
       </div>
 
-      <!-- Footer Actions -->
       <div class="modal-action mt-8 border-t border-base-300 pt-6">
         <app-button
           color="Ghost"
@@ -232,8 +220,9 @@ export class TemplateEditor {
   /** Emitted when editing is cancelled */
   readonly cancelled = output<void>();
 
-  protected readonly activeTab = signal<'details' | 'members' | 'columns' | 'danger'>('details');
+  protected readonly activeTab = signal<TemplateEditorTab>('details');
   protected readonly loading = signal(false);
+  protected readonly tabs = TEMPLATE_EDITOR_TABS;
 
   protected readonly editName = signal('');
   protected readonly editDescription = signal('');
@@ -410,6 +399,10 @@ export class TemplateEditor {
 
   protected onColumnsSaved(columns: TaskListColumnViewModel[]) {
     this.localColumns.set(columns);
+  }
+
+  protected setActiveTab(tab: string) {
+    this.activeTab.set(tab as TemplateEditorTab);
   }
 
   protected onDelete() {

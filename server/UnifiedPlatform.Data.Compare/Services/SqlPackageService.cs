@@ -23,6 +23,8 @@ namespace UnifiedPlatform.Data.Compare.Services
 
     internal sealed class SqlPackageService : ISqlPackageService
     {
+        private const string ComparisonOptions = "/p:BlockOnPossibleDataLoss=False /p:TreatVerificationErrorsAsWarnings=True /p:GenerateSmartDefaults=True /p:IgnoreWhitespace=True /p:IgnoreAnsiNulls=True /p:IgnoreQuotedIdentifiers=True /p:IgnoreComments=True";
+
         public async Task<string> GenerateDeployReportAsync(
             string dacpacPath,
             string connectionString,
@@ -38,7 +40,7 @@ namespace UnifiedPlatform.Data.Compare.Services
                 action: "DeployReport",
                 dacpacPath: dacpacPath,
                 connectionString: connectionString,
-                extraArgs: $"/OutputPath:\"{reportPath}\"");
+                extraArgs: $"/OutputPath:\"{reportPath}\" {ComparisonOptions}");
 
             await RunAsync(sqlPackage, args, cancellationToken);
 
@@ -59,7 +61,7 @@ namespace UnifiedPlatform.Data.Compare.Services
                 action: "Publish",
                 dacpacPath: dacpacPath,
                 connectionString: connectionString,
-                extraArgs: "/p:BlockOnPossibleDataLoss=False /p:TreatVerificationErrorsAsWarnings=True /p:GenerateSmartDefaults=True");
+                extraArgs: ComparisonOptions);
 
             await RunAsync(sqlPackage, args, cancellationToken);
 

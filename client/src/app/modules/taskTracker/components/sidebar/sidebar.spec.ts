@@ -102,6 +102,7 @@ describe('TaskTrackerSidebar', () => {
             myTasksCount: signal(2),
             myTeamBadgeLoaded: signal(true),
             myTeamTasksCount: signal(0),
+            projectSidebarCollapsed: signal(false),
             projects,
             resetMyTeamFiltersAndReload: vi.fn(),
             selectMyTasks: vi.fn(),
@@ -140,5 +141,18 @@ describe('TaskTrackerSidebar', () => {
     ).filteredProjects();
 
     expect(filteredProjects.map((project) => project.id)).toEqual([2]);
+  });
+
+  it('should use the shared store collapse state', () => {
+    const collapsed = (
+      TestBed.inject(TaskTrackerStore) as unknown as {
+        projectSidebarCollapsed: ReturnType<typeof signal<boolean>>;
+      }
+    ).projectSidebarCollapsed;
+
+    collapsed.set(true);
+    fixture.detectChanges();
+
+    expect((component as unknown as { collapsed: () => boolean }).collapsed()).toBe(true);
   });
 });

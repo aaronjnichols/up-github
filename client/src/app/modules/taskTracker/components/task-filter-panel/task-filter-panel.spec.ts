@@ -45,4 +45,19 @@ describe('TaskFilterPanel', () => {
 
     expect(emit).toHaveBeenCalledWith('taylor@example.com');
   });
+
+  it('should prefer a single row in compact mode', () => {
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    const rootRow = fixture.nativeElement.querySelector('div.flex.items-center.gap-3');
+    const searchRow = fixture.nativeElement.querySelector('div.flex.min-w-0.items-center.gap-2');
+    const controlRow = fixture.nativeElement.querySelector(
+      'div.flex.items-center.justify-end.gap-2',
+    );
+
+    expect(rootRow.className).toContain('flex-nowrap');
+    expect(searchRow.className).toContain('flex-nowrap');
+    expect(controlRow.className).toContain('flex-nowrap');
+  });
 });

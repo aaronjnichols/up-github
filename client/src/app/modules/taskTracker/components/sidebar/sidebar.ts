@@ -299,7 +299,7 @@ export class TaskTrackerSidebar implements OnInit {
   protected readonly router = inject(Router);
   protected readonly breakpointObserver = inject(BreakpointObserver);
 
-  protected readonly collapsed = signal(false);
+  protected readonly collapsed = this.store.projectSidebarCollapsed;
   protected readonly projectFilter = signal('');
   protected readonly filteredProjects = computed(() => {
     const filterText = this.projectFilter().toLowerCase().trim();

@@ -1,53 +1,86 @@
 {
-	"version": "2.0.0",
-	"tasks": [
-		{
-			"label": "dotnet: build WebApi",
-			"type": "shell",
-			"command": "dotnet",
-			"args": [
-				"build",
-				"UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
-				"-c",
-				"Debug",
-				"-v",
-				"minimal"
-			],
-			"isBackground": false,
-			"problemMatcher": [],
-			"group": "build"
-		},
-		{
-			"label": "dotnet: build WebApi (normal)",
-			"type": "shell",
-			"command": "dotnet",
-			"args": [
-				"build",
-				"UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
-				"-c",
-				"Debug",
-				"-v",
-				"normal"
-			],
-			"isBackground": false,
-			"problemMatcher": [],
-			"group": "build"
-		},
-		{
-			"label": "dotnet: build Common",
-			"type": "shell",
-			"command": "dotnet",
-			"args": [
-				"build",
-				"UnifiedPlatform.Common/UnifiedPlatform.Common.csproj",
-				"-c",
-				"Debug",
-				"-v",
-				"minimal"
-			],
-			"isBackground": false,
-			"problemMatcher": [],
-			"group": "build"
-		}
-	]
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dotnet: build WebApi",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
+        "-c",
+        "Debug",
+        "-v",
+        "minimal"
+      ],
+      "isBackground": false,
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "dotnet: build WebApi (normal)",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "UnifiedPlatform.WebApi/UnifiedPlatform.WebApi.csproj",
+        "-c",
+        "Debug",
+        "-v",
+        "normal"
+      ],
+      "isBackground": false,
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "dotnet: build Common",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "UnifiedPlatform.Common/UnifiedPlatform.Common.csproj",
+        "-c",
+        "Debug",
+        "-v",
+        "minimal"
+      ],
+      "isBackground": false,
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "dotnet: Schema Compare",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "UnifiedPlatform.Data.Compare/UnifiedPlatform.Data.Compare.csproj"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "dotnet: Regenerate EF Models",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "scripts/regenerate-ef-models.ps1"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "problemMatcher": [],
+      "group": "none"
+    }
+  ]
 }

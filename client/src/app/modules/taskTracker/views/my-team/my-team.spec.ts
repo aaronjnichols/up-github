@@ -10,6 +10,35 @@ import { MyTeamView } from './my-team';
 describe('MyTeamView', () => {
   let component: MyTeamView;
   let fixture: ComponentFixture<MyTeamView>;
+  let storeMock: {
+    clearMyTeamAssigneeFilter: ReturnType<typeof vi.fn>;
+    completeTask: ReturnType<typeof vi.fn>;
+    createTask: ReturnType<typeof vi.fn>;
+    currentStatuses: ReturnType<typeof signal>;
+    deleteTask: ReturnType<typeof vi.fn>;
+    hasTeamMembers: ReturnType<typeof signal>;
+    hierarchyLoaded: ReturnType<typeof signal>;
+    loadMyTeamTasks: ReturnType<typeof vi.fn>;
+    loadingTasks: ReturnType<typeof signal>;
+    myTeamHideCompleted: ReturnType<typeof signal>;
+    myTeamSelectedAssigneeEmails: typeof selectedAssignees;
+    myTeamTaskFilter: ReturnType<typeof signal>;
+    projectSidebarCollapsed: ReturnType<typeof signal<boolean>>;
+    projectStatuses: ReturnType<typeof signal>;
+    projects: typeof projects;
+    resetTeamColumns: ReturnType<typeof vi.fn>;
+    saveTeamColumns: ReturnType<typeof vi.fn>;
+    selectedProjectId: ReturnType<typeof signal<number | null>>;
+    selectMyTeam: ReturnType<typeof vi.fn>;
+    teamColumns: ReturnType<typeof signal>;
+    teamMembers: typeof teamMembers;
+    teamTasks: typeof teamTasks;
+    toggleMyTeamAssigneeFilter: ReturnType<typeof vi.fn>;
+    uncompleteTask: ReturnType<typeof vi.fn>;
+    updateTask: ReturnType<typeof vi.fn>;
+    userSettings: ReturnType<typeof signal>;
+    visibleColumns: ReturnType<typeof signal>;
+  };
   let teamMembers: ReturnType<
     typeof signal<{ id: string; name: string; email: string; role: string }[]>
   >;
@@ -49,6 +78,38 @@ describe('MyTeamView', () => {
     teamTasks = signal<TeamTask[]>([createTask('anichols@atwell.com')]);
     projects = signal<Project[]>([]);
     selectedAssignees = signal(new Set<string>());
+    storeMock = {
+      clearMyTeamAssigneeFilter: vi.fn(),
+      completeTask: vi.fn(() => of(void 0)),
+      createTask: vi.fn(() => of({})),
+      currentStatuses: signal([]),
+      deleteTask: vi.fn(() => of(void 0)),
+      hasTeamMembers: signal(true),
+      hierarchyLoaded: signal(true),
+      loadMyTeamTasks: vi.fn(),
+      loadingTasks: signal(false),
+      myTeamHideCompleted: signal(true),
+      myTeamSelectedAssigneeEmails: selectedAssignees,
+      myTeamTaskFilter: signal(''),
+      projectSidebarCollapsed: signal(false),
+      projectStatuses: signal(new Map()),
+      projects,
+      resetTeamColumns: vi.fn(() => of({ columns: [] })),
+      saveTeamColumns: vi.fn(() => of({ columns: [] })),
+      selectedProjectId: signal<number | null>(null),
+      selectMyTeam: vi.fn(),
+      teamColumns: signal([]),
+      teamMembers,
+      teamTasks,
+      toggleMyTeamAssigneeFilter: vi.fn(),
+      uncompleteTask: vi.fn(() => of(void 0)),
+      updateTask: vi.fn(() => of({})),
+      userSettings: signal({
+        subTasksEnabled: true,
+        hideSubTasksInBoard: false,
+      }),
+      visibleColumns: signal([]),
+    };
 
     await TestBed.configureTestingModule({
       imports: [MyTeamView],
@@ -62,37 +123,7 @@ describe('MyTeamView', () => {
         },
         {
           provide: TaskTrackerStore,
-          useValue: {
-            clearMyTeamAssigneeFilter: vi.fn(),
-            completeTask: vi.fn(() => of(void 0)),
-            createTask: vi.fn(() => of({})),
-            currentStatuses: signal([]),
-            deleteTask: vi.fn(() => of(void 0)),
-            hasTeamMembers: signal(true),
-            hierarchyLoaded: signal(true),
-            loadMyTeamTasks: vi.fn(),
-            loadingTasks: signal(false),
-            myTeamHideCompleted: signal(true),
-            myTeamSelectedAssigneeEmails: selectedAssignees,
-            myTeamTaskFilter: signal(''),
-            projectStatuses: signal(new Map()),
-            projects,
-            resetTeamColumns: vi.fn(() => of({ columns: [] })),
-            saveTeamColumns: vi.fn(() => of({ columns: [] })),
-            selectedProjectId: signal<number | null>(null),
-            selectMyTeam: vi.fn(),
-            teamColumns: signal([]),
-            teamMembers,
-            teamTasks,
-            toggleMyTeamAssigneeFilter: vi.fn(),
-            uncompleteTask: vi.fn(() => of(void 0)),
-            updateTask: vi.fn(() => of({})),
-            userSettings: signal({
-              subTasksEnabled: true,
-              hideSubTasksInBoard: false,
-            }),
-            visibleColumns: signal([]),
-          },
+          useValue: storeMock,
         },
       ],
     });
@@ -212,6 +243,156 @@ describe('MyTeamView', () => {
         displayName: 'Project Member',
         photoUrl: undefined,
       },
+    ]);
+  });
+
+  it('should open the create modal for editable parent tasks when creating a sub-task', () => {
+    teamMembers.set([
+      {
+        id: 'user-1',
+        name: 'Alex Nichols',
+        email: 'anichols@atwell.com',
+        role: 'Team Member',
+      },
+    ]);
+    projects.set([
+      {
+        id: 25,
+        name: 'Project A',
+        createdUtc: 0,
+        createdBy: 'owner-1',
+        currentUserRole: 'Admin',
+        taskCount: 0,
+        completedTaskCount: 0,
+        subTasksEnabled: true,
+        subTaskAssigneesEnabled: true,
+        members: [],
+        tags: [],
+      },
+    ]);
+    teamTasks.set([
+      {
+        ...createTask('anichols@atwell.com'),
+        id: 25,
+        projectId: 25,
+      },
+    ]);
+    fixture.detectChanges();
+
+    (component as unknown as { onCreateSubTask: (parentTaskId: number) => void }).onCreateSubTask(
+      25,
+    );
+    fixture.detectChanges();
+
+    expect(
+      (
+        component as unknown as { creatingParentTaskId: () => number | null }
+      ).creatingParentTaskId(),
+    ).toBe(25);
+    expect((component as unknown as { showTaskModal: () => boolean }).showTaskModal()).toBe(true);
+    expect(storeMock.projectSidebarCollapsed()).toBe(true);
+  });
+
+  it('should create a sub-task under the parent task project', () => {
+    teamMembers.set([
+      {
+        id: 'user-1',
+        name: 'Alex Nichols',
+        email: 'anichols@atwell.com',
+        role: 'Team Member',
+      },
+    ]);
+    projects.set([
+      {
+        id: 25,
+        name: 'Project A',
+        createdUtc: 0,
+        createdBy: 'owner-1',
+        currentUserRole: 'Admin',
+        taskCount: 0,
+        completedTaskCount: 0,
+        subTasksEnabled: true,
+        subTaskAssigneesEnabled: true,
+        members: [],
+        tags: [],
+      },
+    ]);
+    teamTasks.set([
+      {
+        ...createTask('anichols@atwell.com'),
+        id: 25,
+        projectId: 25,
+      },
+    ]);
+    fixture.detectChanges();
+
+    (component as unknown as { onCreateSubTask: (parentTaskId: number) => void }).onCreateSubTask(
+      25,
+    );
+    (
+      component as unknown as { onTaskFormSubmit: (taskData: Partial<TeamTask>) => void }
+    ).onTaskFormSubmit({
+      title: 'Follow-up',
+    });
+
+    expect(storeMock.createTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Follow-up',
+        parentTaskId: 25,
+        projectId: 25,
+      }),
+    );
+  });
+
+  it('should hydrate parent tasks with their sub-tasks when opening from My Team', () => {
+    teamMembers.set([
+      {
+        id: 'user-1',
+        name: 'Alex Nichols',
+        email: 'anichols@atwell.com',
+        role: 'Team Member',
+      },
+    ]);
+    projects.set([
+      {
+        id: 25,
+        name: 'Project A',
+        createdUtc: 0,
+        createdBy: 'owner-1',
+        currentUserRole: 'Admin',
+        taskCount: 0,
+        completedTaskCount: 0,
+        subTasksEnabled: false,
+        subTaskAssigneesEnabled: true,
+        members: [],
+        tags: [],
+      },
+    ]);
+    teamTasks.set([
+      {
+        ...createTask('anichols@atwell.com'),
+        id: 25,
+        projectId: 25,
+      },
+      {
+        ...createTask('anichols@atwell.com'),
+        id: 26,
+        parentTaskId: 25,
+        projectId: 25,
+        title: 'Existing child',
+      },
+    ]);
+    fixture.detectChanges();
+
+    (component as unknown as { onEditTask: (task: TeamTask) => void }).onEditTask(teamTasks()[0]);
+
+    expect(
+      (component as unknown as { editingTask: () => TeamTask | null }).editingTask()?.subTasks,
+    ).toEqual([
+      expect.objectContaining({
+        id: 26,
+        title: 'Existing child',
+      }),
     ]);
   });
 });

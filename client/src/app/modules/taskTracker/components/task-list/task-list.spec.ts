@@ -231,6 +231,87 @@ describe('TaskList', () => {
     expect(emit).toHaveBeenCalledWith({ taskId: 1, newStatus: 'In Progress' });
   });
 
+  it('should emit edit when auto-group row click has no event data but node key matches a task id', () => {
+    const emit = vi.fn();
+    component.edit.subscribe(emit);
+
+    component['onCellClicked']({
+      data: undefined,
+      node: { key: '1' },
+      column: { getColId: () => 'ag-Grid-AutoColumn' },
+      rowIndex: 0,
+    } as never);
+
+    expect(emit).toHaveBeenCalledWith(mockTasks[0]);
+  });
+
+  it('should emit edit when auto-group row click resolves task from node data', () => {
+    const emit = vi.fn();
+    component.edit.subscribe(emit);
+
+    component['onCellClicked']({
+      data: undefined,
+      node: { data: mockTasks[0], key: '0' },
+      column: { getColId: () => 'ag-Grid-AutoColumn' },
+      rowIndex: 0,
+    } as never);
+
+    expect(emit).toHaveBeenCalledWith(mockTasks[0]);
+  });
+
+  it('should emit edit when auto-group row click resolves task from displayed row index', () => {
+    const emit = vi.fn();
+    component.edit.subscribe(emit);
+    component['gridApi'] = {
+      getDisplayedRowAtIndex: vi.fn().mockReturnValue({ data: mockTasks[0] }),
+    } as never;
+
+    component['onCellClicked']({
+      data: undefined,
+      node: { key: '0' },
+      rowIndex: 0,
+      column: { getColId: () => 'ag-Grid-AutoColumn' },
+    } as never);
+
+    expect(emit).toHaveBeenCalledWith(mockTasks[0]);
+  });
+
+  it('should not emit edit on row click for auto-group column', () => {
+    const emit = vi.fn();
+    component.edit.subscribe(emit);
+    const cell = document.createElement('div');
+    cell.className = 'ag-cell';
+    cell.setAttribute('col-id', 'ag-Grid-AutoColumn');
+    const target = document.createElement('span');
+    cell.appendChild(target);
+
+    component['onRowClicked']({
+      data: mockTasks[0],
+      event: { target },
+      rowIndex: 0,
+    } as never);
+
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('should not emit edit on row click for editable columns', () => {
+    const emit = vi.fn();
+    component.edit.subscribe(emit);
+    const cell = document.createElement('div');
+    cell.className = 'ag-cell';
+    cell.setAttribute('col-id', 'system:Status');
+    const target = document.createElement('span');
+    cell.appendChild(target);
+
+    component['onRowClicked']({
+      data: mockTasks[0],
+      event: { target },
+      rowIndex: 0,
+    } as never);
+
+    expect(emit).not.toHaveBeenCalled();
+  });
+
   it('should enable rich select editor on priority column', () => {
     fixture.componentRef.setInput('visibleColumns', [
       {
@@ -360,6 +441,64 @@ describe('TaskList', () => {
     ]);
   });
 
+  it('should exclude already assigned project members from assigned to editor values', () => {
+    fixture.componentRef.setInput('visibleColumns', [
+      {
+        columnKey: 'system:AssignedTo',
+        label: 'Assigned To',
+        columnType: 'System',
+        isVisible: true,
+        sortOrder: 0,
+      },
+    ]);
+    fixture.componentRef.setInput(
+      'projectAssigneeOptions',
+      new Map([
+        [
+          1,
+          [
+            {
+              id: 'u-1',
+              email: 'assigned@example.com',
+              displayName: 'Assigned User',
+            },
+            {
+              id: 'u-2',
+              email: 'available@example.com',
+              displayName: 'Available User',
+            },
+          ],
+        ],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const defs = component['columnDefs']();
+    const assignedToColumn = defs.find((d) => `${d.field ?? ''}` === 'system:AssignedTo');
+    const editorParams = assignedToColumn?.cellEditorParams as {
+      values: (params: { data: Task }) => string[];
+    };
+
+    expect(
+      editorParams.values({
+        data: {
+          ...mockTasks[0],
+          assignees: [
+            {
+              id: 1,
+              createdUtc: 0,
+              user: {
+                id: 'u-1',
+                email: 'assigned@example.com',
+                displayName: 'Assigned User',
+              },
+            },
+          ],
+        },
+      }),
+    ).toEqual(['__unassigned__', 'available@example.com']);
+  });
+
   it('should disable assigned to editor for sub-tasks when sub-task assignee overrides are off', () => {
     fixture.componentRef.setInput('visibleColumns', [
       {
@@ -462,6 +601,30 @@ describe('TaskList', () => {
 
     expect(editEmit).not.toHaveBeenCalled();
     expect(startEditingCell).toHaveBeenCalled();
+  });
+
+  it('should not emit edit when row click follows a status cell edit click', () => {
+    const editEmit = vi.fn();
+    component.edit.subscribe(editEmit);
+    const startEditingCell = vi.fn();
+    component['gridApi'] = {
+      startEditingCell,
+    } as never;
+
+    component['onCellClicked']({
+      column: { getColId: () => 'system:Status' },
+      data: mockTasks[0],
+      rowIndex: 0,
+    } as never);
+
+    component['onRowClicked']({
+      data: mockTasks[0],
+      event: { target: document.createTextNode('In Progress') },
+      rowIndex: 0,
+    } as never);
+
+    expect(startEditingCell).toHaveBeenCalled();
+    expect(editEmit).not.toHaveBeenCalled();
   });
 
   it('should not emit edit when clicking priority cell', () => {
@@ -617,5 +780,20 @@ describe('TaskList', () => {
         { taskId: 3, orderIndex: 1 },
       ],
     });
+  });
+
+  it('should focus and select a specific task row by id', () => {
+    const setSelected = vi.fn();
+    const ensureIndexVisible = vi.fn();
+    component['gridApi'] = {
+      getRowNode: vi.fn().mockReturnValue({ rowIndex: 3, setSelected }),
+      ensureIndexVisible,
+    } as never;
+
+    component.focusTaskById(1);
+
+    expect(component['focusedTaskId']()).toBe(1);
+    expect(setSelected).toHaveBeenCalledWith(true);
+    expect(ensureIndexVisible).toHaveBeenCalledWith(3);
   });
 });

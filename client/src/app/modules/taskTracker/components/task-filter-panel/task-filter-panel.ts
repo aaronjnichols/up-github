@@ -17,10 +17,21 @@ import { TeamMember } from '../../viewmodels/task';
   selector: 'app-task-filter-panel',
   imports: [Avatar, Button, CommonModule, FormsModule, Icon],
   template: `
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex flex-wrap items-center gap-2">
+    <div
+      class="flex items-center gap-3"
+      [class.flex-wrap]="!compact()"
+      [class.flex-nowrap]="compact()"
+      [class.mb-4]="!compact()"
+      [class.justify-between]="!compact()"
+      [class.justify-end]="compact()">
+      <div
+        class="flex min-w-0 items-center gap-2"
+        [class.flex-1]="compact()"
+        [class.flex-wrap]="!compact()"
+        [class.flex-nowrap]="compact()">
         <div
-          class="flex w-72 items-center gap-2 rounded-full border border-base-300 bg-base-100 px-4 py-1.5 shadow-sm transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+          class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 px-4 py-1.5 shadow-sm transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          [class]="compact() ? 'w-full max-w-72 min-w-0' : 'w-full sm:w-72'">
           <app-icon iconCode="search" class="text-xs text-base-content/60" />
           <input
             #searchInput
@@ -41,7 +52,11 @@ import { TeamMember } from '../../viewmodels/task';
         </div>
       </div>
 
-      <div class="flex gap-2">
+      <div
+        class="flex items-center justify-end gap-2"
+        [class.flex-wrap]="!compact()"
+        [class.flex-nowrap]="compact()"
+        [class.shrink-0]="compact()">
         @if (subTasksToggleVisible()) {
           <div
             class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 px-3 py-1.5 shadow-sm">
@@ -109,6 +124,7 @@ import { TeamMember } from '../../viewmodels/task';
 })
 export class TaskFilterPanel {
   readonly assigneeOptions = input<TeamMember[]>([]);
+  readonly compact = input(false);
   readonly hideCompleted = input.required<boolean>();
   readonly selectedAssigneeEmails = input<Set<string>>(new Set());
   readonly showSubTasks = input<boolean>(true);

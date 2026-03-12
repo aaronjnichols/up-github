@@ -284,10 +284,58 @@ if (originalFetch) {
   };
 }
 
+type CssGlobal = {
+  escape: (value: string) => string;
+  supports: (...args: unknown[]) => boolean;
+};
+
+const escapeCssSelector = (value: string): string => {
+  const input = String(value);
+  const length = input.length;
+  let index = -1;
+  let output = '';
+  while (++index < length) {
+    const codeUnit = input.charCodeAt(index);
+    if (codeUnit === 0x0000) {
+      output += '\uFFFD';
+      continue;
+    }
+    if (
+      (codeUnit >= 0x0001 && codeUnit <= 0x001f) ||
+      codeUnit === 0x007f ||
+      (index === 0 && codeUnit >= 0x0030 && codeUnit <= 0x0039) ||
+      (index === 1 && codeUnit >= 0x0030 && codeUnit <= 0x0039 && input.charCodeAt(0) === 0x002d)
+    ) {
+      output += `\\${codeUnit.toString(16)} `;
+      continue;
+    }
+    if (index === 0 && codeUnit === 0x002d && length === 1) {
+      output += '\\-';
+      continue;
+    }
+    if (
+      codeUnit >= 0x0080 ||
+      codeUnit === 0x002d ||
+      codeUnit === 0x005f ||
+      (codeUnit >= 0x0030 && codeUnit <= 0x0039) ||
+      (codeUnit >= 0x0041 && codeUnit <= 0x005a) ||
+      (codeUnit >= 0x0061 && codeUnit <= 0x007a)
+    ) {
+      output += input.charAt(index);
+      continue;
+    }
+    output += `\\${input.charAt(index)}`;
+  }
+  return output;
+};
+
 if (typeof window.CSS === 'undefined') {
-  (window as unknown as { CSS: { supports: () => boolean } }).CSS = {
+  (window as unknown as { CSS: CssGlobal }).CSS = {
+    escape: escapeCssSelector,
     supports: () => false,
   };
+} else if (typeof window.CSS.escape !== 'function') {
+  (window.CSS as CssGlobal).escape = escapeCssSelector;
 }
 
 const originalConsoleError = console.error;

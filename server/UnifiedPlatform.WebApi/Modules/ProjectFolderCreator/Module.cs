@@ -20,7 +20,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorUserVerification,
-                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name]));
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name].Concat(SecurityGroups[ModuleRoleType.Admin.Name])));
                 options.AddPolicy(ProjectFolderCreatorAuthorizationPolicies.ProjectFolderCreatorAdminVerification,
                     policy => policy.RequireRole(SecurityGroups[ModuleRoleType.Admin.Name]));
             });

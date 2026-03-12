@@ -9,7 +9,7 @@ CREATE TABLE [Observatory].[ObservatoryActivity] (
     [EndReason]        NVARCHAR (32)    NULL,
     [InteractionCount] INT              NOT NULL CONSTRAINT [DF_ObservatoryActivity_InteractionCount] DEFAULT 0,
     CONSTRAINT [PK_ObservatoryActivity] PRIMARY KEY CLUSTERED ([Id] ASC),
-    CONSTRAINT [CK_ObservatoryActivity_EndReason] CHECK ([EndReason] IS NULL OR [EndReason] IN ('NavigatedAway', 'Timeout'))
+    CONSTRAINT [CK_ObservatoryActivity_EndReason] CHECK ([EndReason] IS NULL OR ([EndReason]='Timeout' OR [EndReason]='NavigatedAway'))
 );
 
 GO

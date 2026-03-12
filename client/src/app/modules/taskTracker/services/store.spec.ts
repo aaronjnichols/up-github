@@ -1,16 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from 'app/components/toast/toast.service';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { Task } from '../viewmodels/task';
 import { CustomFieldService } from './custom-field-service';
 import { ProjectService } from './project-service';
+import { StatusService } from './status-service';
 import { TaskTrackerStore } from './store';
 import { TagService } from './tag-service';
 import { TaskListColumnService } from './task-list-column.service';
 import { TaskService } from './task-service';
 import { TaskTrackerSignalRService } from './task-tracker-signalr.service';
 import { TemplateService } from './template-service';
+import { UserSettingsService } from './user-settings-service';
 import { VisionService } from './vision-service';
 
 class MockBroadcastChannel {
@@ -57,19 +59,60 @@ describe('TaskTrackerStore', () => {
   const taskServiceMock = {
     updateTask: vi.fn(),
   };
+  const customFieldServiceMock = {
+    getProjectCustomFields: vi.fn(),
+    getPersonalCustomFields: vi.fn(),
+  };
+  const taskListColumnServiceMock = {
+    getColumns: vi.fn(),
+    getPersonalColumns: vi.fn(),
+    getTeamColumns: vi.fn(),
+  };
+  const statusServiceMock = {
+    getProjectStatuses: vi.fn(),
+    getPersonalStatuses: vi.fn(),
+  };
+  const userSettingsServiceMock = {
+    getSettings: vi.fn(),
+    updateSettings: vi.fn(),
+  };
 
   beforeEach(() => {
     MockBroadcastChannel.channels = [];
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    customFieldServiceMock.getProjectCustomFields.mockReset();
+    customFieldServiceMock.getPersonalCustomFields.mockReset();
+    customFieldServiceMock.getProjectCustomFields.mockReturnValue(of([]));
+    customFieldServiceMock.getPersonalCustomFields.mockReturnValue(of([]));
+    taskListColumnServiceMock.getColumns.mockReset();
+    taskListColumnServiceMock.getPersonalColumns.mockReset();
+    taskListColumnServiceMock.getTeamColumns.mockReset();
+    taskListColumnServiceMock.getColumns.mockReturnValue(of({ columns: [] }));
+    taskListColumnServiceMock.getPersonalColumns.mockReturnValue(of({ columns: [] }));
+    taskListColumnServiceMock.getTeamColumns.mockReturnValue(of({ columns: [] }));
+    statusServiceMock.getProjectStatuses.mockReset();
+    statusServiceMock.getPersonalStatuses.mockReset();
+    statusServiceMock.getProjectStatuses.mockReturnValue(of([]));
+    statusServiceMock.getPersonalStatuses.mockReturnValue(of([]));
+    userSettingsServiceMock.getSettings.mockReset();
+    userSettingsServiceMock.updateSettings.mockReset();
+    userSettingsServiceMock.getSettings.mockReturnValue(
+      of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
+    );
+    userSettingsServiceMock.updateSettings.mockReturnValue(
+      of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
+    );
     TestBed.configureTestingModule({
       providers: [
         TaskTrackerStore,
         { provide: TaskService, useValue: taskServiceMock },
         { provide: ProjectService, useValue: {} },
         { provide: TagService, useValue: {} },
-        { provide: CustomFieldService, useValue: {} },
-        { provide: TaskListColumnService, useValue: {} },
+        { provide: CustomFieldService, useValue: customFieldServiceMock },
+        { provide: TaskListColumnService, useValue: taskListColumnServiceMock },
+        { provide: StatusService, useValue: statusServiceMock },
         { provide: TemplateService, useValue: {} },
+        { provide: UserSettingsService, useValue: userSettingsServiceMock },
         { provide: TaskTrackerSignalRService, useValue: {} },
         { provide: VisionService, useValue: {} },
         { provide: ToastService, useValue: {} },
@@ -114,6 +157,76 @@ describe('TaskTrackerStore', () => {
 
     expect(store.tasks()[0].title).toBe('Updated From Another Tab');
     expect(store.myTasks()[0].title).toBe('Updated From Another Tab');
+  });
+
+  it('should dedupe project custom field requests when data is already loaded', () => {
+    store.loadProjectCustomFields(5);
+    store.loadProjectCustomFields(5);
+
+    expect(customFieldServiceMock.getProjectCustomFields).toHaveBeenCalledTimes(1);
+  });
+
+  it('should dedupe project custom field requests while a request is in flight', () => {
+    const subject = new Subject<[]>();
+    customFieldServiceMock.getProjectCustomFields.mockReturnValue(subject.asObservable());
+
+    store.loadProjectCustomFields(5);
+    store.loadProjectCustomFields(5);
+
+    expect(customFieldServiceMock.getProjectCustomFields).toHaveBeenCalledTimes(1);
+    subject.next([]);
+    subject.complete();
+  });
+
+  it('should force refetch project custom fields when requested', () => {
+    store.loadProjectCustomFields(5);
+    store.loadProjectCustomFields(5, true);
+
+    expect(customFieldServiceMock.getProjectCustomFields).toHaveBeenCalledTimes(2);
+  });
+
+  it('should dedupe personal custom field requests when empty data is already loaded', () => {
+    store.loadPersonalCustomFields();
+    store.loadPersonalCustomFields();
+
+    expect(customFieldServiceMock.getPersonalCustomFields).toHaveBeenCalledTimes(1);
+  });
+
+  it('should force refetch personal custom fields when requested', () => {
+    store.loadPersonalCustomFields();
+    store.loadPersonalCustomFields(true);
+
+    expect(customFieldServiceMock.getPersonalCustomFields).toHaveBeenCalledTimes(2);
+  });
+
+  it('should dedupe user settings requests after first successful load', () => {
+    store.loadUserSettings();
+    store.loadUserSettings();
+
+    expect(userSettingsServiceMock.getSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('should force refetch user settings when requested', () => {
+    store.loadUserSettings();
+    store.loadUserSettings(true);
+
+    expect(userSettingsServiceMock.getSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it('should load projects when selecting my team', () => {
+    const loadMyProjectsSpy = vi.spyOn(store, 'loadMyProjects').mockImplementation(() => void 0);
+    const loadTeamColumnsSpy = vi.spyOn(store, 'loadTeamColumns').mockImplementation(() => void 0);
+    const loadUserSettingsSpy = vi
+      .spyOn(store, 'loadUserSettings')
+      .mockImplementation(() => void 0);
+    const loadMyTeamTasksSpy = vi.spyOn(store, 'loadMyTeamTasks').mockImplementation(() => void 0);
+
+    store.selectMyTeam();
+
+    expect(loadMyProjectsSpy).toHaveBeenCalledOnce();
+    expect(loadTeamColumnsSpy).toHaveBeenCalledOnce();
+    expect(loadUserSettingsSpy).toHaveBeenCalledOnce();
+    expect(loadMyTeamTasksSpy).toHaveBeenCalledOnce();
   });
 });
 

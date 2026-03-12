@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   OnInit,
@@ -34,7 +35,8 @@ import { TaskComment } from '../../viewmodels/task';
     <div class="mb-4 text-left">
       <button
         type="button"
-        class="flex w-full items-center justify-between rounded-lg bg-base-200/30 px-4 py-2.5 text-left transition-colors hover:bg-base-200/50"
+        class="flex w-full items-center justify-between rounded-lg border border-base-300/70 bg-base-200/40 px-4 py-2.5 text-left transition-colors hover:bg-base-200/60"
+        [class.rounded-b-none]="commentsExpanded()"
         (click)="commentsExpanded.set(!commentsExpanded())">
         <div class="flex items-center gap-2">
           <app-icon iconCode="chat_bubble_outline" class="text-base text-base-content/50" />
@@ -54,7 +56,8 @@ import { TaskComment } from '../../viewmodels/task';
       </button>
 
       @if (commentsExpanded()) {
-        <div class="animate-in fade-in slide-in-from-top-2 mt-4 duration-200">
+        <div
+          class="animate-in fade-in slide-in-from-top-2 -mt-2 rounded-b-lg border border-t-0 border-base-300/70 bg-base-100/35 px-3 pt-3 pb-2 duration-200">
           <!-- Add Comment -->
           <div
             class="mb-6 overflow-hidden rounded-xl border border-base-content/10 bg-base-100 shadow-sm">
@@ -93,24 +96,20 @@ import { TaskComment } from '../../viewmodels/task';
                           {{ comment.createdAtUtc | date: 'MMM d, h:mm a' }}
                         </span>
                         @if (comment.modifiedAtUtc && !comment.isDeleted) {
-                          <span class="text-[10px] text-base-content/30 italic">(edited)</span>
+                          <span
+                            class="rounded bg-base-200/50 px-1.5 py-0.5 text-[10px] text-base-content/45"
+                            >Edited</span
+                          >
                         }
                       </div>
 
                       @if (isMyComment(comment) && !comment.isDeleted) {
-                        <div
-                          class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        <div class="flex items-center gap-1">
                           <button
                             type="button"
-                            class="btn h-6 w-6 p-0 text-base-content/40 btn-ghost btn-xs hover:text-primary"
+                            class="px-1 py-0 text-[10px] font-medium text-base-content/40 transition-colors hover:text-base-content/65"
                             (click)="startEditing(comment)">
-                            <app-icon iconCode="edit" class="text-xs" />
-                          </button>
-                          <button
-                            type="button"
-                            class="btn h-6 w-6 p-0 text-base-content/40 btn-ghost btn-xs hover:text-error"
-                            (click)="deleteComment(comment)">
-                            <app-icon iconCode="delete" class="text-xs" />
+                            edit
                           </button>
                         </div>
                       }
@@ -124,18 +123,27 @@ import { TaskComment } from '../../viewmodels/task';
                             [(ngModel)]="editCommentContent"
                             [minHeight]="80"
                             class="border-none" />
-                          <div class="flex justify-end gap-2 bg-base-200/30 px-3 py-2">
-                            <app-button
-                              text="Cancel"
-                              size="Small"
-                              color="Ghost"
-                              (click)="cancelEditing()" />
-                            <app-button
-                              text="Save"
-                              size="Small"
-                              [disabled]="!editCommentContent() || isSaving()"
-                              [loading]="isSaving()"
-                              (click)="saveEdit(comment)" />
+                          <div class="flex items-center justify-between bg-base-200/30 px-3 py-2">
+                            <button
+                              type="button"
+                              class="btn h-5 min-h-0 w-5 p-0 text-base-content/40 btn-ghost btn-xs hover:text-error"
+                              title="Delete Comment"
+                              (click)="deleteComment(comment)">
+                              <app-icon iconCode="delete" class="text-[10px]" />
+                            </button>
+                            <div class="flex gap-2">
+                              <app-button
+                                text="Cancel"
+                                size="Small"
+                                color="Ghost"
+                                (click)="cancelEditing()" />
+                              <app-button
+                                text="Save"
+                                size="Small"
+                                [disabled]="!editCommentContent() || isSaving()"
+                                [loading]="isSaving()"
+                                (click)="saveEdit(comment)" />
+                            </div>
                           </div>
                         </div>
                       } @else if (comment.isDeleted) {
@@ -194,7 +202,7 @@ export class TaskCommentFeed implements OnInit {
   private readonly signalRService = inject(TaskTrackerSignalRService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly taskId = input.required<number>();
+  readonly taskId = input<number | null>(null);
   readonly projectId = input<number | null>(null);
 
   protected readonly commentsExpanded = signal(false);
@@ -212,9 +220,21 @@ export class TaskCommentFeed implements OnInit {
   protected readonly editCommentContent = signal<string | JSONContent | null>(null);
 
   protected currentUser: UserViewModel | null = null;
+  private lastLoadedTaskId: number | null = null;
+  private latestRequestedTaskId: number | null = null;
+  private readonly taskLoadEffect = effect(() => {
+    const taskId = this.taskId();
+    if (!taskId || this.lastLoadedTaskId === taskId) {
+      return;
+    }
+    this.lastLoadedTaskId = taskId;
+    this.editingCommentId.set(null);
+    this.editCommentContent.set(null);
+    this.newCommentContent.set(null);
+    this.loadComments(taskId);
+  });
 
   ngOnInit() {
-    this.loadComments();
     this.currentUserService.getUser().subscribe((user) => {
       this.currentUser = user;
     });
@@ -239,30 +259,84 @@ export class TaskCommentFeed implements OnInit {
       },
     });
 
-    this.destroyRef.onDestroy(() => unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      unsubscribe();
+    });
   }
 
   protected isMyComment(comment: TaskComment): boolean {
-    return this.currentUser?.id === comment.author.id;
+    const currentUser = this.currentUser as
+      | (UserViewModel & {
+          email?: string;
+          upn?: string;
+          userPrincipalName?: string;
+          mail?: string;
+          displayName?: string;
+        })
+      | null;
+    if (!currentUser) {
+      return false;
+    }
+    const currentIdentifiers = this.getComparableUserIdentifiers(
+      currentUser.id,
+      currentUser.email,
+      currentUser.upn,
+      currentUser.userPrincipalName,
+      currentUser.mail,
+    );
+    const authorIdentifiers = this.getComparableUserIdentifiers(
+      comment.author.id,
+      comment.author.email,
+    );
+    return Array.from(authorIdentifiers).some((identifier) => currentIdentifiers.has(identifier));
   }
 
-  protected loadComments() {
+  private getComparableUserIdentifiers(...values: (string | null | undefined)[]): Set<string> {
+    const tokens = new Set<string>();
+    for (const raw of values) {
+      const normalized = raw?.trim().toLowerCase();
+      if (!normalized) {
+        continue;
+      }
+      tokens.add(normalized);
+    }
+    return tokens;
+  }
+
+  protected loadComments(taskId = this.taskId()) {
+    if (!taskId) {
+      this.comments.set([]);
+      this.isLoading.set(false);
+      return;
+    }
+    this.latestRequestedTaskId = taskId;
+    this.comments.set([]);
     this.isLoading.set(true);
-    this.commentService.getComments(this.taskId()).subscribe({
+    this.commentService.getComments(taskId).subscribe({
       next: (comments) => {
+        if (this.latestRequestedTaskId !== taskId) {
+          return;
+        }
         this.comments.set(comments);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: () => {
+        if (this.latestRequestedTaskId !== taskId) {
+          return;
+        }
+        this.isLoading.set(false);
+      },
     });
   }
 
   protected addComment() {
+    const taskId = this.taskId();
+    if (!taskId) return;
     const content = this.getContentString(this.newCommentContent());
     if (!content) return;
 
     this.isAdding.set(true);
-    this.commentService.createComment(this.taskId(), content).subscribe({
+    this.commentService.createComment(taskId, content).subscribe({
       next: () => {
         this.newCommentContent.set(null);
         this.isAdding.set(false);
@@ -272,6 +346,9 @@ export class TaskCommentFeed implements OnInit {
   }
 
   protected startEditing(comment: TaskComment) {
+    if (!this.isMyComment(comment) || comment.isDeleted) {
+      return;
+    }
     this.editingCommentId.set(comment.id);
     this.editCommentContent.set(this.parseContent(comment.content));
   }
@@ -282,11 +359,16 @@ export class TaskCommentFeed implements OnInit {
   }
 
   protected saveEdit(comment: TaskComment) {
+    if (!this.isMyComment(comment) || comment.isDeleted) {
+      return;
+    }
+    const taskId = this.taskId();
+    if (!taskId) return;
     const content = this.getContentString(this.editCommentContent());
     if (!content) return;
 
     this.isSaving.set(true);
-    this.commentService.updateComment(this.taskId(), comment.id, content).subscribe({
+    this.commentService.updateComment(taskId, comment.id, content).subscribe({
       next: () => {
         this.cancelEditing();
         this.isSaving.set(false);
@@ -296,9 +378,14 @@ export class TaskCommentFeed implements OnInit {
   }
 
   protected deleteComment(comment: TaskComment) {
+    if (!this.isMyComment(comment) || comment.isDeleted) {
+      return;
+    }
+    const taskId = this.taskId();
+    if (!taskId) return;
     if (!confirm('Are you sure you want to delete this comment?')) return;
 
-    this.commentService.deleteComment(this.taskId(), comment.id).subscribe();
+    this.commentService.deleteComment(taskId, comment.id).subscribe();
   }
 
   private getContentString(content: string | JSONContent | null): string | null {
