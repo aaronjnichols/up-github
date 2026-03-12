@@ -72,13 +72,34 @@ describe('ColorPickerButton', () => {
   });
 
   it('should select color and call editor', () => {
+    const changedSpy = vi.spyOn(component.colorChanged, 'emit');
+
     component['selectColor']('#ef4444');
+
     expect(mockEditor.chain).toHaveBeenCalled();
+    expect(changedSpy).toHaveBeenCalledWith('#ef4444');
+    expect(component['isOpen']()).toBe(false);
   });
 
   it('should clear color and call editor', () => {
+    const changedSpy = vi.spyOn(component.colorChanged, 'emit');
+    component['isOpen'].set(true);
+
     component['clearColor']();
+
     expect(mockEditor.chain).toHaveBeenCalled();
+    expect(changedSpy).toHaveBeenCalledWith('');
+    expect(component['isOpen']()).toBe(false);
+  });
+
+  it('should not update color when disabled', () => {
+    fixture.componentRef.setInput('isDisabled', true);
+    fixture.detectChanges();
+
+    component['selectColor']('#ef4444');
+    component['clearColor']();
+
+    expect(mockEditor.chain).not.toHaveBeenCalled();
   });
 
   it('should close dropdown', () => {

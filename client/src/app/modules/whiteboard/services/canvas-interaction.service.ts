@@ -18,6 +18,19 @@ export type HandleHit = {
   index?: number;
 };
 
+export type AnchorCandidate = {
+  elementId: string;
+  offsetX: number;
+  offsetY: number;
+  point: Point;
+};
+
+export type ConnectionPreview = {
+  elementId: string;
+  anchors: AnchorCandidate[];
+  activeAnchor: AnchorCandidate | null;
+};
+
 @Injectable({ providedIn: 'root' })
 export class CanvasInteractionService {
   private readonly stateService = inject(WhiteboardStateService);
@@ -75,35 +88,69 @@ export class CanvasInteractionService {
     };
   }
 
-  findAnchor(
-    p: Point,
-    excludeId?: string,
-  ): { elementId: string; offsetX: number; offsetY: number; point: Point } | null {
-    const elements = this.stateService.elements();
+  findAnchor(p: Point, excludeId?: string): AnchorCandidate | null {
+    const elements = this.getConnectableElements(excludeId);
     const snapDistance = 20;
 
     for (let i = elements.length - 1; i >= 0; i--) {
       const el = elements[i];
-      if (el.id === excludeId || el.type === 'line' || el.type === 'arrow' || el.type === 'pen')
-        continue;
-
-      const anchorPoints = [
-        { x: 0.5, y: 0 }, // Top center
-        { x: 0.5, y: 1 }, // Bottom center
-        { x: 0, y: 0.5 }, // Left center
-        { x: 1, y: 0.5 }, // Right center
-        { x: 0.5, y: 0.5 }, // Center
-      ];
-
-      for (const ap of anchorPoints) {
-        const lp = this.getAnchorPoint(el, ap.x * el.width, ap.y * el.height);
-        const dist = Math.sqrt((lp.x - p.x) ** 2 + (lp.y - p.y) ** 2);
+      for (const anchor of this.getAnchorCandidates(el)) {
+        const dist = Math.sqrt((anchor.point.x - p.x) ** 2 + (anchor.point.y - p.y) ** 2);
         if (dist < snapDistance) {
-          return { elementId: el.id, offsetX: ap.x, offsetY: ap.y, point: lp };
+          return anchor;
         }
       }
     }
     return null;
+  }
+
+  getConnectionPreview(
+    point: Point,
+    excludeId?: string,
+    disableSnapping = false,
+  ): ConnectionPreview | null {
+    const target = this.getConnectableElements(excludeId)
+      .slice()
+      .reverse()
+      .find((element) => this.isPointInElement(point, element));
+
+    if (!target) {
+      return null;
+    }
+
+    const anchors = this.getAnchorCandidates(target);
+    const activeAnchor = disableSnapping
+      ? null
+      : (anchors.find((anchor) => {
+          const dx = anchor.point.x - point.x;
+          const dy = anchor.point.y - point.y;
+          return Math.sqrt(dx * dx + dy * dy) < 20;
+        }) ?? null);
+
+    return {
+      elementId: target.id,
+      anchors,
+      activeAnchor,
+    };
+  }
+
+  getAnchorCandidates(element: WhiteboardElement): AnchorCandidate[] {
+    return [
+      { offsetX: 0.5, offsetY: 0 },
+      { offsetX: 0.5, offsetY: 1 },
+      { offsetX: 0, offsetY: 0.5 },
+      { offsetX: 1, offsetY: 0.5 },
+      { offsetX: 0.5, offsetY: 0.5 },
+    ].map((anchor) => ({
+      elementId: element.id,
+      offsetX: anchor.offsetX,
+      offsetY: anchor.offsetY,
+      point: this.getAnchorPoint(
+        element,
+        anchor.offsetX * element.width,
+        anchor.offsetY * element.height,
+      ),
+    }));
   }
 
   hitTestHandle(point: Point): HandleHit | null {
@@ -196,6 +243,40 @@ export class CanvasInteractionService {
     return null;
   }
 
+  getElementBounds(el: WhiteboardElement): { x: number; y: number; width: number; height: number } {
+    if (el.type === 'line' || el.type === 'arrow') {
+      const data = el.data as LineElementData;
+      const points: Point[] = [this.getAnchorPoint(el, 0, 0)];
+      if (data.elbows) {
+        points.push(...data.elbows);
+      }
+      points.push(this.getAnchorPoint(el, el.width, el.height));
+      return this.getBoundsFromPoints(points);
+    }
+
+    if (el.type === 'pen') {
+      const data = el.data as PenElementData;
+      if (data.points?.length) {
+        return this.getBoundsFromPoints(data.points);
+      }
+    }
+
+    if (el.rotation === 0) {
+      const left = Math.min(el.x, el.x + el.width);
+      const right = Math.max(el.x, el.x + el.width);
+      const top = Math.min(el.y, el.y + el.height);
+      const bottom = Math.max(el.y, el.y + el.height);
+      return { x: left, y: top, width: right - left, height: bottom - top };
+    }
+
+    return this.getBoundsFromPoints([
+      this.getAnchorPoint(el, 0, 0),
+      this.getAnchorPoint(el, el.width, 0),
+      this.getAnchorPoint(el, 0, el.height),
+      this.getAnchorPoint(el, el.width, el.height),
+    ]);
+  }
+
   private isPointInElement(p: Point, el: WhiteboardElement): boolean {
     if (el.type === 'line' || el.type === 'arrow') {
       const data = el.data as LineElementData;
@@ -260,6 +341,32 @@ export class CanvasInteractionService {
     return Math.sqrt((p.x - (v.x + t * (w.x - v.x))) ** 2 + (p.y - (v.y + t * (w.y - v.y))) ** 2);
   }
 
+  private getBoundsFromPoints(points: Point[]): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    points.forEach((point) => {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    });
+
+    return {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+    };
+  }
+
   findClosestSegment(el: WhiteboardElement, p: Point): number {
     const data = el.data as LineElementData;
     const points: Point[] = [this.getAnchorPoint(el, 0, 0)];
@@ -285,5 +392,17 @@ export class CanvasInteractionService {
     if (points.length < 3) return points;
     // Map to the format simplify-js expects (x, y properties)
     return simplify(points, 1, true) as Point[];
+  }
+
+  private getConnectableElements(excludeId?: string): WhiteboardElement[] {
+    return this.stateService
+      .elements()
+      .filter(
+        (element) =>
+          element.id !== excludeId &&
+          element.type !== 'line' &&
+          element.type !== 'arrow' &&
+          element.type !== 'pen',
+      );
   }
 }

@@ -173,7 +173,7 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
           [attr.role]="'textbox'"
           (focus)="focusEditor()"
           (click)="focusEditor()"
-          (keydown.enter)="focusEditor()"
+          (keydown.enter)="onKeyDownEnter($any($event))"
           (keydown.space)="onKeyDownSpace($any($event))"
           (blur)="handleTouch()"></div>
 
@@ -211,6 +211,19 @@ const DEFAULT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
       }
       :host.no-padding ::ng-deep .tiptap {
         padding: 0 !important;
+      }
+      :host ::ng-deep .tiptap ul {
+        list-style: disc;
+        margin: 0;
+        padding-left: 1.5rem;
+      }
+      :host ::ng-deep .tiptap ol {
+        list-style: decimal;
+        margin: 0;
+        padding-left: 1.5rem;
+      }
+      :host ::ng-deep .tiptap li p {
+        margin: 0;
       }
       :host:not(.disable-contrast-highlight) ::ng-deep .tiptap span[style*='color: #ffffff'],
       :host:not(.disable-contrast-highlight) ::ng-deep .tiptap span[style*='color: #FFFFFF'],
@@ -353,7 +366,13 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
     effect(() => {
       const externalVal = this.value();
       if (externalVal !== undefined) {
-        this.writeValue(externalVal);
+        const currentVal = this.internalValue();
+        const normalizedExternal = JSON.stringify(externalVal ?? { type: 'doc', content: [] });
+        const normalizedCurrent = JSON.stringify(currentVal ?? { type: 'doc', content: [] });
+
+        if (normalizedExternal !== normalizedCurrent) {
+          this.writeValue(externalVal);
+        }
       }
     });
 
@@ -443,6 +462,10 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
       editable: !this.isDisabled() && !this.readOnly(),
       editorProps: {
         handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
+          const editorInstance = this.editor();
+          if (editorInstance && this.handleListTabNavigation(editorInstance, event)) return true;
+          if (editorInstance && this.handleListEnter(editorInstance, event)) return true;
+
           if (event.key === 'Tab' && event.shiftKey) {
             const moved = this.focusPreviousTabStop();
             if (moved) {
@@ -583,6 +606,94 @@ export class RichTextEditor implements ControlValueAccessor, AfterViewInit, OnDe
       event.preventDefault();
       this.focusEditor();
     }
+  }
+
+  protected onKeyDownEnter(event: KeyboardEvent): void {
+    if (event.target === event.currentTarget) {
+      event.preventDefault();
+      this.focusEditor();
+    }
+  }
+
+  protected handleListTabNavigation(editorInstance: Editor, event: KeyboardEvent): boolean {
+    if (event.key !== 'Tab' || !editorInstance.isActive('listItem')) {
+      return false;
+    }
+
+    const handled = event.shiftKey
+      ? editorInstance.commands.liftListItem('listItem')
+      : editorInstance.commands.sinkListItem('listItem');
+
+    if (handled) {
+      event.preventDefault();
+    }
+
+    return handled;
+  }
+
+  protected handleListEnter(editorInstance: Editor, event: KeyboardEvent): boolean {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !editorInstance.isActive('listItem')
+    ) {
+      return false;
+    }
+
+    const selectionTarget = Math.max(
+      editorInstance.state.selection.anchor,
+      editorInstance.state.selection.head,
+      editorInstance.state.selection.to,
+      1,
+    );
+    event.preventDefault();
+    const handled = editorInstance.commands.splitListItem('listItem');
+
+    if (handled) {
+      requestAnimationFrame(() => {
+        const selectionPos =
+          this.findNearestListTextSelection(editorInstance, selectionTarget + 1, 1) ??
+          this.findNearestListTextSelection(editorInstance, selectionTarget, -1);
+        if (selectionPos !== null) {
+          editorInstance.view.focus();
+          editorInstance.commands.setTextSelection(selectionPos);
+        }
+      });
+    }
+
+    return handled;
+  }
+
+  private findNearestListTextSelection(
+    editorInstance: Editor,
+    start: number,
+    step: 1 | -1,
+  ): number | null {
+    const upperBound = Math.min(start + 20, editorInstance.state.doc.content.size);
+    const lowerBound = Math.max(start - 20, 1);
+
+    for (
+      let pos = Math.min(Math.max(start, 1), editorInstance.state.doc.content.size);
+      step === 1 ? pos <= upperBound : pos >= lowerBound;
+      pos += step
+    ) {
+      const resolved = editorInstance.state.doc.resolve(pos);
+
+      if (!resolved.parent.isTextblock) {
+        continue;
+      }
+
+      for (let depth = resolved.depth; depth >= 0; depth--) {
+        if (resolved.node(depth).type.name === 'listItem') {
+          return pos;
+        }
+      }
+    }
+
+    return null;
   }
 
   protected getErrorMessage(): string {

@@ -23,7 +23,7 @@ export class DrawingService {
   private readonly interactionService = inject(CanvasInteractionService);
   private readonly historyService = inject(HistoryService);
 
-  startDrawing(canvasPos: Point, tool: ToolType): DrawingState {
+  startDrawing(canvasPos: Point, tool: ToolType, disableSnapping = false): DrawingState {
     if (tool === 'select' || tool === 'hand' || tool === 'eraser') {
       return { activeElement: null, drawingPoints: [] };
     }
@@ -32,7 +32,7 @@ export class DrawingService {
     let startAnchor: AnchorData | null = null;
 
     if (tool === 'line' || tool === 'arrow') {
-      const anchor = this.interactionService.findAnchor(canvasPos);
+      const anchor = disableSnapping ? null : this.interactionService.findAnchor(canvasPos);
       if (anchor) {
         startPoint = anchor.point;
         startAnchor = {
@@ -79,7 +79,7 @@ export class DrawingService {
 
     if (tool === 'line' || tool === 'arrow') {
       el.style.lineStyle = 'solid';
-      el.style.lineType = 'curved';
+      el.style.lineType = 'straight';
       el.style.startArrowHead = 'none';
       el.style.endArrowHead = tool === 'arrow' ? 'arrow' : 'none';
     }
@@ -92,11 +92,13 @@ export class DrawingService {
     } else if (tool === 'sticky') {
       el.width = 150;
       el.height = 150;
+      el.style.strokeColor = '#1f2937';
       el.style.fillColor = '#fef08a';
-      (el.data as TextElementData).text = 'Double click to edit';
+      (el.data as TextElementData).text = '';
     } else if (tool === 'text') {
       el.width = 100;
       el.height = 30;
+      (el.data as TextElementData).text = '';
     }
 
     this.stateService.addElement(el);
@@ -109,12 +111,15 @@ export class DrawingService {
     activeElement: WhiteboardElement,
     drawingPoints: Point[],
     shiftPressed: boolean,
+    disableSnapping = false,
   ): Point[] {
     let targetPoint = canvasPos;
     let endAnchor: AnchorData | undefined = undefined;
 
     if (activeElement.type === 'line' || activeElement.type === 'arrow') {
-      const anchor = this.interactionService.findAnchor(canvasPos, activeElement.id);
+      const anchor = disableSnapping
+        ? null
+        : this.interactionService.findAnchor(canvasPos, activeElement.id);
       if (anchor) {
         targetPoint = anchor.point;
         endAnchor = {
@@ -188,17 +193,6 @@ export class DrawingService {
       });
     }
 
-    const finishedEl = this.stateService.elements().find((e) => e.id === activeElement.id);
-    if (finishedEl && (finishedEl.type === 'line' || finishedEl.type === 'arrow')) {
-      const midPoint = {
-        x: finishedEl.x + finishedEl.width / 2,
-        y: finishedEl.y + finishedEl.height / 2,
-      };
-      this.stateService.updateElement(finishedEl.id, {
-        data: { ...(finishedEl.data as LineElementData), elbows: [midPoint] },
-      });
-    }
-
     const finalEl = this.stateService.elements().find((e) => e.id === activeElement.id);
     if (finalEl) {
       this.historyService.record({
@@ -207,7 +201,7 @@ export class DrawingService {
       });
     }
 
-    return finishedEl && finishedEl.type === 'text' ? finishedEl : null;
+    return finalEl && finalEl.type === 'text' ? finalEl : null;
   }
 
   private getPointsBounds(points: Point[]): {

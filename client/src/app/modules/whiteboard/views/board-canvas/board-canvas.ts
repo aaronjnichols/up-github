@@ -36,9 +36,38 @@ import { KeyboardShortcutService } from '../../services/keyboard-shortcut.servic
 import { WhiteboardApiService } from '../../services/whiteboard-api.service';
 import { WhiteboardSignalRService } from '../../services/whiteboard-signalr.service';
 import { WhiteboardStateService } from '../../services/whiteboard-state.service';
+import { getTextElementRichText } from '../../utils/text-content';
 import { ImageElementData, TextElementData } from '../../viewmodels/element-types';
 import { ToolType } from '../../viewmodels/tool-types';
 import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
+
+export function normalizeEditedTextFrame(
+  before: Pick<WhiteboardElement, 'x' | 'y' | 'width' | 'height'>,
+  newWidth: number,
+  newHeight: number,
+): Pick<WhiteboardElement, 'x' | 'y' | 'width' | 'height'> {
+  return {
+    x: before.width < 0 ? before.x + before.width : before.x,
+    y: before.height < 0 ? before.y + before.height : before.y,
+    width: newWidth,
+    height: newHeight,
+  };
+}
+
+export function hasTextEditChanges(
+  before: Pick<WhiteboardElement, 'width' | 'height' | 'data'>,
+  result: Pick<TextEditResult, 'newText' | 'newWidth' | 'newHeight' | 'richText'>,
+): boolean {
+  const beforeData = before.data as TextElementData;
+  const previousRichText = getTextElementRichText(beforeData);
+
+  return (
+    result.newText !== beforeData.text ||
+    JSON.stringify(result.richText) !== JSON.stringify(previousRichText) ||
+    result.newWidth !== Math.abs(before.width) ||
+    result.newHeight !== Math.abs(before.height)
+  );
+}
 
 @Component({
   selector: 'app-board-canvas',
@@ -166,7 +195,6 @@ import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
         @if (editingElement(); as el) {
           <app-inline-text-editor
             [element]="el"
-            [initialText]="editingText()"
             (finished)="onTextEditFinished($event)"
             (cancelled)="cancelEditing()">
           </app-inline-text-editor>
@@ -318,7 +346,6 @@ export class BoardCanvas implements OnInit, OnDestroy {
   protected readonly showSettings = signal(false);
   protected readonly settingsTab = signal<'general' | 'members'>('general');
   protected readonly editingElement = signal<WhiteboardElement | null>(null);
-  protected readonly editingText = signal('');
   protected readonly isEditingBoardName = signal(false);
   protected readonly boardNameDraft = signal('');
   protected readonly currentUserEmail = signal<string | null>(null);
@@ -463,6 +490,10 @@ export class BoardCanvas implements OnInit, OnDestroy {
   }
 
   handleKeyUp(event: KeyboardEvent): void {
+    if (isEditableElement(event.target) || isEditableElement(document.activeElement)) {
+      return;
+    }
+
     const action = this.keyboardService.handleKeyUp(event);
     if (action.type === 'toggleSpace') {
       this.spacePressed.set(false);
@@ -470,7 +501,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
   }
 
   handleKeyDown(event: KeyboardEvent): void {
-    if (isEditableElement(event.target)) {
+    if (isEditableElement(event.target) || isEditableElement(document.activeElement)) {
       return;
     }
 
@@ -647,7 +678,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
       this.spacePressed(),
       event.button,
       event.altKey,
-      event.ctrlKey,
+      event.ctrlKey || event.metaKey,
     );
 
     if (result.shouldStartEditing) {
@@ -662,8 +693,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
     const result = this.eventHandler.handleDoubleClick(pos);
 
     if (result.shouldStartEditing) {
-      this.editingText.set(result.text);
-      this.editingElement.set(result.element);
+      this.beginEditing(result.element);
     }
   }
 
@@ -676,6 +706,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
       this.stateService.currentTool(),
       this.spacePressed(),
       event.shiftKey,
+      event.ctrlKey || event.metaKey,
     );
 
     (event.target as HTMLElement).style.cursor = cursor;
@@ -696,8 +727,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
     this.stateService.flushPendingElementUpdates();
 
     if (result.shouldStartEditing) {
-      this.editingText.set('');
-      this.editingElement.set(result.element);
+      this.beginEditing(result.element);
     }
   }
 
@@ -716,18 +746,27 @@ export class BoardCanvas implements OnInit, OnDestroy {
     const before = state.elementsBeforeAction[0];
     const current = this.stateService.elements().find((e) => e.id === result.elementId);
 
-    if (
-      current &&
-      before &&
-      (result.newText !== (before.data as TextElementData).text || current.height !== before.height)
-    ) {
+    if (current && before && hasTextEditChanges(before, result)) {
+      const normalizedFrame = normalizeEditedTextFrame(before, result.newWidth, result.newHeight);
       const after = {
         ...current,
-        data: { ...current.data, text: result.newText } as TextElementData,
+        ...normalizedFrame,
+        data: {
+          ...current.data,
+          text: result.newText,
+          richText: result.richText,
+          richHtml: result.richHtml,
+        } as TextElementData,
       };
 
       this.stateService.updateElement(result.elementId, {
-        data: { ...current.data, text: result.newText } as TextElementData,
+        ...normalizedFrame,
+        data: {
+          ...current.data,
+          text: result.newText,
+          richText: result.richText,
+          richHtml: result.richHtml,
+        } as TextElementData,
       });
 
       this.historyService.record({
@@ -742,6 +781,11 @@ export class BoardCanvas implements OnInit, OnDestroy {
 
   protected cancelEditing(): void {
     this.editingElement.set(null);
+  }
+
+  private beginEditing(element: WhiteboardElement): void {
+    this.previousTool = this.stateService.currentTool();
+    this.editingElement.set(element);
   }
 
   protected onUpdateName(name: string): void {
