@@ -1,3 +1,4 @@
+import { HttpResponse } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -28,6 +29,12 @@ describe('TitleResearchIndex', () => {
           provide: TitleResearchRequestsService,
           useValue: {
             create: vi.fn(),
+            downloadRequestRunbook: vi
+              .fn()
+              .mockReturnValue(of(new HttpResponse<Blob>({ body: new Blob() }))),
+            downloadSetRunbook: vi
+              .fn()
+              .mockReturnValue(of(new HttpResponse<Blob>({ body: new Blob() }))),
             downloadFile: vi.fn(),
             getAll: vi.fn().mockReturnValue(of([])),
             getById: vi.fn(),
@@ -234,6 +241,64 @@ describe('TitleResearchIndex', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Pending Review');
     expect(fixture.nativeElement.textContent).not.toContain('REVIEWED');
     expect(fixture.nativeElement.querySelectorAll('[title="Reviewed"]').length).toBe(2);
+  });
+
+  it('should render a set runbook download button without exposing a raw anchor url', () => {
+    component['activeTab'].set('detail');
+    component['selectedRequest'].set({
+      id: 47,
+      name: 'Request 47',
+      status: 'COMPLETED',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 15,
+          name: 'Parcel F',
+          status: 'COMPLETED',
+          outputUrl: '/titleresearch/requests/47/sets/15/runbook',
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'REVIEWED',
+          reviewedFileCount: 1,
+          reviewableFileCount: 1,
+          files: [
+            {
+              id: 26,
+              requestSetId: 15,
+              fileName: 'reviewed.pdf',
+              fileType: 'application/pdf',
+              fileSize: 100,
+              status: 'COMPLETED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/titleresearch/requests/47/files/26/download',
+              reviewStatus: 'REVIEWED',
+              reviewedUtc: 2,
+              reviewedBy: 'owner',
+              hasCorrections: false,
+              canReview: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Download Runbook');
+    expect(
+      fixture.nativeElement.querySelector(
+        'a[href="/titleresearch/requests/47/sets/15/runbook"]',
+      ),
+    ).toBeNull();
   });
 
   it('should only show processing labels for incomplete statuses in the detail view', () => {

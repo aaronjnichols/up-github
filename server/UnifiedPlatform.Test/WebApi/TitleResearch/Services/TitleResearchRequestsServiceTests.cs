@@ -71,12 +71,12 @@ public class TitleResearchRequestsServiceTests
             return Task.CompletedTask;
         }
 
-        public Task<string> UploadAsync(string containerName, string blobPath, Stream content, string contentType, CancellationToken cancellationToken = default)
+        public Task UploadAsync(string containerName, string blobPath, Stream content, string contentType, CancellationToken cancellationToken = default)
         {
             using var memoryStream = new MemoryStream();
             content.CopyTo(memoryStream);
             _blobs[$"{containerName}/{blobPath}"] = memoryStream.ToArray();
-            return Task.FromResult($"https://example.invalid/{containerName}/{blobPath}");
+            return Task.CompletedTask;
         }
 
         public Task<Stream?> OpenReadAsync(string containerName, string blobPath, CancellationToken cancellationToken = default)
@@ -1136,6 +1136,7 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual("REVIEWED", result.Value.File.ReviewStatus);
+        Assert.AreEqual($"/titleresearch/requests/{file.RequestSet.RequestId}/sets/{file.RequestSetId}/runbook", result.Value.RequestSet.OutputUrl);
         Assert.AreEqual(1, runsheetExporter.CreateRequests.Count);
         Assert.AreEqual(2, runsheetExporter.CreateRequests[0].Records.Count);
         Assert.IsTrue(blobStorage.BlobExists("title-research", $"{file.RequestSet.RequestId}/{file.RequestSetId}/runsheet.xlsx"));
@@ -1261,6 +1262,147 @@ public class TitleResearchRequestsServiceTests
         using var stream = new MemoryStream();
         await result.Value.Content.CopyToAsync(stream);
         CollectionAssert.AreEqual(new byte[] { 5, 6, 7 }, stream.ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetVisibleByIdAsync_WhenSetWasStoredWithBlobUrl_ReturnsAuthenticatedSetRunbookUrl()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenSetWasStoredWithBlobUrl_ReturnsAuthenticatedSetRunbookUrl));
+        var file = await CreateReviewFixtureAsync(
+            dbContext,
+            reviewStatus: "REVIEWED",
+            reviewedUtc: 123,
+            reviewedBy: "owner",
+            setOutputUrl: "https://example.invalid/title-research/1/2/runsheet.xlsx",
+            includeReviewedSibling: true);
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.GetVisibleByIdAsync(file.RequestSet.RequestId, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual($"/titleresearch/requests/{file.RequestSet.RequestId}/sets/{file.RequestSetId}/runbook", result.Value.RequestSets.Single().OutputUrl);
+    }
+
+    [TestMethod]
+    public async Task GetRequestRunbookAsync_WhenRequestContainsFailedFile_ReturnsValidation()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetRequestRunbookAsync_WhenRequestContainsFailedFile_ReturnsValidation));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 1,
+            Name = "Mine",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var requestSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+
+        dbContext.TitleResearchRequestSetFiles.AddRange(
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "alpha.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "1/1/alpha.pdf",
+                Status = "COMPLETED",
+                Response = CreateExtractionJson(1, "Reviewed"),
+                ReviewStatus = "REVIEWED",
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "failed.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "1/1/failed.pdf",
+                Status = "FAILED",
+                ReviewStatus = "PENDING",
+                Log = "The worker failed to parse the file.",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        await dbContext.SaveChangesAsync();
+
+        var runsheetExporter = new FakeRunsheetExporter();
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage(),
+            runsheetExporter);
+
+        var result = await service.GetRequestRunbookAsync(1, "owner", false);
+
+        Assert.IsTrue(result.IsFailure);
+        Assert.AreEqual("Validation", result.Error.Code);
+        Assert.AreEqual(0, runsheetExporter.CreateRequests.Count);
+    }
+
+    [TestMethod]
+    public async Task GetSetRunbookAsync_WhenSetReviewed_ReturnsStoredWorkbook()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetSetRunbookAsync_WhenSetReviewed_ReturnsStoredWorkbook));
+        var blobStorage = new FakeBlobStorage();
+        var file = await CreateReviewFixtureAsync(
+            dbContext,
+            reviewStatus: "REVIEWED",
+            reviewedUtc: 123,
+            reviewedBy: "owner",
+            includeReviewedSibling: true);
+
+        await blobStorage.UploadAsync(
+            "title-research",
+            $"{file.RequestSet.RequestId}/{file.RequestSetId}/runsheet.xlsx",
+            new MemoryStream([9, 8, 7], writable: false),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage,
+            new FakeRunsheetExporter());
+
+        var result = await service.GetSetRunbookAsync(file.RequestSet.RequestId, file.RequestSetId, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual($"title-research-request-{file.RequestSet.RequestId}-set-{file.RequestSetId}-runsheet.xlsx", result.Value.FileName);
+        using var stream = new MemoryStream();
+        await result.Value.Content.CopyToAsync(stream);
+        CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, stream.ToArray());
     }
 
     private static async Task<(int requestId, int fileId)> CreateDownloadFixtureAsync(

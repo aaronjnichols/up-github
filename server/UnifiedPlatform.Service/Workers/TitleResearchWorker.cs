@@ -251,6 +251,17 @@ namespace UnifiedPlatform.Service.Workers
                                         }
                                     }
 
+                                    set.Status = GetAggregateStatus(set.TitleResearchRequestSetFiles);
+                                    set.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                    await dbContext.SaveChangesAsync(stoppingToken);
+                                }
+
+                                request.Status = GetAggregateStatus(request.TitleResearchRequestSets);
+                                request.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                await dbContext.SaveChangesAsync(stoppingToken);
+
+                                if (string.Equals(request.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+                                {
                                     var entraUser = string.Empty;
 
                                     if (entraUserService != null)
@@ -286,8 +297,6 @@ namespace UnifiedPlatform.Service.Workers
                                                             <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td>
                                                             <![endif]-->
                                                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
-
-                                                                <!-- Header -->
                                                                 <tr>
                                                                     <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;padding:32px 40px;border-radius:8px 8px 0 0;">
                                                                         <h1 style="margin:0;font-size:24px;font-weight:700;color:#ffffff;letter-spacing:0.5px;">
@@ -298,14 +307,11 @@ namespace UnifiedPlatform.Service.Workers
                                                                         </p>
                                                                     </td>
                                                                 </tr>
-
-                                                                <!-- Body -->
                                                                 <tr>
                                                                     <td bgcolor="#ffffff" style="background-color:#ffffff;padding:40px 40px 32px 40px;">
                                                                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                                                                             <tr>
                                                                                 <td>
-                                                                                    <!-- Status Badge -->
                                                                                     <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                                                                                         <tr>
                                                                                             <td bgcolor="#e8f5e9" style="background-color:#e8f5e9;padding:6px 14px;border-radius:20px;">
@@ -315,7 +321,6 @@ namespace UnifiedPlatform.Service.Workers
                                                                                             </td>
                                                                                         </tr>
                                                                                     </table>
-
                                                                                     <h2 style="margin:20px 0 10px 0;font-size:20px;font-weight:700;color:#1a3a5c;">
                                                                                         Your Request Is Ready to Review
                                                                                     </h2>
@@ -323,15 +328,11 @@ namespace UnifiedPlatform.Service.Workers
                                                                                         Your title research request has been processed and your runsheet is now available for download.
                                                                                         Click the button below to view your request and download the Excel runsheet.
                                                                                     </p>
-
-                                                                                    <!-- Divider -->
                                                                                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                                                                                         <tr>
                                                                                             <td style="border-top:1px solid #e8ecf0;padding-bottom:28px;"></td>
                                                                                         </tr>
                                                                                     </table>
-
-                                                                                    <!-- CTA Button -->
                                                                                     <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                                                                                         <tr>
                                                                                             <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;border-radius:6px;">
@@ -355,8 +356,6 @@ namespace UnifiedPlatform.Service.Workers
                                                                                             </td>
                                                                                         </tr>
                                                                                     </table>
-
-                                                                                    <!-- Fallback link -->
                                                                                     <p style="margin:20px 0 0 0;font-size:12px;color:#888888;">
                                                                                         If the button above does not work, copy and paste the following link into your browser:<br>
                                                                                         <a href="{requestLink}" style="color:#1a3a5c;word-break:break-all;">{requestLink}</a>
@@ -366,8 +365,6 @@ namespace UnifiedPlatform.Service.Workers
                                                                         </table>
                                                                     </td>
                                                                 </tr>
-
-                                                                <!-- Footer -->
                                                                 <tr>
                                                                     <td bgcolor="#f4f6f8" style="background-color:#f4f6f8;padding:24px 40px;border-radius:0 0 8px 8px;border-top:1px solid #e8ecf0;">
                                                                         <p style="margin:0;font-size:12px;color:#888888;text-align:center;line-height:1.6;">
@@ -376,7 +373,6 @@ namespace UnifiedPlatform.Service.Workers
                                                                         </p>
                                                                     </td>
                                                                 </tr>
-
                                                             </table>
                                                             <!--[if mso]>
                                                             </td></tr></table>
@@ -396,14 +392,7 @@ namespace UnifiedPlatform.Service.Workers
                                             isHtml: true
                                         );
                                     }
-                                    set.Status = GetAggregateStatus(set.TitleResearchRequestSetFiles);
-                                    set.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                                    await dbContext.SaveChangesAsync(stoppingToken);
                                 }
-
-                                request.Status = GetAggregateStatus(request.TitleResearchRequestSets);
-                                request.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                                await dbContext.SaveChangesAsync(stoppingToken);
                             }
                         }
                     }

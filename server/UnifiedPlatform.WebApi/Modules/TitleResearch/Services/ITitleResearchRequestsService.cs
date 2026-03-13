@@ -40,6 +40,13 @@ public interface ITitleResearchRequestsService
         bool isAdmin,
         CancellationToken cancellationToken = default);
 
+    Task<Result<TitleResearchFileDownload>> GetSetRunbookAsync(
+        int requestId,
+        int requestSetId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<Result<TitleResearchFileReviewViewModel>> GetFileReviewAsync(
         int requestId,
         int requestSetId,

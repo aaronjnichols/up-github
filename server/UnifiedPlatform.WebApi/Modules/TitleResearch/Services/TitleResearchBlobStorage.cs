@@ -25,7 +25,7 @@ public class TitleResearchBlobStorage(BlobServiceClient blobServiceClient) : ITi
             cancellationToken);
     }
 
-    public async Task<string> UploadAsync(string containerName, string blobPath, Stream content, string contentType, CancellationToken cancellationToken = default)
+    public async Task UploadAsync(string containerName, string blobPath, Stream content, string contentType, CancellationToken cancellationToken = default)
     {
         var containerClient = blobServiceClient.GetBlobContainerClient(containerName);
         await containerClient.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
@@ -46,8 +46,6 @@ public class TitleResearchBlobStorage(BlobServiceClient blobServiceClient) : ITi
                 }
             },
             cancellationToken);
-
-        return blobClient.Uri.ToString();
     }
 
     public async Task<Stream?> OpenReadAsync(string containerName, string blobPath, CancellationToken cancellationToken = default)

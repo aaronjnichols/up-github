@@ -26,7 +26,9 @@ public class TitleResearchRequestsService(
     private const string ReviewInProgressStatus = "IN_PROGRESS";
     private const string ReviewReviewedStatus = "REVIEWED";
     private const string DownloadPathFormat = "/titleresearch/requests/{0}/files/{1}/download";
+    private const string SetRunbookPathFormat = "/titleresearch/requests/{0}/sets/{1}/runbook";
     private const string RequestRunbookPathFormat = "/titleresearch/requests/{0}/runbook";
+    private const string SetRunbookBlobPathFormat = "{0}/{1}/runsheet.xlsx";
     private const string RunsheetContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly Regex DigitsOnlyRegex = new("^[0-9]+$", RegexOptions.Compiled);
@@ -376,23 +378,64 @@ public class TitleResearchRequestsService(
             return Error.NotFound("Title Research Request", requestId);
         }
 
-        var reviewableFiles = requestEntity.TitleResearchRequestSets
+        var requestFiles = requestEntity.TitleResearchRequestSets
             .SelectMany(x => x.TitleResearchRequestSetFiles)
-            .Where(CanReview)
             .ToList();
 
-        if (reviewableFiles.Count == 0 || !reviewableFiles.All(IsReviewedFile))
+        if (!IsRunbookReady(requestFiles))
         {
-            return Error.Validation("The full runbook is not available until all reviewable files are reviewed.");
+            return Error.Validation("The full runbook is not available until every file in the request is processed successfully and reviewed.");
         }
 
-        var aggregateResponse = BuildAggregateExtraction(reviewableFiles);
+        var aggregateResponse = BuildAggregateExtraction(requestFiles);
         var workbookBytes = await runsheetExporter.CreateXlsxAsync(aggregateResponse, cancellationToken);
 
         return new TitleResearchFileDownload
         {
             Content = new MemoryStream(workbookBytes, writable: false),
             FileName = $"title-research-request-{requestId}-runsheet.xlsx",
+            ContentType = RunsheetContentType
+        };
+    }
+
+    public async Task<Result<TitleResearchFileDownload>> GetSetRunbookAsync(
+        int requestId,
+        int requestSetId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var requestSetEntity = await dbContext.TitleResearchRequestSets
+            .AsNoTracking()
+            .Include(x => x.Request)
+            .Include(x => x.TitleResearchRequestSetFiles.Where(f => !f.IsDeleted))
+            .FirstOrDefaultAsync(
+                x => x.Id == requestSetId
+                    && !x.IsDeleted
+                    && x.RequestId == requestId
+                    && !x.Request.IsDeleted,
+                cancellationToken);
+
+        if (requestSetEntity is null || !CanAccess(requestSetEntity.Request.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research Request Set", requestSetId);
+        }
+
+        if (!IsRunbookReady(requestSetEntity.TitleResearchRequestSetFiles))
+        {
+            return Error.Validation("The set runbook is not available until every file in the set is processed successfully and reviewed.");
+        }
+
+        var stream = await blobStorage.OpenReadAsync(GetContainerName(), GetSetRunbookBlobPath(requestId, requestSetId), cancellationToken);
+        if (stream is null)
+        {
+            return Error.NotFound("Title Research Runbook", requestSetId);
+        }
+
+        return new TitleResearchFileDownload
+        {
+            Content = stream,
+            FileName = $"title-research-request-{requestId}-set-{requestSetId}-runsheet.xlsx",
             ContentType = RunsheetContentType
         };
     }
@@ -502,12 +545,13 @@ public class TitleResearchRequestsService(
             var aggregateResponse = BuildAggregateExtraction(fileEntity.RequestSet.TitleResearchRequestSetFiles);
             var workbookBytes = await runsheetExporter.CreateXlsxAsync(aggregateResponse, cancellationToken);
             await using var stream = new MemoryStream(workbookBytes, writable: false);
-            fileEntity.RequestSet.OutputUrl = await blobStorage.UploadAsync(
+            await blobStorage.UploadAsync(
                 GetContainerName(),
-                $"{requestId}/{requestSetId}/runsheet.xlsx",
+                GetSetRunbookBlobPath(requestId, requestSetId),
                 stream,
                 RunsheetContentType,
                 cancellationToken);
+            fileEntity.RequestSet.OutputUrl = string.Format(SetRunbookPathFormat, requestId, requestSetId);
             fileEntity.RequestSet.ModifiedUtc = now;
             fileEntity.RequestSet.ModifiedBy = username;
         }
@@ -603,9 +647,8 @@ public class TitleResearchRequestsService(
 
     private static TitleResearchRequestViewModel MapToDetailViewModel(TitleResearchRequest entity)
     {
-        var reviewableFiles = entity.TitleResearchRequestSets
+        var requestFiles = entity.TitleResearchRequestSets
             .SelectMany(x => x.TitleResearchRequestSetFiles)
-            .Where(CanReview)
             .ToList();
 
         return new()
@@ -613,7 +656,7 @@ public class TitleResearchRequestsService(
             Id = entity.Id,
             Name = entity.Name,
             Status = entity.Status,
-            RunbookUrl = reviewableFiles.Count > 0 && reviewableFiles.All(IsReviewedFile)
+            RunbookUrl = IsRunbookReady(requestFiles)
                 ? string.Format(RequestRunbookPathFormat, entity.Id)
                 : null,
             CreatedUtc = entity.CreatedUtc,
@@ -641,7 +684,9 @@ public class TitleResearchRequestsService(
             Id = entity.Id,
             Name = entity.Name,
             Status = entity.Status,
-            OutputUrl = entity.OutputUrl,
+            OutputUrl = IsRunbookReady(entity.TitleResearchRequestSetFiles)
+                ? string.Format(SetRunbookPathFormat, entity.RequestId, entity.Id)
+                : null,
             CreatedUtc = entity.CreatedUtc,
             CreatedBy = entity.CreatedBy,
             ModifiedUtc = entity.ModifiedUtc,
@@ -710,6 +755,12 @@ public class TitleResearchRequestsService(
     {
         var reviewableFiles = files.Where(CanReview).ToList();
         return reviewableFiles.Count > 0 && reviewableFiles.All(IsReviewedFile);
+    }
+
+    private static bool IsRunbookReady(IEnumerable<TitleResearchRequestSetFile> files)
+    {
+        var allFiles = files.ToList();
+        return allFiles.Count > 0 && allFiles.All(IsReviewedFile);
     }
 
     private static bool CanReview(TitleResearchRequestSetFile file)
@@ -962,6 +1013,9 @@ public class TitleResearchRequestsService(
             Records = effectiveExtractions.SelectMany(x => x.Records).ToList()
         };
     }
+
+    private static string GetSetRunbookBlobPath(int requestId, int requestSetId)
+        => string.Format(SetRunbookBlobPathFormat, requestId, requestSetId);
 
     private static string GetBlobPath(TitleResearchRequestSetFile file, int requestId, int requestSetId)
     {

@@ -333,14 +333,18 @@ import {
                         requestSet.status.trim().toUpperCase() === 'COMPLETED' &&
                         requestSet.outputUrl
                       ) {
-                        <a
-                          class="btn btn-soft btn-sm btn-primary"
-                          [href]="requestSet.outputUrl"
-                          target="_blank"
-                          rel="noopener noreferrer">
-                          <app-icon iconCode="download" />
-                          Download Runbook
-                        </a>
+                        <app-button
+                          text="Download Runbook"
+                          icon="download"
+                          color="Primary"
+                          classes="btn-soft"
+                          size="Small"
+                          [loading]="isSetRunbookDownloading(requestSet.id)"
+                          [disabled]="
+                            isSetRunbookDownloading(requestSet.id) ||
+                            downloadingRequestRunbookId() !== null
+                          "
+                          (click)="downloadSetRunbook(request.id, requestSet)" />
                       }
                     </div>
                   </div>
@@ -499,6 +503,7 @@ export class TitleResearchIndex implements OnInit {
     { localId: crypto.randomUUID(), correlationKey: '', files: [] },
   ]);
   protected readonly downloadingFileIds = signal<Set<number>>(new Set<number>());
+  protected readonly downloadingSetRunbookIds = signal<Set<number>>(new Set<number>());
   protected readonly downloadingRequestRunbookId = signal<number | null>(null);
 
   protected readonly totalDraftFiles = computed(() =>
@@ -737,8 +742,42 @@ export class TitleResearchIndex implements OnInit {
     });
   }
 
+  protected downloadSetRunbook(requestId: number, requestSet: TitleResearchRequestSetViewModel) {
+    this.downloadingSetRunbookIds.update((current) => {
+      const next = new Set(current);
+      next.add(requestSet.id);
+      return next;
+    });
+    this.titleResearchRequestsService.downloadSetRunbook(requestId, requestSet.id).subscribe({
+      next: (response) => {
+        const fileName = this.resolveFileName(
+          response,
+          `title-research-request-${requestId}-set-${requestSet.id}-runsheet.xlsx`,
+        );
+        saveFile(response.body ?? new Blob(), fileName);
+        this.downloadingSetRunbookIds.update((current) => {
+          const next = new Set(current);
+          next.delete(requestSet.id);
+          return next;
+        });
+      },
+      error: (error: unknown) => {
+        this.downloadingSetRunbookIds.update((current) => {
+          const next = new Set(current);
+          next.delete(requestSet.id);
+          return next;
+        });
+        this.errorMessage.set(this.toErrorMessage(error));
+      },
+    });
+  }
+
   protected isFileDownloading(fileId: number) {
     return this.downloadingFileIds().has(fileId);
+  }
+
+  protected isSetRunbookDownloading(requestSetId: number) {
+    return this.downloadingSetRunbookIds().has(requestSetId);
   }
 
   protected formatTimestamp(timestamp: number) {
