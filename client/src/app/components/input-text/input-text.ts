@@ -1,13 +1,16 @@
 import {
+  AfterViewInit,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   forwardRef,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, Validators } from '@angular/forms';
 import { ElementIdService } from 'app/services/element-id-service';
@@ -34,6 +37,7 @@ import { ElementIdService } from 'app/services/element-id-service';
         </label>
       }
       <input
+        #inputElement
         [type]="type()"
         [name]="inputName()"
         [id]="inputId()"
@@ -59,8 +63,10 @@ import { ElementIdService } from 'app/services/element-id-service';
     },
   ],
 })
-export class InputText implements ControlValueAccessor {
+export class InputText implements ControlValueAccessor, AfterViewInit {
   private readonly elementIdService = inject(ElementIdService);
+
+  readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputElement');
 
   formControl = input<FormControl>();
   id = input<string>();
@@ -75,6 +81,7 @@ export class InputText implements ControlValueAccessor {
   autocomplete = input<string>('off');
   disabled = input(false, { transform: booleanAttribute });
   required = input(false, { transform: booleanAttribute });
+  autofocus = input(false, { transform: booleanAttribute });
 
   generatedId = output<string>();
 
@@ -120,6 +127,14 @@ export class InputText implements ControlValueAccessor {
       }
     }
     return '';
+  }
+
+  ngAfterViewInit() {
+    if (this.autofocus()) {
+      setTimeout(() => {
+        this.inputElement()?.nativeElement.focus();
+      }, 0);
+    }
   }
 
   private onModelChange: (value: string) => void = () => {

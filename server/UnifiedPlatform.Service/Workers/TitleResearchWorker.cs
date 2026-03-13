@@ -101,14 +101,14 @@ namespace UnifiedPlatform.Service.Workers
                                             "properties": {
                                               "instrument": { "type": ["string", "null"] },
                                               "book": {
-                                                "type": "string",
+                                                "type": ["string", "null"],
                                                 "pattern": "^[0-9]+$",
-                                                "description": "Digits only, no letters or hyphens."
+                                                "description": "Digits only, no letters or hyphens. Return null if not found."
                                               },
                                               "page": {
-                                                "type": "string",
+                                                "type": ["string", "null"],
                                                 "pattern": "^[0-9]+$",
-                                                "description": "Digits only, no letters or hyphens."
+                                                "description": "Digits only, no letters or hyphens. Return null if not found."
                                               },
                                               "reception": { "type": ["string", "null"] },
                                               "document_date": {

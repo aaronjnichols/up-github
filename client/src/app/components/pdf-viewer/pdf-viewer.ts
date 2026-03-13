@@ -63,12 +63,16 @@ type PdfViewerNormalizedBounds = {
           <span class="material-symbols-outlined">chevron_right</span>
         </button>
         <div class="ml-2 flex items-center gap-2">
+          <button class="btn btn-circle btn-sm" title="Fit to Width" (click)="resetZoom()">
+            <span class="material-symbols-outlined">fit_screen</span>
+          </button>
+          <div class="w-px h-6 bg-base-300 mx-1"></div>
           <button class="btn btn-circle btn-sm" [disabled]="zoom() <= minZoom" (click)="zoomOut()">
             <span class="material-symbols-outlined">remove</span>
           </button>
-          <button class="btn min-w-20 btn-ghost btn-sm" (click)="resetZoom()">
+          <span class="min-w-12 text-center text-sm font-medium">
             {{ zoomPercent() }}%
-          </button>
+          </span>
           <button class="btn btn-circle btn-sm" [disabled]="zoom() >= maxZoom" (click)="zoomIn()">
             <span class="material-symbols-outlined">add</span>
           </button>
@@ -76,6 +80,7 @@ type PdfViewerNormalizedBounds = {
       </div>
 
       <div
+        #pdfScrollContainer
         class="relative max-h-[90vh] min-h-0 w-full overflow-auto border border-base-300 bg-base-200 shadow-inner">
         <div
           class="relative mx-auto"
@@ -110,6 +115,12 @@ type PdfViewerNormalizedBounds = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PdfViewer implements OnDestroy {
+  private static readonly horizontalFocusPadding = 0.25;
+  private static readonly minHorizontalFocusPadding = 0.04;
+  private static readonly minContentBoundsDimension = 0.5;
+  private static readonly minVerticalFocusPadding = 0.06;
+  private static readonly verticalFocusPadding = 0.35;
+
   /** The URL of the PDF document to load. */
   readonly url = input.required<string>();
 
@@ -126,6 +137,8 @@ export class PdfViewer implements OnDestroy {
   readonly bbox = input<PdfViewerBoundingBox | null>(null);
 
   protected readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('pdfCanvas');
+  protected readonly scrollContainer =
+    viewChild.required<ElementRef<HTMLDivElement>>('pdfScrollContainer');
   protected readonly currentPage = signal(1);
   protected readonly totalPages = signal(0);
   protected readonly isLoading = signal(false);
@@ -141,6 +154,7 @@ export class PdfViewer implements OnDestroy {
   );
   protected readonly zoomTransform = computed(() => `scale(${this.zoom()})`);
   protected readonly pageContentBounds = signal<PdfViewerNormalizedBounds | null>(null);
+  protected readonly renderedPage = signal<number | null>(null);
   protected readonly activeBboxRect = computed<PdfViewerNormalizedBounds | null>(() => {
     const bbox = this.bbox();
     const contentBounds = this.pageContentBounds();
@@ -202,8 +216,10 @@ export class PdfViewer implements OnDestroy {
   private readonly http = inject(HttpClient);
   private pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
   private objectUrl: string | null = null;
-  protected readonly minZoom = 0.75;
-  protected readonly maxZoom = 3;
+  private lastAutoFocusSignature: string | null = null;
+  private isFirstRender = true;
+  protected readonly minZoom = 0.1;
+  protected readonly maxZoom = 5;
 
   constructor() {
     pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/pdf.worker.min.mjs';
@@ -222,6 +238,31 @@ export class PdfViewer implements OnDestroy {
         this.renderPage(page);
       }
     });
+
+    effect(() => {
+      const bbox = this.bbox();
+      const rect = this.activeBboxRect();
+      const renderedPage = this.renderedPage();
+      const canvasDimensions = this.canvasDimensions();
+      if (
+        !bbox ||
+        !rect ||
+        renderedPage !== bbox.page ||
+        canvasDimensions.width === 0 ||
+        canvasDimensions.height === 0
+      ) {
+        this.lastAutoFocusSignature = null;
+        return;
+      }
+
+      const focusSignature = this.getAutoFocusSignature(bbox, rect, canvasDimensions);
+      if (focusSignature === this.lastAutoFocusSignature) {
+        return;
+      }
+
+      this.lastAutoFocusSignature = focusSignature;
+      this.autoFocusBoundingBox(rect);
+    });
   }
 
   ngOnDestroy(): void {
@@ -233,7 +274,9 @@ export class PdfViewer implements OnDestroy {
 
   private async loadDocument(url: string) {
     this.isLoading.set(true);
+    this.isFirstRender = true;
     this.pdfDoc = null;
+    this.renderedPage.set(null);
     this.totalPages.set(0);
     this.releaseObjectUrl();
     try {
@@ -265,6 +308,7 @@ export class PdfViewer implements OnDestroy {
   private async renderPage(pageNumber: number) {
     if (!this.pdfDoc) return;
 
+    this.renderedPage.set(null);
     const page = await this.pdfDoc.getPage(pageNumber);
     const viewport = page.getViewport({ scale: 2.0 });
     const canvas = this.canvas().nativeElement;
@@ -293,6 +337,14 @@ export class PdfViewer implements OnDestroy {
     if (highlight || (highlights && highlights.length > 0)) {
       await this.applyHighlight(page, viewport, context);
     }
+
+    if (this.isFirstRender) {
+      this.isFirstRender = false;
+      // Use setTimeout to ensure the container is fully rendered and measured
+      setTimeout(() => this.fitToWidth(), 0);
+    }
+
+    this.renderedPage.set(pageNumber);
   }
 
   private async applyHighlight(
@@ -373,11 +425,80 @@ export class PdfViewer implements OnDestroy {
   }
 
   protected resetZoom() {
-    this.setZoom(1);
+    this.fitToWidth();
+  }
+
+  protected fitToWidth() {
+    const container = this.scrollContainer().nativeElement;
+    const { width } = this.canvasDimensions();
+    // Assuming a small padding and scrollbar space (e.g., 20px)
+    if (container.clientWidth > 0 && width > 0) {
+      const targetZoom = (container.clientWidth - 32) / width;
+      this.setZoom(targetZoom);
+    } else {
+      // Scale 2.0 viewport means 0.5 is 100% natural resolution
+      this.setZoom(0.5);
+    }
   }
 
   protected toggleBoundingBoxes() {
     this.showBoundingBoxes.update((showBoundingBoxes) => !showBoundingBoxes);
+  }
+
+  private autoFocusBoundingBox(bounds: PdfViewerNormalizedBounds) {
+    const bufferedBounds = this.expandBoundsForFocus(bounds);
+    this.centerBoundsInViewport(bufferedBounds, this.zoom());
+  }
+
+  private expandBoundsForFocus(bounds: PdfViewerNormalizedBounds): PdfViewerNormalizedBounds {
+    const horizontalPadding = Math.max(
+      bounds.width * PdfViewer.horizontalFocusPadding,
+      PdfViewer.minHorizontalFocusPadding,
+    );
+    const verticalPadding = Math.max(
+      bounds.height * PdfViewer.verticalFocusPadding,
+      PdfViewer.minVerticalFocusPadding,
+    );
+    const left = Math.max(0, bounds.left - horizontalPadding);
+    const top = Math.max(0, bounds.top - verticalPadding);
+    const right = Math.min(1, bounds.left + bounds.width + horizontalPadding);
+    const bottom = Math.min(1, bounds.top + bounds.height + verticalPadding);
+
+    return {
+      left,
+      top,
+      width: right - left,
+      height: bottom - top,
+    };
+  }
+
+  private centerBoundsInViewport(bounds: PdfViewerNormalizedBounds, zoom: number) {
+    this.scheduleViewportAdjustment(() => {
+      const container = this.scrollContainer().nativeElement;
+      const { width, height } = this.canvasDimensions();
+      if (container.clientWidth <= 0 || container.clientHeight <= 0 || width <= 0 || height <= 0) {
+        return;
+      }
+
+      const centerX = (bounds.left + bounds.width / 2) * width * zoom;
+      const centerY = (bounds.top + bounds.height / 2) * height * zoom;
+      const scrollLeft = Math.max(0, centerX - container.clientWidth / 2);
+      const scrollTop = Math.max(0, centerY - container.clientHeight / 2);
+
+      container.scrollLeft = scrollLeft;
+      container.scrollTop = scrollTop;
+    });
+  }
+
+  private scheduleViewportAdjustment(callback: () => void) {
+    setTimeout(() => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => requestAnimationFrame(() => callback()));
+        return;
+      }
+
+      callback();
+    }, 0);
   }
 
   private releaseObjectUrl() {
@@ -439,7 +560,42 @@ export class PdfViewer implements OnDestroy {
       largestArea = area;
     }
 
+    if (!largestBounds) {
+      return null;
+    }
+
+    if (
+      largestBounds.width < PdfViewer.minContentBoundsDimension ||
+      largestBounds.height < PdfViewer.minContentBoundsDimension
+    ) {
+      return null;
+    }
+
     return largestBounds;
+  }
+
+  private getAutoFocusSignature(
+    bbox: PdfViewerBoundingBox,
+    rect: PdfViewerNormalizedBounds,
+    canvasDimensions: { width: number; height: number },
+  ) {
+    return [
+      bbox.page,
+      bbox.x,
+      bbox.y,
+      bbox.width,
+      bbox.height,
+      bbox.x1 ?? '',
+      bbox.y1 ?? '',
+      bbox.x2 ?? '',
+      bbox.y2 ?? '',
+      rect.left,
+      rect.top,
+      rect.width,
+      rect.height,
+      canvasDimensions.width,
+      canvasDimensions.height,
+    ].join(':');
   }
 
   private multiplyTransforms(left: number[], right: number[]) {
@@ -488,11 +644,11 @@ export class PdfViewer implements OnDestroy {
     return [a * x + c * y + e, b * x + d * y + f] as const;
   }
 
+  private clampZoom(nextZoom: number) {
+    return Math.min(this.maxZoom, Math.max(this.minZoom, Math.round(nextZoom * 100) / 100));
+  }
+
   private setZoom(nextZoom: number) {
-    const clampedZoom = Math.min(
-      this.maxZoom,
-      Math.max(this.minZoom, Math.round(nextZoom * 100) / 100),
-    );
-    this.zoom.set(clampedZoom);
+    this.zoom.set(this.clampZoom(nextZoom));
   }
 }

@@ -171,7 +171,8 @@ type TitleResearchReviewTarget = {
                                 <app-input-text
                                   [label]="field.label"
                                   [formControl]="getRecordControl(recordIndex, field.key)"
-                                  [placeholder]="field.placeholder ?? ''" />
+                                    [placeholder]="field.placeholder ?? ''"
+                                    [autofocus]="recordIndex === 0 && field.key === 'instrument'" />
                               }
                             </div>
                           }
