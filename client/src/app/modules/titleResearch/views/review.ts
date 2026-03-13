@@ -80,15 +80,15 @@ type TitleResearchReviewTarget = {
         <app-title-research-nav-bar [isAdmin]="false" />
       </ng-template>
 
-      <div class="mx-auto flex w-full flex-col gap-4 p-4 md:p-6">
+      <div class="mx-auto flex h-full min-h-0 w-full flex-col gap-4 p-4 md:p-6">
         @if (isLoading()) {
           <div class="flex justify-center p-10">
             <span class="loading loading-lg loading-spinner"></span>
           </div>
         } @else if (review(); as reviewModel) {
-          <div class="grid gap-4 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
-            <div class="flex min-h-0 flex-col gap-4 xl:max-w-[500px]">
-              <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+          <div class="grid h-full min-h-0 gap-4 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
+            <div class="flex h-full min-h-0 flex-col gap-4 xl:max-w-[500px]">
+              <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
                 <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div class="space-y-1">
                     <div class="text-lg font-semibold">{{ reviewModel.file.fileName }}</div>
@@ -126,7 +126,7 @@ type TitleResearchReviewTarget = {
               </app-card>
 
               @if (recordsArray.length === 0) {
-                <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+                <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
                   <div class="flex items-center gap-3 text-sm opacity-75">
                     <app-icon iconCode="info" />
                     <span
@@ -136,13 +136,15 @@ type TitleResearchReviewTarget = {
                   </div>
                 </app-card>
               } @else {
-                <form class="flex flex-col gap-4" [formGroup]="form">
+                <form
+                  class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto pr-1"
+                  [formGroup]="form">
                   @for (
                     recordGroup of recordsArray.controls;
                     track recordIndex;
                     let recordIndex = $index
                   ) {
-                    <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
+                    <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
                       <div class="flex flex-col gap-4">
                         <div class="flex items-center justify-between gap-3">
                           <div class="text-base font-semibold">Record {{ recordIndex + 1 }}</div>
@@ -183,7 +185,7 @@ type TitleResearchReviewTarget = {
                 </form>
               }
 
-              <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
+              <div class="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 pt-2">
                 <app-button
                   text="Back to Request"
                   icon="arrow_back"
@@ -199,13 +201,12 @@ type TitleResearchReviewTarget = {
               </div>
             </div>
 
-            <div class="min-h-0 min-w-0">
-              <div class="min-w-0 xl:sticky xl:top-4">
-                <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                  <div class="mb-3 flex items-center justify-between gap-3">
+            <div class="h-full min-h-0 min-w-0">
+              <div class="h-full min-h-0 min-w-0">
+                <app-card classes="bg-base-100 shadow-md h-full min-h-0" [hoverable]="false">
+                  <div class="flex shrink-0 items-center justify-between gap-3 pb-2">
                     <div class="space-y-1">
-                      <div class="text-base font-semibold">Document Viewer</div>
-                      <div class="text-sm opacity-70">
+                      <div class="text-xs opacity-50">
                         @if (selectedBoundingBox()) {
                           Page {{ viewerPage() }} with selected field overlay
                         } @else {
@@ -213,7 +214,7 @@ type TitleResearchReviewTarget = {
                         }
                       </div>
                     </div>
-                    <div class="text-xs opacity-60">
+                    <div class="text-xs opacity-50">
                       @if (isDraftSaved()) {
                         Draft saved
                       } @else {
@@ -221,10 +222,14 @@ type TitleResearchReviewTarget = {
                       }
                     </div>
                   </div>
-                  <app-pdf-viewer
-                    [url]="pdfUrl()"
-                    [pageNumber]="viewerPage()"
-                    [bbox]="selectedBoundingBox()" />
+                  <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+                    <app-pdf-viewer
+                      class="h-full min-h-0"
+                      [url]="pdfUrl()"
+                      [pageNumber]="viewerPage()"
+                      [showBoxesToggle]="true"
+                      [bbox]="selectedBoundingBox()" />
+                  </div>
                 </app-card>
               </div>
             </div>

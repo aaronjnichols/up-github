@@ -36,21 +36,15 @@ type PdfViewerNormalizedBounds = {
 
 @Component({
   selector: 'app-pdf-viewer',
+  host: {
+    class: 'flex h-full min-h-0 w-full flex-col',
+  },
   template: `
-    <div class="flex w-full min-w-0 flex-col items-center gap-4">
-      <div class="flex w-full items-start px-2 pt-2">
-        <label class="label -mt-1 flex cursor-pointer items-center gap-3 p-0">
-          <span class="label-text text-sm">Bounding Boxes</span>
-          <input
-            class="toggle toggle-info toggle-sm"
-            type="checkbox"
-            [checked]="showBoundingBoxes()"
-            (change)="toggleBoundingBoxes()" />
-        </label>
-      </div>
-      <div class="flex items-center gap-4 pt-4">
+    <div class="flex min-h-0 w-full flex-1 flex-col items-center gap-4">
+      <div class="flex shrink-0 items-center gap-4">
         <button
           class="btn btn-circle btn-sm"
+          title="Previous Page"
           [disabled]="currentPage() <= 1"
           (click)="previousPage()">
           <span class="material-symbols-outlined">chevron_left</span>
@@ -58,6 +52,7 @@ type PdfViewerNormalizedBounds = {
         <span class="text-sm font-medium"> Page {{ currentPage() }} of {{ totalPages() }} </span>
         <button
           class="btn btn-circle btn-sm"
+          title="Next Page"
           [disabled]="currentPage() >= totalPages()"
           (click)="nextPage()">
           <span class="material-symbols-outlined">chevron_right</span>
@@ -67,21 +62,47 @@ type PdfViewerNormalizedBounds = {
             <span class="material-symbols-outlined">fit_screen</span>
           </button>
           <div class="mx-1 h-6 w-px bg-base-300"></div>
-          <button class="btn btn-circle btn-sm" [disabled]="zoom() <= minZoom" (click)="zoomOut()">
+          <button
+            class="btn btn-circle btn-sm"
+            title="Zoom Out"
+            [disabled]="zoom() <= minZoom"
+            (click)="zoomOut()">
             <span class="material-symbols-outlined">remove</span>
           </button>
           <span class="min-w-12 text-center text-sm font-medium"> {{ zoomPercent() }}% </span>
-          <button class="btn btn-circle btn-sm" [disabled]="zoom() >= maxZoom" (click)="zoomIn()">
+          <button
+            class="btn btn-circle btn-sm"
+            title="Zoom In"
+            [disabled]="zoom() >= maxZoom"
+            (click)="zoomIn()">
             <span class="material-symbols-outlined">add</span>
           </button>
         </div>
+        @if (showBoxesToggle()) {
+          <div class="mx-1 h-6 w-px bg-base-300"></div>
+          <label class="label flex cursor-pointer items-center gap-3 p-0">
+            <span class="label-text text-sm">Bounding Boxes</span>
+            <input
+              class="toggle toggle-info toggle-sm"
+              type="checkbox"
+              [checked]="showBoundingBoxes()"
+              (change)="toggleBoundingBoxes()" />
+          </label>
+        }
       </div>
 
       <div
         #pdfScrollContainer
-        class="relative max-h-[90vh] min-h-0 w-full overflow-auto border border-base-300 bg-base-200 shadow-inner">
+        class="relative min-h-0 w-full flex-1 overflow-auto border border-base-300 bg-base-200 shadow-inner"
+        [class.cursor-grab]="!isDragging()"
+        [class.cursor-grabbing]="isDragging()"
+        (mousedown)="onMouseDown($event)"
+        (mousemove)="onMouseMove($event)"
+        (mouseup)="onMouseUp()"
+        (mouseleave)="onMouseUp()"
+        (wheel)="onWheel($event)">
         <div
-          class="relative mx-auto"
+          class="pointer-events-none relative mx-auto"
           [style.width.px]="scaledCanvasWidth()"
           [style.height.px]="scaledCanvasHeight()">
           <div
@@ -134,6 +155,9 @@ export class PdfViewer implements OnDestroy {
   /** A normalized page/x/y/width/height overlay to render on the active page. */
   readonly bbox = input<PdfViewerBoundingBox | null>(null);
 
+  /** Whether the user can toggle bounding boxes on/off. */
+  readonly showBoxesToggle = input<boolean>(false);
+
   protected readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('pdfCanvas');
   protected readonly scrollContainer =
     viewChild.required<ElementRef<HTMLDivElement>>('pdfScrollContainer');
@@ -141,7 +165,7 @@ export class PdfViewer implements OnDestroy {
   protected readonly totalPages = signal(0);
   protected readonly isLoading = signal(false);
   protected readonly zoom = signal(1);
-  protected readonly showBoundingBoxes = signal(true);
+  protected readonly showBoundingBoxes = signal(false);
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
   protected readonly canvasDimensions = signal({ width: 0, height: 0 });
   protected readonly scaledCanvasWidth = computed(
@@ -153,6 +177,12 @@ export class PdfViewer implements OnDestroy {
   protected readonly zoomTransform = computed(() => `scale(${this.zoom()})`);
   protected readonly pageContentBounds = signal<PdfViewerNormalizedBounds | null>(null);
   protected readonly renderedPage = signal<number | null>(null);
+  protected readonly isDragging = signal(false);
+  protected readonly startX = signal(0);
+  protected readonly startY = signal(0);
+  protected readonly scrollLeft = signal(0);
+  protected readonly scrollTop = signal(0);
+
   protected readonly activeBboxRect = computed<PdfViewerNormalizedBounds | null>(() => {
     const bbox = this.bbox();
     const contentBounds = this.pageContentBounds();
@@ -221,6 +251,13 @@ export class PdfViewer implements OnDestroy {
 
   constructor() {
     pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/pdf.worker.min.mjs';
+
+    effect(() => {
+      const showToggle = this.showBoxesToggle();
+      if (showToggle) {
+        this.showBoundingBoxes.set(true);
+      }
+    });
 
     effect(() => {
       const url = this.url();
@@ -441,6 +478,41 @@ export class PdfViewer implements OnDestroy {
 
   protected toggleBoundingBoxes() {
     this.showBoundingBoxes.update((showBoundingBoxes) => !showBoundingBoxes);
+  }
+
+  protected onMouseDown(event: MouseEvent) {
+    const container = this.scrollContainer().nativeElement;
+    this.isDragging.set(true);
+    this.startX.set(event.pageX - container.offsetLeft);
+    this.startY.set(event.pageY - container.offsetTop);
+    this.scrollLeft.set(container.scrollLeft);
+    this.scrollTop.set(container.scrollTop);
+  }
+
+  protected onMouseMove(event: MouseEvent) {
+    if (!this.isDragging()) return;
+
+    event.preventDefault();
+    const container = this.scrollContainer().nativeElement;
+    const x = event.pageX - container.offsetLeft;
+    const y = event.pageY - container.offsetTop;
+    const walkX = x - this.startX();
+    const walkY = y - this.startY();
+
+    container.scrollLeft = this.scrollLeft() - walkX;
+    container.scrollTop = this.scrollTop() - walkY;
+  }
+
+  protected onMouseUp() {
+    this.isDragging.set(false);
+  }
+
+  protected onWheel(event: WheelEvent) {
+    if (event.ctrlKey) {
+      event.preventDefault();
+      const delta = event.deltaY > 0 ? -0.25 : 0.25;
+      this.setZoom(this.zoom() + delta);
+    }
   }
 
   private autoFocusBoundingBox(bounds: PdfViewerNormalizedBounds) {
