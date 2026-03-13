@@ -9,8 +9,6 @@ using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
 using UnifiedPlatform.Service.Workers;
-using UnifiedPlatform.TextExtraction.Core.Abstractions;
-using UnifiedPlatform.TextExtraction.Core.Services;
 
 var settings = new HostApplicationBuilderSettings
 {
@@ -70,7 +68,6 @@ builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
 builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
 builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
-builder.Services.AddSingleton<IRunsheetExporter, RunsheetExporter>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddSingleton(_ => CreateBlobServiceClient(azureConnectionString));

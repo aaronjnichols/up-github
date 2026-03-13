@@ -23,6 +23,7 @@
     <PackageReference Include="Azure.Storage.Blobs" />
     <PackageReference Include="Azure.Storage.Files.Shares" />
     <PackageReference Include="Azure.Storage.Queues" />
+    <PackageReference Include="ClosedXML" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" />
@@ -38,7 +39,6 @@
     <ProjectReference Include="..\UnifiedPlatform.Common\UnifiedPlatform.Common.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.Models\UnifiedPlatform.Models.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.ProjectLocator.Common\UnifiedPlatform.ProjectLocator.Common.csproj" />
-    <ProjectReference Include="..\UnifiedPlatform.TextExtraction.Core\UnifiedPlatform.TextExtraction.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

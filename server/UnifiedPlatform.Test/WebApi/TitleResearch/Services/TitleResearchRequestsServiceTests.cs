@@ -5,7 +5,6 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.Models.TitleResearchSchema;
-using UnifiedPlatform.TextExtraction.Core.Abstractions;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
@@ -104,12 +103,6 @@ public class TitleResearchRequestsServiceTests
     {
         public List<TitleResearchExtractionResponse> CreateRequests { get; } = [];
         public byte[] BytesToReturn { get; set; } = [1, 2, 3];
-
-        public Task WriteCsvAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
-
-        public Task WriteXlsxAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
 
         public Task<byte[]> CreateXlsxAsync(TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
         {

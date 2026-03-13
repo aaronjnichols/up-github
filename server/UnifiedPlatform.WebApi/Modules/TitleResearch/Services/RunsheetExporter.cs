@@ -1,7 +1,7 @@
 using ClosedXML.Excel;
-using UnifiedPlatform.TextExtraction.Core.Abstractions;
+using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
-namespace UnifiedPlatform.TextExtraction.Core.Services;
+namespace UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 
 public sealed class RunsheetExporter : IRunsheetExporter
 {
@@ -32,29 +32,6 @@ public sealed class RunsheetExporter : IRunsheetExporter
         ["legal_description"] = "Legal Description",
         ["comments"] = "Comments"
     };
-
-    public async Task WriteCsvAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
-    {
-        await RunsheetCsvExporter.WriteAsync(outputPath, response);
-        cancellationToken.ThrowIfCancellationRequested();
-    }
-
-    public Task WriteXlsxAsync(string outputPath, TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
-    {
-        var workbook = CreateWorkbook(response);
-        using (workbook)
-        {
-            var outputDirectory = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrWhiteSpace(outputDirectory))
-            {
-                Directory.CreateDirectory(outputDirectory);
-            }
-            workbook.SaveAs(outputPath);
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-
-        return Task.CompletedTask;
-    }
 
     public Task<byte[]> CreateXlsxAsync(TitleResearchExtractionResponse response, CancellationToken cancellationToken = default)
     {

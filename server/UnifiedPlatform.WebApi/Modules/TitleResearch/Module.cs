@@ -1,6 +1,4 @@
 using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.TextExtraction.Core.Abstractions;
-using UnifiedPlatform.TextExtraction.Core.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Security;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
 

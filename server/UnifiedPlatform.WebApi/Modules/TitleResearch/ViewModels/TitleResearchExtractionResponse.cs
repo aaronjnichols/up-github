@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 
+namespace UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
+
 public sealed record TitleResearchExtractionResponse
 {
     [JsonPropertyName("schema_version")]

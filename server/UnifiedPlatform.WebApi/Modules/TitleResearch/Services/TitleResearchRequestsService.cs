@@ -7,8 +7,6 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.Models.TitleResearchSchema;
-using UnifiedPlatform.TextExtraction.Core.Abstractions;
-using UnifiedPlatform.TextExtraction.Core.Services;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.TitleResearch.Services;
