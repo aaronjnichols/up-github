@@ -76,4 +76,21 @@ describe('CanvasInteractionService', () => {
     expect(service.hitTest({ x: 50, y: 50 })?.id).toBe('1');
     expect(service.hitTest({ x: 120, y: 120 })).toBeNull();
   });
+
+  it('should calculate bounds for rotated rectangles', () => {
+    const element = {
+      id: '1',
+      type: 'rectangle',
+      x: 10,
+      y: 20,
+      width: 40,
+      height: 20,
+      rotation: 90,
+      style: {},
+      data: {},
+      zIndex: 0,
+    } as WhiteboardElement;
+
+    expect(service.getElementBounds(element)).toEqual({ x: -10, y: 20, width: 20, height: 40 });
+  });
 });

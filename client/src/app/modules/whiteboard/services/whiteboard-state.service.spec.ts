@@ -210,4 +210,22 @@ describe('WhiteboardStateService', () => {
     service.flushPendingElementUpdates();
     expect(signalRServiceMock.flushPendingElementUpdates).toHaveBeenCalled();
   });
+
+  it('should restore viewport from board state without emitting a local save event', () => {
+    const emittedViewports: unknown[] = [];
+    service.viewportChangedLocally$.subscribe((viewport) => emittedViewports.push(viewport));
+
+    const board = {
+      id: 1,
+      name: 'Test Board',
+      elementsJson: '[]',
+      viewportJson: JSON.stringify({ x: 120, y: -80, zoom: 1.5 }),
+      modifiedUtc: Date.now(),
+    } as WhiteboardBoard;
+
+    service.setBoard(board);
+
+    expect(service.viewport()).toEqual({ x: 120, y: -80, zoom: 1.5 });
+    expect(emittedViewports).toEqual([]);
+  });
 });

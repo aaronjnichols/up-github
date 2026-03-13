@@ -144,7 +144,7 @@ export class KeyboardShortcutService {
         break;
       }
       case 'setTool':
-        this.stateService.currentTool.set(action.tool);
+        this.stateService.setTool(action.tool);
         break;
       case 'toggleProperties':
       case 'toggleHistory':

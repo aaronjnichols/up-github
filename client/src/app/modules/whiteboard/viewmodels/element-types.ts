@@ -1,3 +1,5 @@
+import { JSONContent } from '@tiptap/core';
+
 export type ElementType =
   | 'pen'
   | 'rectangle'
@@ -36,6 +38,8 @@ export type PenElementData = {
 
 export type TextElementData = {
   text: string;
+  richText?: JSONContent | null;
+  richHtml?: string | null;
 };
 export type ImageElementData = {
   src: string;

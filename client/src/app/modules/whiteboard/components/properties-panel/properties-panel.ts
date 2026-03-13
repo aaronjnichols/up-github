@@ -6,6 +6,7 @@ import { debounceTime, takeUntil } from 'rxjs/operators';
 import { HistoryService } from '../../services/history.service';
 import { WhiteboardStateService } from '../../services/whiteboard-state.service';
 import { ElementData, ElementStyle } from '../../viewmodels/element-types';
+import { isTextElement } from '../../viewmodels/type-guards';
 import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
 
 @Component({
@@ -93,17 +94,9 @@ import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
       } @else {
         <div class="space-y-4">
           @if (hasText()) {
-            <div class="form-group">
-              <label
-                for="textContent"
-                class="form-label mb-1.5 text-xs font-medium tracking-wide text-base-content/60 uppercase">
-                Content
-              </label>
-              <textarea
-                id="textContent"
-                [ngModel]="commonText()"
-                (ngModelChange)="updateProperty('data', { text: $event })"
-                class="textarea-bordered textarea h-28 resize-none text-sm"></textarea>
+            <div
+              class="rounded-xl border border-base-300/60 bg-base-100/75 p-3 text-sm text-base-content/70">
+              Double-click the selected text on the canvas to edit rich text formatting.
             </div>
           }
 
@@ -111,7 +104,10 @@ import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
             <span class="text-sm font-medium tracking-wide text-base-content/60 uppercase"
               >Colors</span
             >
-            <div class="grid grid-cols-2 gap-3">
+            <div
+              class="grid gap-3"
+              [class.grid-cols-1]="!showsFillColor()"
+              [class.grid-cols-2]="showsFillColor()">
               <div class="form-control">
                 <span class="label px-0 py-2">
                   <span class="label-text text-sm">Stroke</span>
@@ -131,49 +127,53 @@ import { WhiteboardElement } from '../../viewmodels/whiteboard-element';
                   </button>
                 </div>
               </div>
-              <div class="form-control">
-                <span class="label px-0 py-2">
-                  <span class="label-text text-sm">Fill</span>
-                </span>
-                <div class="flex items-center gap-1">
-                  <input
-                    id="fillColor"
-                    type="color"
-                    [ngModel]="commonFillColor()"
-                    (ngModelChange)="updateProperty('style', { fillColor: $event })"
-                    class="input h-7 w-14 cursor-pointer rounded-md p-0.5" />
-                  <button
-                    class="btn btn-square btn-ghost btn-xs"
-                    (click)="clearFillColor()"
-                    title="Clear fill">
-                    <app-icon iconCode="close" class="text-xs"></app-icon>
-                  </button>
+              @if (showsFillColor()) {
+                <div class="form-control">
+                  <span class="label px-0 py-2">
+                    <span class="label-text text-sm">Fill</span>
+                  </span>
+                  <div class="flex items-center gap-1">
+                    <input
+                      id="fillColor"
+                      type="color"
+                      [ngModel]="commonFillColor()"
+                      (ngModelChange)="updateProperty('style', { fillColor: $event })"
+                      class="input h-7 w-14 cursor-pointer rounded-md p-0.5" />
+                    <button
+                      class="btn btn-square btn-ghost btn-xs"
+                      (click)="clearFillColor()"
+                      title="Clear fill">
+                      <app-icon iconCode="close" class="text-xs"></app-icon>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              }
             </div>
           </div>
 
           <div class="divider my-2"></div>
 
-          <div class="form-group">
-            <label
-              for="strokeWidth"
-              class="form-label mb-1.5 text-xs font-medium tracking-wide text-base-content/60 uppercase">
-              Stroke Width
-            </label>
-            <div class="flex items-center gap-3">
-              <input
-                id="strokeWidth"
-                type="range"
-                [ngModel]="commonStrokeWidth()"
-                (ngModelChange)="updateProperty('style', { strokeWidth: $event })"
-                class="range flex-1 range-primary range-xs"
-                min="1"
-                max="20"
-                step="1" />
-              <span class="w-6 text-right font-mono text-base">{{ commonStrokeWidth() }}</span>
+          @if (showsStrokeWidth()) {
+            <div class="form-group">
+              <label
+                for="strokeWidth"
+                class="form-label mb-1.5 text-xs font-medium tracking-wide text-base-content/60 uppercase">
+                Stroke Width
+              </label>
+              <div class="flex items-center gap-3">
+                <input
+                  id="strokeWidth"
+                  type="range"
+                  [ngModel]="commonStrokeWidth()"
+                  (ngModelChange)="updateProperty('style', { strokeWidth: $event })"
+                  class="range flex-1 range-primary range-xs"
+                  min="1"
+                  max="20"
+                  step="1" />
+                <span class="w-6 text-right font-mono text-base">{{ commonStrokeWidth() }}</span>
+              </div>
             </div>
-          </div>
+          }
 
           @if (isLineSelected()) {
             <div class="space-y-3">
@@ -318,12 +318,16 @@ export class PropertiesPanel implements OnDestroy {
   protected readonly commonEndArrow = computed(() =>
     this.getCommonProperty((el) => el.style.endArrowHead),
   );
-  protected readonly commonText = computed(() =>
-    this.getCommonProperty((el) => ('text' in el.data ? el.data.text : undefined)),
-  );
-
   protected readonly hasText = computed(() =>
     this.selectedElements().some((el) => el.type === 'text' || el.type === 'sticky'),
+  );
+  protected readonly showsStrokeWidth = computed(() =>
+    this.selectedElements().some((el) => !isTextElement(el)),
+  );
+  protected readonly showsFillColor = computed(() =>
+    this.selectedElements().some(
+      (el) => el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'sticky',
+    ),
   );
 
   protected readonly isLineSelected = computed(() =>

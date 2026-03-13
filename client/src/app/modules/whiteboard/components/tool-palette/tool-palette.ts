@@ -56,6 +56,6 @@ export class ToolPalette {
   ];
 
   protected setTool(tool: ToolType): void {
-    this.stateService.currentTool.set(tool);
+    this.stateService.setTool(tool);
   }
 }

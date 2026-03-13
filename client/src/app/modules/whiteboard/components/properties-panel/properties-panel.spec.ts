@@ -69,6 +69,59 @@ describe('PropertiesPanel', () => {
     expect(strokeColorInput).toBeTruthy();
   });
 
+  it('should hide stroke width for text-only selection', () => {
+    stateServiceMock.selectedElements.set([
+      {
+        id: '1',
+        type: 'text',
+        style: { strokeColor: '#000000', fontSize: 16 },
+        data: { text: 'Hello' },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const strokeWidthInput = fixture.nativeElement.querySelector('#strokeWidth');
+    expect(strokeWidthInput).toBeNull();
+  });
+
+  it('should hide fill color for arrow selection', () => {
+    stateServiceMock.selectedElements.set([
+      {
+        id: '1',
+        type: 'arrow',
+        style: {
+          strokeColor: '#000000',
+          fillColor: '#ff0000',
+          strokeWidth: 2,
+        },
+        data: {},
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#strokeColor')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#fillColor')).toBeNull();
+  });
+
+  it('should hide fill color for text selection', () => {
+    stateServiceMock.selectedElements.set([
+      {
+        id: '1',
+        type: 'text',
+        style: {
+          strokeColor: '#000000',
+          fillColor: '#ff0000',
+          fontSize: 16,
+        },
+        data: { text: 'Hello' },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#strokeColor')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#fillColor')).toBeNull();
+  });
+
   it('should have correct host classes', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.classList.contains('w-80')).toBe(true);

@@ -369,5 +369,7 @@ server/.claude/
 # Playwright
 .playwright-mcp/
 
-# dotnet
+# .NET
 .dotnet/
+
+server/UnifiedPlatform.Service/due-diligence-temp/
