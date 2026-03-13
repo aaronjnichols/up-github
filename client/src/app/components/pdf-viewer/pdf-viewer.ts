@@ -66,13 +66,11 @@ type PdfViewerNormalizedBounds = {
           <button class="btn btn-circle btn-sm" title="Fit to Width" (click)="resetZoom()">
             <span class="material-symbols-outlined">fit_screen</span>
           </button>
-          <div class="w-px h-6 bg-base-300 mx-1"></div>
+          <div class="mx-1 h-6 w-px bg-base-300"></div>
           <button class="btn btn-circle btn-sm" [disabled]="zoom() <= minZoom" (click)="zoomOut()">
             <span class="material-symbols-outlined">remove</span>
           </button>
-          <span class="min-w-12 text-center text-sm font-medium">
-            {{ zoomPercent() }}%
-          </span>
+          <span class="min-w-12 text-center text-sm font-medium"> {{ zoomPercent() }}% </span>
           <button class="btn btn-circle btn-sm" [disabled]="zoom() >= maxZoom" (click)="zoomIn()">
             <span class="material-symbols-outlined">add</span>
           </button>

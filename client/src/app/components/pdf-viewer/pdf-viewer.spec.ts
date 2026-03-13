@@ -280,7 +280,9 @@ describe('PdfViewer', () => {
   });
 
   it('should center the buffered bounds in the viewport without changing zoom', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const centerBoundsInViewportSpy = vi.spyOn(component as any, 'centerBoundsInViewport');
+    // eslint-disable-next-line @typescript-eslint/no-empty-function
     centerBoundsInViewportSpy.mockImplementation(() => {});
     component['zoom'].set(2);
 
