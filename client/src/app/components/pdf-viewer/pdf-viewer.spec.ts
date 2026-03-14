@@ -54,11 +54,12 @@ vi.mock('pdfjs-dist', () => {
 
 @Component({
   imports: [PdfViewer],
-  template: ` <app-pdf-viewer [url]="url" [bbox]="bbox" /> `,
+  template: ` <app-pdf-viewer [url]="url" [bbox]="bbox" [showBoxesToggle]="showBoxesToggle" /> `,
 })
 class HostComponent {
   url = 'blob:test.pdf';
   bbox: PdfViewerBoundingBox | null = null;
+  showBoxesToggle = true;
 }
 
 function setContainerSize(component: PdfViewer, width: number, height: number) {

@@ -129,11 +129,12 @@ public class TitleResearchRequestsService(
                 var setSubmission = submission.RequestSets[setIndex];
                 var setEntity = setEntities[setIndex];
 
-                foreach (var fileSubmission in setSubmission.Files)
+                for (var fileIndex = 0; fileIndex < setSubmission.Files.Count; fileIndex++)
                 {
+                    var fileSubmission = setSubmission.Files[fileIndex];
                     var uploadedFile = uploadedFiles[fileSubmission.FileKey];
                     var normalizedFileName = Path.GetFileName(fileSubmission.FileName.Trim());
-                    var blobPath = $"{requestEntity.Id}/{setEntity.Id}/{normalizedFileName}";
+                    var blobPath = BuildRequestFileBlobPath(requestEntity.Id, setEntity.Id, fileIndex, normalizedFileName);
 
                     await blobStorage.UploadAsync(containerName, blobPath, uploadedFile, cancellationToken);
                     uploadedBlobPaths.Add(blobPath);
@@ -1016,6 +1017,9 @@ public class TitleResearchRequestsService(
 
     private static string GetSetRunbookBlobPath(int requestId, int requestSetId)
         => string.Format(SetRunbookBlobPathFormat, requestId, requestSetId);
+
+    private static string BuildRequestFileBlobPath(int requestId, int requestSetId, int fileIndex, string fileName)
+        => $"{requestId}/{requestSetId}/{fileIndex + 1:D4}-{fileName}";
 
     private static string GetBlobPath(TitleResearchRequestSetFile file, int requestId, int requestSetId)
     {

@@ -16,6 +16,7 @@ import { TitleResearchReview } from './review';
 describe('TitleResearchReview', () => {
   let fixture: ComponentFixture<TitleResearchReview>;
   let component: TitleResearchReview;
+  let loadDocumentSpy: { mockRestore: () => void };
   let router: Router;
   let titleResearchRequestsService: {
     completeFileReview: ReturnType<typeof vi.fn>;
@@ -218,6 +219,15 @@ describe('TitleResearchReview', () => {
   };
 
   beforeEach(async () => {
+    loadDocumentSpy = vi
+      .spyOn(
+        PdfViewer.prototype as unknown as {
+          loadDocument: (url: string) => Promise<void>;
+        },
+        'loadDocument',
+      )
+      .mockResolvedValue(undefined);
+
     routeParams.next(
       convertToParamMap({
         fileId: '9',
@@ -286,6 +296,10 @@ describe('TitleResearchReview', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    loadDocumentSpy.mockRestore();
   });
 
   it('should load the effective extraction from the review endpoint', () => {

@@ -263,126 +263,16 @@ namespace UnifiedPlatform.Service.Workers
                                 if (string.Equals(request.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
                                 {
                                     var entraUser = string.Empty;
+                                    var notificationUsername = GetNotificationUsername(request);
 
-                                    if (entraUserService != null)
-                                        entraUser = await entraUserService.ResolveEmailAsync(request.ModifiedBy ?? request.CreatedBy, stoppingToken);
+                                    if (entraUserService != null && !string.IsNullOrWhiteSpace(notificationUsername))
+                                        entraUser = await entraUserService.ResolveEmailAsync(notificationUsername, stoppingToken) ?? string.Empty;
 
                                     if (!string.IsNullOrWhiteSpace(entraUser))
                                     {
                                         var baseUrl = configuration.GetValue<string>("TitleResearch:PortalBaseUrl") ?? "https://portal.atwell.com";
                                         var requestLink = $"{baseUrl}/title-research/requests/{request.Id}";
-                                        var body = $"""
-                                            <!DOCTYPE html>
-                                            <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
-                                            <head>
-                                                <meta charset="UTF-8">
-                                                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                                                <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                                                <!--[if mso]>
-                                                <noscript>
-                                                    <xml>
-                                                        <o:OfficeDocumentSettings>
-                                                            <o:PixelsPerInch>96</o:PixelsPerInch>
-                                                        </o:OfficeDocumentSettings>
-                                                    </xml>
-                                                </noscript>
-                                                <![endif]-->
-                                                <title>Title Research Request - Ready for Review</title>
-                                            </head>
-                                            <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
-                                                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f8;">
-                                                    <tr>
-                                                        <td align="center" style="padding:40px 16px;">
-                                                            <!--[if mso]>
-                                                            <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td>
-                                                            <![endif]-->
-                                                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
-                                                                <tr>
-                                                                    <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;padding:32px 40px;border-radius:8px 8px 0 0;">
-                                                                        <h1 style="margin:0;font-size:24px;font-weight:700;color:#ffffff;letter-spacing:0.5px;">
-                                                                            Title Research
-                                                                        </h1>
-                                                                        <p style="margin:6px 0 0 0;font-size:13px;color:#a8c4e0;letter-spacing:1px;text-transform:uppercase;">
-                                                                            Runsheet Notification
-                                                                        </p>
-                                                                    </td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td bgcolor="#ffffff" style="background-color:#ffffff;padding:40px 40px 32px 40px;">
-                                                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                                                                            <tr>
-                                                                                <td>
-                                                                                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                                                                                        <tr>
-                                                                                            <td bgcolor="#e8f5e9" style="background-color:#e8f5e9;padding:6px 14px;border-radius:20px;">
-                                                                                                <p style="margin:0;font-size:12px;font-weight:700;color:#2e7d32;letter-spacing:0.5px;text-transform:uppercase;">
-                                                                                                    &#10003;&nbsp; Processing Completed
-                                                                                                </p>
-                                                                                            </td>
-                                                                                        </tr>
-                                                                                    </table>
-                                                                                    <h2 style="margin:20px 0 10px 0;font-size:20px;font-weight:700;color:#1a3a5c;">
-                                                                                        Your Request Is Ready to Review
-                                                                                    </h2>
-                                                                                    <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#444444;">
-                                                                                        Your title research request has been processed and your runsheet is now available for download.
-                                                                                        Click the button below to view your request and download the Excel runsheet.
-                                                                                    </p>
-                                                                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                                                                                        <tr>
-                                                                                            <td style="border-top:1px solid #e8ecf0;padding-bottom:28px;"></td>
-                                                                                        </tr>
-                                                                                    </table>
-                                                                                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                                                                                        <tr>
-                                                                                            <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;border-radius:6px;">
-                                                                                                <!--[if mso]>
-                                                                                                <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"
-                                                                                                    href="{requestLink}" style="height:46px;v-text-anchor:middle;width:220px;" arcsize="10%"
-                                                                                                    fillcolor="#1a3a5c" stroke="f">
-                                                                                                    <w:anchorlock/>
-                                                                                                    <center style="color:#ffffff;mso-color-alt:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;">
-                                                                                                        View My Request
-                                                                                                    </center>
-                                                                                                </v:roundrect>
-                                                                                                <![endif]-->
-                                                                                                <!--[if !mso]><!-->
-                                                                                                <a href="{requestLink}"
-                                                                                                   style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:700;color:#ffffff !important;
-                                                                                                          text-decoration:none;border-radius:6px;letter-spacing:0.3px;mso-color-alt:#ffffff;">
-                                                                                                    <span style="color:#ffffff;mso-color-alt:#ffffff;">View My Request</span>
-                                                                                                </a>
-                                                                                                <!--<![endif]-->
-                                                                                            </td>
-                                                                                        </tr>
-                                                                                    </table>
-                                                                                    <p style="margin:20px 0 0 0;font-size:12px;color:#888888;">
-                                                                                        If the button above does not work, copy and paste the following link into your browser:<br>
-                                                                                        <a href="{requestLink}" style="color:#1a3a5c;word-break:break-all;">{requestLink}</a>
-                                                                                    </p>
-                                                                                </td>
-                                                                            </tr>
-                                                                        </table>
-                                                                    </td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td bgcolor="#f4f6f8" style="background-color:#f4f6f8;padding:24px 40px;border-radius:0 0 8px 8px;border-top:1px solid #e8ecf0;">
-                                                                        <p style="margin:0;font-size:12px;color:#888888;text-align:center;line-height:1.6;">
-                                                                            This is an automated notification from the Portal.<br>
-                                                                            Please do not reply to this email.
-                                                                        </p>
-                                                                    </td>
-                                                                </tr>
-                                                            </table>
-                                                            <!--[if mso]>
-                                                            </td></tr></table>
-                                                            <![endif]-->
-                                                        </td>
-                                                    </tr>
-                                                </table>
-                                            </body>
-                                            </html>
-                                            """;
+                                        var body = BuildReviewReadyEmailBody(requestLink);
 
                                         await notificationQueueService.QueueEmailAsync(
                                             sender: configuration.GetValue<string>("TitleResearch:Sender") ?? "portal@atwell.com",
@@ -424,6 +314,132 @@ namespace UnifiedPlatform.Service.Workers
             }
 
             return [new DataContent(bytes, GetMediaType(file))];
+        }
+
+        private static string? GetNotificationUsername(TitleResearchRequest request)
+        {
+            if (!string.IsNullOrWhiteSpace(request.CreatedBy))
+            {
+                return request.CreatedBy;
+            }
+
+            return string.IsNullOrWhiteSpace(request.ModifiedBy) ? null : request.ModifiedBy;
+        }
+
+        private static string BuildReviewReadyEmailBody(string requestLink)
+        {
+            return $"""
+                <!DOCTYPE html>
+                <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+                    <!--[if mso]>
+                    <noscript>
+                        <xml>
+                            <o:OfficeDocumentSettings>
+                                <o:PixelsPerInch>96</o:PixelsPerInch>
+                            </o:OfficeDocumentSettings>
+                        </xml>
+                    </noscript>
+                    <![endif]-->
+                    <title>Title Research Request - Ready for Review</title>
+                </head>
+                <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f8;">
+                        <tr>
+                            <td align="center" style="padding:40px 16px;">
+                                <!--[if mso]>
+                                <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td>
+                                <![endif]-->
+                                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
+                                    <tr>
+                                        <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;padding:32px 40px;border-radius:8px 8px 0 0;">
+                                            <h1 style="margin:0;font-size:24px;font-weight:700;color:#ffffff;letter-spacing:0.5px;">
+                                                Title Research
+                                            </h1>
+                                            <p style="margin:6px 0 0 0;font-size:13px;color:#a8c4e0;letter-spacing:1px;text-transform:uppercase;">
+                                                Review Notification
+                                            </p>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td bgcolor="#ffffff" style="background-color:#ffffff;padding:40px 40px 32px 40px;">
+                                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                                <tr>
+                                                    <td>
+                                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                            <tr>
+                                                                <td bgcolor="#e8f5e9" style="background-color:#e8f5e9;padding:6px 14px;border-radius:20px;">
+                                                                    <p style="margin:0;font-size:12px;font-weight:700;color:#2e7d32;letter-spacing:0.5px;text-transform:uppercase;">
+                                                                        &#10003;&nbsp; Processing Completed
+                                                                    </p>
+                                                                </td>
+                                                            </tr>
+                                                        </table>
+                                                        <h2 style="margin:20px 0 10px 0;font-size:20px;font-weight:700;color:#1a3a5c;">
+                                                            Your Request Is Ready to Review
+                                                        </h2>
+                                                        <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#444444;">
+                                                            Your title research request has been processed and is ready for review.
+                                                            Open your request to review the extracted results. The Excel runsheet will be available after all reviewable files are marked as reviewed.
+                                                        </p>
+                                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                                            <tr>
+                                                                <td style="border-top:1px solid #e8ecf0;padding-bottom:28px;"></td>
+                                                            </tr>
+                                                        </table>
+                                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                            <tr>
+                                                                <td align="center" bgcolor="#1a3a5c" style="background-color:#1a3a5c;border-radius:6px;">
+                                                                    <!--[if mso]>
+                                                                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"
+                                                                        href="{requestLink}" style="height:46px;v-text-anchor:middle;width:220px;" arcsize="10%"
+                                                                        fillcolor="#1a3a5c" stroke="f">
+                                                                        <w:anchorlock/>
+                                                                        <center style="color:#ffffff;mso-color-alt:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;">
+                                                                            Review My Request
+                                                                        </center>
+                                                                    </v:roundrect>
+                                                                    <![endif]-->
+                                                                    <!--[if !mso]><!-->
+                                                                    <a href="{requestLink}"
+                                                                       style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:700;color:#ffffff !important;
+                                                                              text-decoration:none;border-radius:6px;letter-spacing:0.3px;mso-color-alt:#ffffff;">
+                                                                        <span style="color:#ffffff;mso-color-alt:#ffffff;">Review My Request</span>
+                                                                    </a>
+                                                                    <!--<![endif]-->
+                                                                </td>
+                                                            </tr>
+                                                        </table>
+                                                        <p style="margin:20px 0 0 0;font-size:12px;color:#888888;">
+                                                            If the button above does not work, copy and paste the following link into your browser:<br>
+                                                            <a href="{requestLink}" style="color:#1a3a5c;word-break:break-all;">{requestLink}</a>
+                                                        </p>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td bgcolor="#f4f6f8" style="background-color:#f4f6f8;padding:24px 40px;border-radius:0 0 8px 8px;border-top:1px solid #e8ecf0;">
+                                            <p style="margin:0;font-size:12px;color:#888888;text-align:center;line-height:1.6;">
+                                                This is an automated notification from the Portal.<br>
+                                                Please do not reply to this email.
+                                            </p>
+                                        </td>
+                                    </tr>
+                                </table>
+                                <!--[if mso]>
+                                </td></tr></table>
+                                <![endif]-->
+                            </td>
+                        </tr>
+                    </table>
+                </body>
+                </html>
+                """;
         }
 
         private static bool IsPdf(TitleResearchRequestSetFile file)

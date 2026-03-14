@@ -295,9 +295,7 @@ describe('TitleResearchIndex', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Download Runbook');
     expect(
-      fixture.nativeElement.querySelector(
-        'a[href="/titleresearch/requests/47/sets/15/runbook"]',
-      ),
+      fixture.nativeElement.querySelector('a[href="/titleresearch/requests/47/sets/15/runbook"]'),
     ).toBeNull();
   });
 

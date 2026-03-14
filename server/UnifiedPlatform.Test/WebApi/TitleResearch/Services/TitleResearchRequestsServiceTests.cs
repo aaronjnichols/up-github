@@ -207,6 +207,61 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
+    public async Task CreateAsync_WhenRequestSetContainsDuplicateFileNames_UsesDistinctBlobPaths()
+    {
+        await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenRequestSetContainsDuplicateFileNames_UsesDistinctBlobPaths));
+        var blobStorage = new FakeBlobStorage();
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("testuser"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage);
+
+        var files = new Dictionary<string, IFormFile>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["file-a"] = CreateFile("file-a", "duplicate.pdf", "application/pdf", "alpha"),
+            ["file-b"] = CreateFile("file-b", "duplicate.pdf", "application/pdf", "beta")
+        };
+
+        var result = await service.CreateAsync(
+            new TitleResearchRequestSubmission
+            {
+                RequestSets =
+                [
+                    new TitleResearchRequestSetSubmission
+                    {
+                        CorrelationKey = "Parcel A",
+                        Files =
+                        [
+                            new TitleResearchRequestFileSubmission { FileKey = "file-a", FileName = "duplicate.pdf" },
+                            new TitleResearchRequestFileSubmission { FileKey = "file-b", FileName = "duplicate.pdf" }
+                        ]
+                    }
+                ]
+            },
+            files);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(2, result.Value.RequestSets.Single().Files.Count);
+
+        var fileEntities = await dbContext.TitleResearchRequestSetFiles
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        Assert.AreEqual(2, fileEntities.Count);
+        Assert.AreEqual("duplicate.pdf", fileEntities[0].FileName);
+        Assert.AreEqual("duplicate.pdf", fileEntities[1].FileName);
+        CollectionAssert.AllItemsAreUnique(fileEntities.Select(x => x.FileUrl).ToList());
+        Assert.AreEqual(2, blobStorage.UploadedPaths.Count);
+        CollectionAssert.AllItemsAreUnique(blobStorage.UploadedPaths.ToList());
+        StringAssert.Contains(fileEntities[0].FileUrl, "0001-duplicate.pdf");
+        StringAssert.Contains(fileEntities[1].FileUrl, "0002-duplicate.pdf");
+    }
+
+    [TestMethod]
     public async Task CreateAsync_WhenRequestSetListEmpty_ReturnsValidation()
     {
         await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenRequestSetListEmpty_ReturnsValidation));
