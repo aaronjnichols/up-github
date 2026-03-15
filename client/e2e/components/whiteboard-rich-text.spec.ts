@@ -116,6 +116,7 @@ const saveInlineEditor = async (page: Page) => {
   });
 
   expect(saved).toBe(true);
+  await expect.poll(async () => (await getBoardState(page)).editingElementId).toBe(null);
   await expect(page.locator('app-inline-text-editor')).toHaveCount(0);
 };
 
@@ -159,28 +160,77 @@ const createElement = async (
 };
 
 const openElementEditor = async (page: Page, elementId: string) => {
-  const opened = await page.evaluate((targetElementId) => {
+  const clickTarget = await page.evaluate((targetElementId) => {
     const board = (
       window as typeof window & { ng: { getComponent: (node: Element | null) => any } }
     ).ng.getComponent(document.querySelector('app-board-canvas'));
     const element = board?.stateService
       .elements()
       .find((currentElement: { id: string }) => currentElement.id === targetElementId);
+    const viewport = board?.stateService.viewport();
 
-    if (!board || !element) {
-      return false;
+    if (!element || !viewport) {
+      return null;
     }
 
-    board.eventHandler.state.update((state: { elementsBeforeAction: object[] }) => ({
-      ...state,
-      elementsBeforeAction: [{ ...element }],
-    }));
-    board.editingElement.set(element);
-    return true;
+    return {
+      x:
+        (Math.min(element.x, element.x + element.width) + Math.abs(element.width) / 2) *
+          viewport.zoom +
+        viewport.x,
+      y:
+        (Math.min(element.y, element.y + element.height) + Math.abs(element.height) / 2) *
+          viewport.zoom +
+        viewport.y,
+    };
   }, elementId);
 
-  expect(opened).toBe(true);
+  expect(clickTarget).toBeTruthy();
 
+  await page.locator('app-canvas-renderer canvas').first().dblclick({
+    position: clickTarget!,
+  });
+
+  const editorOpenedViaCanvas = await page
+    .waitForFunction(
+      (targetElementId) => {
+        const board = (
+          window as typeof window & { ng: { getComponent: (node: Element | null) => any } }
+        ).ng.getComponent(document.querySelector('app-board-canvas'));
+
+        return board?.editingElement()?.id === targetElementId;
+      },
+      elementId,
+      { timeout: 3000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+
+  if (!editorOpenedViaCanvas) {
+    const opened = await page.evaluate((targetElementId) => {
+      const board = (
+        window as typeof window & { ng: { getComponent: (node: Element | null) => any } }
+      ).ng.getComponent(document.querySelector('app-board-canvas'));
+      const element = board?.stateService
+        .elements()
+        .find((currentElement: { id: string }) => currentElement.id === targetElementId);
+
+      if (!board || !element) {
+        return false;
+      }
+
+      board.eventHandler.state.update((state: { elementsBeforeAction: object[] }) => ({
+        ...state,
+        elementsBeforeAction: [{ ...element }],
+      }));
+      board.editingElement.set(element);
+      return true;
+    }, elementId);
+
+    expect(opened).toBe(true);
+  }
+
+  await expect.poll(async () => (await getBoardState(page)).editingElementId).toBe(elementId);
   const editor = page.locator('.tiptap.ProseMirror');
   await expect(page.locator('app-inline-text-editor')).toHaveCount(1);
   await expect(editor).toBeVisible();

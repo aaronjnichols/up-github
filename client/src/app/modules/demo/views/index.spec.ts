@@ -54,7 +54,7 @@ describe('Demo', () => {
     getPage.mockClear();
     getPage.mockResolvedValue(createMockPage());
     createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-demo.pdf');
-    revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void url);
 
     await TestBed.configureTestingModule({
       imports: [Demo],

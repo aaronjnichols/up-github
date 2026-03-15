@@ -44,7 +44,9 @@ export type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
           [rows]="10"
           [ngModel]="prompt().draftPrompt"
           [disabled]="isSaving()"
-          (ngModelChange)="draftChanged.emit({ draftPrompt: $event, promptType: prompt().promptType })" />
+          (ngModelChange)="
+            draftChanged.emit({ draftPrompt: $event, promptType: prompt().promptType })
+          " />
       </div>
     </app-card>
   `,

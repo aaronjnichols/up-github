@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { FormArray, ReactiveFormsModule } from '@angular/forms';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
+import { TitleResearchReviewRecordCard } from './title-research-review-record-card';
 import {
   TitleResearchFieldDefinition,
   TitleResearchFieldKey,
   TitleResearchRecordForm,
   TitleResearchRecordsForm,
 } from './title-research-review.models';
-import { TitleResearchReviewRecordCard } from './title-research-review-record-card';
 
 @Component({
   selector: 'app-title-research-review-record-list',
@@ -18,7 +18,10 @@ import { TitleResearchReviewRecordCard } from './title-research-review-record-ca
       <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
         <div class="flex items-center gap-3 text-sm opacity-75">
           <app-icon iconCode="info" />
-          <span>All extracted rows were removed. Mark the file reviewed to save these changes and continue.</span>
+          <span
+            >All extracted rows were removed. Mark the file reviewed to save these changes and
+            continue.</span
+          >
         </div>
       </app-card>
     } @else {

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
-import { canRetryTitleResearchRequest } from '../utils/title-research-status';
 import { formatTitleResearchTimestamp } from '../utils/title-research-format';
+import { canRetryTitleResearchRequest } from '../utils/title-research-status';
 import {
   TitleResearchRequestFileViewModel,
   TitleResearchRequestViewModel,
@@ -43,7 +43,9 @@ import { TitleResearchAdminRequestSetCard } from './title-research-admin-request
     <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
       <div class="flex flex-col gap-2">
         <div class="text-lg font-semibold">{{ request().name }}</div>
-        <div class="text-sm opacity-70">{{ request().status }} • {{ request().requestSets.length }} set(s)</div>
+        <div class="text-sm opacity-70">
+          {{ request().status }} • {{ request().requestSets.length }} set(s)
+        </div>
         <div class="text-xs opacity-60">
           Created {{ formattedCreatedAt() }} by {{ request().createdBy }}
         </div>

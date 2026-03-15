@@ -654,30 +654,7 @@ export class TaskForm {
     if (!currentForm) {
       return null;
     }
-    return JSON.stringify({
-      title: currentForm.title ?? '',
-      description: this.normalizeDescriptionForComparison(currentForm.description),
-      dueDate: normalizeDateOnlyString(currentForm.dueDate),
-      priority: currentForm.priority ?? 'Medium',
-      projectId: currentForm.projectId ?? null,
-      status: currentForm.status ?? 'To Do',
-      parentTaskId: currentForm.parentTaskId ?? null,
-      assigneeEmails: this.selectedAssignees()
-        .map((a) => a.email.toLowerCase())
-        .sort(),
-      tagIds: this.selectedTags()
-        .map((t) => t.id)
-        .sort((a, b) => a - b),
-      customFields: this.customFieldValues()
-        .map((v) => ({
-          id: v.customFieldDefinitionId,
-          text: v.textValue,
-          num: v.numberValue,
-          opt: v.optionId,
-          bool: v.booleanValue,
-        }))
-        .sort((a, b) => a.id - b.id),
-    });
+    return this.serializeTaskSnapshot(currentForm);
   });
 
   protected readonly hasChanges = computed(() => {
@@ -920,13 +897,20 @@ export class TaskForm {
       this.taskForm.markAsPristine();
       this.taskForm.markAsUntouched();
 
-      const captureToken = ++this.baselineCaptureToken;
-      setTimeout(() => {
-        if (captureToken !== this.baselineCaptureToken) {
-          return;
-        }
-        this.initialTaskSnapshot.set(this.currentTaskSnapshot());
-      });
+      this.baselineCaptureToken += 1;
+      this.initialTaskSnapshot.set(
+        task
+          ? this.serializeTaskSnapshot({
+              title: task.title ?? '',
+              description: this.parseDescription(task.description),
+              dueDate: normalizeDateOnlyString(task.dueDate),
+              priority: task.priority ?? 'Medium',
+              projectId: task.projectId ?? null,
+              status: task.status ?? 'To Do',
+              parentTaskId: task.parentTaskId ?? null,
+            })
+          : null,
+      );
 
       if (!task) {
         setTimeout(() => {
@@ -966,6 +950,41 @@ export class TaskForm {
       return description;
     }
     return JSON.stringify(description);
+  }
+
+  private serializeTaskSnapshot(formValue: {
+    title?: string | null;
+    description?: JSONContent | string | null;
+    dueDate?: string | null;
+    priority?: string | null;
+    projectId?: number | null;
+    status?: string | null;
+    parentTaskId?: number | null;
+  }): string {
+    return JSON.stringify({
+      title: formValue.title ?? '',
+      description: this.normalizeDescriptionForComparison(formValue.description),
+      dueDate: normalizeDateOnlyString(formValue.dueDate),
+      priority: formValue.priority ?? 'Medium',
+      projectId: formValue.projectId ?? null,
+      status: formValue.status ?? 'To Do',
+      parentTaskId: formValue.parentTaskId ?? null,
+      assigneeEmails: this.selectedAssignees()
+        .map((a) => a.email.toLowerCase())
+        .sort(),
+      tagIds: this.selectedTags()
+        .map((t) => t.id)
+        .sort((a, b) => a - b),
+      customFields: this.customFieldValues()
+        .map((v) => ({
+          id: v.customFieldDefinitionId,
+          text: v.textValue,
+          num: v.numberValue,
+          opt: v.optionId,
+          bool: v.booleanValue,
+        }))
+        .sort((a, b) => a.id - b.id),
+    });
   }
 
   protected onAssigneeAdded(member: {

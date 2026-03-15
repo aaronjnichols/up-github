@@ -1,11 +1,11 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import { TitleResearchReviewRecordCard } from './title-research-review-record-card';
 import {
   createTitleResearchRecordGroup,
   titleResearchFieldDefinitions,
 } from './title-research-review.models';
-import { TitleResearchReviewRecordCard } from './title-research-review-record-card';
 
 describe('TitleResearchReviewRecordCard', () => {
   let fixture: ComponentFixture<TitleResearchReviewRecordCard>;

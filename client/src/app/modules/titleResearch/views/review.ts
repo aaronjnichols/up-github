@@ -14,10 +14,10 @@ import { TitleResearchReviewPdfPanel } from '../components/title-research-review
 import { TitleResearchReviewRecordList } from '../components/title-research-review-record-list';
 import {
   createTitleResearchRecordGroup,
+  titleResearchFieldDefinitions,
   TitleResearchFieldKey,
   TitleResearchRecordForm,
   TitleResearchRecordsForm,
-  titleResearchFieldDefinitions,
 } from '../components/title-research-review.models';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import {
@@ -60,10 +60,14 @@ type TitleResearchReviewTarget = {
             <div class="flex h-full min-h-0 flex-col gap-4 xl:max-w-[500px]">
               <app-title-research-review-header
                 [review]="reviewModel"
+                [isSaving]="isSaving()"
                 [isCompleting]="isCompleting()"
+                [canSave]="canSave()"
                 [canMarkReviewed]="canMarkReviewed()"
+                [isDraftSaved]="isDraftSaved()"
                 [markReviewedButtonText]="markReviewedButtonText()"
                 (backRequested)="goBackToRequest()"
+                (saveRequested)="save()"
                 (markReviewedRequested)="markReviewed()" />
 
               <app-title-research-review-record-list

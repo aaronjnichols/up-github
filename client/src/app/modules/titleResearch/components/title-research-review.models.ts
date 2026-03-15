@@ -51,7 +51,9 @@ export const titleResearchFieldDefinitions: readonly TitleResearchFieldDefinitio
   { key: 'comments', label: 'Comments', multiline: true, rows: 3 },
 ];
 
-export function createTitleResearchRecordGroup(record: TitleResearchRecord): TitleResearchRecordForm {
+export function createTitleResearchRecordGroup(
+  record: TitleResearchRecord,
+): TitleResearchRecordForm {
   return new FormGroup({
     instrument: new FormControl(record.instrument ?? '', { nonNullable: true }),
     book: new FormControl(record.book ?? '', { nonNullable: true }),

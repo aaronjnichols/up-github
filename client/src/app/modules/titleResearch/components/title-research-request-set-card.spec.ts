@@ -69,4 +69,43 @@ describe('TitleResearchRequestSetCard', () => {
     expect(reviewSpy).toHaveBeenCalledWith(20);
     expect(runbookSpy).toHaveBeenCalled();
   });
+
+  it('should show in-progress review state for completed sets', () => {
+    fixture.componentRef.setInput('requestSet', {
+      id: 10,
+      name: 'Parcel A',
+      status: 'COMPLETED',
+      outputUrl: '/runbook',
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      reviewStatus: 'IN_PROGRESS',
+      reviewedFileCount: 0,
+      reviewableFileCount: 1,
+      files: [
+        {
+          id: 20,
+          requestSetId: 10,
+          fileName: 'alpha.pdf',
+          fileType: 'application/pdf',
+          fileSize: 123,
+          status: 'COMPLETED',
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          downloadUrl: '/download',
+          reviewStatus: 'IN_PROGRESS',
+          reviewedUtc: null,
+          reviewedBy: null,
+          hasCorrections: true,
+          canReview: true,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('IN_PROGRESS');
+  });
 });

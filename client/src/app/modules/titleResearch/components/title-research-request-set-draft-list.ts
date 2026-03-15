@@ -43,7 +43,9 @@ import { TitleResearchRequestSetDraft } from '../viewmodels/title-research-reque
                     class="badge badge-outline border-base-300 bg-base-200 px-2.5 py-1 badge-sm text-[11px] font-semibold tracking-[0.16em] text-base-content/60 uppercase">
                     Set {{ index + 1 }}
                   </div>
-                  <div class="text-xs text-base-content/55">{{ requestSet.files.length }} file(s)</div>
+                  <div class="text-xs text-base-content/55">
+                    {{ requestSet.files.length }} file(s)
+                  </div>
                 </div>
                 <div class="text-sm text-base-content/65">
                   Group related parcels, legal descriptions, or exhibits together.
@@ -67,7 +69,12 @@ import { TitleResearchRequestSetDraft } from '../viewmodels/title-research-reque
                 [disabled]="isSubmitting()"
                 [required]="true"
                 [ngModel]="requestSet.correlationKey"
-                (ngModelChange)="correlationKeyChanged.emit({ localId: requestSet.localId, correlationKey: $event })" />
+                (ngModelChange)="
+                  correlationKeyChanged.emit({
+                    localId: requestSet.localId,
+                    correlationKey: $event,
+                  })
+                " />
 
               <app-file-upload
                 [endpoint]="requestSetFileUploadEndpoint()"
@@ -79,7 +86,9 @@ import { TitleResearchRequestSetDraft } from '../viewmodels/title-research-reque
                 [browseLabel]="'Choose Files'"
                 [dropLabel]="'Drop PDF files for this set'"
                 [hintText]="'PDF files stay local until you submit the full request.'"
-                (queueChanged)="filesChanged.emit({ localId: requestSet.localId, files: $event })" />
+                (queueChanged)="
+                  filesChanged.emit({ localId: requestSet.localId, files: $event })
+                " />
             </div>
           </div>
         </app-card>

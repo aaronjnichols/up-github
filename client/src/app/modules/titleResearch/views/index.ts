@@ -26,11 +26,11 @@ import { TitleResearchRequestSetCard } from '../components/title-research-reques
 import { TitleResearchRequestSetDraftList } from '../components/title-research-request-set-draft-list';
 import { TitleResearchRequestSummaryCard } from '../components/title-research-request-summary-card';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
+import { saveFile } from '../utils/save-file';
 import {
   formatTitleResearchTimestamp,
   resolveTitleResearchFileName,
 } from '../utils/title-research-format';
-import { saveFile } from '../utils/save-file';
 import { getTitleResearchStatusBadgeClasses } from '../utils/title-research-status';
 import {
   TitleResearchDraftFile,
@@ -189,7 +189,9 @@ export class TitleResearchIndex implements OnInit {
   protected readonly totalDraftFiles = computed(() =>
     this.requestSets().reduce((total, requestSet) => total + requestSet.files.length, 0),
   );
-  protected readonly downloadingFileIdsArray = computed(() => Array.from(this.downloadingFileIds()));
+  protected readonly downloadingFileIdsArray = computed(() =>
+    Array.from(this.downloadingFileIds()),
+  );
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe({

@@ -53,4 +53,28 @@ describe('TitleResearchRequestFileRow', () => {
     expect(downloadSpy).toHaveBeenCalled();
     expect(reviewSpy).toHaveBeenCalledWith(20);
   });
+
+  it('should show in-progress review state for completed files', () => {
+    fixture.componentRef.setInput('file', {
+      id: 20,
+      requestSetId: 10,
+      fileName: 'alpha.pdf',
+      fileType: 'application/pdf',
+      fileSize: 123,
+      status: 'COMPLETED',
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      downloadUrl: '/download',
+      reviewStatus: 'IN_PROGRESS',
+      reviewedUtc: null,
+      reviewedBy: null,
+      hasCorrections: true,
+      canReview: true,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('IN_PROGRESS');
+  });
 });

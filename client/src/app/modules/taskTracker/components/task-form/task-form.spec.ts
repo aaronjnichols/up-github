@@ -240,4 +240,33 @@ describe('TaskForm', () => {
       },
     ]);
   });
+
+  it('should detect title changes immediately for existing tasks', () => {
+    fixture.componentRef.setInput('task', {
+      id: 25,
+      title: 'Existing task',
+      status: 'To Do',
+      priority: 'Medium',
+      projectId: 5,
+      dueDate: null,
+      assignees: [],
+      tags: [],
+      owner: {
+        id: 'owner-1',
+        email: 'owner@example.com',
+        displayName: 'Owner User',
+      },
+      createdUtc: Date.now(),
+      createdBy: 'Owner User',
+      customFieldValues: [],
+      subTasks: [],
+    } as Task);
+    fixture.detectChanges();
+
+    expect(component['hasChanges']()).toBe(false);
+
+    component['taskForm'].patchValue({ title: 'Existing task updated' });
+
+    expect(component['hasChanges']()).toBe(true);
+  });
 });

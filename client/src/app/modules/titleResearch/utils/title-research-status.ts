@@ -41,7 +41,7 @@ export function shouldShowTitleResearchReviewStatusBadge(status: string, reviewS
     return false;
   }
 
-  return !['COMPLETED', 'COMPLETE', 'SUCCEEDED', 'SUCCESS'].includes(normalizedStatus);
+  return true;
 }
 
 export function shouldShowPendingTitleResearchReviewStatus(reviewStatus: string) {

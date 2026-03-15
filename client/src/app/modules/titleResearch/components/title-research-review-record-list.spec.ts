@@ -1,13 +1,13 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormGroup } from '@angular/forms';
+import { TitleResearchReviewRecordList } from './title-research-review-record-list';
 import {
   createTitleResearchRecordGroup,
   titleResearchFieldDefinitions,
   TitleResearchRecordForm,
   TitleResearchRecordsForm,
 } from './title-research-review.models';
-import { TitleResearchReviewRecordList } from './title-research-review-record-list';
 
 describe('TitleResearchReviewRecordList', () => {
   let fixture: ComponentFixture<TitleResearchReviewRecordList>;

@@ -34,4 +34,37 @@ describe('ProjectForm', () => {
 
     expect(component.submitDisabled()).toBe(false);
   });
+
+  it('should preserve unsaved edits when the same project refreshes', () => {
+    fixture.componentRef.setInput('project', {
+      id: 101,
+      name: 'Existing Project',
+      description: 'Original description',
+      subTasksEnabled: true,
+      subTaskAssigneesEnabled: true,
+    });
+    fixture.detectChanges();
+
+    component['projectForm'].patchValue({
+      name: 'Existing Project Updated',
+      description: 'Updated description',
+    });
+    component['projectForm'].markAsDirty();
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('project', {
+      id: 101,
+      name: 'Existing Project',
+      description: 'Original description',
+      subTasksEnabled: true,
+      subTaskAssigneesEnabled: true,
+    });
+    fixture.detectChanges();
+
+    expect(component['projectForm'].getRawValue()).toMatchObject({
+      name: 'Existing Project Updated',
+      description: 'Updated description',
+    });
+    expect(component.submitDisabled()).toBe(false);
+  });
 });

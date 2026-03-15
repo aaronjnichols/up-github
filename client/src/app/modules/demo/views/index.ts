@@ -173,7 +173,9 @@ ${startXref}
             <div class="space-y-6">
               <div class="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-lg">
                 <div class="space-y-4">
-                  <label class="text-[11px] font-semibold tracking-[0.3em] uppercase opacity-60">
+                  <label
+                    for="demo-search"
+                    class="text-[11px] font-semibold tracking-[0.3em] uppercase opacity-60">
                     Filter Demos
                   </label>
                   <div class="relative">
@@ -181,6 +183,7 @@ ${startXref}
                       iconCode="search"
                       class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-lg opacity-50" />
                     <input
+                      id="demo-search"
                       type="search"
                       [formControl]="demoSearchControl"
                       placeholder="Search buttons, tables..."

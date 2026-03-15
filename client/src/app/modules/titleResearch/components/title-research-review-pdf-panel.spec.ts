@@ -28,7 +28,8 @@ describe('TitleResearchReviewPdfPanel', () => {
   });
 
   it('should render viewer status text and pass inputs through to the pdf viewer', () => {
-    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer)).componentInstance as PdfViewer;
+    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer))
+      .componentInstance as PdfViewer;
 
     expect(fixture.nativeElement.textContent).toContain('Page 2 with selected field overlay');
     expect(fixture.nativeElement.textContent).toContain('Unsaved changes');

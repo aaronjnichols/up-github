@@ -1,5 +1,12 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
@@ -7,15 +14,15 @@ import { PageComponent } from 'app/components/page/page';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { TitleResearchAdminRequestDetail } from '../components/title-research-admin-request-detail';
+import { TitleResearchNavBar } from '../components/title-research-nav-bar';
 import {
   TitleResearchPromptEditor,
   TitleResearchPromptEditorCard,
 } from '../components/title-research-prompt-editor-card';
-import { TitleResearchNavBar } from '../components/title-research-nav-bar';
 import { TitleResearchRequestSummaryCard } from '../components/title-research-request-summary-card';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
-import { resolveTitleResearchFileName } from '../utils/title-research-format';
 import { saveFile } from '../utils/save-file';
+import { resolveTitleResearchFileName } from '../utils/title-research-format';
 import { canRetryTitleResearchRequest } from '../utils/title-research-status';
 import {
   TitleResearchRequestFileViewModel,
@@ -186,7 +193,9 @@ export class TitleResearchAdmin implements OnInit {
   protected readonly savingPromptTypes = signal<Set<string>>(new Set<string>());
   protected readonly downloadingFileIds = signal<Set<number>>(new Set<number>());
 
-  protected readonly downloadingFileIdsArray = computed(() => Array.from(this.downloadingFileIds()));
+  protected readonly downloadingFileIdsArray = computed(() =>
+    Array.from(this.downloadingFileIds()),
+  );
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe({

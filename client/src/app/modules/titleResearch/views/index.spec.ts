@@ -32,9 +32,7 @@ describe('TitleResearchIndex', () => {
       downloadRequestRunbook: vi
         .fn()
         .mockReturnValue(of(new HttpResponse<Blob>({ body: new Blob() }))),
-      downloadSetRunbook: vi
-        .fn()
-        .mockReturnValue(of(new HttpResponse<Blob>({ body: new Blob() }))),
+      downloadSetRunbook: vi.fn().mockReturnValue(of(new HttpResponse<Blob>({ body: new Blob() }))),
       downloadFile: vi.fn().mockReturnValue(of(new HttpResponse<Blob>({ body: new Blob() }))),
       getAll: vi.fn().mockReturnValue(of([])),
       getById: vi.fn(),
@@ -83,7 +81,9 @@ describe('TitleResearchIndex', () => {
   });
 
   it('should render the extracted draft-list component on the new tab', () => {
-    expect(fixture.debugElement.query(By.directive(TitleResearchRequestSetDraftList))).not.toBeNull();
+    expect(
+      fixture.debugElement.query(By.directive(TitleResearchRequestSetDraftList)),
+    ).not.toBeNull();
   });
 
   it('should wire request-set review and runbook events in the detail view', () => {

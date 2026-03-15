@@ -242,7 +242,8 @@ describe('TitleResearchReview', () => {
     component['selectField'](0, 'instrument');
     fixture.detectChanges();
 
-    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer)).componentInstance as PdfViewer;
+    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer))
+      .componentInstance as PdfViewer;
 
     expect(component['viewerPage']()).toBe(2);
     expect(pdfViewer.pageNumber()).toBe(2);
@@ -286,6 +287,61 @@ describe('TitleResearchReview', () => {
         ],
       },
     });
+  });
+
+  it('should save the corrected payload when the header emits saveRequested', () => {
+    const header = fixture.debugElement.query(By.directive(TitleResearchReviewHeader))
+      .componentInstance as TitleResearchReviewHeader;
+
+    header.saveRequested.emit();
+
+    expect(titleResearchRequestsService.saveFileReview).toHaveBeenCalledWith(7, 8, 9, {
+      correctedExtraction: {
+        schema_version: '1.0',
+        parcel_id: 'parcel-1',
+        records: [
+          {
+            instrument: 'Instrument A',
+            book: '123',
+            page: null,
+            reception: null,
+            document_date: null,
+            filing_date: null,
+            grantor: null,
+            grantee: null,
+            legal_description: null,
+            comments: null,
+            field_bboxes: {
+              instrument: {
+                page: 2,
+                x: 0.2,
+                y: 0.3,
+                width: 0.2,
+                height: 0.1,
+                x1: 0.21,
+                y1: 0.29,
+                x2: 0.42,
+                y2: 0.4,
+              },
+            },
+          },
+          {
+            instrument: 'Instrument B',
+            book: null,
+            page: null,
+            reception: null,
+            document_date: null,
+            filing_date: null,
+            grantor: null,
+            grantee: null,
+            legal_description: null,
+            comments: 'Needs review',
+            field_bboxes: {},
+          },
+        ],
+      },
+    });
+    expect(titleResearchRequestsService.completeFileReview).not.toHaveBeenCalled();
   });
 
   it('should navigate to the next reviewable file when the header emits markReviewedRequested', () => {

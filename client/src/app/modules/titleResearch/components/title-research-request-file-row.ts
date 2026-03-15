@@ -46,8 +46,7 @@ import { TitleResearchRequestFileViewModel } from '../viewmodels/title-research-
             } @else if (
               file().canReview && shouldShowReviewStatusBadge(file().status, file().reviewStatus)
             ) {
-              <span
-                class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
+              <span class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
                 {{ file().reviewStatus }}
               </span>
             }
