@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
 import { TitleResearchReviewHeader } from './title-research-review-header';
 
 describe('TitleResearchReviewHeader', () => {
@@ -54,32 +53,11 @@ describe('TitleResearchReviewHeader', () => {
       correctedExtraction: null,
       effectiveExtraction: { records: [] },
     });
-    fixture.componentRef.setInput('markReviewedButtonText', 'Mark Reviewed and Continue');
-    fixture.componentRef.setInput('canSave', true);
-    fixture.componentRef.setInput('canMarkReviewed', true);
-    fixture.componentRef.setInput('isDraftSaved', false);
     fixture.detectChanges();
   });
 
-  it('should render file summary and CTA text', () => {
+  it('should render file summary', () => {
     expect(fixture.nativeElement.textContent).toContain('alpha.pdf');
     expect(fixture.nativeElement.textContent).toContain('Parcel A');
-    expect(fixture.nativeElement.textContent).toContain('Save Draft');
-    expect(fixture.nativeElement.textContent).toContain('Mark Reviewed and Continue');
-  });
-
-  it('should emit back, save, and mark reviewed events', () => {
-    const backSpy = vi.spyOn(component.backRequested, 'emit');
-    const saveSpy = vi.spyOn(component.saveRequested, 'emit');
-    const completeSpy = vi.spyOn(component.markReviewedRequested, 'emit');
-
-    const buttons = fixture.nativeElement.querySelectorAll('button');
-    buttons[0].click();
-    buttons[1].click();
-    buttons[2].click();
-
-    expect(backSpy).toHaveBeenCalled();
-    expect(saveSpy).toHaveBeenCalled();
-    expect(completeSpy).toHaveBeenCalled();
   });
 });

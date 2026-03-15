@@ -12,6 +12,9 @@ import {
 
 @Component({
   selector: 'app-title-research-review-record-list',
+  host: {
+    class: 'block min-h-0 flex-1 overflow-y-auto',
+  },
   imports: [Card, Icon, ReactiveFormsModule, TitleResearchReviewRecordCard],
   template: `
     @if (recordsArray().length === 0) {
@@ -25,7 +28,7 @@ import {
         </div>
       </app-card>
     } @else {
-      <form class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto pr-1" [formGroup]="form()">
+      <form class="flex flex-col gap-4 pr-1" [formGroup]="form()">
         @for (recordGroup of recordsArray().controls; track recordIndex; let recordIndex = $index) {
           <app-title-research-review-record-card
             [recordGroup]="recordGroup"

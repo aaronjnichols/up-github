@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormGroup } from '@angular/forms';
+import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { PageComponent } from 'app/components/page/page';
 import { PdfViewerBoundingBox } from 'app/components/pdf-viewer/pdf-viewer';
@@ -37,8 +38,10 @@ type TitleResearchReviewTarget = {
 @Component({
   selector: 'app-title-research-review',
   imports: [
+    Button,
     Icon,
     PageComponent,
+    ReactiveFormsModule,
     TitleResearchNavBar,
     TitleResearchReviewHeader,
     TitleResearchReviewPdfPanel,
@@ -50,27 +53,20 @@ type TitleResearchReviewTarget = {
         <app-title-research-nav-bar [isAdmin]="false" />
       </ng-template>
 
-      <div class="mx-auto flex h-full min-h-0 w-full flex-col gap-4 p-4 md:p-6">
+      <div
+        class="mx-auto grid h-full min-h-0 w-full grid-rows-[1fr] gap-4 overflow-hidden p-4 md:p-6">
         @if (isLoading()) {
-          <div class="flex justify-center p-10">
+          <div class="flex justify-center p-10 text-center">
             <span class="loading loading-lg loading-spinner"></span>
           </div>
         } @else if (review(); as reviewModel) {
-          <div class="grid h-full min-h-0 gap-4 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
-            <div class="flex h-full min-h-0 flex-col gap-4 xl:max-w-[500px]">
-              <app-title-research-review-header
-                [review]="reviewModel"
-                [isSaving]="isSaving()"
-                [isCompleting]="isCompleting()"
-                [canSave]="canSave()"
-                [canMarkReviewed]="canMarkReviewed()"
-                [isDraftSaved]="isDraftSaved()"
-                [markReviewedButtonText]="markReviewedButtonText()"
-                (backRequested)="goBackToRequest()"
-                (saveRequested)="save()"
-                (markReviewedRequested)="markReviewed()" />
+          <div
+            class="grid h-full min-h-0 min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
+            <div class="flex h-full min-h-0 flex-col gap-4 overflow-hidden xl:max-w-[500px]">
+              <app-title-research-review-header class="shrink-0" [review]="reviewModel" />
 
               <app-title-research-review-record-list
+                class="min-h-0 flex-1 overflow-y-auto"
                 [form]="form"
                 [recordsArray]="recordsArray"
                 [fieldDefinitions]="fieldDefinitions"
@@ -79,9 +75,37 @@ type TitleResearchReviewTarget = {
                 [isDisabled]="isSaving() || isCompleting()"
                 (fieldSelected)="selectField($event.recordIndex, $event.fieldKey)"
                 (removeRequested)="removeRecord($event)" />
+
+              <div
+                class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-base-200 pt-2">
+                <app-button
+                  text="Back to Request"
+                  icon="arrow_back"
+                  color="Ghost"
+                  [disabled]="isSaving() || isCompleting()"
+                  (click)="goBackToRequest()" />
+                <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  <app-button
+                    text="Save Draft"
+                    icon="save"
+                    color="Secondary"
+                    classes="btn-soft"
+                    [loading]="isSaving()"
+                    [disabled]="!canSave() || isDraftSaved()"
+                    (click)="save()" />
+                  <app-button
+                    [text]="markReviewedButtonText()"
+                    icon="task_alt"
+                    color="Primary"
+                    [loading]="isCompleting()"
+                    [disabled]="!canMarkReviewed()"
+                    (click)="markReviewed()" />
+                </div>
+              </div>
             </div>
 
             <app-title-research-review-pdf-panel
+              class="min-h-0"
               [pdfUrl]="pdfUrl()"
               [viewerPage]="viewerPage()"
               [selectedBoundingBox]="selectedBoundingBox()"

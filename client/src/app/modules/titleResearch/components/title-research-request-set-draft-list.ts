@@ -13,8 +13,11 @@ import { TitleResearchRequestSetDraft } from '../viewmodels/title-research-reque
 @Component({
   selector: 'app-title-research-request-set-draft-list',
   imports: [Button, Card, FileUpload, FormsModule, InputText],
+  host: {
+    class: 'flex flex-col gap-2',
+  },
   template: `
-    <section class="rounded-2xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
+    <section class="rounded-xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
       <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div class="space-y-2">
           <div class="space-y-1">
@@ -95,7 +98,7 @@ import { TitleResearchRequestSetDraft } from '../viewmodels/title-research-reque
       }
 
       <div
-        class="flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        class="flex flex-col gap-3 rounded-xl border border-base-300 bg-base-100 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
           <span class="font-medium text-base-content">Request sets</span>
           <span class="badge badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs badge-sm">
@@ -118,7 +121,7 @@ import { TitleResearchRequestSetDraft } from '../viewmodels/title-research-reque
 
     <div class="sticky bottom-0 z-10 mt-1">
       <div
-        class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 shadow-xl">
+        class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-xl border border-base-300 bg-base-100 px-4 py-3 shadow-xl">
         <app-button
           text="Reset"
           icon="restart_alt"

@@ -289,11 +289,9 @@ describe('TitleResearchReview', () => {
     });
   });
 
-  it('should save the corrected payload when the header emits saveRequested', () => {
-    const header = fixture.debugElement.query(By.directive(TitleResearchReviewHeader))
-      .componentInstance as TitleResearchReviewHeader;
-
-    header.saveRequested.emit();
+  it('should save the corrected payload when save button is clicked', () => {
+    const saveButton = fixture.debugElement.query(By.css('app-button[text="Save Draft"]'));
+    saveButton.triggerEventHandler('click', null);
 
     expect(titleResearchRequestsService.saveFileReview).toHaveBeenCalledWith(7, 8, 9, {
       correctedExtraction: {
@@ -344,12 +342,11 @@ describe('TitleResearchReview', () => {
     expect(titleResearchRequestsService.completeFileReview).not.toHaveBeenCalled();
   });
 
-  it('should navigate to the next reviewable file when the header emits markReviewedRequested', () => {
+  it('should navigate to the next reviewable file when mark reviewed button is clicked', () => {
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const header = fixture.debugElement.query(By.directive(TitleResearchReviewHeader))
-      .componentInstance as TitleResearchReviewHeader;
+    const markReviewedButton = fixture.debugElement.query(By.css('app-button[icon="task_alt"]'));
 
-    header.markReviewedRequested.emit();
+    markReviewedButton.triggerEventHandler('click', null);
 
     expect(titleResearchRequestsService.completeFileReview).toHaveBeenCalledWith(7, 8, 9);
     expect(navigateSpy).toHaveBeenCalledWith([
