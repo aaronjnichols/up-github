@@ -11,20 +11,27 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
-import { FileUpload } from 'app/components/file-upload/file-upload';
 import {
   FileUploadEndpointConfig,
   QueuedUploadFile,
 } from 'app/components/file-upload/file-upload.models';
 import { Icon } from 'app/components/icon/icon';
-import { InputText } from 'app/components/input-text/input-text';
 import { PageComponent } from 'app/components/page/page';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { TitleResearchNavBar } from '../components/title-research-nav-bar';
+import { TitleResearchRequestDetailHeader } from '../components/title-research-request-detail-header';
+import { TitleResearchRequestRunbookCard } from '../components/title-research-request-runbook-card';
+import { TitleResearchRequestSetCard } from '../components/title-research-request-set-card';
+import { TitleResearchRequestSetDraftList } from '../components/title-research-request-set-draft-list';
 import { TitleResearchRequestSummaryCard } from '../components/title-research-request-summary-card';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
+import {
+  formatTitleResearchTimestamp,
+  resolveTitleResearchFileName,
+} from '../utils/title-research-format';
 import { saveFile } from '../utils/save-file';
+import { getTitleResearchStatusBadgeClasses } from '../utils/title-research-status';
 import {
   TitleResearchDraftFile,
   TitleResearchRequestFileViewModel,
@@ -40,12 +47,14 @@ import {
   imports: [
     Button,
     Card,
-    FileUpload,
     FormsModule,
     Icon,
-    InputText,
     PageComponent,
     TitleResearchNavBar,
+    TitleResearchRequestDetailHeader,
+    TitleResearchRequestRunbookCard,
+    TitleResearchRequestSetCard,
+    TitleResearchRequestSetDraftList,
     TitleResearchRequestSummaryCard,
   ],
   template: `
@@ -56,126 +65,18 @@ import {
 
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:gap-5 md:p-6">
         @if (activeTab() === 'new') {
-          <section
-            class="rounded-2xl border border-base-300 bg-base-100 px-4 py-4 shadow-sm md:px-5">
-            <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-              <div class="space-y-2">
-                <div class="space-y-1">
-                  <h2 class="text-lg font-semibold text-base-content md:text-xl">
-                    Submit Title Research Sets
-                  </h2>
-                  <p class="max-w-2xl text-sm leading-6 text-base-content/70">
-                    Organize documents by request set, then submit everything together as one
-                    request.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div class="flex flex-col gap-3">
-            @for (requestSet of requestSets(); track requestSet.localId; let index = $index) {
-              <app-card
-                classes="border-base-300 bg-base-100 shadow-sm"
-                bodyClasses="gap-3 p-4 md:p-5"
-                [hoverable]="false">
-                <div class="flex flex-col gap-3">
-                  <div class="flex items-start justify-between gap-4">
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-2">
-                        <div
-                          class="badge badge-outline border-base-300 bg-base-200 px-2.5 py-1 badge-sm text-[11px] font-semibold tracking-[0.16em] text-base-content/60 uppercase">
-                          Set {{ index + 1 }}
-                        </div>
-                        <div class="text-xs text-base-content/55">
-                          {{ requestSet.files.length }} file(s)
-                        </div>
-                      </div>
-                      <div class="text-sm text-base-content/65">
-                        Group related parcels, legal descriptions, or exhibits together.
-                      </div>
-                    </div>
-                    <app-button
-                      text=""
-                      icon="delete"
-                      title="Remove Request Set"
-                      color="Ghost"
-                      size="Small"
-                      [disabled]="isSubmitting() || requestSets().length === 1"
-                      (click)="removeRequestSet(requestSet.localId)" />
-                  </div>
-
-                  <div
-                    class="grid gap-3 lg:grid-cols-[minmax(0,240px),minmax(0,1fr)] lg:items-start">
-                    <app-input-text
-                      label="Set Name"
-                      placeholder="Parcel A"
-                      inputClasses="input-sm"
-                      [disabled]="isSubmitting()"
-                      [required]="true"
-                      [ngModel]="requestSet.correlationKey"
-                      (ngModelChange)="updateCorrelationKey(requestSet.localId, $event)" />
-
-                    <app-file-upload
-                      [endpoint]="requestSetFileUploadEndpoint"
-                      [accept]="'.pdf,application/pdf'"
-                      [allowDirectories]="false"
-                      [disabled]="isSubmitting()"
-                      [compact]="true"
-                      [showUploadAction]="false"
-                      [browseLabel]="'Choose Files'"
-                      [dropLabel]="'Drop PDF files for this set'"
-                      [hintText]="'PDF files stay local until you submit the full request.'"
-                      (queueChanged)="updateRequestSetFiles(requestSet.localId, $event)" />
-                  </div>
-                </div>
-              </app-card>
-            }
-
-            <div
-              class="flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
-                <span class="font-medium text-base-content">Request sets</span>
-                <span
-                  class="badge badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs badge-sm">
-                  {{ requestSets().length }} total
-                </span>
-                <span
-                  class="badge badge-outline border-base-300 bg-base-200 px-2 py-1 text-xs badge-sm">
-                  {{ totalDraftFiles() }} file(s)
-                </span>
-              </div>
-              <app-button
-                text="Add Request Set"
-                icon="add"
-                color="Primary"
-                classes="btn-soft"
-                size="Small"
-                [disabled]="isSubmitting()"
-                (click)="addRequestSet()" />
-            </div>
-          </div>
-
-          <div class="sticky bottom-0 z-10 mt-1">
-            <div
-              class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 shadow-xl">
-              <app-button
-                text="Reset"
-                icon="restart_alt"
-                color="Ghost"
-                size="Small"
-                [disabled]="isSubmitting()"
-                (click)="resetDraft()" />
-              <app-button
-                text="Submit Request"
-                icon="upload"
-                color="Primary"
-                size="Small"
-                [loading]="isSubmitting()"
-                [disabled]="!canSubmit()"
-                (click)="submit()" />
-            </div>
-          </div>
+          <app-title-research-request-set-draft-list
+            [requestSets]="requestSets()"
+            [isSubmitting]="isSubmitting()"
+            [totalDraftFiles]="totalDraftFiles()"
+            [requestSetFileUploadEndpoint]="requestSetFileUploadEndpoint"
+            [canSubmit]="canSubmit()"
+            (requestSetAdded)="addRequestSet()"
+            (requestSetRemoved)="removeRequestSet($event)"
+            (correlationKeyChanged)="updateCorrelationKey($event.localId, $event.correlationKey)"
+            (filesChanged)="updateRequestSetFiles($event.localId, $event.files)"
+            (draftReset)="resetDraft()"
+            (submitRequested)="submit()" />
         }
 
         @if (activeTab() === 'history') {
@@ -219,254 +120,33 @@ import {
         }
 
         @if (activeTab() === 'detail' && selectedRequest(); as request) {
-          <div class="flex items-center justify-between gap-3">
-            <app-button
-              text="Back to History"
-              icon="arrow_back"
-              color="Ghost"
-              (click)="switchTab('history')" />
-            <app-button
-              text="Refresh Detail"
-              icon="refresh"
-              color="Ghost"
-              [loading]="loadingRequestId() === request.id"
-              [disabled]="loadingRequestId() !== null"
-              (click)="refreshSelectedRequest(request.id)" />
-          </div>
-
-          <app-card
-            classes="border border-base-300/80 bg-gradient-to-br from-base-100 via-base-100 to-base-200/35 shadow-sm"
-            [hoverable]="false">
-            <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div class="space-y-2">
-                <div class="text-lg font-semibold tracking-tight">{{ request.name }}</div>
-                <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
-                  @if (request.status.trim().toUpperCase() !== 'COMPLETED') {
-                    <span class="badge badge-sm" [class]="getStatusBadgeClasses(request.status)">
-                      {{ request.status }}
-                    </span>
-                  }
-                  <span
-                    class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 text-xs font-medium">
-                    {{ request.requestSets.length }} set(s)
-                  </span>
-                </div>
-              </div>
-              <div class="text-xs text-base-content/55 md:text-right">
-                Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
-              </div>
-            </div>
-          </app-card>
+          <app-title-research-request-detail-header
+            [request]="request"
+            [formattedCreatedAt]="formatTimestamp(request.createdUtc)"
+            [isRefreshing]="loadingRequestId() === request.id"
+            [isDisabled]="loadingRequestId() !== null"
+            (backRequested)="switchTab('history')"
+            (refreshRequested)="refreshSelectedRequest($event)" />
 
           <div class="grid grid-cols-1 gap-3">
             @for (requestSet of request.requestSets; track requestSet.id; let setIndex = $index) {
-              <app-card
-                classes="border border-base-300/80 bg-base-100 shadow-sm"
-                bodyClasses="gap-3 p-4"
-                [hoverable]="false">
-                <div class="flex flex-col gap-3">
-                  <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div class="min-w-0 space-y-2">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span
-                          class="badge badge-outline border-base-300 bg-base-200/70 px-2 py-1 text-[11px] font-semibold tracking-[0.16em] text-base-content/60 uppercase">
-                          Set {{ setIndex + 1 }}
-                        </span>
-                        <div class="truncate text-base font-semibold tracking-tight">
-                          {{ requestSet.name }}
-                        </div>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
-                        @if (requestSet.status.trim().toUpperCase() !== 'COMPLETED') {
-                          <span
-                            class="badge badge-sm"
-                            [class]="getStatusBadgeClasses(requestSet.status)">
-                            {{ requestSet.status }}
-                          </span>
-                        }
-                        @if (
-                          requestSet.status === 'COMPLETED' &&
-                          shouldShowPendingReviewStatus(requestSet.reviewStatus)
-                        ) {
-                          <span
-                            class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
-                            Pending Review
-                          </span>
-                        } @else if (shouldShowCompletedReviewStatus(requestSet.reviewStatus)) {
-                          <span
-                            class="inline-flex size-7 items-center justify-center rounded-full border border-success/25 bg-success/12 text-success"
-                            title="Reviewed">
-                            <app-icon iconCode="check_circle" />
-                          </span>
-                        } @else if (
-                          shouldShowReviewStatusBadge(requestSet.status, requestSet.reviewStatus)
-                        ) {
-                          <span
-                            class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
-                            {{ requestSet.reviewStatus }}
-                          </span>
-                        }
-                        <span
-                          class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
-                          {{ requestSet.files.length }} file(s)
-                        </span>
-                        @if (requestSet.reviewableFileCount > 0) {
-                          <span
-                            class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
-                            {{ requestSet.reviewedFileCount }}/{{ requestSet.reviewableFileCount }}
-                            reviewed
-                          </span>
-                        }
-                      </div>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-end gap-2">
-                      @if (getPrimaryReviewFile(requestSet); as reviewFile) {
-                        <app-button
-                          text="Review Set"
-                          icon="fact_check"
-                          color="Primary"
-                          classes="btn-soft"
-                          size="Small"
-                          (click)="openFileReview(request.id, requestSet.id, reviewFile.id)" />
-                      }
-                      @if (
-                        requestSet.status.trim().toUpperCase() === 'COMPLETED' &&
-                        requestSet.outputUrl
-                      ) {
-                        <app-button
-                          text="Download Runbook"
-                          icon="download"
-                          color="Primary"
-                          classes="btn-soft"
-                          size="Small"
-                          [loading]="isSetRunbookDownloading(requestSet.id)"
-                          [disabled]="
-                            isSetRunbookDownloading(requestSet.id) ||
-                            downloadingRequestRunbookId() !== null
-                          "
-                          (click)="downloadSetRunbook(request.id, requestSet)" />
-                      }
-                    </div>
-                  </div>
-
-                  <div class="grid gap-2">
-                    @for (file of requestSet.files; track file.id) {
-                      <div
-                        class="rounded-2xl border border-base-300/80 bg-base-200/20 px-3 py-3 transition-colors hover:border-base-300 hover:bg-base-200/35">
-                        <div
-                          class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                          <div class="min-w-0 space-y-2">
-                            <a
-                              class="link truncate text-sm font-semibold link-primary link-hover"
-                              href=""
-                              [class.pointer-events-none]="isFileDownloading(file.id)"
-                              [class.opacity-60]="isFileDownloading(file.id)"
-                              (click)="$event.preventDefault(); download(request.id, file)">
-                              {{ file.fileName }}
-                            </a>
-                            <div
-                              class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
-                              @if (file.status.trim().toUpperCase() !== 'COMPLETED') {
-                                <span
-                                  class="badge badge-sm"
-                                  [class]="getStatusBadgeClasses(file.status)">
-                                  {{ file.status }}
-                                </span>
-                              }
-                              @if (
-                                file.canReview && shouldShowPendingReviewStatus(file.reviewStatus)
-                              ) {
-                                <span
-                                  class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
-                                  Pending Review
-                                </span>
-                              } @else if (
-                                file.canReview && shouldShowCompletedReviewStatus(file.reviewStatus)
-                              ) {
-                                <span
-                                  class="inline-flex size-6 items-center justify-center rounded-full border border-success/25 bg-success/12 text-success"
-                                  title="Reviewed">
-                                  <app-icon iconCode="check_circle" />
-                                </span>
-                              } @else if (
-                                file.canReview &&
-                                shouldShowReviewStatusBadge(file.status, file.reviewStatus)
-                              ) {
-                                <span
-                                  class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
-                                  {{ file.reviewStatus }}
-                                </span>
-                              }
-                              <span
-                                class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
-                                {{ file.fileType }}
-                              </span>
-                              <span
-                                class="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 font-medium">
-                                {{ formatFileSize(file.fileSize) }}
-                              </span>
-                            </div>
-                            @if (file.status.trim().toUpperCase() === 'FAILED' && file.log) {
-                              <div class="grid gap-1 text-xs">
-                                <div
-                                  class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">
-                                  Log
-                                </div>
-                                <div
-                                  class="rounded-xl border border-error/25 bg-error/10 px-2.5 py-2 whitespace-pre-wrap text-base-content/80">
-                                  {{ file.log }}
-                                </div>
-                              </div>
-                            }
-                          </div>
-                          <div class="flex items-center justify-end gap-2">
-                            @if (file.canReview) {
-                              <app-button
-                                text="Review File"
-                                icon="edit_note"
-                                color="Primary"
-                                classes="btn-soft"
-                                size="Small"
-                                (click)="openFileReview(request.id, requestSet.id, file.id)" />
-                            }
-                          </div>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                </div>
-              </app-card>
+              <app-title-research-request-set-card
+                [requestSet]="requestSet"
+                [setIndex]="setIndex"
+                [downloadingFileIds]="downloadingFileIdsArray()"
+                [isRunbookDownloading]="isSetRunbookDownloading(requestSet.id)"
+                [isRequestRunbookDownloading]="downloadingRequestRunbookId() !== null"
+                (reviewRequested)="openFileReview(request.id, requestSet.id, $event)"
+                (fileDownloadRequested)="download(request.id, $event)"
+                (setRunbookRequested)="downloadSetRunbook(request.id, $event)" />
             }
           </div>
 
           @if (request.runbookUrl) {
-            <app-card
-              classes="overflow-hidden border border-primary/20 bg-base-100 shadow-md"
-              bodyClasses="gap-3 p-4 md:p-5"
-              [hoverable]="false">
-              <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div class="space-y-1">
-                  <div class="text-xs font-semibold tracking-[0.22em] text-primary uppercase">
-                    Request Export
-                  </div>
-                  <div class="text-lg font-semibold tracking-tight text-base-content">
-                    Download the full request runbook
-                  </div>
-                  <div class="max-w-2xl text-sm leading-6 text-base-content/70">
-                    Export one workbook with the reviewed data from every file across every set in
-                    this request.
-                  </div>
-                </div>
-                <app-button
-                  text="Download Full Runbook"
-                  icon="download"
-                  color="Primary"
-                  classes="btn-wide shadow-sm"
-                  [loading]="downloadingRequestRunbookId() === request.id"
-                  [disabled]="downloadingRequestRunbookId() !== null"
-                  (click)="downloadRequestRunbook(request.id)" />
-              </div>
-            </app-card>
+            <app-title-research-request-runbook-card
+              [isDownloading]="downloadingRequestRunbookId() === request.id"
+              [isDisabled]="downloadingRequestRunbookId() !== null"
+              (runbookRequested)="downloadRequestRunbook(request.id)" />
           }
         }
 
@@ -509,6 +189,7 @@ export class TitleResearchIndex implements OnInit {
   protected readonly totalDraftFiles = computed(() =>
     this.requestSets().reduce((total, requestSet) => total + requestSet.files.length, 0),
   );
+  protected readonly downloadingFileIdsArray = computed(() => Array.from(this.downloadingFileIds()));
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe({
@@ -681,22 +362,6 @@ export class TitleResearchIndex implements OnInit {
     ]);
   }
 
-  private loadRequestDetail(requestId: number) {
-    this.loadingRequestId.set(requestId);
-    this.errorMessage.set('');
-    this.titleResearchRequestsService.getById(requestId).subscribe({
-      next: (request) => {
-        this.selectedRequest.set(request);
-        this.activeTab.set('detail');
-        this.loadingRequestId.set(null);
-      },
-      error: (error: unknown) => {
-        this.errorMessage.set(this.toErrorMessage(error));
-        this.loadingRequestId.set(null);
-      },
-    });
-  }
-
   protected download(requestId: number, file: TitleResearchRequestFileViewModel) {
     this.downloadingFileIds.update((current) => {
       const next = new Set(current);
@@ -781,75 +446,27 @@ export class TitleResearchIndex implements OnInit {
   }
 
   protected formatTimestamp(timestamp: number) {
-    return new Date(timestamp).toLocaleString();
-  }
-
-  protected formatFileSize(bytes: number) {
-    if (!Number.isFinite(bytes) || bytes <= 0) {
-      return '0 B';
-    }
-    if (bytes < 1024) {
-      return `${bytes} B`;
-    }
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`;
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return formatTitleResearchTimestamp(timestamp);
   }
 
   protected getStatusBadgeClasses(status: string) {
-    switch (status.trim().toUpperCase()) {
-      case 'COMPLETED':
-      case 'COMPLETE':
-      case 'SUCCEEDED':
-      case 'SUCCESS':
-        return 'badge-success badge-soft';
-      case 'PROCESSING':
-      case 'IN PROGRESS':
-      case 'RUNNING':
-        return 'badge-info badge-soft';
-      case 'PENDING':
-      case 'QUEUED':
-      case 'NEW':
-        return 'badge-warning badge-soft';
-      case 'FAILED':
-      case 'ERROR':
-      case 'REJECTED':
-        return 'badge-error badge-soft';
-      default:
-        return 'badge-outline';
-    }
+    return getTitleResearchStatusBadgeClasses(status);
   }
 
-  protected getPrimaryReviewFile(requestSet: TitleResearchRequestSetViewModel) {
-    return (
-      requestSet.files.find(
-        (file) => file.canReview && file.reviewStatus.trim().toUpperCase() !== 'REVIEWED',
-      ) ?? requestSet.files.find((file) => file.canReview)
-    );
-  }
-
-  protected shouldShowReviewStatusBadge(status: string, reviewStatus: string) {
-    const normalizedStatus = status.trim().toUpperCase();
-    const normalizedReviewStatus = reviewStatus.trim().toUpperCase();
-
-    if (normalizedReviewStatus.length === 0) {
-      return false;
-    }
-
-    if (normalizedReviewStatus === normalizedStatus) {
-      return false;
-    }
-
-    return !['COMPLETED', 'COMPLETE', 'SUCCEEDED', 'SUCCESS'].includes(normalizedStatus);
-  }
-
-  protected shouldShowPendingReviewStatus(reviewStatus: string) {
-    return reviewStatus.trim().toUpperCase() === 'PENDING';
-  }
-
-  protected shouldShowCompletedReviewStatus(reviewStatus: string) {
-    return reviewStatus.trim().toUpperCase() === 'REVIEWED';
+  private loadRequestDetail(requestId: number) {
+    this.loadingRequestId.set(requestId);
+    this.errorMessage.set('');
+    this.titleResearchRequestsService.getById(requestId).subscribe({
+      next: (request) => {
+        this.selectedRequest.set(request);
+        this.activeTab.set('detail');
+        this.loadingRequestId.set(null);
+      },
+      error: (error: unknown) => {
+        this.errorMessage.set(this.toErrorMessage(error));
+        this.loadingRequestId.set(null);
+      },
+    });
   }
 
   private syncFromRoute() {
@@ -889,19 +506,7 @@ export class TitleResearchIndex implements OnInit {
   }
 
   private resolveFileName(response: HttpResponse<Blob>, fallback: string) {
-    const disposition = response.headers.get('content-disposition');
-    if (!disposition) {
-      return fallback;
-    }
-    const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-    if (utf8Match && utf8Match[1]) {
-      return decodeURIComponent(utf8Match[1]);
-    }
-    const standardMatch = disposition.match(/filename="?([^";]+)"?/i);
-    if (standardMatch && standardMatch[1]) {
-      return standardMatch[1];
-    }
-    return fallback;
+    return resolveTitleResearchFileName(response, fallback);
   }
 
   private toErrorMessage(error: unknown) {

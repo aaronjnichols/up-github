@@ -1,18 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormArray, FormGroup } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Button } from 'app/components/button/button';
-import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
-import { InputText } from 'app/components/input-text/input-text';
 import { PageComponent } from 'app/components/page/page';
-import { PdfViewer, PdfViewerBoundingBox } from 'app/components/pdf-viewer/pdf-viewer';
-import { TextArea } from 'app/components/textarea/textarea';
+import { PdfViewerBoundingBox } from 'app/components/pdf-viewer/pdf-viewer';
 import { ToastService } from 'app/components/toast/toast.service';
 import { environment } from 'environments/environment';
 import { TitleResearchNavBar } from '../components/title-research-nav-bar';
+import { TitleResearchReviewHeader } from '../components/title-research-review-header';
+import { TitleResearchReviewPdfPanel } from '../components/title-research-review-pdf-panel';
+import { TitleResearchReviewRecordList } from '../components/title-research-review-record-list';
+import {
+  createTitleResearchRecordGroup,
+  TitleResearchFieldKey,
+  TitleResearchRecordForm,
+  TitleResearchRecordsForm,
+  titleResearchFieldDefinitions,
+} from '../components/title-research-review.models';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
 import {
   TitleResearchExtractionResponse,
@@ -21,39 +27,6 @@ import {
   TitleResearchRecord,
   TitleResearchRequestViewModel,
 } from '../viewmodels/title-research-request';
-
-type TitleResearchFieldKey =
-  | 'instrument'
-  | 'book'
-  | 'page'
-  | 'reception'
-  | 'document_date'
-  | 'filing_date'
-  | 'grantor'
-  | 'grantee'
-  | 'legal_description'
-  | 'comments';
-
-type TitleResearchRecordForm = FormGroup<{
-  instrument: FormControl<string>;
-  book: FormControl<string>;
-  page: FormControl<string>;
-  reception: FormControl<string>;
-  document_date: FormControl<string>;
-  filing_date: FormControl<string>;
-  grantor: FormControl<string>;
-  grantee: FormControl<string>;
-  legal_description: FormControl<string>;
-  comments: FormControl<string>;
-}>;
-
-type TitleResearchFieldDefinition = {
-  key: TitleResearchFieldKey;
-  label: string;
-  multiline?: boolean;
-  rows?: number;
-  placeholder?: string;
-};
 
 type TitleResearchReviewTarget = {
   requestId: number;
@@ -64,15 +37,12 @@ type TitleResearchReviewTarget = {
 @Component({
   selector: 'app-title-research-review',
   imports: [
-    Button,
-    Card,
     Icon,
-    InputText,
     PageComponent,
-    PdfViewer,
-    ReactiveFormsModule,
-    TextArea,
     TitleResearchNavBar,
+    TitleResearchReviewHeader,
+    TitleResearchReviewPdfPanel,
+    TitleResearchReviewRecordList,
   ],
   template: `
     <app-page>
@@ -88,151 +58,30 @@ type TitleResearchReviewTarget = {
         } @else if (review(); as reviewModel) {
           <div class="grid h-full min-h-0 gap-4 xl:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
             <div class="flex h-full min-h-0 flex-col gap-4 xl:max-w-[500px]">
-              <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
-                <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                  <div class="space-y-1">
-                    <div class="text-lg font-semibold">{{ reviewModel.file.fileName }}</div>
-                    <div class="flex flex-wrap items-center gap-2 text-sm opacity-70">
-                      <span
-                        class="badge badge-sm"
-                        [class]="getStatusBadgeClasses(reviewModel.file.status)">
-                        {{ reviewModel.file.status }}
-                      </span>
-                      @if (
-                        shouldShowReviewStatusBadge(
-                          reviewModel.file.status,
-                          reviewModel.file.reviewStatus
-                        )
-                      ) {
-                        <span
-                          class="badge badge-sm"
-                          [class]="getStatusBadgeClasses(reviewModel.file.reviewStatus)">
-                          {{ reviewModel.file.reviewStatus }}
-                        </span>
-                      }
-                      <span>{{ reviewModel.requestSet.name }}</span>
-                    </div>
-                  </div>
-                  <div class="text-right text-xs opacity-60">
-                    <div>
-                      Reviewed {{ reviewModel.requestSet.reviewedFileCount }} of
-                      {{ reviewModel.requestSet.reviewableFileCount }} file(s)
-                    </div>
-                    @if (reviewModel.file.reviewedUtc) {
-                      <div>Last reviewed {{ formatTimestamp(reviewModel.file.reviewedUtc) }}</div>
-                    }
-                  </div>
-                </div>
-              </app-card>
+              <app-title-research-review-header
+                [review]="reviewModel"
+                [isCompleting]="isCompleting()"
+                [canMarkReviewed]="canMarkReviewed()"
+                [markReviewedButtonText]="markReviewedButtonText()"
+                (backRequested)="goBackToRequest()"
+                (markReviewedRequested)="markReviewed()" />
 
-              @if (recordsArray.length === 0) {
-                <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
-                  <div class="flex items-center gap-3 text-sm opacity-75">
-                    <app-icon iconCode="info" />
-                    <span
-                      >All extracted rows were removed. Mark the file reviewed to save these changes
-                      and continue.</span
-                    >
-                  </div>
-                </app-card>
-              } @else {
-                <form
-                  class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto pr-1"
-                  [formGroup]="form">
-                  @for (
-                    recordGroup of recordsArray.controls;
-                    track recordIndex;
-                    let recordIndex = $index
-                  ) {
-                    <app-card classes="bg-base-100 shadow-md shrink-0" [hoverable]="false">
-                      <div class="flex flex-col gap-4">
-                        <div class="flex items-center justify-between gap-3">
-                          <div class="text-base font-semibold">Record {{ recordIndex + 1 }}</div>
-                          <app-button
-                            text="Remove Row"
-                            icon="delete"
-                            color="Ghost"
-                            size="Small"
-                            [disabled]="isSaving() || isCompleting()"
-                            (click)="removeRecord(recordIndex)" />
-                        </div>
-
-                        <div class="flex flex-col gap-3">
-                          @for (field of fieldDefinitions; track field.key) {
-                            <div
-                              class="rounded-xl border border-base-300 p-3 transition-colors"
-                              [class.border-primary]="isFieldSelected(recordIndex, field.key)"
-                              (focusin)="selectField(recordIndex, field.key)">
-                              @if (field.multiline) {
-                                <app-textarea
-                                  [label]="field.label"
-                                  [rows]="field.rows ?? 4"
-                                  [formControl]="getRecordControl(recordIndex, field.key)"
-                                  [placeholder]="field.placeholder ?? ''" />
-                              } @else {
-                                <app-input-text
-                                  [label]="field.label"
-                                  [formControl]="getRecordControl(recordIndex, field.key)"
-                                  [placeholder]="field.placeholder ?? ''"
-                                  [autofocus]="recordIndex === 0 && field.key === 'instrument'" />
-                              }
-                            </div>
-                          }
-                        </div>
-                      </div>
-                    </app-card>
-                  }
-                </form>
-              }
-
-              <div class="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 pt-2">
-                <app-button
-                  text="Back to Request"
-                  icon="arrow_back"
-                  color="Ghost"
-                  (click)="goBackToRequest()" />
-                <app-button
-                  [text]="markReviewedButtonText()"
-                  icon="task_alt"
-                  color="Primary"
-                  [loading]="isCompleting()"
-                  [disabled]="!canMarkReviewed()"
-                  (click)="markReviewed()" />
-              </div>
+              <app-title-research-review-record-list
+                [form]="form"
+                [recordsArray]="recordsArray"
+                [fieldDefinitions]="fieldDefinitions"
+                [activeRecordIndex]="activeRecordIndex()"
+                [activeFieldKey]="activeFieldKey()"
+                [isDisabled]="isSaving() || isCompleting()"
+                (fieldSelected)="selectField($event.recordIndex, $event.fieldKey)"
+                (removeRequested)="removeRecord($event)" />
             </div>
 
-            <div class="h-full min-h-0 min-w-0">
-              <div class="h-full min-h-0 min-w-0">
-                <app-card classes="bg-base-100 shadow-md h-full min-h-0" [hoverable]="false">
-                  <div class="flex shrink-0 items-center justify-between gap-3 pb-2">
-                    <div class="space-y-1">
-                      <div class="text-xs opacity-50">
-                        @if (selectedBoundingBox()) {
-                          Page {{ viewerPage() }} with selected field overlay
-                        } @else {
-                          No bounding box available for the selected field
-                        }
-                      </div>
-                    </div>
-                    <div class="text-xs opacity-50">
-                      @if (isDraftSaved()) {
-                        Draft saved
-                      } @else {
-                        Unsaved changes
-                      }
-                    </div>
-                  </div>
-                  <div class="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-                    <app-pdf-viewer
-                      class="h-full min-h-0"
-                      [url]="pdfUrl()"
-                      [pageNumber]="viewerPage()"
-                      [showBoxesToggle]="true"
-                      [bbox]="selectedBoundingBox()" />
-                  </div>
-                </app-card>
-              </div>
-            </div>
+            <app-title-research-review-pdf-panel
+              [pdfUrl]="pdfUrl()"
+              [viewerPage]="viewerPage()"
+              [selectedBoundingBox]="selectedBoundingBox()"
+              [isDraftSaved]="isDraftSaved()" />
           </div>
         }
 
@@ -253,21 +102,10 @@ export class TitleResearchReview {
   private readonly titleResearchRequestsService = inject(TitleResearchRequestsService);
   private readonly toastService = inject(ToastService);
 
-  protected readonly form = new FormGroup({
+  protected readonly form: TitleResearchRecordsForm = new FormGroup({
     records: new FormArray<TitleResearchRecordForm>([]),
   });
-  protected readonly fieldDefinitions: readonly TitleResearchFieldDefinition[] = [
-    { key: 'instrument', label: 'Instrument' },
-    { key: 'book', label: 'Book' },
-    { key: 'page', label: 'Page' },
-    { key: 'reception', label: 'Reception' },
-    { key: 'document_date', label: 'Document Date', placeholder: 'YYYY-MM-DD' },
-    { key: 'filing_date', label: 'Filing Date', placeholder: 'YYYY-MM-DD' },
-    { key: 'grantor', label: 'Grantor' },
-    { key: 'grantee', label: 'Grantee' },
-    { key: 'legal_description', label: 'Legal Description', multiline: true, rows: 4 },
-    { key: 'comments', label: 'Comments', multiline: true, rows: 3 },
-  ];
+  protected readonly fieldDefinitions = titleResearchFieldDefinitions;
   protected readonly isLoading = signal(true);
   protected readonly isSaving = signal(false);
   protected readonly isCompleting = signal(false);
@@ -506,51 +344,6 @@ export class TitleResearchReview {
       });
   }
 
-  protected formatTimestamp(timestamp: number) {
-    return new Date(timestamp).toLocaleString();
-  }
-
-  protected getStatusBadgeClasses(status: string) {
-    switch (status.trim().toUpperCase()) {
-      case 'COMPLETED':
-      case 'COMPLETE':
-      case 'SUCCEEDED':
-      case 'SUCCESS':
-      case 'REVIEWED':
-        return 'badge-success badge-soft';
-      case 'PROCESSING':
-      case 'IN PROGRESS':
-      case 'RUNNING':
-      case 'IN_PROGRESS':
-        return 'badge-info badge-soft';
-      case 'PENDING':
-      case 'QUEUED':
-      case 'NEW':
-        return 'badge-warning badge-soft';
-      case 'FAILED':
-      case 'ERROR':
-      case 'REJECTED':
-        return 'badge-error badge-soft';
-      default:
-        return 'badge-outline';
-    }
-  }
-
-  protected shouldShowReviewStatusBadge(status: string, reviewStatus: string) {
-    const normalizedStatus = status.trim().toUpperCase();
-    const normalizedReviewStatus = reviewStatus.trim().toUpperCase();
-
-    if (normalizedReviewStatus.length === 0) {
-      return false;
-    }
-
-    if (normalizedReviewStatus === normalizedStatus) {
-      return false;
-    }
-
-    return !['COMPLETED', 'COMPLETE', 'SUCCEEDED', 'SUCCESS'].includes(normalizedStatus);
-  }
-
   private loadReview(requestId: number, requestSetId: number, fileId: number) {
     this.isLoading.set(true);
     this.errorMessage.set('');
@@ -603,28 +396,13 @@ export class TitleResearchReview {
 
     const boundingBoxes: TitleResearchFieldBoundingBoxes[] = [];
     for (const record of records) {
-      this.recordsArray.push(this.createRecordGroup(record));
+      this.recordsArray.push(createTitleResearchRecordGroup(record));
       boundingBoxes.push(record.field_bboxes ?? {});
     }
 
     this.recordBoundingBoxes.set(boundingBoxes);
     this.form.markAsPristine();
     this.isInitializingForm.set(false);
-  }
-
-  private createRecordGroup(record: TitleResearchRecord) {
-    return new FormGroup({
-      instrument: new FormControl(record.instrument ?? '', { nonNullable: true }),
-      book: new FormControl(record.book ?? '', { nonNullable: true }),
-      page: new FormControl(record.page ?? '', { nonNullable: true }),
-      reception: new FormControl(record.reception ?? '', { nonNullable: true }),
-      document_date: new FormControl(record.document_date ?? '', { nonNullable: true }),
-      filing_date: new FormControl(record.filing_date ?? '', { nonNullable: true }),
-      grantor: new FormControl(record.grantor ?? '', { nonNullable: true }),
-      grantee: new FormControl(record.grantee ?? '', { nonNullable: true }),
-      legal_description: new FormControl(record.legal_description ?? '', { nonNullable: true }),
-      comments: new FormControl(record.comments ?? '', { nonNullable: true }),
-    });
   }
 
   private buildPayload(): TitleResearchExtractionResponse {

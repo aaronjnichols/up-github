@@ -1,18 +1,22 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { PageComponent } from 'app/components/page/page';
-import { TextArea } from 'app/components/textarea/textarea';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TitleResearchAdminRequestDetail } from '../components/title-research-admin-request-detail';
+import {
+  TitleResearchPromptEditor,
+  TitleResearchPromptEditorCard,
+} from '../components/title-research-prompt-editor-card';
 import { TitleResearchNavBar } from '../components/title-research-nav-bar';
 import { TitleResearchRequestSummaryCard } from '../components/title-research-request-summary-card';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
+import { resolveTitleResearchFileName } from '../utils/title-research-format';
 import { saveFile } from '../utils/save-file';
-import { TitleResearchPromptViewModel } from '../viewmodels/title-research-prompt';
+import { canRetryTitleResearchRequest } from '../utils/title-research-status';
 import {
   TitleResearchRequestFileViewModel,
   TitleResearchRequestSummaryViewModel,
@@ -21,20 +25,16 @@ import {
 
 type AdminTab = 'requests' | 'prompts';
 
-type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
-  draftPrompt: string;
-};
-
 @Component({
   selector: 'app-title-research-admin',
   imports: [
     Button,
     Card,
-    FormsModule,
     Icon,
     PageComponent,
-    TextArea,
+    TitleResearchAdminRequestDetail,
     TitleResearchNavBar,
+    TitleResearchPromptEditorCard,
     TitleResearchRequestSummaryCard,
   ],
   template: `
@@ -110,97 +110,16 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
                 </div>
               }
             } @else if (selectedRequest(); as request) {
-              <div class="flex items-center justify-between gap-3">
-                <app-button
-                  text="Back to Queue"
-                  icon="arrow_back"
-                  color="Ghost"
-                  (click)="selectedRequest.set(null)" />
-                <div class="flex items-center gap-2">
-                  @if (canRetryRequest(request)) {
-                    <app-button
-                      text="Retry"
-                      icon="refresh"
-                      color="Warning"
-                      classes="btn-soft"
-                      [loading]="retryingRequestId() === request.id"
-                      [disabled]="loadingRequestId() !== null || retryingRequestId() !== null"
-                      (click)="retryRequest(request.id)" />
-                  }
-                  <app-button
-                    text="Refresh Detail"
-                    icon="refresh"
-                    color="Ghost"
-                    [loading]="loadingRequestId() === request.id"
-                    [disabled]="loadingRequestId() !== null || retryingRequestId() !== null"
-                    (click)="openRequest(request.id)" />
-                </div>
-              </div>
-
-              <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                <div class="flex flex-col gap-2">
-                  <div class="text-lg font-semibold">{{ request.name }}</div>
-                  <div class="text-sm opacity-70">
-                    {{ request.status }} • {{ request.requestSets.length }} set(s)
-                  </div>
-                  <div class="text-xs opacity-60">
-                    Created {{ formatTimestamp(request.createdUtc) }} by {{ request.createdBy }}
-                  </div>
-                </div>
-              </app-card>
-
-              <div class="grid grid-cols-1 gap-4">
-                @for (
-                  requestSet of request.requestSets;
-                  track requestSet.id;
-                  let setIndex = $index
-                ) {
-                  <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                    <div class="flex flex-col gap-3">
-                      <div class="text-base font-semibold">
-                        Set {{ setIndex + 1 }}: {{ requestSet.name }}
-                      </div>
-                      <div class="text-sm opacity-70">
-                        {{ requestSet.status }} • {{ requestSet.files.length }} file(s)
-                      </div>
-
-                      <div class="flex flex-col gap-2">
-                        @for (file of requestSet.files; track file.id) {
-                          <div
-                            class="flex items-center justify-between gap-3 rounded border border-base-300 p-3">
-                            <div class="min-w-0">
-                              <a
-                                class="link truncate text-sm font-medium link-primary link-hover"
-                                href=""
-                                [class.pointer-events-none]="isFileDownloading(file.id)"
-                                [class.opacity-60]="isFileDownloading(file.id)"
-                                (click)="$event.preventDefault(); download(request.id, file)">
-                                {{ file.fileName }}
-                              </a>
-                              <div class="text-xs opacity-70">
-                                Processing: {{ file.status }} • {{ file.fileType }} •
-                                {{ formatFileSize(file.fileSize) }}
-                              </div>
-                              @if (file.status.trim().toUpperCase() === 'FAILED' && file.log) {
-                                <div class="mt-2 grid gap-1 text-xs">
-                                  <div
-                                    class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">
-                                    Log
-                                  </div>
-                                  <div
-                                    class="rounded border border-error/30 bg-error/10 px-2 py-1 whitespace-pre-wrap text-base-content/80">
-                                    {{ file.log }}
-                                  </div>
-                                </div>
-                              }
-                            </div>
-                          </div>
-                        }
-                      </div>
-                    </div>
-                  </app-card>
-                }
-              </div>
+              <app-title-research-admin-request-detail
+                [request]="request"
+                [downloadingFileIds]="downloadingFileIdsArray()"
+                [isRefreshing]="loadingRequestId() === request.id"
+                [isRetrying]="retryingRequestId() === request.id"
+                [isActionsDisabled]="loadingRequestId() !== null || retryingRequestId() !== null"
+                (backRequested)="selectedRequest.set(null)"
+                (refreshRequested)="openRequest($event)"
+                (retryRequested)="retryRequest($event)"
+                (fileDownloadRequested)="download(request.id, $event)" />
             }
           }
 
@@ -226,42 +145,12 @@ type TitleResearchPromptEditor = TitleResearchPromptViewModel & {
             } @else {
               <div class="grid grid-cols-1 gap-4">
                 @for (prompt of promptEditors(); track prompt.promptType) {
-                  <app-card classes="bg-base-100 shadow-md" [hoverable]="false">
-                    <div class="flex flex-col gap-4">
-                      <div
-                        class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-                        <div class="space-y-1">
-                          <div class="text-base font-semibold">{{ prompt.promptType }}</div>
-                          @if (
-                            prompt.id !== null && prompt.modifiedUtc !== null && prompt.modifiedBy
-                          ) {
-                            <div class="text-xs opacity-60">
-                              Latest saved {{ formatTimestamp(prompt.modifiedUtc) }} by
-                              {{ prompt.modifiedBy }}
-                            </div>
-                          } @else {
-                            <div class="text-xs opacity-60">No saved prompt yet for this type.</div>
-                          }
-                        </div>
-                        <app-button
-                          text="Update Prompt"
-                          icon="save"
-                          color="Primary"
-                          classes="btn-soft"
-                          size="Small"
-                          [loading]="isSavingPrompt(prompt.promptType)"
-                          [disabled]="!canSavePrompt(prompt)"
-                          (click)="savePrompt(prompt.promptType)" />
-                      </div>
-
-                      <app-textarea
-                        label="Prompt"
-                        [rows]="10"
-                        [ngModel]="prompt.draftPrompt"
-                        [disabled]="isSavingPrompt(prompt.promptType)"
-                        (ngModelChange)="updatePromptDraft(prompt.promptType, $event)" />
-                    </div>
-                  </app-card>
+                  <app-title-research-prompt-editor-card
+                    [prompt]="prompt"
+                    [isSaving]="isSavingPrompt(prompt.promptType)"
+                    [canSave]="canSavePrompt(prompt)"
+                    (draftChanged)="updatePromptDraft($event.promptType, $event.draftPrompt)"
+                    (saveRequested)="savePrompt($event)" />
                 }
               </div>
             }
@@ -296,6 +185,8 @@ export class TitleResearchAdmin implements OnInit {
   protected readonly promptEditors = signal<TitleResearchPromptEditor[]>([]);
   protected readonly savingPromptTypes = signal<Set<string>>(new Set<string>());
   protected readonly downloadingFileIds = signal<Set<number>>(new Set<number>());
+
+  protected readonly downloadingFileIdsArray = computed(() => Array.from(this.downloadingFileIds()));
 
   ngOnInit() {
     this.currentUserService.getUser().subscribe({
@@ -461,11 +352,7 @@ export class TitleResearchAdmin implements OnInit {
       return true;
     }
 
-    return request.requestSets.some(
-      (requestSet) =>
-        requestSet.status.trim().toUpperCase() === 'FAILED' ||
-        requestSet.files.some((file) => file.status.trim().toUpperCase() === 'FAILED'),
-    );
+    return canRetryTitleResearchRequest(request.requestSets);
   }
 
   protected retryRequest(requestId: number) {
@@ -533,37 +420,8 @@ export class TitleResearchAdmin implements OnInit {
     return this.downloadingFileIds().has(fileId);
   }
 
-  protected formatTimestamp(timestamp: number) {
-    return new Date(timestamp).toLocaleString();
-  }
-
-  protected formatFileSize(bytes: number) {
-    if (!Number.isFinite(bytes) || bytes <= 0) {
-      return '0 B';
-    }
-    if (bytes < 1024) {
-      return `${bytes} B`;
-    }
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`;
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-
   private resolveFileName(response: HttpResponse<Blob>, fallback: string) {
-    const disposition = response.headers.get('content-disposition');
-    if (!disposition) {
-      return fallback;
-    }
-    const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-    if (utf8Match && utf8Match[1]) {
-      return decodeURIComponent(utf8Match[1]);
-    }
-    const standardMatch = disposition.match(/filename="?([^";]+)"?/i);
-    if (standardMatch && standardMatch[1]) {
-      return standardMatch[1];
-    }
-    return fallback;
+    return resolveTitleResearchFileName(response, fallback);
   }
 
   private toErrorMessage(error: unknown) {
