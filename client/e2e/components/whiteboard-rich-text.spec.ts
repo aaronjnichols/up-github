@@ -207,27 +207,27 @@ const openElementEditor = async (page: Page, elementId: string) => {
     .catch(() => false);
 
   if (!editorOpenedViaCanvas) {
-    const opened = await page.evaluate((targetElementId) => {
-      const board = (
-        window as typeof window & { ng: { getComponent: (node: Element | null) => any } }
-      ).ng.getComponent(document.querySelector('app-board-canvas'));
-      const element = board?.stateService
-        .elements()
-        .find((currentElement: { id: string }) => currentElement.id === targetElementId);
+  const opened = await page.evaluate((targetElementId) => {
+    const board = (
+      window as typeof window & { ng: { getComponent: (node: Element | null) => any } }
+    ).ng.getComponent(document.querySelector('app-board-canvas'));
+    const element = board?.stateService
+      .elements()
+      .find((currentElement: { id: string }) => currentElement.id === targetElementId);
 
-      if (!board || !element) {
-        return false;
-      }
+    if (!board || !element) {
+      return false;
+    }
 
-      board.eventHandler.state.update((state: { elementsBeforeAction: object[] }) => ({
-        ...state,
-        elementsBeforeAction: [{ ...element }],
-      }));
-      board.editingElement.set(element);
-      return true;
-    }, elementId);
+    board.eventHandler.state.update((state: { elementsBeforeAction: object[] }) => ({
+      ...state,
+      elementsBeforeAction: [{ ...element }],
+    }));
+    board.editingElement.set(element);
+    return true;
+  }, elementId);
 
-    expect(opened).toBe(true);
+  expect(opened).toBe(true);
   }
 
   await expect.poll(async () => (await getBoardState(page)).editingElementId).toBe(elementId);

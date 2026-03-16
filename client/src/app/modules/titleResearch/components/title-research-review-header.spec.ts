@@ -4,7 +4,6 @@ import { TitleResearchReviewHeader } from './title-research-review-header';
 
 describe('TitleResearchReviewHeader', () => {
   let fixture: ComponentFixture<TitleResearchReviewHeader>;
-  let component: TitleResearchReviewHeader;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -13,7 +12,6 @@ describe('TitleResearchReviewHeader', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(TitleResearchReviewHeader);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('review', {
       requestId: 7,
       requestSetId: 8,
