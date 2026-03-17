@@ -44,10 +44,11 @@ namespace UnifiedPlatform.LlmEval.Services
                 StartedAt = startedAt
             };
 
-            foreach (var task in request.Tasks)
+            for (var taskIndex = 0; taskIndex < request.Tasks.Count; taskIndex++)
             {
+                var task = request.Tasks[taskIndex];
                 Console.WriteLine($"Running {task.Id}");
-                var bestResult = RunTaskWithAttempts(request, task, revision);
+                var bestResult = RunTaskWithAttempts(request, task, taskIndex + 1, revision);
                 report.TaskResults.Add(bestResult);
             }
 
@@ -64,13 +65,13 @@ namespace UnifiedPlatform.LlmEval.Services
             return report;
         }
 
-        private TaskRunResult RunTaskWithAttempts(EvalRunRequest request, TaskDefinition task, string revision)
+        private TaskRunResult RunTaskWithAttempts(EvalRunRequest request, TaskDefinition task, int taskNumber, string revision)
         {
             TaskRunResult? best = null;
 
             for (var attempt = 1; attempt <= request.Attempts; attempt++)
             {
-                var worktreeRoot = Path.Combine(request.RunDirectory, "worktrees", $"{task.Id}-attempt-{attempt}");
+                var worktreeRoot = Path.Combine(request.RunDirectory, "w", $"t{taskNumber}-a{attempt}");
                 var artifactRoot = Path.Combine(request.RunDirectory, "artifacts", task.Id, $"attempt-{attempt}");
                 Directory.CreateDirectory(artifactRoot);
 

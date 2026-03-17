@@ -31,7 +31,7 @@ Applied here, that means:
 - every attempt gets its own git worktree
 - executable tasks are validator-driven
 - repo-grounding tasks are fixed and repeatable
-- artifacts are logged under `runs/<timestamp>-<model>/`
+- artifacts are logged under `.llm-eval-runs/<timestamp>-<model>/` by default
 - you can run multiple attempts per task to approximate pass@k-style behavior
 
 ## Prerequisites
@@ -98,12 +98,12 @@ dotnet run --project server\UnifiedPlatform.LlmEval -- run --model nemotron --ke
 
 Each run writes:
 
-- `runs/<run-id>/reports/report.json`
-- `runs/<run-id>/reports/report.md`
-- `runs/<run-id>/artifacts/<task>/attempt-<n>/response.txt`
+- `.llm-eval-runs/<run-id>/reports/report.json`
+- `.llm-eval-runs/<run-id>/reports/report.md`
+- `.llm-eval-runs/<run-id>/artifacts/<task>/attempt-<n>/response.txt`
 - validator logs and applied file manifests
 
-If `--keep-worktrees` is set, the worktrees remain under `runs/<run-id>/worktrees/`.
+If `--keep-worktrees` is set, the worktrees remain under `.llm-eval-runs/<run-id>/w/`.
 
 ## Scoring
 

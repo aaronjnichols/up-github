@@ -374,3 +374,4 @@ server/.claude/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
 server/UnifiedPlatform.LlmEval/runs/
+.llm-eval-runs/

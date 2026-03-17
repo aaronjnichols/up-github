@@ -286,7 +286,15 @@ namespace UnifiedPlatform.LlmEval
             => Path.GetFullPath(SuitePath ?? Path.Combine(projectRoot, "suite.json"));
 
         public string ResolveRunRoot(string projectRoot)
-            => Path.GetFullPath(RunRoot ?? Path.Combine(projectRoot, "runs"));
+        {
+            if (!string.IsNullOrWhiteSpace(RunRoot))
+            {
+                return Path.GetFullPath(RunRoot);
+            }
+
+            var repoRoot = Directory.GetParent(Directory.GetParent(projectRoot)!.FullName)!.FullName;
+            return Path.Combine(repoRoot, ".llm-eval-runs");
+        }
 
         private static string RequireValue(string[] args, ref int index, string arg)
         {
