@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import geopandas as gpd
 import pytest
-from shapely.geometry import box
+from shapely.geometry import Polygon, box
 
 from due_diligence_agent.services.ssurgo import (
     _build_sda_query,
@@ -371,6 +371,32 @@ class TestDownloadSsurgoData:
         if result["feature_count"] > 0:
             assert isinstance(result["hsg_summary"], dict)
 
+    @patch("due_diligence_agent.services.ssurgo.requests.post")
+    def test_polygon_z_aoi_is_sent_to_sda_as_2d(self, mock_post, temp_dir):
+        """Test that 3D AOI input is converted to 2D WKT before the SDA query."""
+        polygon = Polygon([
+            (-111.5, 33.4, 0.0),
+            (-111.4, 33.4, 0.0),
+            (-111.4, 33.5, 0.0),
+            (-111.5, 33.5, 0.0),
+            (-111.5, 33.4, 0.0),
+        ])
+        gdf = gpd.GeoDataFrame({"geometry": [polygon]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "polygon_z_aoi.shp")
+        gdf.to_file(aoi_path)
+
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"Table": []}
+        mock_response.raise_for_status = MagicMock()
+        mock_post.return_value = mock_response
+
+        download_ssurgo_data(aoi_path, temp_dir, output_format="gpkg")
+
+        query = mock_post.call_args.kwargs["data"]["query"]
+        assert "POLYGON Z" not in query
+        assert "POLYGON ((" in query
+
 
 # ============================================================================
 # Tests: AOI Validation
@@ -393,7 +419,7 @@ class TestAoiValidation:
             )
             gdf.to_file(aoi_path)
 
-        with pytest.raises(ValueError, match="no CRS"):
+        with pytest.raises(ValueError, match="no coordinate reference system"):
             download_ssurgo_data(aoi_path, temp_dir)
 
 

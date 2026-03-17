@@ -5,7 +5,6 @@ This module contains constants and helper functions used across all exhibit type
 (Location Map, Soils, Wetlands, etc.) to ensure consistent styling and layout.
 """
 
-import io
 import os
 from datetime import datetime
 from typing import Optional, Dict, Any, List, Tuple
@@ -56,6 +55,12 @@ SVG_NORTH_ARROW_PATH = os.path.join(
     os.path.dirname(os.path.dirname(__file__)),
     "assets",
     "north_arrow_qgis.svg"
+)
+
+PNG_NORTH_ARROW_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)),
+    "assets",
+    "north_arrow_qgis_test.png"
 )
 
 # North arrow style: 'svg' for QGIS-style SVG, 'vector' for original matplotlib vector
@@ -250,87 +255,105 @@ def _add_north_arrow_vector(ax) -> None:
     )
 
 
+def _draw_north_arrow_image(ax, img_array: np.ndarray) -> None:
+    """Draw a pre-rendered north arrow image in the bottom-right corner."""
+    arrow_size = 0.12
+    img_height, img_width = img_array.shape[:2]
+    aspect = img_width / img_height
+    arrow_width = arrow_size * aspect * (MAP_HEIGHT / MAP_WIDTH)
+    arrow_height = arrow_size
+
+    x_right = 0.98
+    y_bottom = 0.02
+    x_left = x_right - arrow_width
+    y_top = y_bottom + arrow_height
+
+    ax.imshow(
+        img_array,
+        extent=[x_left, x_right, y_bottom, y_top],
+        transform=ax.transAxes,
+        zorder=20,
+        aspect='auto'
+    )
+
+
 def _add_north_arrow_svg(ax) -> None:
     """
     Draw a QGIS-style SVG North Arrow in the bottom right corner.
     Uses svglib to render the SVG to an image, then embeds it in the axes.
     The background is made transparent using chroma key technique.
     """
-    if not SVG_SUPPORT or not os.path.exists(SVG_NORTH_ARROW_PATH):
-        # Fall back to vector arrow if SVG support unavailable
-        _add_north_arrow_vector(ax)
-        return
+    img_array = None
 
     try:
         from PIL import Image
 
-        # Load and render SVG
-        drawing = svg2rlg(SVG_NORTH_ARROW_PATH)
+        if SVG_SUPPORT and os.path.exists(SVG_NORTH_ARROW_PATH):
+            drawing = svg2rlg(SVG_NORTH_ARROW_PATH)
 
-        # Scale up for quality
-        scale_factor = 4
-        drawing.width *= scale_factor
-        drawing.height *= scale_factor
-        drawing.scale(scale_factor, scale_factor)
+            if drawing is None:
+                raise ValueError(f"Could not parse SVG north arrow: {SVG_NORTH_ARROW_PATH}")
 
-        # Render with dark gray background (chroma key) - #646464
-        # Dark gray is chosen because:
-        # 1. Distinct from white (arrow fill) and black (lines)
-        # 2. Any anti-aliased remnants look like natural line smoothing
-        # 3. Less visually jarring than magenta if filtering is imperfect
-        CHROMA_GRAY = 100  # RGB (100, 100, 100)
-        chroma_hex = (CHROMA_GRAY << 16) | (CHROMA_GRAY << 8) | CHROMA_GRAY
-        img = renderPM.drawToPIL(drawing, bg=chroma_hex)
+            scale_factor = 4
+            drawing.width *= scale_factor
+            drawing.height *= scale_factor
+            drawing.scale(scale_factor, scale_factor)
 
-        # Convert to RGBA and make gray/near-gray pixels transparent
-        img = img.convert('RGBA')
-        pixels = img.load()
-        width, height = img.size
+            chroma_gray = 100
+            chroma_hex = (chroma_gray << 16) | (chroma_gray << 8) | chroma_gray
+            img = renderPM.drawToPIL(drawing, bg=chroma_hex)
+            img = img.convert('RGBA')
+            pixels = img.load()
+            width, height = img.size
 
-        for y in range(height):
-            for x in range(width):
-                r, g, b, a = pixels[x, y]
-                # Check if pixel is the chroma gray or near it
-                # Gray pixels have R ≈ G ≈ B
-                is_gray = (abs(r - g) < 15 and abs(g - b) < 15 and abs(r - b) < 15)
+            for y in range(height):
+                for x in range(width):
+                    r, g, b, a = pixels[x, y]
+                    is_gray = (abs(r - g) < 15 and abs(g - b) < 15 and abs(r - b) < 15)
+                    gray_distance = ((r - chroma_gray)**2 + (g - chroma_gray)**2 + (b - chroma_gray)**2) ** 0.5
+                    is_near_chroma = gray_distance < 80
+                    is_mid_gray = (is_gray and 40 < r < 160 and 40 < g < 160 and 40 < b < 160)
 
-                # Check distance from chroma key gray
-                gray_distance = ((r - CHROMA_GRAY)**2 + (g - CHROMA_GRAY)**2 + (b - CHROMA_GRAY)**2) ** 0.5
-                is_near_chroma = gray_distance < 80
+                    if is_near_chroma or is_mid_gray:
+                        pixels[x, y] = (0, 0, 0, 0)
 
-                # Also catch darker grays from anti-aliasing with black lines
-                # but not pure black (the actual lines) or near-white
-                is_mid_gray = (is_gray and 40 < r < 160 and 40 < g < 160 and 40 < b < 160)
+            img_array = np.array(img)
 
-                if is_near_chroma or is_mid_gray:
-                    pixels[x, y] = (0, 0, 0, 0)
+        elif os.path.exists(PNG_NORTH_ARROW_PATH):
+            with Image.open(PNG_NORTH_ARROW_PATH) as png_img:
+                img_array = np.array(png_img.convert('RGBA'))
+        else:
+            _add_north_arrow_vector(ax)
+            return
 
-        img_array = np.array(img)
-
-        # Position in bottom right corner
-        # The SVG is roughly 61x79, so aspect ratio ~0.77
-        arrow_size = 0.12  # Size as fraction of axes height
-        aspect = drawing.width / drawing.height
-        arrow_width = arrow_size * aspect * (MAP_HEIGHT / MAP_WIDTH)
-        arrow_height = arrow_size
-
-        # Position (bottom right with padding)
-        x_right = 0.98
-        y_bottom = 0.02
-        x_left = x_right - arrow_width
-        y_top = y_bottom + arrow_height
-
-        # Add the image to the axes
-        ax.imshow(
-            img_array,
-            extent=[x_left, x_right, y_bottom, y_top],
-            transform=ax.transAxes,
-            zorder=20,
-            aspect='auto'
-        )
+        _draw_north_arrow_image(ax, img_array)
 
     except Exception as e:
-        print(f"Warning: Could not load SVG north arrow: {e}")
+        if os.path.exists(PNG_NORTH_ARROW_PATH):
+            try:
+                from PIL import Image
+
+                with Image.open(PNG_NORTH_ARROW_PATH) as png_img:
+                    img_array = np.array(png_img.convert('RGBA'))
+
+                _draw_north_arrow_image(ax, img_array)
+                print(
+                    "Warning: Could not render SVG north arrow "
+                    f"({SVG_NORTH_ARROW_PATH}): {e}. Using bundled PNG fallback."
+                )
+                return
+            except Exception as png_error:
+                print(
+                    "Warning: Could not render SVG north arrow "
+                    f"({SVG_NORTH_ARROW_PATH}): {e}. "
+                    f"PNG fallback also failed ({PNG_NORTH_ARROW_PATH}): {png_error}"
+                )
+        else:
+            print(
+                "Warning: Could not render SVG north arrow "
+                f"({SVG_NORTH_ARROW_PATH}): {e}. "
+                f"PNG fallback not found ({PNG_NORTH_ARROW_PATH})."
+            )
         _add_north_arrow_vector(ax)
 
 
@@ -344,7 +367,7 @@ def _add_north_arrow(ax) -> None:
 
     To revert to the original arrow, change NORTH_ARROW_STYLE to 'vector'.
     """
-    if NORTH_ARROW_STYLE == 'svg' and SVG_SUPPORT:
+    if NORTH_ARROW_STYLE == 'svg':
         _add_north_arrow_svg(ax)
     else:
         _add_north_arrow_vector(ax)

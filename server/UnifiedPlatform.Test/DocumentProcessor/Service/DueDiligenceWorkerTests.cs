@@ -51,6 +51,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             _scopeFactoryMock.Setup(x => x.CreateScope()).Returns(scopeMock.Object);
             scopeMock.Setup(x => x.ServiceProvider).Returns(serviceProviderMock.Object);
             serviceProviderMock.Setup(x => x.GetService(typeof(UnifiedPlatformDataContext))).Returns(_dbContext);
+            serviceProviderMock.Setup(x => x.GetService(typeof(IConfigurationService))).Returns(_configurationServiceMock.Object);
+            serviceProviderMock.Setup(x => x.GetService(typeof(IFileSystem))).Returns(_fileSystemMock.Object);
+            serviceProviderMock.Setup(x => x.GetService(typeof(IPythonScriptRunner))).Returns(_pythonRunnerMock.Object);
 
             _blobServiceClientMock.Setup(x => x.GetBlobContainerClient(It.IsAny<string>())).Returns(_containerClientMock.Object);
             _containerClientMock.Setup(x => x.GetBlobClient(It.IsAny<string>())).Returns(_blobClientMock.Object);
@@ -146,10 +149,7 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             var worker = new DueDiligenceWorkerTestable(
                 _loggerMock.Object,
                 _configurationMock.Object,
-                _configurationServiceMock.Object,
-                _fileSystemMock.Object,
                 _scopeFactoryMock.Object,
-                _pythonRunnerMock.Object,
                 _blobServiceClientMock.Object
             );
 
@@ -180,12 +180,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
     public class DueDiligenceWorkerTestable(
         ILogger<DueDiligenceWorker> logger,
         IConfiguration configuration,
-        IConfigurationService configurationService,
-        IFileSystem fileSystem,
         IServiceScopeFactory serviceScopeFactory,
-        IPythonScriptRunner pythonRunner,
         BlobServiceClient blobServiceClient)
-        : DueDiligenceWorker(logger, configuration, configurationService, fileSystem, serviceScopeFactory, pythonRunner, blobServiceClient)
+        : DueDiligenceWorker(logger, configuration, serviceScopeFactory, blobServiceClient)
     {
         public Task PublicExecuteAsync(CancellationToken stoppingToken) => ExecuteAsync(stoppingToken);
     }

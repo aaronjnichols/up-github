@@ -5,6 +5,8 @@ from typing import Any, Dict, List
 
 import geopandas as gpd
 
+from ..utils.wetlands import CANONICAL_WETLAND_TYPE_FIELD, find_wetland_type_column
+
 # Albers Equal Area projection for accurate area calculations in CONUS
 _ALBERS_CRS = "EPSG:5070"
 
@@ -78,16 +80,10 @@ def analyze_wetlands(
     clipped_albers = clipped.to_crs(_ALBERS_CRS)
     clipped_albers["calc_acres"] = clipped_albers.geometry.area * _SQM_TO_ACRES
 
-    # Find WETLAND_TYPE column (handle case variations)
-    type_col = None
-    for col in clipped.columns:
-        if col.upper() == "WETLAND_TYPE":
-            type_col = col
-            break
-
+    # Find the wetland type column across supported shapefile and geopackage aliases
+    type_col = find_wetland_type_column(clipped_albers.columns)
     if type_col is None:
-        # Fall back to using "Other" if no type column found
-        type_col = "WETLAND_TYPE"
+        type_col = CANONICAL_WETLAND_TYPE_FIELD
         clipped_albers[type_col] = "Other"
 
     # Group by wetland type

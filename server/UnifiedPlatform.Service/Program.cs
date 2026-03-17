@@ -48,7 +48,7 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 });
 
 builder.Services.AddScoped<ICurrentUserService, WorkerUserService>();
-builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped(sp =>
 {

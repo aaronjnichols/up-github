@@ -411,7 +411,7 @@ class TestAoiValidation:
         flood_path = os.path.join(temp_dir, "flood_hazard_zones.shp")
         sample_flood_zones_gdf.to_file(flood_path)
 
-        with pytest.raises(ValueError, match="must contain polygon geometries"):
+        with pytest.raises(ValueError, match="could not be converted to polygon geometry"):
             analyze_flood_hazards(
                 aoi_path=aoi_path,
                 fema_data_paths={"Flood Hazard Zones": flood_path},
@@ -427,7 +427,7 @@ class TestAoiValidation:
         flood_path = os.path.join(temp_dir, "flood_hazard_zones.shp")
         sample_flood_zones_gdf.to_file(flood_path)
 
-        with pytest.raises(ValueError, match="must contain polygon geometries"):
+        with pytest.raises(ValueError, match="polygon geometries or closed polyline boundaries"):
             analyze_flood_hazards(
                 aoi_path=aoi_path,
                 fema_data_paths={"Flood Hazard Zones": flood_path},

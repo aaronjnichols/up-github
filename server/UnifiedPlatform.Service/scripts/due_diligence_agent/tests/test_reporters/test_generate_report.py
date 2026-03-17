@@ -467,6 +467,13 @@ class TestBuildUserMessage:
         # Should mention exhibits in the instructions
         assert "exhibit" in message.lower()
 
+    def test_instructs_llm_to_omit_empty_sections(self, sample_results, sample_metadata):
+        """Test that user message tells the LLM to skip unsupported sections."""
+        message = _build_user_message(sample_results, sample_metadata)
+
+        assert "Write only the sections supported by the JSON data above." in message
+        assert "Omit any section whose data is missing, empty, or has no site-specific values." in message
+
 
 # ============================================================================
 # Tests: _get_exhibit_paths

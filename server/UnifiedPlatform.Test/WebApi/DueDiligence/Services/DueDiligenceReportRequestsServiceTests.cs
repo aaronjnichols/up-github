@@ -63,6 +63,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
             Assert.AreEqual("https://example.test/siteplan.pdf", created.DueDiligenceReportRequestFiles.First().FileUrl);
             Assert.AreEqual("Project", created.ProjectName);
             Assert.AreEqual("P-001", created.ProjectNumber);
+            Assert.AreEqual("https://example.test/logo.png", created.LogoUrl);
             Assert.IsFalse(created.IsDeleted);
             Assert.IsFalse(string.IsNullOrWhiteSpace(created.CreatedBy));
             Assert.AreEqual(created.CreatedBy, created.ModifiedBy);
@@ -71,6 +72,41 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             var fromDb = await dbContext.DueDiligenceReportRequests.FirstOrDefaultAsync(x => x.Id == created.Id);
             Assert.IsNotNull(fromDb);
+        }
+
+        [TestMethod]
+        public async Task CreateAsync_NormalizesProjectNameAndDrawnByToUpperInvariant()
+        {
+            await using var dbContext = CreateDbContext(nameof(CreateAsync_NormalizesProjectNameAndDrawnByToUpperInvariant));
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
+            {
+                Files = new List<DueDiligenceReportRequestFileSubmission>
+                {
+                    new DueDiligenceReportRequestFileSubmission
+                    {
+                        FileName = "siteplan.pdf",
+                        FileType = "pdf",
+                        FileSize = 123,
+                        FileUrl = "https://example.test/siteplan.pdf"
+                    }
+                },
+                ProjectName = "North Phoenix Commerce Park",
+                ProjectNumber = "P-001",
+                CompanyName = "Company",
+                DrawnBy = "jd",
+                LogoUrl = "",
+                MapScale = 100,
+                IncludeReport = true
+            });
+
+            Assert.AreEqual("NORTH PHOENIX COMMERCE PARK", created.ProjectName);
+            Assert.AreEqual("JD", created.DrawnBy);
+
+            var fromDb = await dbContext.DueDiligenceReportRequests.FirstAsync(x => x.Id == created.Id);
+            Assert.AreEqual("NORTH PHOENIX COMMERCE PARK", fromDb.ProjectName);
+            Assert.AreEqual("JD", fromDb.DrawnBy);
         }
 
         [TestMethod]
@@ -244,6 +280,36 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
 
             Assert.HasCount(1, recentForUser);
             Assert.AreEqual("Mine", recentForUser[0].ProjectName);
+        }
+
+        [TestMethod]
+        public async Task CreateAsync_WhenLogoUrlBlank_PreservesBlankValue()
+        {
+            await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenLogoUrlBlank_PreservesBlankValue));
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
+            {
+                Files = new List<DueDiligenceReportRequestFileSubmission>
+                {
+                    new DueDiligenceReportRequestFileSubmission
+                    {
+                        FileName = "siteplan.pdf",
+                        FileType = "pdf",
+                        FileSize = 123,
+                        FileUrl = "https://example.test/siteplan.pdf"
+                    }
+                },
+                ProjectName = "Project",
+                ProjectNumber = "P-001",
+                CompanyName = "Company",
+                DrawnBy = "JD",
+                LogoUrl = "",
+                MapScale = 100,
+                IncludeReport = true
+            });
+
+            Assert.AreEqual(string.Empty, created.LogoUrl);
         }
     }
 }

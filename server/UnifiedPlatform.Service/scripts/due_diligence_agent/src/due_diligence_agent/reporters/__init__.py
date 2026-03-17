@@ -154,7 +154,9 @@ def _build_user_message(results: Dict[str, Any], metadata: Dict[str, str]) -> st
 ## Data
 {json.dumps(results, separators=(',', ':'))}
 
-Write all sections from the report guide. Reference exhibits where appropriate.
+Write only the sections supported by the JSON data above.
+Omit any section whose data is missing, empty, or has no site-specific values.
+Do not reference exhibits for omitted sections.
 """
 
 
