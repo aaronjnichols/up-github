@@ -218,5 +218,5 @@ class TestAoiValidation:
             )
             gdf.to_file(aoi_path)
 
-        with pytest.raises(ValueError, match="no CRS"):
+        with pytest.raises(ValueError, match="coordinate reference system"):
             download_nwi_data(aoi_path, temp_dir)

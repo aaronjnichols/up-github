@@ -484,11 +484,11 @@ class TestEnsureAppendices:
         doc = Document()
         doc.add_paragraph("Some content without disclaimer")
 
-        _ensure_appendices(doc, "Content without limitations or disclaimer")
+        _ensure_appendices(doc, "Content without appendix language")
 
         full_text = " ".join([p.text for p in doc.paragraphs])
-        # The function adds a footer note about automated analysis
-        assert "automated" in full_text.lower() or "gis" in full_text.lower()
+        assert "limitations and disclaimer" in full_text.lower()
+        assert "preliminary due diligence report" in full_text.lower()
 
     def test_skips_if_disclaimer_present(self):
         """Test that disclaimer is not duplicated if already present."""
@@ -505,13 +505,13 @@ class TestEnsureAppendices:
         assert True
 
     def test_adds_footer_note(self):
-        """Test that footer note is added."""
+        """Test that disclaimer content is added."""
         doc = Document()
-        _ensure_appendices(doc, "Content without disclaimer")
+        _ensure_appendices(doc, "Content without appendix language")
 
         full_text = " ".join([p.text for p in doc.paragraphs])
-        # Check for footer note content (case-insensitive)
-        assert "automated" in full_text.lower() and "gis" in full_text.lower()
+        assert "expert review" in full_text.lower()
+        assert "not intended to be a final deliverable" in full_text.lower()
 
 
 # ============================================================================
