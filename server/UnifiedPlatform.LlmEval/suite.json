@@ -1,0 +1,206 @@
+{
+  "version": "1.0",
+  "name": "Unified Platform Coding Eval",
+  "tasks": [
+    {
+      "id": "repo-module-discovery",
+      "title": "Explain how WebApi modules are discovered and configured",
+      "kind": "analysis",
+      "category": "repo-grounding",
+      "points": 5,
+      "prompt": "Using the repository context, explain how the WebApi discovers modules at startup and where endpoints are configured. Keep the answer concise.",
+      "contextFiles": [
+        "server/UnifiedPlatform.WebApi/Program.cs",
+        "server/AGENTS.md"
+      ],
+      "requiredTerms": [
+        "imodule",
+        "reflection",
+        "module.configure",
+        "endpoints"
+      ],
+      "preferredTerms": [
+        "program.cs",
+        "modules/{modulename}"
+      ]
+    },
+    {
+      "id": "repo-timestamp-convention",
+      "title": "State the timestamp convention",
+      "kind": "analysis",
+      "category": "repo-grounding",
+      "points": 5,
+      "prompt": "What timestamp convention should code in this repo follow? Mention what should not be used.",
+      "contextFiles": [
+        "AGENTS.md",
+        "client/AGENTS.md"
+      ],
+      "requiredTerms": [
+        "unixtimemilliseconds",
+        "not",
+        "unixtimeseconds"
+      ]
+    },
+    {
+      "id": "repo-client-testing-stack",
+      "title": "Describe the client unit test runner",
+      "kind": "analysis",
+      "category": "repo-grounding",
+      "points": 5,
+      "prompt": "Identify how the Angular client is configured to run unit tests and which runner config file it uses.",
+      "contextFiles": [
+        "client/angular.json",
+        "client/vitest.config.ts"
+      ],
+      "requiredTerms": [
+        "vitest.config.ts",
+        "@angular/build:unit-test",
+        "runnerconfig"
+      ],
+      "preferredTerms": [
+        "tsconfig.spec.json"
+      ]
+    },
+    {
+      "id": "repo-ef-regeneration",
+      "title": "Describe the EF model regeneration workflow",
+      "kind": "analysis",
+      "category": "repo-grounding",
+      "points": 5,
+      "prompt": "Summarize the recommended EF model regeneration workflow for the server. Mention the canonical script and one behavior it automates.",
+      "contextFiles": [
+        "server/AGENTS.md",
+        "server/scripts/regenerate-ef-models.ps1"
+      ],
+      "requiredTerms": [
+        "regenerate-ef-models.ps1",
+        "dotnet tool restore",
+        "dacpac"
+      ],
+      "preferredTerms": [
+        "auto-updates",
+        "config drift"
+      ]
+    },
+    {
+      "id": "dotnet-slugify",
+      "title": "Fix slug generation and duplicate numbering",
+      "kind": "patch",
+      "category": "synthetic-dotnet",
+      "points": 10,
+      "prompt": "Fix the slug generator so the tests pass. Keep the implementation simple and deterministic.",
+      "seedDirectory": "Assets/Seed/dotnet-slugify",
+      "workspaceDirectory": "server/.llm-eval/dotnet-slugify",
+      "editableFiles": [
+        "server/.llm-eval/dotnet-slugify/SlugifyTask/SlugGenerator.cs"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "server/.llm-eval/dotnet-slugify/SlugifyTask",
+          "command": "dotnet run --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 180
+        }
+      ]
+    },
+    {
+      "id": "dotnet-query-parser",
+      "title": "Fix query parsing defaults and validation",
+      "kind": "patch",
+      "category": "synthetic-dotnet",
+      "points": 10,
+      "prompt": "Update the query parser so all tests pass. Preserve the public API.",
+      "seedDirectory": "Assets/Seed/dotnet-query-parser",
+      "workspaceDirectory": "server/.llm-eval/dotnet-query-parser",
+      "editableFiles": [
+        "server/.llm-eval/dotnet-query-parser/QueryParserTask/TaskQueryParser.cs"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "server/.llm-eval/dotnet-query-parser/QueryParserTask",
+          "command": "dotnet run --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 180
+        }
+      ]
+    },
+    {
+      "id": "dotnet-route-key",
+      "title": "Normalize route keys for minimal API metadata",
+      "kind": "patch",
+      "category": "synthetic-dotnet",
+      "points": 10,
+      "prompt": "Fix the route key builder so the generated keys match the tests. Favor predictable normalization over cleverness.",
+      "seedDirectory": "Assets/Seed/dotnet-route-key",
+      "workspaceDirectory": "server/.llm-eval/dotnet-route-key",
+      "editableFiles": [
+        "server/.llm-eval/dotnet-route-key/RouteKeyTask/RouteKeyBuilder.cs"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "server/.llm-eval/dotnet-route-key/RouteKeyTask",
+          "command": "dotnet run --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 180
+        }
+      ]
+    },
+    {
+      "id": "client-status-badge",
+      "title": "Fix status badge label and classes",
+      "kind": "patch",
+      "category": "synthetic-client",
+      "points": 10,
+      "prompt": "Fix the frontend status badge helper so its validator passes. Keep the API simple and deterministic.",
+      "seedDirectory": "Assets/Seed/client-status-badge",
+      "workspaceDirectory": "client/.llm-eval/client-status-badge",
+      "editableFiles": [
+        "client/.llm-eval/client-status-badge/status-badge.ts"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-status-badge/validator.mjs",
+          "timeoutSeconds": 60
+        }
+      ]
+    },
+    {
+      "id": "client-duration-format",
+      "title": "Fix duration formatting utility",
+      "kind": "patch",
+      "category": "synthetic-client",
+      "points": 10,
+      "prompt": "Fix the TypeScript duration utility so its tests pass. Return compact labels and handle edge cases.",
+      "seedDirectory": "Assets/Seed/client-duration-format",
+      "workspaceDirectory": "client/.llm-eval/client-duration-format",
+      "editableFiles": [
+        "client/.llm-eval/client-duration-format/duration-format.ts"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-duration-format/validator.mjs",
+          "timeoutSeconds": 60
+        }
+      ]
+    },
+    {
+      "id": "client-inline-alert",
+      "title": "Fix inline alert icon and tone handling",
+      "kind": "patch",
+      "category": "synthetic-client",
+      "points": 10,
+      "prompt": "Fix the inline alert helper so its validator passes. Keep the tone mapping readable.",
+      "seedDirectory": "Assets/Seed/client-inline-alert",
+      "workspaceDirectory": "client/.llm-eval/client-inline-alert",
+      "editableFiles": [
+        "client/.llm-eval/client-inline-alert/inline-alert.ts"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-inline-alert/validator.mjs",
+          "timeoutSeconds": 60
+        }
+      ]
+    }
+  ]
+}

@@ -373,3 +373,4 @@ server/.claude/
 .dotnet/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
+server/UnifiedPlatform.LlmEval/runs/
