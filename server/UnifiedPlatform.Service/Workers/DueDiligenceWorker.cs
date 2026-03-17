@@ -18,10 +18,7 @@ public class ReportRequestOutputSubmission
 public class DueDiligenceWorker(
     ILogger<DueDiligenceWorker> logger,
     IConfiguration configuration,
-    IConfigurationService configurationService,
-    IFileSystem fileSystem,
     IServiceScopeFactory serviceScopeFactory,
-    IPythonScriptRunner pythonRunner,
     BlobServiceClient blobServiceClient
 ) : BackgroundService
 {
@@ -38,6 +35,9 @@ public class DueDiligenceWorker(
 
                 using (var scope = serviceScopeFactory.CreateScope())
                 {
+                    var configurationService = scope.ServiceProvider.GetRequiredService<IConfigurationService>();
+                    var fileSystem = scope.ServiceProvider.GetRequiredService<IFileSystem>();
+                    var pythonRunner = scope.ServiceProvider.GetRequiredService<IPythonScriptRunner>();
                     var tempPath = Path.Combine(AppContext.BaseDirectory, "due-diligence-temp");
                     Directory.CreateDirectory(tempPath);
                     var containerClient = blobServiceClient.GetBlobContainerClient(configuration.GetValue<string>("DueDiligence:ContainerName"));

@@ -44,7 +44,7 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("unifiedPlatformConnectionString")!);
 });
 
-builder.Services.AddSingleton<ICurrentUserService, WorkerUserService>();
+builder.Services.AddScoped<ICurrentUserService, WorkerUserService>();
 builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(sp =>

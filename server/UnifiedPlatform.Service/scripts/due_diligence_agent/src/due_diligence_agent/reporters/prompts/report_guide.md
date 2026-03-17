@@ -1,5 +1,6 @@
 <required_report_sections>
-Write ALL sections below:
+Use only the sections below that are supported by the JSON data.
+If a section's data is missing, empty, or has no site-specific values, omit that section entirely and do not reference its exhibit.
 
 # Site Description
 ## Location

@@ -27,6 +27,11 @@ def _write_gpkg(gdf: gpd.GeoDataFrame, path: str) -> str:
     return path
 
 
+def _write_shp(gdf: gpd.GeoDataFrame, path: str) -> str:
+    gdf.to_file(path, driver="ESRI Shapefile")
+    return path
+
+
 def _make_aoi(tmp_path) -> str:
     aoi_gdf = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
     return _write_gpkg(aoi_gdf, os.path.join(str(tmp_path), "aoi.gpkg"))
@@ -123,6 +128,37 @@ def test_generate_wetlands_exhibit_smoke(tmp_path, monkeypatch):
         wetland_summary={"types": [{"wetland_type": "Riverine", "acres": 1.0, "pct": 10.0}]},
     )
     assert os.path.exists(result)
+
+
+def test_generate_wetlands_exhibit_uses_truncated_shapefile_type_field(tmp_path, monkeypatch):
+    aoi_path = _make_aoi(tmp_path)
+    wetlands_gdf = gpd.GeoDataFrame(
+        {"WETLAND_TYPE": ["Riverine", "Freshwater Pond"]},
+        geometry=[box(0, 0, 0.5, 0.5), box(0.5, 0.5, 0.8, 0.8)],
+        crs="EPSG:4326",
+    )
+    wetlands_path = _write_shp(wetlands_gdf, os.path.join(str(tmp_path), "wetlands.shp"))
+    output_path = os.path.join(str(tmp_path), "wetlands_from_shp.pdf")
+    captured = {}
+
+    _patch_exhibit_base(monkeypatch, wetlands_exhibit)
+
+    def _capture_legend(*args, **kwargs):
+        captured["items"] = args[1]
+
+    monkeypatch.setattr(wetlands_exhibit, "_draw_legend_box", _capture_legend)
+
+    result = wetlands_exhibit.generate_wetlands_exhibit(
+        aoi_path,
+        wetlands_path,
+        output_path,
+    )
+
+    assert os.path.exists(result)
+    labels = [item["label"] for item in captured["items"]]
+    assert "RIVERINE" in labels
+    assert "POND" in labels
+    assert "OTHER" not in labels
 
 
 def test_generate_fema_exhibit_smoke(tmp_path, monkeypatch):
