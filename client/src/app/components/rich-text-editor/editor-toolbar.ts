@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { Editor } from '@tiptap/core';
+import { Editor, JSONContent } from '@tiptap/core';
 import { Icon, type IconCode } from '../icon/icon';
 import { ColorPickerButton } from './color-picker-button';
 import { FontSizePicker } from './font-size-picker';
@@ -110,7 +110,7 @@ import { ToolbarButton } from './toolbar-button';
               [ariaLabel]="'Bullet List'"
               [title]="'Bullet List (Ctrl+Shift+8)'"
               [iconCode]="'format_list_bulleted'"
-              (buttonClick)="editor()?.chain()?.focus()?.toggleBulletList()?.run()" />
+              (buttonClick)="toggleBulletList()" />
           }
           @if (config().orderedList !== false) {
             <app-toolbar-button
@@ -119,7 +119,7 @@ import { ToolbarButton } from './toolbar-button';
               [ariaLabel]="'Ordered List'"
               [title]="'Ordered List (Ctrl+Shift+7)'"
               [iconCode]="'format_list_numbered'"
-              (buttonClick)="editor()?.chain()?.focus()?.toggleOrderedList()?.run()" />
+              (buttonClick)="toggleOrderedList()" />
           }
         </div>
       }
@@ -285,5 +285,102 @@ export class EditorToolbar {
       default:
         return 'format_align_left';
     }
+  }
+
+  protected toggleBulletList(): void {
+    const editor = this.editor();
+    if (!editor || this.isDisabled()) {
+      return;
+    }
+
+    const selectionTarget = Math.max(
+      editor.state.selection.anchor,
+      editor.state.selection.head,
+      editor.state.selection.to,
+      1,
+    );
+    editor.chain().focus().toggleBulletList().run();
+    this.cleanupListBoundaryParagraphs(editor);
+    this.placeCaretInCurrentListItem(editor, selectionTarget);
+  }
+
+  protected toggleOrderedList(): void {
+    const editor = this.editor();
+    if (!editor || this.isDisabled()) {
+      return;
+    }
+
+    const selectionTarget = Math.max(
+      editor.state.selection.anchor,
+      editor.state.selection.head,
+      editor.state.selection.to,
+      1,
+    );
+    editor.chain().focus().toggleOrderedList().run();
+    this.cleanupListBoundaryParagraphs(editor);
+    this.placeCaretInCurrentListItem(editor, selectionTarget);
+  }
+
+  private cleanupListBoundaryParagraphs(editor: Editor): void {
+    const content = editor.getJSON();
+    if (content.type !== 'doc' || !Array.isArray(content.content)) {
+      return;
+    }
+
+    const normalizedContent = [...content.content];
+    const hasList = normalizedContent.some(
+      (node) => node.type === 'bulletList' || node.type === 'orderedList',
+    );
+
+    if (!hasList) {
+      return;
+    }
+
+    while (this.isEmptyParagraphNode(normalizedContent[0])) {
+      normalizedContent.shift();
+    }
+
+    while (this.isEmptyParagraphNode(normalizedContent[normalizedContent.length - 1])) {
+      normalizedContent.pop();
+    }
+
+    if (JSON.stringify(normalizedContent) === JSON.stringify(content.content)) {
+      return;
+    }
+
+    editor.commands.setContent({
+      ...content,
+      content:
+        normalizedContent.length > 0 ? normalizedContent : [{ type: 'paragraph', content: [] }],
+    } satisfies JSONContent);
+  }
+
+  private placeCaretInCurrentListItem(editor: Editor, selectionTarget: number): void {
+    requestAnimationFrame(() => {
+      const candidatePositions = [
+        Math.min(selectionTarget, editor.state.doc.content.size),
+        Math.max(Math.min(selectionTarget - 1, editor.state.doc.content.size), 1),
+      ];
+
+      for (const candidate of candidatePositions) {
+        const resolved = editor.state.doc.resolve(candidate);
+
+        for (let depth = resolved.depth; depth >= 0; depth--) {
+          if (resolved.node(depth).type.name === 'listItem') {
+            editor.view.focus();
+            editor.commands.setTextSelection(Math.max(resolved.end(depth) - 1, 1));
+            return;
+          }
+        }
+      }
+    });
+  }
+
+  private isEmptyParagraphNode(node: JSONContent | undefined): boolean {
+    if (!node || node.type !== 'paragraph') {
+      return false;
+    }
+
+    return !Array.isArray(node.content) || node.content.length === 0;
   }
 }

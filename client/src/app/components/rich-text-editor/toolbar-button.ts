@@ -14,6 +14,8 @@ import { Icon, type IconCode } from '../icon/icon';
       [attr.aria-pressed]="isActive()"
       [attr.aria-label]="ariaLabel()"
       [title]="title()"
+      (pointerdown)="onPointerDown($event)"
+      (mousedown)="onMouseDown($event)"
       (click)="buttonClick.emit()">
       <ng-content>
         <app-icon [iconCode]="iconCode()!" [size]="18" />
@@ -43,4 +45,12 @@ export class ToolbarButton {
 
   /** Emitted when the button is clicked. */
   readonly buttonClick = output<void>();
+
+  protected onMouseDown(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    event.preventDefault();
+  }
 }

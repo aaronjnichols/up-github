@@ -1,27 +1,20 @@
-import { Component, input, provideZonelessChangeDetection, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Icon } from 'app/components/icon/icon';
 import { WhiteboardStateService } from '../../services/whiteboard-state.service';
 import { ToolPalette } from './tool-palette';
-
-@Component({
-  selector: 'app-icon',
-  template: '',
-})
-class MockIconComponent {
-  readonly iconCode = input.required<string>();
-}
 
 describe('ToolPalette', () => {
   let component: ToolPalette;
   let fixture: ComponentFixture<ToolPalette>;
   let stateServiceMock: {
     currentTool: ReturnType<typeof signal>;
+    setTool: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     stateServiceMock = {
       currentTool: signal('select'),
+      setTool: vi.fn((tool: string) => stateServiceMock.currentTool.set(tool)),
     };
 
     await TestBed.configureTestingModule({
@@ -30,12 +23,8 @@ describe('ToolPalette', () => {
         provideZonelessChangeDetection(),
         { provide: WhiteboardStateService, useValue: stateServiceMock },
       ],
-    })
-      .overrideComponent(ToolPalette, {
-        remove: { imports: [Icon] },
-        add: { imports: [MockIconComponent] },
-      })
-      .compileComponents();
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    }).compileComponents();
 
     fixture = TestBed.createComponent(ToolPalette);
     component = fixture.componentInstance;
@@ -49,6 +38,7 @@ describe('ToolPalette', () => {
   it('should set tool when clicked', () => {
     const penButton = fixture.nativeElement.querySelector('button[title^="Pen"]');
     penButton.click();
+    expect(stateServiceMock.setTool).toHaveBeenCalledWith('pen');
     expect(stateServiceMock.currentTool()).toBe('pen');
   });
 

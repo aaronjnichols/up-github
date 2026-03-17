@@ -2,7 +2,11 @@ import { inject, Injectable, signal } from '@angular/core';
 import { LineElementData, TextElementData } from '../viewmodels/element-types';
 import { ToolType } from '../viewmodels/tool-types';
 import { Point, WhiteboardElement } from '../viewmodels/whiteboard-element';
-import { CanvasInteractionService, HandleHit } from './canvas-interaction.service';
+import {
+  CanvasInteractionService,
+  ConnectionPreview,
+  HandleHit,
+} from './canvas-interaction.service';
 import { DrawingService } from './drawing.service';
 import { HistoryService } from './history.service';
 import { TransformService } from './transform.service';
@@ -12,10 +16,14 @@ export type CanvasState = {
   isDragging: boolean;
   isPanning: boolean;
   isErasing: boolean;
+  isSelecting: boolean;
   activeHandle: HandleHit | null;
   activeElement: WhiteboardElement | null;
   drawingPoints: Point[];
   elementsBeforeAction: WhiteboardElement[];
+  selectionStart: Point | null;
+  selectionEnd: Point | null;
+  selectionStartIds: string[];
   lastMousePos: Point;
 };
 
@@ -30,6 +38,17 @@ export type CursorType =
   | 'nwse-resize'
   | 'nesw-resize';
 
+function shouldReturnToSelectTool(type: WhiteboardElement['type']): boolean {
+  return (
+    type === 'rectangle' ||
+    type === 'ellipse' ||
+    type === 'line' ||
+    type === 'arrow' ||
+    type === 'text' ||
+    type === 'sticky'
+  );
+}
+
 @Injectable({ providedIn: 'root' })
 export class CanvasEventHandlerService {
   private readonly stateService = inject(WhiteboardStateService);
@@ -42,27 +61,37 @@ export class CanvasEventHandlerService {
     isDragging: false,
     isPanning: false,
     isErasing: false,
+    isSelecting: false,
     activeHandle: null,
     activeElement: null,
     drawingPoints: [],
     elementsBeforeAction: [],
+    selectionStart: null,
+    selectionEnd: null,
+    selectionStartIds: [],
     lastMousePos: { x: 0, y: 0 },
   });
 
   readonly hoveredLine = signal<Point | null>(null);
+  readonly connectionPreview = signal<ConnectionPreview | null>(null);
 
   resetState(): void {
     this.state.set({
       isDragging: false,
       isPanning: false,
       isErasing: false,
+      isSelecting: false,
       activeHandle: null,
       activeElement: null,
       drawingPoints: [],
       elementsBeforeAction: [],
+      selectionStart: null,
+      selectionEnd: null,
+      selectionStartIds: [],
       lastMousePos: { x: 0, y: 0 },
     });
     this.hoveredLine.set(null);
+    this.connectionPreview.set(null);
   }
 
   handleMouseDown(
@@ -71,7 +100,7 @@ export class CanvasEventHandlerService {
     spacePressed: boolean,
     button: number,
     altKey: boolean,
-    ctrlKey: boolean,
+    ctrlOrMetaPressed: boolean,
   ): { shouldStartEditing: false } | { shouldStartEditing: true; element: WhiteboardElement } {
     const canvasPos = this.interactionService.screenToCanvas(screenPos);
 
@@ -79,11 +108,13 @@ export class CanvasEventHandlerService {
 
     if (tool === 'hand' || button === 1 || (spacePressed && button === 0)) {
       this.state.update((s) => ({ ...s, isPanning: true }));
+      this.connectionPreview.set(null);
       return { shouldStartEditing: false };
     }
 
     if (tool === 'eraser') {
       this.state.update((s) => ({ ...s, isErasing: true }));
+      this.connectionPreview.set(null);
       const hit = this.interactionService.hitTest(canvasPos);
       if (hit) {
         this.eraseElement(hit);
@@ -92,15 +123,20 @@ export class CanvasEventHandlerService {
     }
 
     if (tool === 'select') {
-      return this.handleSelectToolMouseDown(canvasPos, altKey, ctrlKey);
+      return this.handleSelectToolMouseDown(canvasPos, altKey, ctrlOrMetaPressed);
     }
 
-    const drawingState = this.drawingService.startDrawing(canvasPos, tool);
+    const drawingState = this.drawingService.startDrawing(canvasPos, tool, ctrlOrMetaPressed);
     this.state.update((s) => ({
       ...s,
       activeElement: drawingState.activeElement,
       drawingPoints: drawingState.drawingPoints,
     }));
+    this.connectionPreview.set(
+      tool === 'line' || tool === 'arrow'
+        ? this.interactionService.getConnectionPreview(canvasPos, drawingState.activeElement?.id)
+        : null,
+    );
 
     return { shouldStartEditing: false };
   }
@@ -128,14 +164,27 @@ export class CanvasEventHandlerService {
         return { shouldStartEditing: false };
       }
 
-      this.stateService.selectElement(hit.id, ctrlKey);
+      const isAlreadySelected = this.stateService.selectedElementIds().has(hit.id);
+      if (!isAlreadySelected || ctrlKey) {
+        this.stateService.selectElement(hit.id, ctrlKey);
+      }
       this.state.update((s) => ({
         ...s,
         isDragging: true,
         elementsBeforeAction: this.stateService.selectedElements().map((el) => ({ ...el })),
       }));
     } else {
-      this.stateService.clearSelection();
+      const selectionStartIds = ctrlKey ? Array.from(this.stateService.selectedElementIds()) : [];
+      if (!ctrlKey) {
+        this.stateService.clearSelection();
+      }
+      this.state.update((s) => ({
+        ...s,
+        isSelecting: true,
+        selectionStart: canvasPos,
+        selectionEnd: canvasPos,
+        selectionStartIds,
+      }));
     }
 
     return { shouldStartEditing: false };
@@ -200,6 +249,7 @@ export class CanvasEventHandlerService {
     tool: ToolType,
     spacePressed: boolean,
     shiftPressed: boolean,
+    ctrlOrMetaPressed: boolean,
   ): CursorType {
     const canvasPos = this.interactionService.screenToCanvas(screenPos);
     const currentState = this.state();
@@ -211,6 +261,7 @@ export class CanvasEventHandlerService {
     this.state.update((s) => ({ ...s, lastMousePos: screenPos }));
 
     if (currentState.isPanning) {
+      this.connectionPreview.set(null);
       const v = this.stateService.viewport();
       this.stateService.setViewport({
         ...v,
@@ -221,6 +272,7 @@ export class CanvasEventHandlerService {
     }
 
     if (currentState.isErasing) {
+      this.connectionPreview.set(null);
       const hit = this.interactionService.hitTest(canvasPos);
       if (hit) {
         this.eraseElement(hit);
@@ -229,13 +281,26 @@ export class CanvasEventHandlerService {
     }
 
     if (currentState.activeHandle) {
+      this.connectionPreview.set(null);
       this.transformService.handleResize(currentState.activeHandle, canvasPos, shiftPressed);
       return this.getResizeCursor(currentState.activeHandle.type);
     }
 
     if (currentState.isDragging) {
+      this.connectionPreview.set(null);
       this.transformService.moveSelectedElements(delta, false);
       return 'move';
+    }
+
+    if (currentState.isSelecting) {
+      this.connectionPreview.set(null);
+      this.state.update((s) => ({ ...s, selectionEnd: canvasPos }));
+      this.updateMarqueeSelection(
+        currentState.selectionStart,
+        canvasPos,
+        currentState.selectionStartIds,
+      );
+      return 'crosshair';
     }
 
     if (currentState.activeElement) {
@@ -244,12 +309,22 @@ export class CanvasEventHandlerService {
         currentState.activeElement,
         currentState.drawingPoints,
         shiftPressed,
+        ctrlOrMetaPressed,
       );
       this.state.update((s) => ({ ...s, drawingPoints: newPoints }));
+      this.connectionPreview.set(
+        currentState.activeElement.type === 'line' || currentState.activeElement.type === 'arrow'
+          ? this.interactionService.getConnectionPreview(
+              canvasPos,
+              currentState.activeElement.id,
+              ctrlOrMetaPressed,
+            )
+          : null,
+      );
       return 'crosshair';
     }
 
-    return this.getIdleCursor(tool, canvasPos, screenPos, spacePressed);
+    return this.getIdleCursor(tool, canvasPos, screenPos, spacePressed, ctrlOrMetaPressed);
   }
 
   private getIdleCursor(
@@ -257,31 +332,37 @@ export class CanvasEventHandlerService {
     canvasPos: Point,
     screenPos: Point,
     spacePressed: boolean,
+    ctrlOrMetaPressed: boolean,
   ): CursorType {
     if (tool === 'hand' || spacePressed) {
+      this.connectionPreview.set(null);
       return 'grab';
     }
 
-    if (
-      tool === 'eraser' ||
-      tool === 'pen' ||
-      tool === 'line' ||
-      tool === 'arrow' ||
-      tool === 'rectangle' ||
-      tool === 'ellipse'
-    ) {
+    if (tool === 'eraser' || tool === 'pen' || tool === 'rectangle' || tool === 'ellipse') {
+      this.connectionPreview.set(null);
+      return 'crosshair';
+    }
+
+    if (tool === 'line' || tool === 'arrow') {
+      this.connectionPreview.set(
+        this.interactionService.getConnectionPreview(canvasPos, undefined, ctrlOrMetaPressed),
+      );
       return 'crosshair';
     }
 
     if (tool === 'text') {
+      this.connectionPreview.set(null);
       return 'text';
     }
 
     if (tool === 'sticky') {
+      this.connectionPreview.set(null);
       return 'cell';
     }
 
     if (tool === 'select') {
+      this.connectionPreview.set(null);
       const handleHit = this.interactionService.hitTestHandle(canvasPos);
       if (handleHit) {
         this.hoveredLine.set(null);
@@ -295,10 +376,11 @@ export class CanvasEventHandlerService {
         this.hoveredLine.set(null);
       }
 
-      return hit ? 'move' : 'crosshair';
+      return hit ? 'move' : 'default';
     }
 
     this.hoveredLine.set(null);
+    this.connectionPreview.set(null);
     return 'default';
   }
 
@@ -319,11 +401,13 @@ export class CanvasEventHandlerService {
 
     if (currentState.isPanning) {
       this.state.update((s) => ({ ...s, isPanning: false }));
+      this.connectionPreview.set(null);
       return { shouldStartEditing: false };
     }
 
     if (currentState.isErasing) {
       this.state.update((s) => ({ ...s, isErasing: false }));
+      this.connectionPreview.set(null);
       return { shouldStartEditing: false };
     }
 
@@ -333,12 +417,26 @@ export class CanvasEventHandlerService {
         currentState.elementsBeforeAction,
       );
       this.state.update((s) => ({ ...s, activeHandle: null }));
+      this.connectionPreview.set(null);
       return { shouldStartEditing: false };
     }
 
     if (currentState.isDragging) {
       this.transformService.recordMoveAction(currentState.elementsBeforeAction);
       this.state.update((s) => ({ ...s, isDragging: false }));
+      this.connectionPreview.set(null);
+      return { shouldStartEditing: false };
+    }
+
+    if (currentState.isSelecting) {
+      this.state.update((s) => ({
+        ...s,
+        isSelecting: false,
+        selectionStart: null,
+        selectionEnd: null,
+        selectionStartIds: [],
+      }));
+      this.connectionPreview.set(null);
       return { shouldStartEditing: false };
     }
 
@@ -347,6 +445,9 @@ export class CanvasEventHandlerService {
 
       // Select newly created element
       const elementId = currentState.activeElement.id;
+      if (shouldReturnToSelectTool(currentState.activeElement.type)) {
+        this.stateService.setTool('select');
+      }
       this.stateService.selectElement(elementId);
 
       this.state.update((s) => ({
@@ -354,6 +455,7 @@ export class CanvasEventHandlerService {
         activeElement: null,
         drawingPoints: [],
       }));
+      this.connectionPreview.set(null);
 
       // Re-read from state to get the finished element (with elbows etc)
       const finishedEl = this.stateService.elements().find((e) => e.id === elementId);
@@ -367,6 +469,7 @@ export class CanvasEventHandlerService {
       }
     }
 
+    this.connectionPreview.set(null);
     return { shouldStartEditing: false };
   }
 
@@ -452,5 +555,52 @@ export class CanvasEventHandlerService {
     });
 
     this.transformService.recordMoveAction(before);
+  }
+
+  getSelectionBox(): { x: number; y: number; width: number; height: number } | null {
+    const currentState = this.state();
+    if (!currentState.isSelecting || !currentState.selectionStart || !currentState.selectionEnd) {
+      return null;
+    }
+    return this.normalizeRect(currentState.selectionStart, currentState.selectionEnd);
+  }
+
+  private updateMarqueeSelection(
+    start: Point | null,
+    end: Point,
+    selectionStartIds: string[],
+  ): void {
+    if (!start) {
+      return;
+    }
+
+    const rect = this.normalizeRect(start, end);
+    const selectedIds = new Set(selectionStartIds);
+
+    this.stateService.elements().forEach((element) => {
+      const bounds = this.interactionService.getElementBounds(element);
+      const fitsWithin =
+        bounds.x >= rect.x &&
+        bounds.y >= rect.y &&
+        bounds.x + bounds.width <= rect.x + rect.width &&
+        bounds.y + bounds.height <= rect.y + rect.height;
+
+      if (fitsWithin) {
+        selectedIds.add(element.id);
+      }
+    });
+
+    this.stateService.setSelection(selectedIds);
+  }
+
+  private normalizeRect(
+    start: Point,
+    end: Point,
+  ): { x: number; y: number; width: number; height: number } {
+    const x = Math.min(start.x, end.x);
+    const y = Math.min(start.y, end.y);
+    const width = Math.abs(end.x - start.x);
+    const height = Math.abs(end.y - start.y);
+    return { x, y, width, height };
   }
 }

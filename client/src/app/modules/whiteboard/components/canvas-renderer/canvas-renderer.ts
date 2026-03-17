@@ -7,11 +7,16 @@ import {
   input,
   OnDestroy,
   OnInit,
+  SecurityContext,
   viewChild,
 } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { ThemeSwitcher } from '../../../../services/theme-switcher/theme-switcher';
+import { CanvasEventHandlerService } from '../../services/canvas-event-handler.service';
 import { CanvasInteractionService } from '../../services/canvas-interaction.service';
 import { WhiteboardStateService } from '../../services/whiteboard-state.service';
+import { getStickyTextColor } from '../../utils/sticky-note-colors';
+import { getTextElementHtml, getTextElementPlainText } from '../../utils/text-content';
 import {
   ImageElementData,
   LineElementData,
@@ -44,6 +49,8 @@ import { Point, WhiteboardElement } from '../../viewmodels/whiteboard-element';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CanvasRenderer implements OnInit, OnDestroy {
+  private readonly eventHandler = inject(CanvasEventHandlerService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly stateService = inject(WhiteboardStateService);
   private readonly interactionService = inject(CanvasInteractionService);
   private readonly themeSwitcher = inject(ThemeSwitcher);
@@ -58,21 +65,23 @@ export class CanvasRenderer implements OnInit, OnDestroy {
   private resizeObserver?: ResizeObserver;
   private renderScheduled = false;
   private readonly imageCache = new Map<string, HTMLImageElement>();
+  private readonly richTextImageCache = new Map<string, { key: string; image: HTMLImageElement }>();
 
   constructor() {
     effect(() => {
-      // Re-render when elements or viewport change
       this.stateService.elements();
       this.stateService.viewport();
       this.stateService.showGrid();
       this.stateService.gridSize();
       this.themeSwitcher.selectedTheme();
+      this.editingElementId();
       this.scheduleRender();
     });
 
     effect(() => {
-      // Re-render overlay when selection changes
       this.stateService.selectedElementIds();
+      this.eventHandler.state();
+      this.eventHandler.connectionPreview();
       this.renderOverlay();
     });
   }
@@ -232,6 +241,7 @@ export class CanvasRenderer implements OnInit, OnDestroy {
       case 'text':
       case 'sticky': {
         const data = el.data as TextElementData;
+        const text = getTextElementPlainText(data);
         if (isEditing) {
           ctx.save();
           ctx.setLineDash([5, 5]);
@@ -241,15 +251,34 @@ export class CanvasRenderer implements OnInit, OnDestroy {
           ctx.restore();
         }
         if (el.type === 'sticky') {
+          ctx.save();
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 2;
           ctx.fillRect(0, 0, el.width, el.height);
-          ctx.strokeRect(0, 0, el.width, el.height);
+          ctx.restore();
         }
-        if (data.text && !isEditing) {
-          ctx.fillStyle = this.resolveColor(el.style.strokeColor) || '#000';
-          const fontSize = el.style.fontSize || 16;
-          ctx.font = `${fontSize}px ${el.style.fontFamily || 'sans-serif'}`;
-          ctx.textBaseline = 'top';
-          this.wrapText(ctx, data.text, 5, 5, el.width - 10, fontSize);
+        if (!isEditing) {
+          const renderedRichText = this.renderRichText(ctx, el, data);
+          if (!renderedRichText && text) {
+            ctx.fillStyle =
+              el.type === 'sticky'
+                ? getStickyTextColor(el.style.fillColor, el.style.strokeColor)
+                : this.resolveColor(el.style.strokeColor) || '#000';
+            const fontSize = el.style.fontSize || 16;
+            const lineHeight = fontSize * 1.35;
+            ctx.font = `${fontSize}px ${el.style.fontFamily || 'sans-serif'}`;
+            ctx.textBaseline = 'top';
+            this.wrapText(
+              ctx,
+              text,
+              el.type === 'sticky' ? 8 : 5,
+              el.type === 'sticky' ? 8 : 5,
+              el.width - (el.type === 'sticky' ? 16 : 10),
+              lineHeight,
+            );
+          }
         }
         break;
       }
@@ -283,6 +312,7 @@ export class CanvasRenderer implements OnInit, OnDestroy {
 
   private renderLine(ctx: CanvasRenderingContext2D, el: WhiteboardElement): void {
     const data = el.data as LineElementData;
+    const arrowHeadSize = this.getArrowHeadSize(el.style.strokeWidth);
     const points: Point[] = [{ x: 0, y: 0 }];
     if (data.elbows) {
       points.push(...data.elbows.map((p) => this.interactionService.getLocalPoint(el, p)));
@@ -328,14 +358,14 @@ export class CanvasRenderer implements OnInit, OnDestroy {
       const p1 = points[0];
       const p2 = points[1];
       const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-      this.renderArrowHead(ctx, p1.x, p1.y, angle, startHead);
+      this.renderArrowHead(ctx, p1.x, p1.y, angle, startHead, arrowHeadSize);
     }
 
     if (endHead !== 'none') {
       const p1 = points[points.length - 1];
       const p2 = points[points.length - 2];
       const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-      this.renderArrowHead(ctx, p1.x, p1.y, angle, endHead);
+      this.renderArrowHead(ctx, p1.x, p1.y, angle, endHead, arrowHeadSize);
     }
   }
 
@@ -345,8 +375,8 @@ export class CanvasRenderer implements OnInit, OnDestroy {
     y: number,
     angle: number,
     type: string,
+    size: number,
   ): void {
-    const size = 12;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -383,6 +413,112 @@ export class CanvasRenderer implements OnInit, OnDestroy {
     }
 
     ctx.restore();
+  }
+
+  private renderRichText(
+    ctx: CanvasRenderingContext2D,
+    el: WhiteboardElement,
+    data: TextElementData,
+  ): boolean {
+    const html = this.getSanitizedRichTextHtml(data);
+    if (!html) {
+      return false;
+    }
+
+    const cacheKey = JSON.stringify({
+      width: Math.abs(el.width),
+      height: Math.abs(el.height),
+      html,
+      scale: this.getRichTextRenderScale(),
+      fontSize: el.style.fontSize ?? 16,
+      fontFamily: el.style.fontFamily ?? 'sans-serif',
+      color:
+        el.type === 'sticky'
+          ? getStickyTextColor(el.style.fillColor, el.style.strokeColor)
+          : this.resolveColor(el.style.strokeColor) || '#000',
+      padding: el.type === 'sticky' ? 8 : 5,
+      lineHeight: (el.style.fontSize ?? 16) * 1.35,
+    });
+    const cached = this.richTextImageCache.get(el.id);
+
+    if (!cached || cached.key !== cacheKey) {
+      const image = new Image();
+      image.onload = () => this.scheduleRender();
+      image.src = this.buildRichTextDataUrl(el, html, this.getRichTextRenderScale());
+      this.richTextImageCache.set(el.id, { key: cacheKey, image });
+      return false;
+    }
+
+    if (!cached.image.complete || cached.image.naturalWidth === 0) {
+      return false;
+    }
+
+    ctx.drawImage(cached.image, 0, 0, Math.abs(el.width), Math.abs(el.height));
+    return true;
+  }
+
+  private getSanitizedRichTextHtml(data: TextElementData): string {
+    const rawHtml = getTextElementHtml(data);
+    const sanitizedHtml = this.sanitizer.sanitize(SecurityContext.HTML, rawHtml) ?? '';
+    return sanitizedHtml ? this.resolveCssVariablesInHtml(sanitizedHtml) : '';
+  }
+
+  private resolveCssVariablesInHtml(html: string): string {
+    return html.replaceAll(/var\((--[^)]+)\)/g, (_, variableName: string) => {
+      return this.resolveColor(`var(${variableName})`) || 'inherit';
+    });
+  }
+
+  private buildRichTextDataUrl(el: WhiteboardElement, html: string, scale: number): string {
+    const width = Math.max(Math.abs(el.width), 1);
+    const height = Math.max(Math.abs(el.height), 1);
+    const scaledWidth = Math.max(Math.round(width * scale), 1);
+    const scaledHeight = Math.max(Math.round(height * scale), 1);
+    const padding = (el.type === 'sticky' ? 8 : 5) * scale;
+    const textColor =
+      el.type === 'sticky'
+        ? getStickyTextColor(el.style.fillColor, el.style.strokeColor)
+        : this.resolveColor(el.style.strokeColor) || '#000';
+    const fontFamily = this.escapeXml(el.style.fontFamily ?? 'sans-serif');
+    const fontSize = (el.style.fontSize ?? 16) * scale;
+    const lineHeight = fontSize * 1.35;
+    const xhtml = `
+      <div xmlns="http://www.w3.org/1999/xhtml" style="width:${scaledWidth}px;height:${scaledHeight}px;overflow:hidden;color:${this.escapeXml(textColor)};font-size:${fontSize}px;line-height:${lineHeight}px;font-family:${fontFamily};">
+        <style>
+          * { box-sizing: border-box; }
+          body { margin: 0; }
+          .whiteboard-rich-text-root { width: 100%; height: 100%; overflow: hidden; padding: ${padding}px; word-break: break-word; }
+          .whiteboard-rich-text-root p, .whiteboard-rich-text-root ul, .whiteboard-rich-text-root ol { margin: 0; }
+          .whiteboard-rich-text-root ul, .whiteboard-rich-text-root ol { padding-left: 1.5em; }
+          .whiteboard-rich-text-root ul { list-style: disc; }
+          .whiteboard-rich-text-root ol { list-style: decimal; }
+          .whiteboard-rich-text-root li p { margin: 0; }
+          .whiteboard-rich-text-root a { color: inherit; text-decoration: underline; }
+        </style>
+        <div class="whiteboard-rich-text-root">${html}</div>
+      </div>`;
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="${scaledWidth}" height="${scaledHeight}" viewBox="0 0 ${scaledWidth} ${scaledHeight}">
+        <foreignObject width="100%" height="100%">${xhtml}</foreignObject>
+      </svg>`;
+
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  private getRichTextRenderScale(): number {
+    return Math.max(
+      1,
+      Math.min(this.stateService.viewport().zoom * (globalThis.devicePixelRatio || 1), 4),
+    );
+  }
+
+  private escapeXml(value: string): string {
+    return value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
   }
 
   private wrapText(
@@ -423,7 +559,9 @@ export class CanvasRenderer implements OnInit, OnDestroy {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const selected = this.stateService.selectedElements();
-    if (selected.length === 0) return;
+    const marquee = this.eventHandler.getSelectionBox();
+    const connectionPreview = this.eventHandler.connectionPreview();
+    if (selected.length === 0 && !marquee && !connectionPreview) return;
 
     const v = this.stateService.viewport();
     ctx.save();
@@ -451,7 +589,7 @@ export class CanvasRenderer implements OnInit, OnDestroy {
         worldPoints.push(this.interactionService.getAnchorPoint(el, el.width, el.height));
 
         const padding = 4 / v.zoom;
-        const arrowHeadLength = 12;
+        const arrowHeadLength = this.getArrowHeadSize(el.style.strokeWidth);
         const hasStartArrow = Boolean(
           el.style.startArrowHead && el.style.startArrowHead !== 'none',
         );
@@ -514,7 +652,49 @@ export class CanvasRenderer implements OnInit, OnDestroy {
       ctx.restore();
     });
 
+    if (connectionPreview) {
+      this.renderConnectionPreview(ctx, connectionPreview, v.zoom);
+    }
+
+    if (marquee) {
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
+      ctx.fillRect(marquee.x, marquee.y, marquee.width, marquee.height);
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 1 / v.zoom;
+      ctx.setLineDash([5 / v.zoom, 5 / v.zoom]);
+      ctx.strokeRect(marquee.x, marquee.y, marquee.width, marquee.height);
+    }
+
     ctx.restore();
+  }
+
+  private renderConnectionPreview(
+    ctx: CanvasRenderingContext2D,
+    preview: {
+      anchors: { point: Point; offsetX: number; offsetY: number }[];
+      activeAnchor: { point: Point; offsetX: number; offsetY: number } | null;
+    },
+    zoom: number,
+  ): void {
+    const radius = 5 / zoom;
+    const activeRadius = 7 / zoom;
+
+    preview.anchors.forEach((anchor) => {
+      const isActive =
+        preview.activeAnchor?.offsetX === anchor.offsetX &&
+        preview.activeAnchor?.offsetY === anchor.offsetY;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(anchor.point.x, anchor.point.y, isActive ? activeRadius : radius, 0, Math.PI * 2);
+      ctx.fillStyle = isActive ? '#3b82f6' : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2 / zoom;
+      ctx.strokeStyle = '#3b82f6';
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 
   private buildLineSegments(
@@ -581,5 +761,9 @@ export class CanvasRenderer implements OnInit, OnDestroy {
     ctx.rotate(angle);
     ctx.strokeRect(-paddedLength / 2 - padding, -padding, paddedLength + padding * 2, padding * 2);
     ctx.restore();
+  }
+
+  private getArrowHeadSize(strokeWidth: number | undefined): number {
+    return Math.max(12, (strokeWidth ?? 1) * 4);
   }
 }

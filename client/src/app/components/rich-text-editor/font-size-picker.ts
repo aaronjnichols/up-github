@@ -25,6 +25,8 @@ import { Icon } from '../icon/icon';
         [class]="buttonClass()"
         [attr.aria-label]="'Font Size'"
         [title]="'Font Size'"
+        (pointerdown)="onPointerDown($event)"
+        (mousedown)="onMouseDown($event)"
         (click)="toggleDropdown($event)">
         <div class="flex items-center gap-1">
           <span class="text-xs font-semibold">{{ currentSizeDisplay() }}</span>
@@ -43,6 +45,8 @@ import { Icon } from '../icon/icon';
               type="button"
               tabindex="-1"
               class="rounded px-2 py-1.5 text-left text-xs hover:bg-base-200"
+              (pointerdown)="onPointerDown($event)"
+              (mousedown)="onMouseDown($event)"
               (click)="clearFontSize()">
               Default
             </button>
@@ -53,6 +57,8 @@ import { Icon } from '../icon/icon';
                 tabindex="-1"
                 class="flex items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-base-200"
                 [class.bg-base-200]="currentSize() === size"
+                (pointerdown)="onPointerDown($event)"
+                (mousedown)="onMouseDown($event)"
                 (click)="selectFontSize(size)">
                 <span>{{ size }}</span>
                 @if (currentSize() === size) {
@@ -136,5 +142,13 @@ export class FontSizePicker {
     editor.chain().focus().unsetFontSize().run();
     this.fontSizeChanged.emit('');
     this.closeDropdown();
+  }
+
+  protected onMouseDown(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    event.preventDefault();
   }
 }

@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { LineElementData } from '../viewmodels/element-types';
+import { getTextElementPlainText } from '../utils/text-content';
+import { LineElementData, TextElementData } from '../viewmodels/element-types';
 import { ToolType } from '../viewmodels/tool-types';
 import { Viewport, WhiteboardBoard, WhiteboardMember } from '../viewmodels/whiteboard-board';
 import { Point, WhiteboardElement } from '../viewmodels/whiteboard-element';
@@ -132,8 +133,21 @@ export class WhiteboardStateService {
           if ((el.type === 'text' || el.type === 'sticky') && (el.width === 0 || el.height === 0)) {
             return {
               ...el,
+              data: {
+                ...el.data,
+                text: getTextElementPlainText(el.data as TextElementData),
+              },
               width: el.width || (el.type === 'text' ? 100 : 150),
               height: el.height || (el.type === 'text' ? 30 : 150),
+            };
+          }
+          if (el.type === 'text' || el.type === 'sticky') {
+            return {
+              ...el,
+              data: {
+                ...el.data,
+                text: getTextElementPlainText(el.data as TextElementData),
+              },
             };
           }
           return el;
@@ -143,11 +157,33 @@ export class WhiteboardStateService {
       } catch {
         this.elements.set([]);
       }
-      this.setViewport({ x: 0, y: 0, zoom: 1.0 });
+      this.setViewport(this.parseViewport(board.viewportJson), true);
       this.selectedElementIds.set(new Set());
     } else {
       this.elements.set([]);
       this.selectedElementIds.set(new Set());
+    }
+  }
+
+  private parseViewport(viewportJson: string | null | undefined): Viewport {
+    if (!viewportJson) {
+      return { x: 0, y: 0, zoom: 1.0 };
+    }
+
+    try {
+      const parsed = JSON.parse(viewportJson) as Partial<Viewport>;
+      const x = typeof parsed.x === 'number' && Number.isFinite(parsed.x) ? parsed.x : 0;
+      const y = typeof parsed.y === 'number' && Number.isFinite(parsed.y) ? parsed.y : 0;
+      const zoom =
+        typeof parsed.zoom === 'number' && Number.isFinite(parsed.zoom) ? parsed.zoom : 1.0;
+
+      return {
+        x,
+        y,
+        zoom: Math.min(Math.max(zoom, 0.1), 4.0),
+      };
+    } catch {
+      return { x: 0, y: 0, zoom: 1.0 };
     }
   }
 
@@ -359,6 +395,10 @@ export class WhiteboardStateService {
       newIds.add(id);
       return newIds;
     });
+  }
+
+  setSelection(ids: Iterable<string>): void {
+    this.selectedElementIds.set(new Set(ids));
   }
 
   deselectElement(id: string): void {

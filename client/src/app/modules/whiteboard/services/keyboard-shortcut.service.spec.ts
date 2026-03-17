@@ -141,6 +141,6 @@ describe('KeyboardShortcutService', () => {
     expect(stateServiceSpy.selectedElementIds!.set).toHaveBeenCalled();
 
     service.executeAction({ type: 'setTool', tool: 'pen' });
-    expect(stateServiceSpy.currentTool!.set).toHaveBeenCalledWith('pen');
+    expect(stateServiceSpy.setTool).toHaveBeenCalledWith('pen');
   });
 });

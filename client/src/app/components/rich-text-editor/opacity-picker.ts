@@ -25,6 +25,8 @@ import { Icon } from '../icon/icon';
         [class]="buttonClass()"
         [attr.aria-label]="'Text Opacity'"
         [title]="'Text Opacity'"
+        (pointerdown)="onPointerDown($event)"
+        (mousedown)="onMouseDown($event)"
         (click)="toggleDropdown($event)">
         <div class="flex items-center gap-1">
           <app-icon iconCode="opacity" [size]="18" />
@@ -44,6 +46,8 @@ import { Icon } from '../icon/icon';
               type="button"
               tabindex="-1"
               class="rounded px-2 py-1.5 text-left text-xs hover:bg-base-200"
+              (pointerdown)="onPointerDown($event)"
+              (mousedown)="onMouseDown($event)"
               (click)="clearOpacity()">
               Default
             </button>
@@ -54,6 +58,8 @@ import { Icon } from '../icon/icon';
                 tabindex="-1"
                 class="flex items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-base-200"
                 [class.bg-base-200]="currentOpacity() === opacity.value"
+                (pointerdown)="onPointerDown($event)"
+                (mousedown)="onMouseDown($event)"
                 (click)="selectOpacity(opacity.value)">
                 <span>{{ opacity.label }}</span>
                 @if (currentOpacity() === opacity.value) {
@@ -139,5 +145,13 @@ export class OpacityPicker {
     editor.chain().focus().unsetOpacity().run();
     this.opacityChanged.emit('');
     this.closeDropdown();
+  }
+
+  protected onMouseDown(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    event.preventDefault();
   }
 }

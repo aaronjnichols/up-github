@@ -28,6 +28,8 @@ import { ColorOption } from './rich-text-editor.types';
         [class]="buttonClass()"
         [attr.aria-label]="'Text Color'"
         [title]="'Text Color'"
+        (pointerdown)="onPointerDown($event)"
+        (mousedown)="onMouseDown($event)"
         (click)="toggleDropdown($event)">
         <div class="relative">
           <app-icon iconCode="format_color_text" [size]="20" />
@@ -55,6 +57,8 @@ import { ColorOption } from './rich-text-editor.types';
                 [style.background-color]="color.value"
                 [attr.aria-label]="color.label"
                 [title]="color.label"
+                (pointerdown)="onPointerDown($event)"
+                (mousedown)="onMouseDown($event)"
                 (click)="selectColor(color.value)">
                 @if (currentColor() === color.value) {
                   <div class="flex h-full w-full items-center justify-center">
@@ -73,6 +77,8 @@ import { ColorOption } from './rich-text-editor.types';
             type="button"
             tabindex="-1"
             class="mt-2 w-full rounded border border-base-300 px-2 py-1 text-xs hover:bg-base-200"
+            (pointerdown)="onPointerDown($event)"
+            (mousedown)="onMouseDown($event)"
             (click)="clearColor()">
             Reset Color
           </button>
@@ -202,5 +208,13 @@ export class ColorPickerButton {
       return modal.getBoundingClientRect();
     }
     return new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  }
+
+  protected onMouseDown(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    event.preventDefault();
   }
 }

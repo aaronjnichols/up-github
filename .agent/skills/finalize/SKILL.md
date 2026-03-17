@@ -5,12 +5,6 @@ description: Run and fix the full pre-commit quality gates for the Atwell Unifie
 
 Use this deterministic workflow from repository root.
 
-## Bootstrap (`server/` then `client/`)
-1. `Set-Location server`
-2. `dotnet restore UnifiedPlatform.sln`
-3. `Set-Location ..\client`
-4. `npm ci`
-
 ## Server workflow (`server/`)
 1. `Set-Location server`
 2. `dotnet build UnifiedPlatform.sln`
@@ -31,7 +25,7 @@ If format changes files, rerun build and tests.
 5. `npm run test:e2e`
 
 If lint fails, run `npm run lint -- --fix`, then rerun `npm run lint`.
-If any command fails due to missing dependencies, run `npm ci` once, then rerun the failed command.
+If any command fails due to missing dependencies, run `npm install` once, then rerun the failed command.
 If e2e fails with a transient browser/network issue, rerun once before treating it as a true failure.
 
 ## Fix-loop rules
