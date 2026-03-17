@@ -87,6 +87,13 @@ Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
 dotnet run --project server\UnifiedPlatform.LlmEval -- run --model kimi-dev-72b --endpoint http://127.0.0.1:1234/v1
 ```
 
+Increase the request timeout for slower local models:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- run --model omnicoder-9b --request-timeout-minutes 20
+```
+
 Keep worktrees for inspection:
 
 ```powershell

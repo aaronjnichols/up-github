@@ -1,3 +1,4 @@
+using System;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -11,10 +12,13 @@ namespace UnifiedPlatform.LlmEval.Services
         private readonly HttpClient _httpClient;
         private readonly string _endpoint;
 
-        public LmStudioClient(string endpoint, string? apiKey)
+        public LmStudioClient(string endpoint, string? apiKey, TimeSpan timeout)
         {
             _endpoint = endpoint.TrimEnd('/');
-            _httpClient = new HttpClient();
+            _httpClient = new HttpClient
+            {
+                Timeout = timeout
+            };
             if (!string.IsNullOrWhiteSpace(apiKey))
             {
                 _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);

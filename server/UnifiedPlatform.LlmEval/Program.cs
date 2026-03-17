@@ -77,7 +77,7 @@ namespace UnifiedPlatform.LlmEval
             var runRoot = options.ResolveRunRoot(projectRoot);
             Directory.CreateDirectory(runRoot);
 
-            var lmStudioClient = new LmStudioClient(options.Endpoint, options.ApiKey);
+            var lmStudioClient = new LmStudioClient(options.Endpoint, options.ApiKey, TimeSpan.FromMinutes(options.RequestTimeoutMinutes));
             var git = new GitWorktreeManager(repoRoot);
             var commandRunner = new PowerShellCommandRunner();
             var runner = new TaskRunner(lmStudioClient, git, commandRunner);
@@ -164,6 +164,7 @@ namespace UnifiedPlatform.LlmEval
             Console.WriteLine("  --max-repair-rounds <n>   Validation repair turns per attempt. Default: 1.");
             Console.WriteLine("  --temperature <n>         Sampling temperature. Default: 0.2.");
             Console.WriteLine("  --max-tokens <n>          Max completion tokens. Default: 2200.");
+            Console.WriteLine("  --request-timeout-minutes <n>  HTTP timeout for LM Studio calls. Default: 10.");
             Console.WriteLine("  --keep-worktrees          Preserve worktrees after the run.");
         }
 
@@ -191,6 +192,7 @@ namespace UnifiedPlatform.LlmEval
         public int MaxRepairRounds { get; private set; } = 1;
         public double Temperature { get; private set; } = 0.2;
         public int MaxTokens { get; private set; } = 2200;
+        public int RequestTimeoutMinutes { get; private set; } = 10;
         public bool CleanupWorktrees { get; private set; } = true;
         public List<string> TaskIds { get; } = new();
 
@@ -246,6 +248,9 @@ namespace UnifiedPlatform.LlmEval
                         break;
                     case "--max-tokens":
                         options.MaxTokens = int.Parse(RequireValue(args, ref index, arg));
+                        break;
+                    case "--request-timeout-minutes":
+                        options.RequestTimeoutMinutes = int.Parse(RequireValue(args, ref index, arg));
                         break;
                     case "--keep-worktrees":
                         options.CleanupWorktrees = false;
