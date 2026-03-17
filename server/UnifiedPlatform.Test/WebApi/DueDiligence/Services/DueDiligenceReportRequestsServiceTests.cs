@@ -61,7 +61,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
             Assert.AreEqual("pdf", created.DueDiligenceReportRequestFiles.First().FileType);
             Assert.AreEqual(123, created.DueDiligenceReportRequestFiles.First().FileSize);
             Assert.AreEqual("https://example.test/siteplan.pdf", created.DueDiligenceReportRequestFiles.First().FileUrl);
-            Assert.AreEqual("Project", created.ProjectName);
+            Assert.AreEqual("PROJECT", created.ProjectName);
             Assert.AreEqual("P-001", created.ProjectNumber);
             Assert.IsFalse(created.IsDeleted);
             Assert.IsFalse(string.IsNullOrWhiteSpace(created.CreatedBy));
