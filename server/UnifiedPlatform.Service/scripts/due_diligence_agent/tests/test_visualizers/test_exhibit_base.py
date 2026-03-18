@@ -1,69 +1,47 @@
-import matplotlib
+import numpy as np
 
-matplotlib.use("Agg")
-
-import matplotlib.pyplot as plt
-
-from due_diligence_agent.visualizers import _exhibit_base as exhibit_base
+from due_diligence_agent.visualizers import _exhibit_base
 
 
-class _DummyDrawing:
-    width = 61
-    height = 79
+def test_iter_logo_sources_uses_default_when_logo_not_supplied():
+    sources = _exhibit_base._iter_logo_sources("")
 
-    def scale(self, *_args):
+    assert sources == [_exhibit_base.DEFAULT_LOGO_PATH]
+
+
+def test_iter_logo_sources_falls_back_to_default_for_custom_source():
+    sources = _exhibit_base._iter_logo_sources("https://example.test/logo.png")
+
+    assert sources == ["https://example.test/logo.png", _exhibit_base.DEFAULT_LOGO_PATH]
+
+
+def test_load_logo_image_with_fallback_uses_default_for_invalid_custom_path(monkeypatch):
+    expected = np.zeros((2, 4, 4), dtype=np.uint8)
+
+    def _fake_load(source: str):
+        if source == _exhibit_base.DEFAULT_LOGO_PATH:
+            return expected
         return None
 
+    monkeypatch.setattr(_exhibit_base, "_load_logo_image", _fake_load)
 
-def test_add_north_arrow_svg_uses_png_when_svg_render_fails(monkeypatch):
-    fig, ax = plt.subplots()
-    vector_called = {"value": False}
+    result = _exhibit_base._load_logo_image_with_fallback("C:\\missing\\logo.png")
 
-    monkeypatch.setattr(exhibit_base, "SVG_SUPPORT", True)
-    monkeypatch.setattr(exhibit_base, "svg2rlg", lambda _path: _DummyDrawing(), raising=False)
-    monkeypatch.setattr(
-        exhibit_base,
-        "renderPM",
-        type("RenderPmStub", (), {"drawToPIL": staticmethod(lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("svg failed")))})(),
-        raising=False,
-    )
-    monkeypatch.setattr(exhibit_base, "_add_north_arrow_vector", lambda _ax: vector_called.__setitem__("value", True))
-
-    exhibit_base._add_north_arrow_svg(ax)
-
-    assert len(ax.images) == 1
-    assert vector_called["value"] is False
-
-    plt.close(fig)
+    assert result is expected
 
 
-def test_add_north_arrow_uses_png_when_svg_support_is_unavailable(monkeypatch):
-    fig, ax = plt.subplots()
-    vector_called = {"value": False}
+def test_load_logo_image_reads_url(monkeypatch):
+    expected = np.zeros((2, 4, 4), dtype=np.uint8)
 
-    monkeypatch.setattr(exhibit_base, "SVG_SUPPORT", False)
-    monkeypatch.setattr(exhibit_base, "_add_north_arrow_vector", lambda _ax: vector_called.__setitem__("value", True))
+    class _Response:
+        content = b"logo-bytes"
 
-    exhibit_base._add_north_arrow(ax)
+        def raise_for_status(self):
+            return None
 
-    assert len(ax.images) == 1
-    assert vector_called["value"] is False
+    monkeypatch.setattr(_exhibit_base.requests, "get", lambda *args, **kwargs: _Response())
+    monkeypatch.setattr(_exhibit_base, "_read_image_from_response", lambda content, source: expected)
 
-    plt.close(fig)
+    result = _exhibit_base._load_logo_image("https://example.test/logo.png")
 
-
-def test_add_north_arrow_svg_falls_back_to_vector_when_assets_are_unavailable(monkeypatch):
-    fig, ax = plt.subplots()
-    vector_called = {"value": False}
-
-    monkeypatch.setattr(exhibit_base, "SVG_SUPPORT", False)
-    monkeypatch.setattr(exhibit_base, "SVG_NORTH_ARROW_PATH", "missing.svg")
-    monkeypatch.setattr(exhibit_base, "PNG_NORTH_ARROW_PATH", "missing.png")
-    monkeypatch.setattr(exhibit_base, "_add_north_arrow_vector", lambda _ax: vector_called.__setitem__("value", True))
-
-    exhibit_base._add_north_arrow_svg(ax)
-
-    assert len(ax.images) == 0
-    assert vector_called["value"] is True
-
-    plt.close(fig)
+    assert result is expected

@@ -14,6 +14,7 @@ import geopandas as gpd
 import requests
 
 from ..utils.geo import _build_esri_polygon, _load_wgs84_geometry
+from ..utils.endangered_species import standardize_endangered_species_fields
 from ._registry import register_dataset
 
 # USFWS Critical Habitat FeatureServer Configuration
@@ -165,7 +166,7 @@ def download_endangered_species_data(
     aoi_path: str,
     output_dir: str,
     include_proposed: bool = False,
-    output_format: str = "gpkg",
+    output_format: str = "shp",
 ) -> Dict[str, Any]:
     """
     Download USFWS Critical Habitat data for a given AOI.
@@ -237,6 +238,7 @@ def download_endangered_species_data(
     # Convert to GeoDataFrame
     print("Converting to GeoDataFrame...")
     gdf = gpd.GeoDataFrame.from_features(all_features, crs="EPSG:4326")
+    gdf = standardize_endangered_species_fields(gdf)
 
     # Create output directory
     os.makedirs(output_dir, exist_ok=True)

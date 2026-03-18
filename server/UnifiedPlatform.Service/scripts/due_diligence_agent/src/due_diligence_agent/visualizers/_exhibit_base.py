@@ -6,8 +6,10 @@ This module contains constants and helper functions used across all exhibit type
 """
 
 import os
+import io
 from datetime import datetime
 from typing import Optional, Dict, Any, List, Tuple
+from urllib.parse import urlparse
 
 import contextily as ctx
 import geopandas as gpd
@@ -16,6 +18,7 @@ import matplotlib.image as mpimg
 from matplotlib.patches import Rectangle
 from matplotlib_scalebar.scalebar import ScaleBar
 import numpy as np
+import requests
 
 # SVG rendering imports (optional - falls back to vector if not available)
 try:
@@ -520,50 +523,98 @@ def _add_logo_image(
     logo_left = MARGIN / PAGE_WIDTH
     logo_bottom = MARGIN / PAGE_HEIGHT
 
-    # Determine logo path
-    path = logo_path if logo_path else DEFAULT_LOGO_PATH
+    img = _load_logo_image_with_fallback(logo_path)
 
-    if path and os.path.exists(path):
-        try:
-            # Load image to get dimensions
-            img = mpimg.imread(path)
-            img_height, img_width = img.shape[:2]
-            img_aspect = img_width / img_height
-
-            # Available space in figure coordinates (with padding)
-            padding = 0.01
-            avail_width = logo_width_norm - (2 * padding)
-            avail_height = logo_height_norm - (2 * padding)
-
-            # Convert to inches for aspect ratio calculation
-            avail_width_in = avail_width * PAGE_WIDTH
-            avail_height_in = avail_height * PAGE_HEIGHT
-            avail_aspect = avail_width_in / avail_height_in
-
-            # Calculate axes size to fit image while preserving aspect ratio
-            if img_aspect > avail_aspect:
-                # Image is wider than available space - fit to width
-                ax_width = avail_width
-                ax_height = (avail_width * PAGE_WIDTH / img_aspect) / PAGE_HEIGHT
-            else:
-                # Image is taller than available space - fit to height
-                ax_height = avail_height
-                ax_width = (avail_height * PAGE_HEIGHT * img_aspect) / PAGE_WIDTH
-
-            # Center the logo within the available space
-            ax_left = logo_left + padding + (avail_width - ax_width) / 2
-            ax_bottom = logo_bottom + padding + (avail_height - ax_height) / 2
-
-            # Create axes and display image
-            logo_ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
-            logo_ax.imshow(img)
-            logo_ax.set_axis_off()
-
-        except Exception as e:
-            print(f"Warning: Could not load logo image: {e}")
-            _add_logo_text_fallback(fig, fallback_text, logo_width_norm, logo_left, logo_bottom, logo_height_norm)
-    else:
+    if img is None:
         _add_logo_text_fallback(fig, fallback_text, logo_width_norm, logo_left, logo_bottom, logo_height_norm)
+        return
+
+    img_height, img_width = img.shape[:2]
+    img_aspect = img_width / img_height
+
+    padding = 0.01
+    avail_width = logo_width_norm - (2 * padding)
+    avail_height = logo_height_norm - (2 * padding)
+
+    avail_width_in = avail_width * PAGE_WIDTH
+    avail_height_in = avail_height * PAGE_HEIGHT
+    avail_aspect = avail_width_in / avail_height_in
+
+    if img_aspect > avail_aspect:
+        ax_width = avail_width
+        ax_height = (avail_width * PAGE_WIDTH / img_aspect) / PAGE_HEIGHT
+    else:
+        ax_height = avail_height
+        ax_width = (avail_height * PAGE_HEIGHT * img_aspect) / PAGE_WIDTH
+
+    ax_left = logo_left + padding + (avail_width - ax_width) / 2
+    ax_bottom = logo_bottom + padding + (avail_height - ax_height) / 2
+
+    logo_ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
+    logo_ax.imshow(img)
+    logo_ax.set_axis_off()
+
+
+def _iter_logo_sources(logo_path: Optional[str]) -> List[str]:
+    """Return candidate logo sources in priority order."""
+    sources: List[str] = []
+
+    if logo_path and str(logo_path).strip():
+        sources.append(str(logo_path).strip())
+
+    default_path = os.path.normcase(os.path.abspath(DEFAULT_LOGO_PATH))
+    if not sources:
+        sources.append(DEFAULT_LOGO_PATH)
+        return sources
+
+    first_path = sources[0]
+    if not _is_url(first_path):
+        first_normalized = os.path.normcase(os.path.abspath(first_path))
+        if first_normalized == default_path:
+            return sources
+
+    sources.append(DEFAULT_LOGO_PATH)
+    return sources
+
+
+def _is_url(path: str) -> bool:
+    """Return whether a string looks like an HTTP(S) URL."""
+    parsed = urlparse(path)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def _read_image_from_response(content: bytes, source: str) -> np.ndarray:
+    """Read an image from HTTP response bytes using a format hint when available."""
+    parsed = urlparse(source)
+    ext = os.path.splitext(parsed.path)[1].lstrip(".").lower()
+    format_hint = ext if ext in {"png", "jpg", "jpeg"} else None
+    return mpimg.imread(io.BytesIO(content), format=format_hint)
+
+
+def _load_logo_image(source: str) -> Optional[np.ndarray]:
+    """Load a logo image from a local path or URL."""
+    try:
+        if _is_url(source):
+            response = requests.get(source, timeout=30)
+            response.raise_for_status()
+            return _read_image_from_response(response.content, source)
+
+        if os.path.exists(source):
+            return mpimg.imread(source)
+    except Exception as e:
+        print(f"Warning: Could not load logo image from {source}: {e}")
+
+    return None
+
+
+def _load_logo_image_with_fallback(logo_path: Optional[str]) -> Optional[np.ndarray]:
+    """Load the requested logo and fall back to the bundled logo before text."""
+    for source in _iter_logo_sources(logo_path):
+        img = _load_logo_image(source)
+        if img is not None:
+            return img
+
+    return None
 
 
 def _add_logo_text_fallback(

@@ -165,6 +165,15 @@ def _get_config_item(
     return default
 
 
+def _get_format_from_path(path: Optional[str], default: str = "shp") -> str:
+    """Infer a manifest format from a dataset path."""
+    if not path:
+        return default
+
+    ext = os.path.splitext(path)[1].lstrip(".").lower()
+    return ext or default
+
+
 def run_pipeline(
     aoi_path: str,
     output_dir: str,
@@ -556,7 +565,8 @@ def run_pipeline(
             es_data = download_endangered_species_data(
                 aoi_path,
                 es_out_dir,
-                include_proposed=endangered_species_include_proposed
+                include_proposed=endangered_species_include_proposed,
+                output_format="shp",
             )
             results["endangered_species_data"] = es_data
             if es_data["feature_count"] > 0:
@@ -581,12 +591,13 @@ def run_pipeline(
                                        metadata={"no_data": True, "message": "No critical habitat found within AOI"})
             output.progress("endangered_species", StepStatus.COMPLETED, "Critical habitat downloaded")
             if manifest:
+                es_format = _get_format_from_path(es_data.get("habitat_path"), default="shp")
                 if es_data.get("habitat_path"):
-                    manifest.add_dataset_entry("endangered_species", es_data["habitat_path"], "gpkg")
+                    manifest.add_dataset_entry("endangered_species", es_data["habitat_path"], es_format)
                 else:
                     # Record success even when no data found
                     manifest.add_dataset_entry(
-                        "endangered_species", "", "gpkg", success=True,
+                        "endangered_species", "", es_format, success=True,
                         metadata={"no_data": True, "message": "No critical habitat found within AOI"}
                     )
         except Exception as e:

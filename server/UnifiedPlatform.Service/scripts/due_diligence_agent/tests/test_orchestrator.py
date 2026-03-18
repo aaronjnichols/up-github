@@ -220,3 +220,113 @@ def test_main_accepts_singular_critical_habitat_dataset_code(monkeypatch):
 
     assert exit_code == orchestrator.EXIT_SUCCESS
     assert captured["include_endangered_species"] is True
+
+
+def test_run_pipeline_records_endangered_species_shapefile_in_manifest(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+    habitat_path = os.path.join(str(tmp_path), "endangered_species", "critical_habitat.shp")
+
+    monkeypatch.setattr(orchestrator, "normalize_aoi_path", lambda *args, **kwargs: ("dummy.shp", aoi_gdf, False))
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+    monkeypatch.setattr(
+        orchestrator,
+        "download_endangered_species_data",
+        lambda *args, **kwargs: {
+            "habitat_path": habitat_path,
+            "feature_count": 1,
+            "species_list": ["Bog Turtle"],
+            "total_acres": 1.0,
+            "bbox": (0, 0, 1, 1),
+        },
+    )
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_critical_habitat",
+        lambda *args, **kwargs: {
+            "summary": {"total_acres": 1.0, "total_pct": 5.0, "species_count": 1},
+            "species": [{"common_name": "Bog Turtle", "listing_status": "Endangered", "acres": 1.0, "pct": 5.0}],
+        },
+    )
+
+    orchestrator.run_pipeline(
+        aoi_path="dummy.shp",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=False,
+        include_dem=False,
+        include_nwi=False,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=True,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    es_entries = [entry for entry in manifest["files"] if entry["id"] == "endangered_species"]
+    assert len(es_entries) == 1
+    assert es_entries[0]["path"] == habitat_path
+    assert es_entries[0]["format"] == "shp"
+
+
+def test_run_pipeline_records_endangered_species_no_data_as_shapefile_format(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+
+    monkeypatch.setattr(orchestrator, "normalize_aoi_path", lambda *args, **kwargs: ("dummy.shp", aoi_gdf, False))
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+    monkeypatch.setattr(
+        orchestrator,
+        "download_endangered_species_data",
+        lambda *args, **kwargs: {
+            "habitat_path": None,
+            "feature_count": 0,
+            "species_list": [],
+            "total_acres": 0.0,
+            "bbox": (0, 0, 1, 1),
+        },
+    )
+
+    orchestrator.run_pipeline(
+        aoi_path="dummy.shp",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=False,
+        include_dem=False,
+        include_nwi=False,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=True,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    es_entries = [entry for entry in manifest["files"] if entry["id"] == "endangered_species"]
+    assert len(es_entries) == 1
+    assert es_entries[0]["format"] == "shp"
+    assert es_entries[0]["success"] is True
+    assert es_entries[0]["metadata"]["no_data"] is True

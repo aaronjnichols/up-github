@@ -20,13 +20,13 @@ var builder = Host.CreateApplicationBuilder(settings);
 builder.Services.AddWindowsService(opt => opt.ServiceName = "Unified Platform Service");
 
 var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
-builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
+if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
 {
-    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
     {
         options.ConnectionString = appInsightsConnectionString;
-    }
-});
+    });
+}
 
 if (OperatingSystem.IsWindows())
 {
