@@ -164,7 +164,7 @@ export class TitleResearchReview {
 
     const boxes = this.recordBoundingBoxes()[recordIndex];
     const box = boxes?.[fieldKey];
-    if (!box) {
+    if (!box || !this.isBoundingBoxValid(box)) {
       return null;
     }
 
@@ -450,7 +450,7 @@ export class TitleResearchReview {
         grantee: this.normalizeValue(group.controls.grantee.value),
         legal_description: this.normalizeValue(group.controls.legal_description.value),
         comments: this.normalizeValue(group.controls.comments.value),
-        field_bboxes: this.recordBoundingBoxes()[index] ?? {},
+        field_bboxes: this.normalizeFieldBoundingBoxes(this.recordBoundingBoxes()[index]),
       })),
     };
   }
@@ -458,6 +458,82 @@ export class TitleResearchReview {
   private normalizeValue(value: string) {
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : null;
+  }
+
+  private isBoundingBoxValid(box: PdfViewerBoundingBox) {
+    if (
+      !this.isNormalizedValue(box.x) ||
+      !this.isNormalizedValue(box.y) ||
+      !this.isNormalizedValue(box.width) ||
+      !this.isNormalizedValue(box.height)
+    ) {
+      return false;
+    }
+
+    const hasCornerBox =
+      box.x1 !== null &&
+      box.x1 !== undefined &&
+      box.y1 !== null &&
+      box.y1 !== undefined &&
+      box.x2 !== null &&
+      box.x2 !== undefined &&
+      box.y2 !== null &&
+      box.y2 !== undefined;
+
+    if (!hasCornerBox) {
+      return true;
+    }
+
+    const x1 = box.x1!;
+    const y1 = box.y1!;
+    const x2 = box.x2!;
+    const y2 = box.y2!;
+
+    return (
+      this.isNormalizedValue(x1) &&
+      this.isNormalizedValue(y1) &&
+      this.isNormalizedValue(x2) &&
+      this.isNormalizedValue(y2)
+    );
+  }
+
+  private isNormalizedValue(value: number) {
+    return value >= 0 && value <= 1;
+  }
+
+  private normalizeFieldBoundingBoxes(fieldBoundingBoxes?: TitleResearchFieldBoundingBoxes | null) {
+    if (!fieldBoundingBoxes) {
+      return {};
+    }
+
+    return Object.fromEntries(
+      Object.entries(fieldBoundingBoxes).map(([field, box]) => [
+        field,
+        box ? this.normalizeBoundingBox(box) : null,
+      ]),
+    ) as TitleResearchFieldBoundingBoxes;
+  }
+
+  private normalizeBoundingBox(box: PdfViewerBoundingBox): PdfViewerBoundingBox {
+    return {
+      page: box.page,
+      x: this.clampNormalizedValue(box.x),
+      y: this.clampNormalizedValue(box.y),
+      width: this.clampNormalizedValue(box.width),
+      height: this.clampNormalizedValue(box.height),
+      x1:
+        box.x1 === null || box.x1 === undefined ? box.x1 : this.clampNormalizedValue(box.x1),
+      y1:
+        box.y1 === null || box.y1 === undefined ? box.y1 : this.clampNormalizedValue(box.y1),
+      x2:
+        box.x2 === null || box.x2 === undefined ? box.x2 : this.clampNormalizedValue(box.x2),
+      y2:
+        box.y2 === null || box.y2 === undefined ? box.y2 : this.clampNormalizedValue(box.y2),
+    };
+  }
+
+  private clampNormalizedValue(value: number) {
+    return Math.min(1, Math.max(0, value));
   }
 
   private findFirstBoundingBox(records: TitleResearchRecord[]) {

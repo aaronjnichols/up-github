@@ -38,6 +38,12 @@ public static class TitleResearchRequestEndpoints
             .Produces<TitleResearchRequestViewModel>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        group.MapPost("/{requestId:int}/sets/{requestSetId:int}/files/{fileId:int}/retry", RetryFailedFileAsync)
+            .WithName("RetryTitleResearchFile")
+            .Produces<TitleResearchRequestViewModel>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+
         group.MapGet("/{requestId:int}/runbook", DownloadRequestRunbookAsync)
             .WithName("DownloadTitleResearchRequestRunbook")
             .Produces(StatusCodes.Status200OK)
@@ -168,6 +174,30 @@ public static class TitleResearchRequestEndpoints
         var currentUser = currentUserService.GetCurrentUser();
         var isAdmin = await IsAdminAsync(currentUser, claimsService);
         var result = await service.RetryFailedStatusesAsync(requestId, currentUser, isAdmin, request.HttpContext.RequestAborted);
+
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : ToErrorResult(result.Error);
+    }
+
+    public static async Task<IResult> RetryFailedFileAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        ITitleResearchRequestsService service,
+        ICurrentUserService currentUserService,
+        IClaimsService claimsService,
+        HttpRequest request)
+    {
+        var currentUser = currentUserService.GetCurrentUser();
+        var isAdmin = await IsAdminAsync(currentUser, claimsService);
+        var result = await service.RetryFailedFileAsync(
+            requestId,
+            requestSetId,
+            fileId,
+            currentUser,
+            isAdmin,
+            request.HttpContext.RequestAborted);
 
         return result.IsSuccess
             ? Results.Ok(result.Value)

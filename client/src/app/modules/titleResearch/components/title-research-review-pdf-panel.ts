@@ -1,20 +1,25 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Card } from 'app/components/card/card';
+import { Icon } from 'app/components/icon/icon';
 import { PdfViewer, PdfViewerBoundingBox } from 'app/components/pdf-viewer/pdf-viewer';
 
 @Component({
   selector: 'app-title-research-review-pdf-panel',
-  imports: [Card, PdfViewer],
+  imports: [Card, Icon, PdfViewer],
   template: `
     <div class="h-full min-h-0 min-w-0">
       <app-card classes="bg-base-100 shadow-md h-full min-h-0" [hoverable]="false">
         <div class="flex shrink-0 items-center justify-between gap-3 pb-2">
-          <div class="space-y-1">
-            <div class="text-xs opacity-50">
+          <div class="min-w-0 flex-1">
+            <div class="flex h-5 items-center">
               @if (selectedBoundingBox()) {
-                Page {{ viewerPage() }} with selected field overlay
+                <div class="truncate text-xs opacity-50">Page {{ viewerPage() }} with selected field overlay</div>
               } @else {
-                No bounding box available for the selected field
+                <div
+                  class="inline-flex min-w-0 items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs leading-4 text-warning-content">
+                  <app-icon iconCode="warning" />
+                  <span class="truncate">No bounding box available for the selected field.</span>
+                </div>
               }
             </div>
           </div>

@@ -59,7 +59,10 @@ import { TitleResearchAdminRequestSetCard } from './title-research-admin-request
             [requestSet]="requestSet"
             [setIndex]="setIndex"
             [downloadingFileIds]="downloadingFileIds()"
-            (fileDownloadRequested)="fileDownloadRequested.emit($event)" />
+            [retryingFileId]="retryingFileId()"
+            [isActionsDisabled]="isActionsDisabled()"
+            (fileDownloadRequested)="fileDownloadRequested.emit($event)"
+            (fileRetryRequested)="fileRetryRequested.emit($event)" />
         }
       </div>
     </div>
@@ -79,6 +82,9 @@ export class TitleResearchAdminRequestDetail {
   /** Whether retry is loading. */
   readonly isRetrying = input(false);
 
+  /** File id currently being retried. */
+  readonly retryingFileId = input<number | null>(null);
+
   /** Whether actions should be disabled. */
   readonly isActionsDisabled = input(false);
 
@@ -93,6 +99,9 @@ export class TitleResearchAdminRequestDetail {
 
   /** Emits when a file download should start. */
   readonly fileDownloadRequested = output<TitleResearchRequestFileViewModel>();
+
+  /** Emits when a file retry should start. */
+  readonly fileRetryRequested = output<TitleResearchRequestFileViewModel>();
 
   protected formattedCreatedAt() {
     return formatTitleResearchTimestamp(this.request().createdUtc);

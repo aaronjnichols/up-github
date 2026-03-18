@@ -77,4 +77,29 @@ describe('TitleResearchRequestFileRow', () => {
 
     expect(fixture.nativeElement.textContent).toContain('IN_PROGRESS');
   });
+
+  it('should not render the log section when no log is provided', () => {
+    fixture.componentRef.setInput('file', {
+      id: 20,
+      requestSetId: 10,
+      fileName: 'alpha.pdf',
+      fileType: 'application/pdf',
+      fileSize: 123,
+      status: 'FAILED',
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      downloadUrl: '/download',
+      reviewStatus: 'PENDING',
+      reviewedUtc: null,
+      reviewedBy: null,
+      log: null,
+      hasCorrections: false,
+      canReview: false,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Log');
+  });
 });

@@ -1,12 +1,15 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
@@ -122,11 +125,13 @@ type AdminTab = 'requests' | 'prompts';
                 [downloadingFileIds]="downloadingFileIdsArray()"
                 [isRefreshing]="loadingRequestId() === request.id"
                 [isRetrying]="retryingRequestId() === request.id"
-                [isActionsDisabled]="loadingRequestId() !== null || retryingRequestId() !== null"
-                (backRequested)="selectedRequest.set(null)"
-                (refreshRequested)="openRequest($event)"
+                [retryingFileId]="retryingFileId()"
+                [isActionsDisabled]="hasPendingRequestAction()"
+                (backRequested)="closeRequest()"
+                (refreshRequested)="refreshRequestDetail($event)"
                 (retryRequested)="retryRequest($event)"
-                (fileDownloadRequested)="download(request.id, $event)" />
+                (fileDownloadRequested)="download(request.id, $event)"
+                (fileRetryRequested)="retryFile(request.id, $event)" />
             }
           }
 
@@ -176,6 +181,9 @@ type AdminTab = 'requests' | 'prompts';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TitleResearchAdmin implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly currentUserService = inject(CurrentUserService);
   private readonly titleResearchRequestsService = inject(TitleResearchRequestsService);
   private readonly toastService = inject(ToastService);
@@ -186,6 +194,7 @@ export class TitleResearchAdmin implements OnInit {
   protected readonly isLoadingPrompts = signal(false);
   protected readonly loadingRequestId = signal<number | null>(null);
   protected readonly retryingRequestId = signal<number | null>(null);
+  protected readonly retryingFileId = signal<number | null>(null);
   protected readonly errorMessage = signal('');
   protected readonly selectedRequest = signal<TitleResearchRequestViewModel | null>(null);
   protected readonly requestSummaries = signal<TitleResearchRequestSummaryViewModel[]>([]);
@@ -196,15 +205,26 @@ export class TitleResearchAdmin implements OnInit {
   protected readonly downloadingFileIdsArray = computed(() =>
     Array.from(this.downloadingFileIds()),
   );
+  protected readonly hasPendingRequestAction = computed(
+    () =>
+      this.loadingRequestId() !== null ||
+      this.retryingRequestId() !== null ||
+      this.retryingFileId() !== null,
+  );
 
   ngOnInit() {
+    this.route.url.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.isAdmin()) {
+        this.syncFromRoute();
+      }
+    });
     this.currentUserService.getUser().subscribe({
       next: (user) => {
         const admin = user.claims.includes('TITLERESEARCH_ADMIN');
         this.isAdmin.set(admin);
         if (admin) {
-          this.loadRequests();
           this.loadPrompts();
+          this.syncFromRoute();
         }
       },
       error: () => {
@@ -259,6 +279,18 @@ export class TitleResearchAdmin implements OnInit {
   }
 
   protected openRequest(requestId: number) {
+    this.router.navigate(['/title-research/admin/requests', requestId]);
+  }
+
+  protected closeRequest() {
+    this.router.navigate(['/title-research/admin']);
+  }
+
+  protected refreshRequestDetail(requestId: number) {
+    this.loadRequestDetail(requestId);
+  }
+
+  private loadRequestDetail(requestId: number) {
     this.loadingRequestId.set(requestId);
     this.errorMessage.set('');
     this.titleResearchRequestsService.getById(requestId).subscribe({
@@ -271,6 +303,34 @@ export class TitleResearchAdmin implements OnInit {
         this.loadingRequestId.set(null);
       },
     });
+  }
+
+  private syncFromRoute() {
+    const path = this.route.snapshot.routeConfig?.path ?? 'admin';
+
+    if (path === 'admin') {
+      this.selectedRequest.set(null);
+      if (this.requestSummaries().length === 0) {
+        this.loadRequests();
+      }
+      return;
+    }
+
+    if (path === 'admin/requests/:requestId') {
+      const value = this.route.snapshot.paramMap.get('requestId');
+      const requestId = value ? Number.parseInt(value, 10) : Number.NaN;
+      if (!Number.isFinite(requestId) || requestId <= 0) {
+        this.router.navigate(['/title-research/admin']);
+        return;
+      }
+      if (this.requestSummaries().length === 0) {
+        this.loadRequests();
+      }
+      this.loadRequestDetail(requestId);
+      return;
+    }
+
+    this.router.navigate(['/title-research/admin']);
   }
 
   protected updatePromptDraft(promptType: string, draftPrompt: string) {
@@ -353,7 +413,7 @@ export class TitleResearchAdmin implements OnInit {
   }
 
   protected canRetryRequest(request: TitleResearchRequestViewModel) {
-    if (this.loadingRequestId() !== null || this.retryingRequestId() !== null) {
+    if (this.hasPendingRequestAction()) {
       return false;
     }
 
@@ -370,25 +430,31 @@ export class TitleResearchAdmin implements OnInit {
     this.titleResearchRequestsService.retry(requestId).subscribe({
       next: (request) => {
         this.selectedRequest.set(request);
-        this.requestSummaries.update((current) =>
-          current.map((summary) =>
-            summary.id === request.id
-              ? {
-                  ...summary,
-                  status: request.status,
-                  modifiedUtc: request.modifiedUtc,
-                  modifiedBy: request.modifiedBy,
-                  processingStartedUtc: request.processingStartedUtc,
-                  processingCompletedUtc: request.processingCompletedUtc,
-                }
-              : summary,
-          ),
-        );
+        this.updateRequestSummary(request);
         this.retryingRequestId.set(null);
         this.toastService.success('Request Retried', `Request ${request.id} was reset to pending.`);
       },
       error: (error: unknown) => {
         this.retryingRequestId.set(null);
+        const message = this.toErrorMessage(error);
+        this.errorMessage.set(message);
+        this.toastService.error('Retry Failed', message);
+      },
+      });
+  }
+
+  protected retryFile(requestId: number, file: TitleResearchRequestFileViewModel) {
+    this.retryingFileId.set(file.id);
+    this.errorMessage.set('');
+    this.titleResearchRequestsService.retryFile(requestId, file.requestSetId, file.id).subscribe({
+      next: (request) => {
+        this.selectedRequest.set(request);
+        this.updateRequestSummary(request);
+        this.retryingFileId.set(null);
+        this.toastService.success('Document Retried', `${file.fileName} was reset to pending.`);
+      },
+      error: (error: unknown) => {
+        this.retryingFileId.set(null);
         const message = this.toErrorMessage(error);
         this.errorMessage.set(message);
         this.toastService.error('Retry Failed', message);
@@ -427,6 +493,23 @@ export class TitleResearchAdmin implements OnInit {
 
   protected isFileDownloading(fileId: number) {
     return this.downloadingFileIds().has(fileId);
+  }
+
+  private updateRequestSummary(request: TitleResearchRequestViewModel) {
+    this.requestSummaries.update((current) =>
+      current.map((summary) =>
+        summary.id === request.id
+          ? {
+              ...summary,
+              status: request.status,
+              modifiedUtc: request.modifiedUtc,
+              modifiedBy: request.modifiedBy,
+              processingStartedUtc: request.processingStartedUtc,
+              processingCompletedUtc: request.processingCompletedUtc,
+            }
+          : summary,
+      ),
+    );
   }
 
   private resolveFileName(response: HttpResponse<Blob>, fallback: string) {

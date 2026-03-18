@@ -49,7 +49,10 @@ type PdfViewerNormalizedBounds = {
           (click)="previousPage()">
           <span class="material-symbols-outlined">chevron_left</span>
         </button>
-        <span class="text-sm font-medium"> Page {{ currentPage() }} of {{ totalPages() }} </span>
+        <span
+          class="inline-flex w-32 items-center justify-center whitespace-nowrap text-center text-sm font-medium tabular-nums">
+          Page {{ currentPage() }} of {{ totalPages() }}
+        </span>
         <button
           class="btn btn-circle btn-sm"
           title="Next Page"

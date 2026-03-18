@@ -246,7 +246,7 @@ public class TitleResearchRequestsService(
             return Error.NotFound("Title Research Request", requestId);
         }
 
-        return MapToDetailViewModel(entity);
+        return MapToDetailViewModel(entity, isAdmin);
     }
 
     public async Task<Result<TitleResearchRequestViewModel>> RetryFailedStatusesAsync(
@@ -320,7 +320,80 @@ public class TitleResearchRequestsService(
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        return MapToDetailViewModel(entity);
+        return MapToDetailViewModel(entity, isAdmin);
+    }
+
+    public async Task<Result<TitleResearchRequestViewModel>> RetryFailedFileAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        if (!isAdmin)
+        {
+            return Error.Forbidden("Only Title Research admins can retry files.");
+        }
+
+        var entity = await dbContext.TitleResearchRequests
+            .Include(x => x.TitleResearchRequestSets.Where(s => !s.IsDeleted))
+                .ThenInclude(x => x.TitleResearchRequestSetFiles.Where(f => !f.IsDeleted))
+            .FirstOrDefaultAsync(x => x.Id == requestId && !x.IsDeleted, cancellationToken);
+
+        if (entity is null || !CanAccess(entity.CreatedBy, username, isAdmin))
+        {
+            return Error.NotFound("Title Research Request", requestId);
+        }
+
+        var requestSet = entity.TitleResearchRequestSets
+            .FirstOrDefault(x => x.Id == requestSetId);
+        if (requestSet is null)
+        {
+            return Error.NotFound("Title Research Request Set", requestSetId);
+        }
+
+        var file = requestSet.TitleResearchRequestSetFiles
+            .FirstOrDefault(x => x.Id == fileId);
+        if (file is null)
+        {
+            return Error.NotFound("Title Research File", fileId);
+        }
+
+        if (!string.Equals(file.Status, FailedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation("Only failed files can be retried.");
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        file.Status = PendingStatus;
+        file.Log = null;
+        file.Response = null;
+        file.CorrectedResponse = null;
+        file.ReviewStatus = ReviewPendingStatus;
+        file.ReviewedUtc = null;
+        file.ReviewedBy = null;
+        file.ProcessingStartedUtc = null;
+        file.ProcessingCompletedUtc = null;
+        file.ModifiedUtc = now;
+        file.ModifiedBy = username;
+
+        requestSet.Status = PendingStatus;
+        requestSet.OutputUrl = null;
+        requestSet.ProcessingStartedUtc = null;
+        requestSet.ProcessingCompletedUtc = null;
+        requestSet.ModifiedUtc = now;
+        requestSet.ModifiedBy = username;
+
+        entity.Status = PendingStatus;
+        entity.ProcessingStartedUtc = null;
+        entity.ProcessingCompletedUtc = null;
+        entity.ModifiedUtc = now;
+        entity.ModifiedBy = username;
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToDetailViewModel(entity, isAdmin);
     }
 
     public async Task<Result<TitleResearchFileDownload>> GetDownloadAsync(
@@ -385,7 +458,7 @@ public class TitleResearchRequestsService(
 
         if (!IsRunbookReady(requestFiles))
         {
-            return Error.Validation("The full runbook is not available until every file in the request is processed successfully and reviewed.");
+            return Error.Validation("The full runbook is not available until all reviewable files in the request are reviewed and all remaining files have failed.");
         }
 
         var aggregateResponse = BuildAggregateExtraction(requestFiles);
@@ -424,7 +497,7 @@ public class TitleResearchRequestsService(
 
         if (!IsRunbookReady(requestSetEntity.TitleResearchRequestSetFiles))
         {
-            return Error.Validation("The set runbook is not available until every file in the set is processed successfully and reviewed.");
+            return Error.Validation("The set runbook is not available until all reviewable files in the set are reviewed and all remaining files have failed.");
         }
 
         var stream = await blobStorage.OpenReadAsync(GetContainerName(), GetSetRunbookBlobPath(requestId, requestSetId), cancellationToken);
@@ -646,7 +719,9 @@ public class TitleResearchRequestsService(
         return null;
     }
 
-    private static TitleResearchRequestViewModel MapToDetailViewModel(TitleResearchRequest entity)
+    private static TitleResearchRequestViewModel MapToDetailViewModel(
+        TitleResearchRequest entity,
+        bool includeLogs)
     {
         var requestFiles = entity.TitleResearchRequestSets
             .SelectMany(x => x.TitleResearchRequestSetFiles)
@@ -668,16 +743,18 @@ public class TitleResearchRequestsService(
             ProcessingCompletedUtc = entity.ProcessingCompletedUtc,
             RequestSets = entity.TitleResearchRequestSets
                 .OrderBy(x => x.Id)
-                .Select(MapToSetViewModel)
+                .Select(x => MapToSetViewModel(x, includeLogs))
                 .ToList()
         };
     }
 
-    private static TitleResearchRequestSetViewModel MapToSetViewModel(TitleResearchRequestSet entity)
+    private static TitleResearchRequestSetViewModel MapToSetViewModel(
+        TitleResearchRequestSet entity,
+        bool includeLogs)
     {
         var files = entity.TitleResearchRequestSetFiles
             .OrderBy(f => f.Id)
-            .Select(f => MapToFileViewModel(entity.RequestId, f))
+            .Select(f => MapToFileViewModel(entity.RequestId, f, includeLogs))
             .ToList();
 
         return new TitleResearchRequestSetViewModel
@@ -701,7 +778,10 @@ public class TitleResearchRequestsService(
         };
     }
 
-    private static TitleResearchRequestFileViewModel MapToFileViewModel(int requestId, TitleResearchRequestSetFile entity)
+    private static TitleResearchRequestFileViewModel MapToFileViewModel(
+        int requestId,
+        TitleResearchRequestSetFile entity,
+        bool includeLogs = true)
         => new()
         {
             Id = entity.Id,
@@ -720,7 +800,7 @@ public class TitleResearchRequestsService(
             ReviewStatus = entity.ReviewStatus,
             ReviewedUtc = entity.ReviewedUtc,
             ReviewedBy = entity.ReviewedBy,
-            Log = entity.Log,
+            Log = includeLogs ? entity.Log : null,
             HasCorrections = !string.IsNullOrWhiteSpace(entity.CorrectedResponse),
             CanReview = CanReview(entity)
         };
@@ -753,19 +833,22 @@ public class TitleResearchRequestsService(
         => CanReview(file) && string.Equals(file.ReviewStatus, ReviewReviewedStatus, StringComparison.OrdinalIgnoreCase);
 
     private static bool AreAllFilesReviewed(IEnumerable<TitleResearchRequestSetFile> files)
-    {
-        var reviewableFiles = files.Where(CanReview).ToList();
-        return reviewableFiles.Count > 0 && reviewableFiles.All(IsReviewedFile);
-    }
+        => IsRunbookReady(files);
 
     private static bool IsRunbookReady(IEnumerable<TitleResearchRequestSetFile> files)
     {
         var allFiles = files.ToList();
-        return allFiles.Count > 0 && allFiles.All(IsReviewedFile);
+        var reviewableFiles = allFiles.Where(CanReview).ToList();
+        return reviewableFiles.Count > 0
+            && reviewableFiles.All(IsReviewedFile)
+            && allFiles.All(file => IsReviewedFile(file) || IsFailedFile(file));
     }
 
     private static bool CanReview(TitleResearchRequestSetFile file)
         => string.Equals(file.Status, CompletedStatus, StringComparison.OrdinalIgnoreCase) && TryDeserializeExtraction(file.Response, out _);
+
+    private static bool IsFailedFile(TitleResearchRequestSetFile file)
+        => string.Equals(file.Status, FailedStatus, StringComparison.OrdinalIgnoreCase);
 
     private static Result<TitleResearchExtractionResponse> GetOriginalExtraction(TitleResearchRequestSetFile file)
     {
@@ -833,7 +916,7 @@ public class TitleResearchRequestsService(
         {
             RequestId = fileEntity.RequestSet.RequestId,
             RequestSetId = fileEntity.RequestSetId,
-            RequestSet = MapToSetViewModel(fileEntity.RequestSet),
+            RequestSet = MapToSetViewModel(fileEntity.RequestSet, true),
             File = MapToFileViewModel(fileEntity.RequestSet.RequestId, fileEntity),
             OriginalExtraction = original.Value,
             CorrectedExtraction = correctedExtraction,
@@ -963,30 +1046,28 @@ public class TitleResearchRequestsService(
                 return Error.Validation($"Bounding box page for '{field}' must be greater than 0.");
             }
 
-            if (!IsNormalizedValue(box.X) || !IsNormalizedValue(box.Y) || !IsNormalizedValue(box.Width) || !IsNormalizedValue(box.Height))
-            {
-                return Error.Validation($"Bounding box values for '{field}' must be between 0 and 1.");
-            }
-
             normalized[field] = new TitleResearchBoundingBox
             {
                 Page = box.Page,
-                X = box.X,
-                Y = box.Y,
-                Width = box.Width,
-                Height = box.Height,
-                X1 = box.X1,
-                Y1 = box.Y1,
-                X2 = box.X2,
-                Y2 = box.Y2
+                X = ClampNormalizedValue(box.X),
+                Y = ClampNormalizedValue(box.Y),
+                Width = ClampNormalizedValue(box.Width),
+                Height = ClampNormalizedValue(box.Height),
+                X1 = ClampNormalizedValue(box.X1),
+                Y1 = ClampNormalizedValue(box.Y1),
+                X2 = ClampNormalizedValue(box.X2),
+                Y2 = ClampNormalizedValue(box.Y2)
             };
         }
 
         return normalized;
     }
 
-    private static bool IsNormalizedValue(double value)
-        => value >= 0 && value <= 1;
+    private static double ClampNormalizedValue(double value)
+        => Math.Clamp(value, 0, 1);
+
+    private static double? ClampNormalizedValue(double? value)
+        => value is null ? null : ClampNormalizedValue(value.Value);
 
     private static string? NormalizeValue(string? value)
     {

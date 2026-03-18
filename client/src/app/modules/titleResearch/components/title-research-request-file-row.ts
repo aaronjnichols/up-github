@@ -61,7 +61,7 @@ import { TitleResearchRequestFileViewModel } from '../viewmodels/title-research-
             <div class="grid gap-1 text-xs">
               <div class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">Log</div>
               <div
-                class="rounded-xl border border-error/25 bg-error/10 px-2.5 py-2 whitespace-pre-wrap text-base-content/80">
+                class="max-w-full overflow-x-auto rounded-xl border border-error/25 bg-error/10 px-2.5 py-2 whitespace-pre-wrap break-words text-base-content/80 [overflow-wrap:anywhere]">
                 {{ file().log }}
               </div>
             </div>

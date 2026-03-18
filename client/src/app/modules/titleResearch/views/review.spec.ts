@@ -249,6 +249,100 @@ describe('TitleResearchReview', () => {
     expect(pdfViewer.pageNumber()).toBe(2);
   });
 
+  it('should show the selected page without an overlay when the bounding box is invalid', () => {
+    component['recordBoundingBoxes'].set([
+      {
+        document_date: {
+          page: 1,
+          x: 0.2,
+          y: 1.3,
+          width: 0.2,
+          height: 0.1,
+        },
+      },
+      {},
+    ]);
+
+    component['selectField'](0, 'document_date');
+    fixture.detectChanges();
+
+    const pdfViewer = fixture.debugElement.query(By.directive(PdfViewer))
+      .componentInstance as PdfViewer;
+
+    expect(component['viewerPage']()).toBe(1);
+    expect(pdfViewer.pageNumber()).toBe(1);
+    expect(component['selectedBoundingBox']()).toBeNull();
+    expect(pdfViewer.bbox()).toBeNull();
+  });
+
+  it('should clamp invalid bounding box values before saving the corrected payload', () => {
+    component['recordBoundingBoxes'].set([
+      {
+        document_date: {
+          page: 1,
+          x: 0.2,
+          y: 1.3,
+          width: 0.2,
+          height: -0.1,
+          x1: -0.4,
+          y1: 1.2,
+          x2: 1.6,
+          y2: 0.8,
+        },
+      },
+      {},
+    ]);
+
+    component['save']();
+
+    expect(titleResearchRequestsService.saveFileReview).toHaveBeenCalledWith(7, 8, 9, {
+      correctedExtraction: {
+        schema_version: '1.0',
+        parcel_id: 'parcel-1',
+        records: [
+          {
+            instrument: 'Instrument A',
+            book: '123',
+            page: null,
+            reception: null,
+            document_date: null,
+            filing_date: null,
+            grantor: null,
+            grantee: null,
+            legal_description: null,
+            comments: null,
+            field_bboxes: {
+              document_date: {
+                page: 1,
+                x: 0.2,
+                y: 1,
+                width: 0.2,
+                height: 0,
+                x1: 0,
+                y1: 1,
+                x2: 1,
+                y2: 0.8,
+              },
+            },
+          },
+          {
+            instrument: 'Instrument B',
+            book: null,
+            page: null,
+            reception: null,
+            document_date: null,
+            filing_date: null,
+            grantor: null,
+            grantee: null,
+            legal_description: null,
+            comments: 'Needs review',
+            field_bboxes: {},
+          },
+        ],
+      },
+    });
+  });
+
   it('should omit removed rows when saving the corrected payload', () => {
     component['removeRecord'](1);
 

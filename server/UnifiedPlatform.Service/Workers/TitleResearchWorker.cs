@@ -70,7 +70,8 @@ namespace UnifiedPlatform.Service.Workers
                             var openAiClient = new OpenAIClient(new ApiKeyCredential(configuration.GetValue<string>("TitleResearch:ApiKey") ?? "not-needed"),
                                 new OpenAIClientOptions
                                 {
-                                    Endpoint = new Uri(configuration.GetValue<string>("TitleResearch:OpenAIEndpoint") ?? "")
+                                    Endpoint = new Uri(configuration.GetValue<string>("TitleResearch:OpenAIEndpoint") ?? ""),
+                                    NetworkTimeout = TimeSpan.FromMinutes(configuration.GetValue<int?>("TitleResearch:NetworkTimeoutMinutes") ?? 5)
                                 });
                             IChatClient chatClient = openAiClient.GetChatClient(configuration.GetValue<string>("TitleResearch:ModelId") ?? "google/gemini-3.1-pro-preview").AsIChatClient();
 

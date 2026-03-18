@@ -27,6 +27,14 @@ public interface ITitleResearchRequestsService
         bool isAdmin,
         CancellationToken cancellationToken = default);
 
+    Task<Result<TitleResearchRequestViewModel>> RetryFailedFileAsync(
+        int requestId,
+        int requestSetId,
+        int fileId,
+        string username,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<Result<TitleResearchFileDownload>> GetDownloadAsync(
         int requestId,
         int fileId,

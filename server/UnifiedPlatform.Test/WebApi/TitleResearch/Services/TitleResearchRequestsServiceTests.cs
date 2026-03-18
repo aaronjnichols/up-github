@@ -527,9 +527,9 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
-    public async Task GetVisibleByIdAsync_WhenUserIsOwner_ReturnsRequest()
+    public async Task GetVisibleByIdAsync_WhenUserIsOwner_ReturnsRequestWithoutLogs()
     {
-        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenUserIsOwner_ReturnsRequest));
+        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenUserIsOwner_ReturnsRequestWithoutLogs));
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var request = new TitleResearchRequest
         {
@@ -582,6 +582,63 @@ public class TitleResearchRequestsServiceTests
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(42, result.Value.Id);
         Assert.IsNull(result.Value.RunbookUrl);
+        Assert.IsNull(result.Value.RequestSets[0].Files[0].Log);
+    }
+
+    [TestMethod]
+    public async Task GetVisibleByIdAsync_WhenUserIsAdmin_ReturnsRequestWithLogs()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenUserIsAdmin_ReturnsRequestWithLogs));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 42,
+            Name = "Mine",
+            Status = "PENDING",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var requestSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        dbContext.TitleResearchRequestSetFiles.Add(new TitleResearchRequestSetFile
+        {
+            RequestSet = requestSet,
+            FileName = "failed.pdf",
+            FileType = "application/pdf",
+            FileSize = 123,
+            FileUrl = "42/1/failed.pdf",
+            Status = "FAILED",
+            ReviewStatus = "PENDING",
+            Log = "Python worker exited with status 1.",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("admin"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.GetVisibleByIdAsync(42, "admin", true);
+
+        Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual("Python worker exited with status 1.", result.Value.RequestSets[0].Files[0].Log);
     }
 
@@ -672,6 +729,36 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual("/titleresearch/requests/42/runbook", result.Value.RunbookUrl);
+    }
+
+    [TestMethod]
+    public async Task GetVisibleByIdAsync_WhenRequestHasReviewedFilesAndFailures_ReturnsRunbookUrls()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenRequestHasReviewedFilesAndFailures_ReturnsRunbookUrls));
+        var file = await CreateReviewFixtureAsync(
+            dbContext,
+            reviewStatus: "REVIEWED",
+            reviewedUtc: 123,
+            reviewedBy: "owner",
+            includeFailedSibling: true);
+
+        file.RequestSet.Status = "FAILED";
+        file.RequestSet.Request.Status = "FAILED";
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.GetVisibleByIdAsync(file.RequestSet.RequestId, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual($"/titleresearch/requests/{file.RequestSet.RequestId}/runbook", result.Value.RunbookUrl);
+        Assert.AreEqual(
+            $"/titleresearch/requests/{file.RequestSet.RequestId}/sets/{file.RequestSetId}/runbook",
+            result.Value.RequestSets.Single().OutputUrl);
     }
 
     [TestMethod]
@@ -844,6 +931,163 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsFailure);
         Assert.AreEqual("Forbidden", result.Error.Code);
+    }
+
+    [TestMethod]
+    public async Task RetryFailedFileAsync_WhenTargetFileFailed_ResetsOnlyThatFileAndContainingStatuses()
+    {
+        await using var dbContext = CreateDbContext(nameof(RetryFailedFileAsync_WhenTargetFileFailed_ResetsOnlyThatFileAndContainingStatuses));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 42,
+            Name = "Retry File",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            ProcessingStartedUtc = now - 100,
+            ProcessingCompletedUtc = now - 50,
+            IsDeleted = false
+        };
+        var requestSet = new TitleResearchRequestSet
+        {
+            Id = 10,
+            Request = request,
+            Name = "Set 1",
+            Status = "FAILED",
+            OutputUrl = "https://example.invalid/runsheet.xlsx",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            ProcessingStartedUtc = now - 100,
+            ProcessingCompletedUtc = now - 50,
+            IsDeleted = false
+        };
+        var completedSet = new TitleResearchRequestSet
+        {
+            Id = 11,
+            Request = request,
+            Name = "Set 2",
+            Status = "COMPLETED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            ProcessingStartedUtc = now - 100,
+            ProcessingCompletedUtc = now - 50,
+            IsDeleted = false
+        };
+
+        dbContext.TitleResearchRequestSetFiles.AddRange(
+            new TitleResearchRequestSetFile
+            {
+                Id = 100,
+                RequestSet = requestSet,
+                FileName = "failed.pdf",
+                FileType = "application/pdf",
+                FileSize = 10,
+                FileUrl = "42/10/failed.pdf",
+                Status = "FAILED",
+                ReviewStatus = "IN_PROGRESS",
+                Log = "boom",
+                Response = CreateExtractionJson(1, "Failed"),
+                CorrectedResponse = CreateExtractionJson(1, "Corrected"),
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                ProcessingStartedUtc = now - 100,
+                ProcessingCompletedUtc = now - 50,
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                Id = 101,
+                RequestSet = requestSet,
+                FileName = "completed.pdf",
+                FileType = "application/pdf",
+                FileSize = 10,
+                FileUrl = "42/10/completed.pdf",
+                Status = "COMPLETED",
+                ReviewStatus = "REVIEWED",
+                Response = CreateExtractionJson(1, "Completed"),
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                ProcessingStartedUtc = now - 100,
+                ProcessingCompletedUtc = now - 50,
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                Id = 102,
+                RequestSet = completedSet,
+                FileName = "other-completed.pdf",
+                FileType = "application/pdf",
+                FileSize = 10,
+                FileUrl = "42/11/other-completed.pdf",
+                Status = "COMPLETED",
+                ReviewStatus = "REVIEWED",
+                Response = CreateExtractionJson(1, "Other Completed"),
+                ReviewedUtc = now,
+                ReviewedBy = "owner",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                ProcessingStartedUtc = now - 100,
+                ProcessingCompletedUtc = now - 50,
+                IsDeleted = false
+            });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("admin"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.RetryFailedFileAsync(42, 10, 100, "admin", true);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("PENDING", result.Value.Status);
+        Assert.AreEqual("PENDING", result.Value.RequestSets.Single(x => x.Id == 10).Status);
+        Assert.AreEqual("PENDING", result.Value.RequestSets.Single(x => x.Id == 10).Files.Single(x => x.Id == 100).Status);
+        Assert.AreEqual("COMPLETED", result.Value.RequestSets.Single(x => x.Id == 10).Files.Single(x => x.Id == 101).Status);
+        Assert.AreEqual("COMPLETED", result.Value.RequestSets.Single(x => x.Id == 11).Status);
+
+        var savedRequest = await dbContext.TitleResearchRequests
+            .Include(x => x.TitleResearchRequestSets)
+                .ThenInclude(x => x.TitleResearchRequestSetFiles)
+            .SingleAsync(x => x.Id == 42);
+        var savedSet = savedRequest.TitleResearchRequestSets.Single(x => x.Id == 10);
+        var savedFile = savedSet.TitleResearchRequestSetFiles.Single(x => x.Id == 100);
+        var siblingFile = savedSet.TitleResearchRequestSetFiles.Single(x => x.Id == 101);
+
+        Assert.AreEqual("PENDING", savedRequest.Status);
+        Assert.IsNull(savedRequest.ProcessingStartedUtc);
+        Assert.IsNull(savedRequest.ProcessingCompletedUtc);
+        Assert.AreEqual("PENDING", savedSet.Status);
+        Assert.IsNull(savedSet.OutputUrl);
+        Assert.IsNull(savedSet.ProcessingStartedUtc);
+        Assert.IsNull(savedSet.ProcessingCompletedUtc);
+        Assert.AreEqual("PENDING", savedFile.Status);
+        Assert.IsNull(savedFile.Log);
+        Assert.IsNull(savedFile.Response);
+        Assert.IsNull(savedFile.CorrectedResponse);
+        Assert.AreEqual("PENDING", savedFile.ReviewStatus);
+        Assert.IsNull(savedFile.ReviewedUtc);
+        Assert.IsNull(savedFile.ReviewedBy);
+        Assert.AreEqual("COMPLETED", siblingFile.Status);
+        Assert.AreEqual("COMPLETED", savedRequest.TitleResearchRequestSets.Single(x => x.Id == 11).Status);
     }
 
     [TestMethod]
@@ -1118,6 +1362,61 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
+    public async Task SaveFileReviewAsync_WhenBoundingBoxValuesAreOutOfRange_ClampsThemBeforePersisting()
+    {
+        await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_WhenBoundingBoxValuesAreOutOfRange_ClampsThemBeforePersisting));
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage(),
+            new FakeRunsheetExporter());
+
+        var file = await CreateReviewFixtureAsync(dbContext);
+
+        var result = await service.SaveFileReviewAsync(
+            file.RequestSet.RequestId,
+            file.RequestSetId,
+            file.Id,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse
+                {
+                    Records =
+                    [
+                        new TitleResearchRecord
+                        {
+                            DocumentDate = "2026-03-18",
+                            FieldBoundingBoxes = new Dictionary<string, TitleResearchBoundingBox?>
+                            {
+                                ["document_date"] = new() { Page = 1, X = 0.1, Y = 1.25, Width = 0.3, Height = -0.4, X1 = -0.2, Y1 = 1.1, X2 = 1.4, Y2 = 0.8 }
+                            }
+                        }
+                    ]
+                }
+            },
+            "owner",
+            false);
+
+        Assert.IsTrue(result.IsSuccess);
+
+        var savedFile = await dbContext.TitleResearchRequestSetFiles.SingleAsync(x => x.Id == file.Id);
+        var correctedExtraction = System.Text.Json.JsonSerializer.Deserialize<TitleResearchExtractionResponse>(
+            savedFile.CorrectedResponse!,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        var box = correctedExtraction.Records[0].FieldBoundingBoxes!["document_date"]!;
+
+        Assert.AreEqual(0.1, box.X);
+        Assert.AreEqual(1d, box.Y);
+        Assert.AreEqual(0.3, box.Width);
+        Assert.AreEqual(0d, box.Height);
+        Assert.AreEqual(0d, box.X1);
+        Assert.AreEqual(1d, box.Y1);
+        Assert.AreEqual(1d, box.X2);
+        Assert.AreEqual(0.8, box.Y2);
+    }
+
+    [TestMethod]
     public async Task SaveFileReviewAsync_WhenReviewedFileEditedAgain_ResetsReviewStatusAndClearsSetOutput()
     {
         await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_WhenReviewedFileEditedAgain_ResetsReviewStatusAndClearsSetOutput));
@@ -1344,9 +1643,9 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
-    public async Task GetRequestRunbookAsync_WhenRequestContainsFailedFile_ReturnsValidation()
+    public async Task GetRequestRunbookAsync_WhenRequestContainsFailedFileButReviewableFilesAreReviewed_ReturnsWorkbook()
     {
-        await using var dbContext = CreateDbContext(nameof(GetRequestRunbookAsync_WhenRequestContainsFailedFile_ReturnsValidation));
+        await using var dbContext = CreateDbContext(nameof(GetRequestRunbookAsync_WhenRequestContainsFailedFileButReviewableFilesAreReviewed_ReturnsWorkbook));
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var request = new TitleResearchRequest
         {
@@ -1408,7 +1707,7 @@ public class TitleResearchRequestsServiceTests
             });
         await dbContext.SaveChangesAsync();
 
-        var runsheetExporter = new FakeRunsheetExporter();
+        var runsheetExporter = new FakeRunsheetExporter { BytesToReturn = [5, 6, 7] };
         var service = new TitleResearchRequestsService(
             dbContext,
             new TestCurrentUserService("owner"),
@@ -1418,9 +1717,13 @@ public class TitleResearchRequestsServiceTests
 
         var result = await service.GetRequestRunbookAsync(1, "owner", false);
 
-        Assert.IsTrue(result.IsFailure);
-        Assert.AreEqual("Validation", result.Error.Code);
-        Assert.AreEqual(0, runsheetExporter.CreateRequests.Count);
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("title-research-request-1-runsheet.xlsx", result.Value.FileName);
+        Assert.AreEqual(1, runsheetExporter.CreateRequests.Count);
+        Assert.AreEqual(1, runsheetExporter.CreateRequests[0].Records.Count);
+        using var stream = new MemoryStream();
+        await result.Value.Content.CopyToAsync(stream);
+        CollectionAssert.AreEqual(new byte[] { 5, 6, 7 }, stream.ToArray());
     }
 
     [TestMethod]
@@ -1434,6 +1737,46 @@ public class TitleResearchRequestsServiceTests
             reviewedUtc: 123,
             reviewedBy: "owner",
             includeReviewedSibling: true);
+
+        await blobStorage.UploadAsync(
+            "title-research",
+            $"{file.RequestSet.RequestId}/{file.RequestSetId}/runsheet.xlsx",
+            new MemoryStream([9, 8, 7], writable: false),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService
+            {
+                TitleResearchConfig = new TitleResearchConfig { ContainerName = "title-research" }
+            },
+            blobStorage,
+            new FakeRunsheetExporter());
+
+        var result = await service.GetSetRunbookAsync(file.RequestSet.RequestId, file.RequestSetId, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual($"title-research-request-{file.RequestSet.RequestId}-set-{file.RequestSetId}-runsheet.xlsx", result.Value.FileName);
+        using var stream = new MemoryStream();
+        await result.Value.Content.CopyToAsync(stream);
+        CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, stream.ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetSetRunbookAsync_WhenSetContainsFailedFileButReviewableFilesAreReviewed_ReturnsStoredWorkbook()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetSetRunbookAsync_WhenSetContainsFailedFileButReviewableFilesAreReviewed_ReturnsStoredWorkbook));
+        var blobStorage = new FakeBlobStorage();
+        var file = await CreateReviewFixtureAsync(
+            dbContext,
+            reviewStatus: "REVIEWED",
+            reviewedUtc: 123,
+            reviewedBy: "owner",
+            includeFailedSibling: true);
+
+        file.RequestSet.Status = "FAILED";
+        await dbContext.SaveChangesAsync();
 
         await blobStorage.UploadAsync(
             "title-research",
@@ -1523,7 +1866,8 @@ public class TitleResearchRequestsServiceTests
         string? reviewedBy = null,
         string? setOutputUrl = null,
         bool includeReviewedSibling = false,
-        bool includePendingSibling = false)
+        bool includePendingSibling = false,
+        bool includeFailedSibling = false)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var request = new TitleResearchRequest
@@ -1605,6 +1949,26 @@ public class TitleResearchRequestsServiceTests
                 Status = "COMPLETED",
                 Response = CreateExtractionJson(1, "Sibling Pending"),
                 ReviewStatus = "PENDING",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        }
+
+        if (includeFailedSibling)
+        {
+            dbContext.TitleResearchRequestSetFiles.Add(new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "failed.pdf",
+                FileType = "application/pdf",
+                FileSize = 125,
+                FileUrl = "1/2/failed.pdf",
+                Status = "FAILED",
+                ReviewStatus = "PENDING",
+                Log = "The worker failed to parse the file.",
                 CreatedUtc = now,
                 CreatedBy = "owner",
                 ModifiedUtc = now,

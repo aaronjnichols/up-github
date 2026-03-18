@@ -22,7 +22,10 @@ import { TitleResearchAdminFileRow } from './title-research-admin-file-row';
             <app-title-research-admin-file-row
               [file]="file"
               [isDownloading]="downloadingFileIds().includes(file.id)"
-              (fileDownloadRequested)="fileDownloadRequested.emit($event)" />
+              [isRetrying]="retryingFileId() === file.id"
+              [isActionDisabled]="isActionsDisabled()"
+              (fileDownloadRequested)="fileDownloadRequested.emit($event)"
+              (fileRetryRequested)="fileRetryRequested.emit($event)" />
           }
         </div>
       </div>
@@ -40,6 +43,15 @@ export class TitleResearchAdminRequestSetCard {
   /** Downloading file ids for the selected request. */
   readonly downloadingFileIds = input<number[]>([]);
 
+  /** File id currently being retried. */
+  readonly retryingFileId = input<number | null>(null);
+
+  /** Whether set actions should be disabled. */
+  readonly isActionsDisabled = input(false);
+
   /** Emits when an admin file download should start. */
   readonly fileDownloadRequested = output<TitleResearchRequestFileViewModel>();
+
+  /** Emits when an admin file retry should start. */
+  readonly fileRetryRequested = output<TitleResearchRequestFileViewModel>();
 }

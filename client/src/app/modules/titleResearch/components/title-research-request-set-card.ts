@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
@@ -15,6 +15,8 @@ import {
   TitleResearchRequestSetViewModel,
 } from '../viewmodels/title-research-request';
 import { TitleResearchRequestFileRow } from './title-research-request-file-row';
+
+type TitleResearchRequestSetFileFilter = 'all' | 'failed' | 'inProgress' | 'pendingReview';
 
 @Component({
   selector: 'app-title-research-request-set-card',
@@ -78,6 +80,38 @@ import { TitleResearchRequestFileRow } from './title-research-request-file-row';
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
+            <div class="dropdown dropdown-end">
+              <button
+                #filterTrigger
+                tabindex="0"
+                type="button"
+                title="Filter files"
+                class="btn border border-base-300/80 bg-base-100/90 px-3 text-xs font-semibold tracking-[0.14em] text-base-content/70 uppercase btn-ghost btn-sm hover:border-base-300 hover:bg-base-200/70 hover:text-base-content">
+                <app-icon iconCode="filter_list" />
+                {{ activeFilterLabel() }}
+              </button>
+              <ul
+                tabindex="0"
+                class="dropdown-content menu z-20 mt-1 w-52 rounded-xl border border-base-300/80 bg-base-100 p-1.5 shadow-xl">
+                @for (option of filterOptions(); track option.value) {
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium"
+                      [class.bg-base-200/80]="activeFilter() === option.value"
+                      (click)="selectFilter(option.value, filterTrigger, $event)">
+                      <span>{{ option.label }}</span>
+                      @if (option.count > 0) {
+                        <span
+                          class="rounded-full border border-base-300 bg-base-100 px-2 py-0.5 text-[11px] font-semibold text-base-content/60">
+                          {{ option.count }}
+                        </span>
+                      }
+                    </button>
+                  </li>
+                }
+              </ul>
+            </div>
             @if (primaryReviewFile(); as reviewFile) {
               <app-button
                 text="Review Set"
@@ -87,7 +121,7 @@ import { TitleResearchRequestFileRow } from './title-research-request-file-row';
                 size="Small"
                 (click)="reviewRequested.emit(reviewFile.id)" />
             }
-            @if (isCompletedStatus(requestSet().status) && requestSet().outputUrl) {
+            @if (requestSet().outputUrl) {
               <app-button
                 text="Download Runbook"
                 icon="download"
@@ -101,13 +135,33 @@ import { TitleResearchRequestFileRow } from './title-research-request-file-row';
           </div>
         </div>
 
+        @if (activeFilter() !== 'all') {
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-base-300/80 bg-base-200/30 px-3 py-2 text-xs text-base-content/65">
+            <span>{{ filteredFiles().length }} of {{ requestSet().files.length }} file(s) shown</span>
+            <button
+              type="button"
+              class="font-semibold tracking-[0.14em] text-primary uppercase"
+              (click)="activeFilter.set('all')">
+              Clear Filter
+            </button>
+          </div>
+        }
+
         <div class="grid gap-2">
-          @for (file of requestSet().files; track file.id) {
-            <app-title-research-request-file-row
-              [file]="file"
-              [isDownloading]="downloadingFileIds().includes(file.id)"
-              (fileDownloadRequested)="fileDownloadRequested.emit($event)"
-              (reviewRequested)="reviewRequested.emit($event)" />
+          @if (filteredFiles().length === 0) {
+            <div
+              class="rounded-2xl border border-dashed border-base-300/80 bg-base-200/15 px-4 py-6 text-center text-sm text-base-content/60">
+              No files match this filter.
+            </div>
+          } @else {
+            @for (file of filteredFiles(); track file.id) {
+              <app-title-research-request-file-row
+                [file]="file"
+                [isDownloading]="downloadingFileIds().includes(file.id)"
+                (fileDownloadRequested)="fileDownloadRequested.emit($event)"
+                (reviewRequested)="reviewRequested.emit($event)" />
+            }
           }
         </div>
       </div>
@@ -140,6 +194,32 @@ export class TitleResearchRequestSetCard {
   /** Emits when a set runbook download should start. */
   readonly setRunbookRequested = output<TitleResearchRequestSetViewModel>();
 
+  protected readonly activeFilter = signal<TitleResearchRequestSetFileFilter>('all');
+  protected readonly filteredFiles = computed(() =>
+    this.requestSet().files.filter((file) => this.matchesActiveFilter(file)),
+  );
+  protected readonly activeFilterLabel = computed(() =>
+    this.filterOptions().find((option) => option.value === this.activeFilter())?.label ?? 'All Files',
+  );
+  protected readonly filterOptions = computed(() => [
+    { value: 'all' as const, label: 'All Files', count: this.requestSet().files.length },
+    {
+      value: 'failed' as const,
+      label: 'Failed',
+      count: this.requestSet().files.filter((file) => this.matchesFailedFilter(file)).length,
+    },
+    {
+      value: 'inProgress' as const,
+      label: 'In Progress',
+      count: this.requestSet().files.filter((file) => this.matchesInProgressFilter(file)).length,
+    },
+    {
+      value: 'pendingReview' as const,
+      label: 'Pending Review',
+      count: this.requestSet().files.filter((file) => this.matchesPendingReviewFilter(file)).length,
+    },
+  ]);
+
   protected primaryReviewFile() {
     return getPrimaryTitleResearchReviewFile(this.requestSet());
   }
@@ -162,5 +242,53 @@ export class TitleResearchRequestSetCard {
 
   protected isCompletedStatus(status: string) {
     return isCompletedTitleResearchStatus(status);
+  }
+
+  protected matchesActiveFilter(file: TitleResearchRequestFileViewModel) {
+    switch (this.activeFilter()) {
+      case 'failed':
+        return this.matchesFailedFilter(file);
+      case 'inProgress':
+        return this.matchesInProgressFilter(file);
+      case 'pendingReview':
+        return this.matchesPendingReviewFilter(file);
+      default:
+        return true;
+    }
+  }
+
+  private matchesFailedFilter(file: TitleResearchRequestFileViewModel) {
+    return file.status.trim().toUpperCase() === 'FAILED';
+  }
+
+  private matchesInProgressFilter(file: TitleResearchRequestFileViewModel) {
+    const normalizedStatus = file.status.trim().toUpperCase();
+    const normalizedReviewStatus = file.reviewStatus.trim().toUpperCase();
+    return (
+      normalizedStatus === 'PROCESSING' ||
+      normalizedStatus === 'IN_PROGRESS' ||
+      normalizedReviewStatus === 'IN_PROGRESS'
+    );
+  }
+
+  private matchesPendingReviewFilter(file: TitleResearchRequestFileViewModel) {
+    return file.canReview && this.shouldShowPendingReviewStatus(file.reviewStatus);
+  }
+
+  protected selectFilter(
+    filter: TitleResearchRequestSetFileFilter,
+    filterTrigger: HTMLButtonElement,
+    event: MouseEvent,
+  ) {
+    this.activeFilter.set(filter);
+    queueMicrotask(() => {
+      filterTrigger.blur();
+      if (event.currentTarget instanceof HTMLButtonElement) {
+        event.currentTarget.blur();
+      }
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
   }
 }

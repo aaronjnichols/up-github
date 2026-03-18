@@ -10,7 +10,7 @@ import { Card } from 'app/components/card/card';
       classes="overflow-hidden border border-primary/20 bg-base-100 shadow-md"
       bodyClasses="gap-3 p-4 md:p-5"
       [hoverable]="false">
-      <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div class="flex flex-col gap-4">
         <div class="space-y-1">
           <div class="text-xs font-semibold tracking-[0.22em] text-primary uppercase">
             Request Export
@@ -23,14 +23,16 @@ import { Card } from 'app/components/card/card';
             request.
           </div>
         </div>
-        <app-button
-          text="Download Full Runbook"
-          icon="download"
-          color="Primary"
-          classes="btn-wide shadow-sm"
-          [loading]="isDownloading()"
-          [disabled]="isDisabled()"
-          (click)="runbookRequested.emit()" />
+        <div class="flex justify-start">
+          <app-button
+            text="Download Full Runbook"
+            icon="download"
+            color="Primary"
+            classes="btn-wide shadow-sm"
+            [loading]="isDownloading()"
+            [disabled]="isDisabled()"
+            (click)="runbookRequested.emit()" />
+        </div>
       </div>
     </app-card>
   `,

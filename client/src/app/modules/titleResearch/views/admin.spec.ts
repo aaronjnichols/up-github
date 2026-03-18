@@ -1,10 +1,10 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { TitleResearchAdminRequestDetail } from '../components/title-research-admin-request-detail';
 import { TitleResearchPromptEditorCard } from '../components/title-research-prompt-editor-card';
@@ -14,12 +14,22 @@ import { TitleResearchAdmin } from './admin';
 describe('TitleResearchAdmin', () => {
   let fixture: ComponentFixture<TitleResearchAdmin>;
   let component: TitleResearchAdmin;
+  let router: Router;
+  let routeUrl: BehaviorSubject<never[]>;
+  let routeStub: {
+    snapshot: {
+      paramMap: ReturnType<typeof convertToParamMap>;
+      routeConfig: { path: string };
+    };
+    url: ReturnType<BehaviorSubject<never[]>['asObservable']>;
+  };
   let titleResearchRequestsService: {
     createPrompt: ReturnType<typeof vi.fn>;
     downloadFile: ReturnType<typeof vi.fn>;
     getAll: ReturnType<typeof vi.fn>;
     getById: ReturnType<typeof vi.fn>;
     getLatestPrompts: ReturnType<typeof vi.fn>;
+    retryFile: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
   };
   let toastService: {
@@ -29,6 +39,15 @@ describe('TitleResearchAdmin', () => {
   };
 
   beforeEach(async () => {
+    routeUrl = new BehaviorSubject<never[]>([]);
+    routeStub = {
+      snapshot: {
+        paramMap: convertToParamMap({}),
+        routeConfig: { path: 'admin' },
+      },
+      url: routeUrl.asObservable(),
+    };
+
     titleResearchRequestsService = {
       createPrompt: vi.fn().mockImplementation((request) =>
         of({
@@ -71,6 +90,7 @@ describe('TitleResearchAdmin', () => {
           },
         ]),
       ),
+      retryFile: vi.fn(),
       retry: vi.fn(),
     };
 
@@ -85,6 +105,10 @@ describe('TitleResearchAdmin', () => {
       providers: [
         provideRouter([]),
         provideZonelessChangeDetection(),
+        {
+          provide: ActivatedRoute,
+          useValue: routeStub,
+        },
         {
           provide: CurrentUserService,
           useValue: {
@@ -104,6 +128,7 @@ describe('TitleResearchAdmin', () => {
 
     fixture = TestBed.createComponent(TitleResearchAdmin);
     component = fixture.componentInstance;
+    router = TestBed.inject(Router);
     fixture.detectChanges();
   });
 
@@ -136,6 +161,66 @@ describe('TitleResearchAdmin', () => {
       'Prompt Updated',
       'SYSTEM prompt saved as a new version.',
     );
+  });
+
+  it('should navigate to a request-specific admin route when view details is clicked', () => {
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const summaryCard = fixture.debugElement.query(By.css('app-title-research-request-summary-card'))
+      .componentInstance as {
+      requestOpened: { emit: (requestId: number) => void };
+    };
+
+    summaryCard.requestOpened.emit(42);
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/title-research/admin/requests', 42]);
+  });
+
+  it('should load the selected request when the request id is in the route', () => {
+    titleResearchRequestsService.getById.mockReturnValue(
+      of({
+        id: 42,
+        name: 'Request 42',
+        status: 'PENDING',
+        runbookUrl: null,
+        createdBy: 'owner',
+        createdUtc: 1,
+        modifiedBy: 'owner',
+        modifiedUtc: 1,
+        requestSets: [],
+      }),
+    );
+    routeStub.snapshot = {
+      paramMap: convertToParamMap({ requestId: '42' }),
+      routeConfig: { path: 'admin/requests/:requestId' },
+    };
+
+    routeUrl.next([]);
+    fixture.detectChanges();
+
+    expect(titleResearchRequestsService.getById).toHaveBeenCalledWith(42);
+    expect(component['selectedRequest']()?.id).toBe(42);
+  });
+
+  it('should navigate back to the admin queue when the detail view requests it', () => {
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component['selectedRequest'].set({
+      id: 42,
+      name: 'Request 42',
+      status: 'FAILED',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [],
+    });
+    fixture.detectChanges();
+
+    const detail = fixture.debugElement.query(By.directive(TitleResearchAdminRequestDetail))
+      .componentInstance as TitleResearchAdminRequestDetail;
+    detail.backRequested.emit();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/title-research/admin']);
   });
 
   it('should retry failed requests when the admin detail component emits retryRequested', () => {
@@ -201,5 +286,132 @@ describe('TitleResearchAdmin', () => {
 
     expect(titleResearchRequestsService.retry).toHaveBeenCalledWith(42);
     expect(component['selectedRequest']()?.status).toBe('PENDING');
+  });
+
+  it('should retry failed files when the admin detail component emits fileRetryRequested', () => {
+    titleResearchRequestsService.retryFile.mockReturnValue(
+      of({
+        id: 42,
+        name: 'Request 42',
+        status: 'PENDING',
+        runbookUrl: null,
+        createdBy: 'owner',
+        createdUtc: 1,
+        modifiedBy: 'admin',
+        modifiedUtc: 2,
+        requestSets: [
+          {
+            id: 10,
+            name: 'Parcel A',
+            status: 'PENDING',
+            outputUrl: null,
+            createdBy: 'owner',
+            createdUtc: 1,
+            modifiedBy: 'admin',
+            modifiedUtc: 2,
+            reviewStatus: 'PENDING',
+            reviewedFileCount: 0,
+            reviewableFileCount: 0,
+            files: [
+              {
+                id: 20,
+                requestSetId: 10,
+                fileName: 'alpha.pdf',
+                fileType: 'application/pdf',
+                fileSize: 123,
+                status: 'PENDING',
+                createdBy: 'owner',
+                createdUtc: 1,
+                modifiedBy: 'admin',
+                modifiedUtc: 2,
+                downloadUrl: '/download',
+                reviewStatus: 'PENDING',
+                reviewedUtc: null,
+                reviewedBy: null,
+                log: null,
+                hasCorrections: false,
+                canReview: false,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    component['selectedRequest'].set({
+      id: 42,
+      name: 'Request 42',
+      status: 'FAILED',
+      runbookUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      requestSets: [
+        {
+          id: 10,
+          name: 'Parcel A',
+          status: 'FAILED',
+          outputUrl: null,
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          reviewStatus: 'PENDING',
+          reviewedFileCount: 0,
+          reviewableFileCount: 0,
+          files: [
+            {
+              id: 20,
+              requestSetId: 10,
+              fileName: 'alpha.pdf',
+              fileType: 'application/pdf',
+              fileSize: 123,
+              status: 'FAILED',
+              createdBy: 'owner',
+              createdUtc: 1,
+              modifiedBy: 'owner',
+              modifiedUtc: 1,
+              downloadUrl: '/download',
+              reviewStatus: 'PENDING',
+              reviewedUtc: null,
+              reviewedBy: null,
+              log: 'timed out',
+              hasCorrections: false,
+              canReview: false,
+            },
+          ],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const detail = fixture.debugElement.query(By.directive(TitleResearchAdminRequestDetail))
+      .componentInstance as TitleResearchAdminRequestDetail;
+    detail.fileRetryRequested.emit({
+      id: 20,
+      requestSetId: 10,
+      fileName: 'alpha.pdf',
+      fileType: 'application/pdf',
+      fileSize: 123,
+      status: 'FAILED',
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      downloadUrl: '/download',
+      reviewStatus: 'PENDING',
+      reviewedUtc: null,
+      reviewedBy: null,
+      log: 'timed out',
+      hasCorrections: false,
+      canReview: false,
+    });
+
+    expect(titleResearchRequestsService.retryFile).toHaveBeenCalledWith(42, 10, 20);
+    expect(component['selectedRequest']()?.requestSets[0].files[0].status).toBe('PENDING');
+    expect(toastService.success).toHaveBeenCalledWith(
+      'Document Retried',
+      'alpha.pdf was reset to pending.',
+    );
   });
 });
