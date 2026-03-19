@@ -14,6 +14,7 @@ public class TrendingAnalysisService : ITrendingAnalysisService
     private readonly UnifiedPlatformDataContext _context;
     private readonly IConfiguration _configuration;
     private readonly ILogger<TrendingAnalysisService> _logger;
+    private readonly LogsQueryClient _logsQueryClient;
     private const byte ArchivedArticleStatus = 1;
     private const int RetentionDays = 7;
     private const int RecentErrorsLimit = 10;
@@ -55,6 +56,24 @@ public class TrendingAnalysisService : ITrendingAnalysisService
         _context = context;
         _configuration = configuration;
         _logger = logger;
+        _logsQueryClient = CreateLogsQueryClient(configuration);
+    }
+
+    private static LogsQueryClient CreateLogsQueryClient(IConfiguration configuration)
+    {
+        var managedIdentityClientId = configuration["ApplicationInsights:ManagedIdentityClientId"];
+        if (!string.IsNullOrWhiteSpace(managedIdentityClientId)
+            && managedIdentityClientId.StartsWith("__", StringComparison.Ordinal)
+            && managedIdentityClientId.EndsWith("__", StringComparison.Ordinal))
+        {
+            managedIdentityClientId = null;
+        }
+
+        var credential = string.IsNullOrWhiteSpace(managedIdentityClientId)
+            ? new ManagedIdentityCredential()
+            : new ManagedIdentityCredential(managedIdentityClientId);
+
+        return new LogsQueryClient(credential);
     }
 
     private static long? TryParseDateTime(object? value)
@@ -260,14 +279,12 @@ public class TrendingAnalysisService : ITrendingAnalysisService
         try
         {
             _logger.LogInformation("Querying Application Insights with WorkspaceId: {WorkspaceId}", workspaceId);
-            var credential = new DefaultAzureCredential();
-            var client = new LogsQueryClient(credential);
 
             var query = TrendingQuery;
 
             _logger.LogInformation("Executing KQL query against Application Insights (workspace)");
 
-            var response = await client.QueryWorkspaceAsync(
+            var response = await _logsQueryClient.QueryWorkspaceAsync(
                 workspaceId,
                 query,
                 new LogsQueryTimeRange(TimeSpan.FromDays(7)),

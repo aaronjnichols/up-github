@@ -15,24 +15,24 @@ public static class TrendingEndpoints
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent-errors/app-insights"), GetRecentApplicationInsightsErrorsAsync)
             .WithName("GetRecentApplicationInsightsErrors")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent-events/page-usage"), GetRecentPageUsageEventsAsync)
             .WithName("GetRecentPageUsageEvents")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent/diagnostics"), GetRecentDiagnosticsAsync)
             .WithName("GetRecentDiagnostics")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent-errors/breaking-logs"), GetRecentBreakingLogsAsync)
             .WithName("GetRecentBreakingLogs")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapPost(UrlExtensions.CombineUrlPath(path, "analyze"), TriggerAnalysisAsync)
             .WithName("TriggerTrendingAnalysis")
             .WithDescription("Queries Application Insights for the top 10 errors from the last 7 days and creates new trending snapshots.")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
     }
 
     private static async Task<IResult> GetTrendingAsync(ITrendingService service)
