@@ -30,9 +30,9 @@ import {
   template: `
     <app-page>
       <ng-template #navBar>
-        <app-support-nav-bar [isAdmin]="isAdmin()" />
+        <app-support-nav-bar />
       </ng-template>
-      <div class="space-y-3">
+      <div class="space-y-1">
         <div class="grid gap-2 lg:grid-cols-[3fr_2fr]">
           <app-card title="Recent Errors (Application Insights)">
             <app-table
@@ -46,8 +46,8 @@ import {
         <app-card title="Recent Issues (Custom Logs)">
           <app-table [columnDefs]="breakingLogColumnDefs" [rowData]="breakingLogs()" />
         </app-card>
-        <div class="mt-3 grid gap-6">
-          <app-trending-panel [showViewAll]="false" />
+        <div class="mt-1 grid gap-6">
+          <app-trending-panel [showViewAll]="false" [isAdmin]="isAdmin()" />
         </div>
       </div>
     </app-page>
@@ -172,10 +172,7 @@ export class AdminDashboard implements OnInit {
   ngOnInit(): void {
     this.currentUserService.getUser().subscribe((user) => {
       this.isAdmin.set(user.claims.includes('SUPPORT_ADMIN'));
-
-      if (this.isAdmin()) {
-        this.loadDashboardData();
-      }
+      this.loadDashboardData();
     });
   }
 

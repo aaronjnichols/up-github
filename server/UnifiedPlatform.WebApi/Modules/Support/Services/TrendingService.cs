@@ -12,13 +12,12 @@ namespace UnifiedPlatform.WebApi.Modules.Support.Services;
 
 public class TrendingService : ITrendingService
 {
-    private static readonly DefaultAzureCredential SharedCredential = new();
-    private static readonly LogsQueryClient SharedLogsQueryClient = new(SharedCredential);
     private const byte ArchivedArticleStatus = 1;
 
     private readonly UnifiedPlatformDataContext _context;
     private readonly IConfiguration _configuration;
     private readonly ILogger<TrendingService> _logger;
+    private readonly LogsQueryClient _logsQueryClient;
 
     public TrendingService(
         UnifiedPlatformDataContext context,
@@ -28,6 +27,24 @@ public class TrendingService : ITrendingService
         _context = context;
         _configuration = configuration;
         _logger = logger;
+        _logsQueryClient = CreateLogsQueryClient(configuration);
+    }
+
+    private static LogsQueryClient CreateLogsQueryClient(IConfiguration configuration)
+    {
+        var managedIdentityClientId = configuration["ApplicationInsights:ManagedIdentityClientId"];
+        if (!string.IsNullOrWhiteSpace(managedIdentityClientId)
+            && managedIdentityClientId.StartsWith("__", StringComparison.Ordinal)
+            && managedIdentityClientId.EndsWith("__", StringComparison.Ordinal))
+        {
+            managedIdentityClientId = null;
+        }
+
+        var credential = string.IsNullOrWhiteSpace(managedIdentityClientId)
+            ? new ManagedIdentityCredential()
+            : new ManagedIdentityCredential(managedIdentityClientId);
+
+        return new LogsQueryClient(credential);
     }
 
     private static DateTimeOffset ParseTimestamp(JsonElement item)
@@ -132,7 +149,7 @@ public class TrendingService : ITrendingService
         };
         try
         {
-            return await SharedLogsQueryClient.QueryWorkspaceAsync(
+            return await _logsQueryClient.QueryWorkspaceAsync(
                 workspaceId,
                 query,
                 new LogsQueryTimeRange(TimeSpan.FromDays(7)),
