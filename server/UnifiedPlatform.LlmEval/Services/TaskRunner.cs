@@ -59,6 +59,9 @@ namespace UnifiedPlatform.LlmEval.Services
                 Attempts = request.Attempts,
                 MaxRepairRounds = request.MaxRepairRounds,
                 RepositoryRevision = revision,
+                SelectedTaskCount = request.Tasks.Count,
+                SuiteTaskCount = request.SuiteTaskCount,
+                IsFullSuite = request.Tasks.Count == request.SuiteTaskCount,
                 StartedAt = startedAt
             };
 
@@ -180,6 +183,7 @@ namespace UnifiedPlatform.LlmEval.Services
             for (var attempt = 1; attempt <= request.Attempts; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var attemptStartedAt = DateTimeOffset.Now;
                 var worktreeRoot = Path.Combine(request.RunDirectory, "w", $"t{taskNumber}-a{attempt}");
                 var artifactRoot = Path.Combine(request.RunDirectory, "artifacts", task.Id, $"attempt-{attempt}");
                 Directory.CreateDirectory(artifactRoot);
@@ -222,7 +226,7 @@ namespace UnifiedPlatform.LlmEval.Services
                         break;
                     }
                 }
-                catch
+                catch (OperationCanceledException)
                 {
                     if (request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
                     {
@@ -232,6 +236,31 @@ namespace UnifiedPlatform.LlmEval.Services
                     }
 
                     throw;
+                }
+                catch (Exception ex)
+                {
+                    if (request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
+                    {
+                        emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "cleaning", "removing worktree", TaskRunStatus.Cleaning));
+                        _git.RemoveWorktree(worktreeRoot);
+                        createdWorktrees.Remove(worktreeRoot);
+                    }
+
+                    var failedResult = CreateTaskErrorResult(task, attempt, worktreeRoot, artifactRoot, attemptStartedAt, ex);
+                    best = ChooseBetter(best, failedResult);
+                    emit(CreateTaskEvent(
+                        Path.GetFileName(request.RunDirectory),
+                        request.Model,
+                        task,
+                        taskNumber,
+                        request.Tasks.Count,
+                        attempt,
+                        0,
+                        "failed",
+                        failedResult.ShortDetail,
+                        TaskRunStatus.Failed,
+                        failedResult.Score,
+                        false));
                 }
             }
 
@@ -879,6 +908,44 @@ namespace UnifiedPlatform.LlmEval.Services
                     DurationSeconds = 0,
                     OutputPreview = CreatePreview(message)
                 }
+            };
+        }
+
+        private static TaskRunResult CreateTaskErrorResult(
+            TaskDefinition task,
+            int attempt,
+            string worktreeRoot,
+            string artifactRoot,
+            DateTimeOffset startedAt,
+            Exception ex)
+        {
+            var finishedAt = DateTimeOffset.Now;
+            var logPath = Path.Combine(artifactRoot, "task-error.log");
+            File.WriteAllText(logPath, ex.ToString());
+            var message = ex.GetBaseException().Message.Replace("\r\n", " ", StringComparison.Ordinal).Trim();
+            var detail = message.Length <= 160 ? message : message[..160] + "...";
+
+            return new TaskRunResult
+            {
+                TaskId = task.Id,
+                Title = task.Title,
+                Category = task.Category,
+                Kind = task.Kind,
+                Points = task.Points,
+                Score = 0,
+                Passed = false,
+                ShortDetail = detail,
+                AttemptNumber = attempt,
+                RepairRoundsUsed = 0,
+                WorktreePath = worktreeRoot,
+                ModelResponsePath = logPath,
+                PromptTokens = 0,
+                CompletionTokens = 0,
+                TotalTokens = 0,
+                TokensPerSecond = 0,
+                CompletionSeconds = Math.Round((finishedAt - startedAt).TotalSeconds, 2),
+                StartedAt = startedAt,
+                FinishedAt = finishedAt
             };
         }
 

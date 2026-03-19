@@ -50,7 +50,7 @@ namespace UnifiedPlatform.LlmEval
                 {
                     "list-tasks" => ListTasks(ui, suite),
                     "run" => RunSuite(ui, options, suite, repoRoot, projectRoot),
-                    "leaderboard" => Leaderboard(ui, options, projectRoot),
+                    "leaderboard" => Leaderboard(ui, options, projectRoot, suite.Tasks.Count),
                     "cleanup" => Cleanup(ui, options, repoRoot, projectRoot),
                     "verify-seeds" => VerifySeeds(ui, options, suite, repoRoot, projectRoot),
                     _ => Fail($"Unknown command '{options.Command}'. Use 'help' for usage.")
@@ -84,7 +84,7 @@ namespace UnifiedPlatform.LlmEval
             var runRoot = options.ResolveRunRoot(projectRoot);
             Directory.CreateDirectory(runRoot);
             var runHistory = new RunHistoryService();
-            var priorRuns = runHistory.ListRuns(runRoot);
+            var priorRuns = runHistory.ListRuns(runRoot, suite.Tasks.Count);
 
             var lmStudioClient = new LmStudioClient(options.Endpoint, options.ApiKey, TimeSpan.FromMinutes(options.RequestTimeoutMinutes));
             var git = new GitWorktreeManager(repoRoot);
@@ -116,6 +116,7 @@ namespace UnifiedPlatform.LlmEval
                 options.MaxRepairRounds,
                 options.Attempts,
                 options.CleanupWorktrees,
+                suite.Tasks.Count,
                 selectedTasks);
             var report = ui.RunWithLiveDisplay((progress, cancellationToken) => runner.Run(request, progress, cancellationToken));
 
@@ -139,7 +140,7 @@ namespace UnifiedPlatform.LlmEval
 
             while (true)
             {
-                var recentRuns = new RunHistoryService().ListRuns(sessionOptions.ResolveRunRoot(projectRoot));
+                var recentRuns = new RunHistoryService().ListRuns(sessionOptions.ResolveRunRoot(projectRoot), suite.Tasks.Count);
                 var action = ui.PromptHomeAction(sessionOptions, suite, recentRuns);
 
                 switch (action)
@@ -155,6 +156,10 @@ namespace UnifiedPlatform.LlmEval
                         {
                             ui.WriteCancellation();
                         }
+                        catch (Exception ex)
+                        {
+                            ui.WriteError(ex.Message);
+                        }
 
                         ui.WaitForContinue();
                         break;
@@ -166,7 +171,7 @@ namespace UnifiedPlatform.LlmEval
                         ShowTasks(ui, suite);
                         break;
                     case HomeAction.Leaderboard:
-                        ShowLeaderboard(ui, sessionOptions, projectRoot);
+                        ShowLeaderboard(ui, sessionOptions, projectRoot, suite.Tasks.Count);
                         break;
                     case HomeAction.CleanupRuns:
                     {
@@ -189,13 +194,13 @@ namespace UnifiedPlatform.LlmEval
             ui.WaitForContinue();
         }
 
-        private static void ShowLeaderboard(ConsoleApp ui, CliOptions options, string projectRoot)
+        private static void ShowLeaderboard(ConsoleApp ui, CliOptions options, string projectRoot, int suiteTaskCount)
         {
             var runHistory = new RunHistoryService();
             while (true)
             {
                 var leaderboard = runHistory.BuildLeaderboard(
-                    runHistory.ListRuns(options.ResolveRunRoot(projectRoot)),
+                    runHistory.ListRuns(options.ResolveRunRoot(projectRoot), suiteTaskCount),
                     options.LeaderboardSort,
                     options.GetLeaderboardModelFilters());
                 var action = ui.ShowInteractiveLeaderboard(leaderboard);
@@ -225,16 +230,42 @@ namespace UnifiedPlatform.LlmEval
             var cleanup = new CleanupService(git);
             var runRoot = options.ResolveRunRoot(projectRoot);
             var runId = ui.PromptCleanupTarget(cleanup.ListRuns(runRoot));
-            var summary = cleanup.CleanupRunWorktrees(runRoot, runId);
+            if (runId is null && cleanup.ListRuns(runRoot).Count == 0)
+            {
+                ui.WaitForContinue();
+                return;
+            }
+
+            var action = ui.PromptCleanupAction(runId);
+            if (action == CleanupAction.Back)
+            {
+                return;
+            }
+
+            CleanupSummary summary;
+            if (action == CleanupAction.DeleteRun)
+            {
+                if (!ui.ConfirmDeleteRun(runId))
+                {
+                    return;
+                }
+
+                summary = cleanup.DeleteRuns(runRoot, runId);
+            }
+            else
+            {
+                summary = cleanup.CleanupRunWorktrees(runRoot, runId);
+            }
+
             ui.WriteCleanupSummary(summary, runId);
             ui.WaitForContinue();
         }
 
-        private static int Leaderboard(ConsoleApp ui, CliOptions options, string projectRoot)
+        private static int Leaderboard(ConsoleApp ui, CliOptions options, string projectRoot, int suiteTaskCount)
         {
             var runHistory = new RunHistoryService();
             var leaderboard = runHistory.BuildLeaderboard(
-                runHistory.ListRuns(options.ResolveRunRoot(projectRoot)),
+                runHistory.ListRuns(options.ResolveRunRoot(projectRoot), suiteTaskCount),
                 options.LeaderboardSort,
                 options.GetLeaderboardModelFilters());
             ui.WriteLeaderboard(leaderboard);

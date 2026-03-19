@@ -66,7 +66,10 @@ namespace UnifiedPlatform.LlmEval.Services
             var body = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
             stopwatch.Stop();
             var requestFinishedAt = DateTimeOffset.Now;
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(BuildRequestFailureMessage(model, response, body));
+            }
 
             using var document = JsonDocument.Parse(body);
             var content = document.RootElement
@@ -120,6 +123,60 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             return property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out var value) ? value : 0;
+        }
+
+        private string BuildRequestFailureMessage(string model, HttpResponseMessage response, string body)
+        {
+            var detail = ExtractErrorDetail(body);
+            var status = $"{(int)response.StatusCode} ({response.ReasonPhrase})";
+            return string.IsNullOrWhiteSpace(detail)
+                ? $"Model request failed for '{model}' at '{_endpoint}': {status}."
+                : $"Model request failed for '{model}' at '{_endpoint}': {status}. {detail}";
+        }
+
+        private static string? ExtractErrorDetail(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return null;
+            }
+
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                var root = document.RootElement;
+                if (root.TryGetProperty("error", out var error))
+                {
+                    if (error.ValueKind == JsonValueKind.String)
+                    {
+                        return error.GetString();
+                    }
+
+                    if (error.ValueKind == JsonValueKind.Object)
+                    {
+                        if (error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                        {
+                            return message.GetString();
+                        }
+
+                        if (error.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String)
+                        {
+                            return code.GetString();
+                        }
+                    }
+                }
+
+                if (root.TryGetProperty("message", out var rootMessage) && rootMessage.ValueKind == JsonValueKind.String)
+                {
+                    return rootMessage.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+            }
+
+            var normalized = body.Replace("\r\n", " ", StringComparison.Ordinal).Trim();
+            return normalized.Length <= 240 ? normalized : normalized[..240] + "...";
         }
     }
 }

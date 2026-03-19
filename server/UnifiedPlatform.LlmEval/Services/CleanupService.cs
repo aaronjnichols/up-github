@@ -67,6 +67,63 @@ namespace UnifiedPlatform.LlmEval.Services
             return summary;
         }
 
+        public CleanupSummary DeleteRuns(string runRoot, string? runId = null)
+        {
+            var summary = new CleanupSummary
+            {
+                RunRoot = runRoot
+            };
+
+            if (!Directory.Exists(runRoot))
+            {
+                _git.PruneWorktrees();
+                return summary;
+            }
+
+            var runDirectories = string.IsNullOrWhiteSpace(runId)
+                ? Directory.GetDirectories(runRoot)
+                : new[] { Path.Combine(runRoot, runId) };
+
+            foreach (var runDirectory in runDirectories.Where(Directory.Exists))
+            {
+                var worktreeRoot = Path.Combine(runDirectory, "w");
+                if (Directory.Exists(worktreeRoot))
+                {
+                    foreach (var worktree in Directory.GetDirectories(worktreeRoot))
+                    {
+                        if (TryRemoveWorktree(worktree))
+                        {
+                            summary.RemovedWorktrees++;
+                        }
+                        else
+                        {
+                            summary.FailedRemovals++;
+                            summary.Failures.Add(worktree);
+                        }
+                    }
+                }
+
+                if (summary.Failures.Any(path => path.StartsWith(runDirectory, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    Directory.Delete(runDirectory, true);
+                    summary.RemovedRunDirectories++;
+                }
+                catch
+                {
+                    summary.FailedRemovals++;
+                    summary.Failures.Add(runDirectory);
+                }
+            }
+
+            _git.PruneWorktrees();
+            return summary;
+        }
+
         public IReadOnlyList<SavedRunSummary> ListRuns(string runRoot)
         {
             if (!Directory.Exists(runRoot))

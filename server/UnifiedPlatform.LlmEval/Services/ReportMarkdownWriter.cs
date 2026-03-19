@@ -17,6 +17,7 @@ namespace UnifiedPlatform.LlmEval.Services
             builder.AppendLine($"- Revision: `{report.RepositoryRevision}`");
             builder.AppendLine($"- Attempts: `{report.Attempts}`");
             builder.AppendLine($"- Max repair rounds: `{report.MaxRepairRounds}`");
+            builder.AppendLine($"- Scope: `{(report.IsFullSuite ? "full-suite" : "partial")} ({report.SelectedTaskCount}/{report.SuiteTaskCount} tasks)`");
             builder.AppendLine($"- Started: `{report.StartedAt:O}`");
             builder.AppendLine($"- Finished: `{report.FinishedAt:O}`");
             builder.AppendLine($"- Duration: `{(report.FinishedAt - report.StartedAt):hh\\:mm\\:ss}`");

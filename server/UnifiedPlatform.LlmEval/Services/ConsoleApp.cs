@@ -16,6 +16,7 @@ namespace UnifiedPlatform.LlmEval.Services
         private readonly RunRuntimeTracker _runtimeTracker = new();
         private RunScreenView _view = RunScreenView.Overview;
         private RunPanelFocus _focusedPanel = RunPanelFocus.Queue;
+        private int _queueScrollOffset;
         private int _selectedTaskIndex;
         private int _eventScrollOffset;
         private int _promptScrollOffset;
@@ -205,6 +206,26 @@ namespace UnifiedPlatform.LlmEval.Services
             return string.Equals(selection, "All runs", StringComparison.OrdinalIgnoreCase) ? null : selection;
         }
 
+        public CleanupAction PromptCleanupAction(string? runId)
+            => AnsiConsole.Prompt(
+                new SelectionPrompt<CleanupAction>()
+                    .Title("[bold]Choose cleanup action[/]")
+                    .AddChoices(CleanupAction.CleanupWorktrees, CleanupAction.DeleteRun, CleanupAction.Back)
+                    .UseConverter(action => action switch
+                    {
+                        CleanupAction.CleanupWorktrees => string.IsNullOrWhiteSpace(runId) ? "Cleanup Preserved Worktrees For All Runs" : $"Cleanup Preserved Worktrees For {runId}",
+                        CleanupAction.DeleteRun => string.IsNullOrWhiteSpace(runId) ? "Delete All Saved Runs" : $"Delete Run {runId}",
+                        CleanupAction.Back => "Back",
+                        _ => action.ToString()
+                    }));
+
+        public bool ConfirmDeleteRun(string? runId)
+            => AnsiConsole.Confirm(
+                string.IsNullOrWhiteSpace(runId)
+                    ? "Delete all saved LLMEval runs? This removes reports and artifacts."
+                    : $"Delete saved run '{runId}'? This removes its reports and artifacts.",
+                false);
+
         public LeaderboardSort PromptLeaderboardSort(LeaderboardSort currentSort)
             => AnsiConsole.Prompt(
                 new SelectionPrompt<LeaderboardSort>()
@@ -279,6 +300,7 @@ namespace UnifiedPlatform.LlmEval.Services
             scorecard.AddColumn();
             scorecard.AddColumn();
             scorecard.AddRow("[bold]Model[/]", Markup.Escape(report.Model));
+            scorecard.AddRow("[bold]Scope[/]", report.IsFullSuite ? $"full suite ({report.SelectedTaskCount}/{report.SuiteTaskCount})" : $"partial run ({report.SelectedTaskCount}/{report.SuiteTaskCount})");
             scorecard.AddRow("[bold]Overall[/]", ScoreMarkup(report.NormalizedOverallScore));
             scorecard.AddRow("[bold]Grade[/]", GradeMarkup(report.Grade));
             scorecard.AddRow("[bold]Duration[/]", (report.FinishedAt - report.StartedAt).ToString(@"hh\:mm\:ss"));
@@ -357,9 +379,9 @@ namespace UnifiedPlatform.LlmEval.Services
 
             var summaryCards = new Columns(new IRenderable[]
             {
-                BuildLeaderboardMetricCard("Sort", GetLeaderboardSortLabel(leaderboard.Sort), leaderboard.Runs.Count == 0 ? "No completed runs yet" : $"{leaderboard.Runs.Count} scored runs"),
+                BuildLeaderboardMetricCard("Sort", GetLeaderboardSortLabel(leaderboard.Sort), leaderboard.Runs.Count == 0 ? "No full-suite runs yet" : $"{leaderboard.Runs.Count} full-suite scored runs"),
                 BuildLeaderboardMetricCard("Model Filter", leaderboard.ModelFilters.Count == 0 ? "All models" : string.Join(", ", leaderboard.ModelFilters), leaderboard.ModelFilters.Count == 0 ? "No filter applied" : $"{leaderboard.Models.Count} models matched"),
-                BuildLeaderboardMetricCard("Best Overall", bestRun?.OverallScore is double best ? $"{best:F1}" : "-", bestRun is null ? "Waiting for reports" : $"{bestRun.Model} • {bestRun.RunId}"),
+                BuildLeaderboardMetricCard("Best Overall", bestRun?.OverallScore is double best ? $"{best:F1}" : "-", bestRun is null ? "Waiting for full-suite reports" : $"{bestRun.Model} • {bestRun.RunId}"),
                 BuildLeaderboardMetricCard("Fastest", fastestRun?.AverageTokensPerSecond is double fastest ? $"{fastest:F2} t/s" : "-", fastestRun is null ? "No throughput data" : $"{fastestRun.Model} • {fastestRun.RunId}"),
                 BuildLeaderboardMetricCard("Efficient", mostEfficientRun?.ScorePer1kTokens is double efficient ? $"{efficient:F3}" : "-", mostEfficientRun is null ? "No token data" : $"{mostEfficientRun.Model} • {mostEfficientRun.RunId}")
             })
@@ -509,6 +531,7 @@ namespace UnifiedPlatform.LlmEval.Services
             {
                 _view = RunScreenView.Overview;
                 _focusedPanel = RunPanelFocus.Queue;
+                _queueScrollOffset = 0;
                 _selectedTaskIndex = 0;
                 _eventScrollOffset = 0;
                 _promptScrollOffset = 0;
@@ -548,6 +571,13 @@ namespace UnifiedPlatform.LlmEval.Services
                 {
                     _selectedTaskIndex = Math.Max(0, taskCount - 1);
                 }
+
+                var detailedQueuePageSize = GetQueuePageSize(true);
+                var compactQueuePageSize = GetQueuePageSize(false);
+                var maxQueueOffset = Math.Max(
+                    0,
+                    Math.Max(taskCount - detailedQueuePageSize, taskCount - compactQueuePageSize));
+                _queueScrollOffset = Math.Clamp(_queueScrollOffset, 0, maxQueueOffset);
             }
         }
 
@@ -682,7 +712,7 @@ namespace UnifiedPlatform.LlmEval.Services
             switch (_focusedPanel)
             {
                 case RunPanelFocus.Queue:
-                    _selectedTaskIndex = Math.Clamp(_selectedTaskIndex + delta, 0, Math.Max(0, _runtimeTracker.State.Tasks.Count - 1));
+                    _queueScrollOffset = Math.Max(0, _queueScrollOffset + delta);
                     break;
                 case RunPanelFocus.Prompt:
                     _promptScrollOffset = Math.Max(0, _promptScrollOffset + delta);
@@ -704,7 +734,7 @@ namespace UnifiedPlatform.LlmEval.Services
             switch (_focusedPanel)
             {
                 case RunPanelFocus.Queue:
-                    _selectedTaskIndex = toEnd ? Math.Max(0, _runtimeTracker.State.Tasks.Count - 1) : 0;
+                    _queueScrollOffset = toEnd ? int.MaxValue : 0;
                     break;
                 case RunPanelFocus.Prompt:
                     _promptScrollOffset = toEnd ? int.MaxValue : 0;
@@ -796,12 +826,9 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             var orderedTasks = state.Tasks.OrderBy(item => item.QueueIndex).ToList();
-            var pageSize = detailed ? 12 : 8;
-            var startIndex = 0;
-            if (orderedTasks.Count > pageSize)
-            {
-                startIndex = Math.Clamp(_selectedTaskIndex - (pageSize / 2), 0, orderedTasks.Count - pageSize);
-            }
+            var pageSize = GetQueuePageSize(detailed);
+            _queueScrollOffset = Math.Clamp(_queueScrollOffset, 0, Math.Max(0, orderedTasks.Count - pageSize));
+            var startIndex = _queueScrollOffset;
 
             foreach (var task in orderedTasks.Skip(startIndex).Take(pageSize))
             {
@@ -987,6 +1014,24 @@ namespace UnifiedPlatform.LlmEval.Services
         {
             var highlightedLines = BuildPromptHighlightLines(content);
             return BuildMarkupLinesPanel("Prompt Preview", highlightedLines, RunPanelFocus.Prompt, ref _promptScrollOffset, pageSize);
+        }
+
+        private static int GetQueuePageSize(bool detailed)
+        {
+            if (!CanUseInteractiveConsole)
+            {
+                return detailed ? 16 : 10;
+            }
+
+            var windowHeight = Console.WindowHeight;
+            if (windowHeight <= 0)
+            {
+                return detailed ? 16 : 10;
+            }
+
+            var reservedLines = detailed ? 20 : 28;
+            var minimumRows = detailed ? 8 : 6;
+            return Math.Max(minimumRows, windowHeight - reservedLines);
         }
 
         private static int GetIoPanelPageSize(bool singlePane)

@@ -14,6 +14,7 @@ namespace UnifiedPlatform.LlmEval.Models
         int MaxRepairRounds,
         int Attempts,
         bool CleanupWorktrees,
+        int SuiteTaskCount,
         IReadOnlyList<TaskDefinition> Tasks);
 
     internal sealed class EvalRunReport
@@ -26,6 +27,9 @@ namespace UnifiedPlatform.LlmEval.Models
         public DateTimeOffset StartedAt { get; set; }
         public DateTimeOffset FinishedAt { get; set; }
         public string RepositoryRevision { get; set; } = string.Empty;
+        public int SelectedTaskCount { get; set; }
+        public int SuiteTaskCount { get; set; }
+        public bool IsFullSuite { get; set; }
         public List<TaskRunResult> TaskResults { get; set; } = new();
         public double TotalScore { get; set; }
         public double TotalPossibleScore { get; set; }

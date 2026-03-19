@@ -267,6 +267,13 @@ namespace UnifiedPlatform.LlmEval.Models
         Exit
     }
 
+    internal enum CleanupAction
+    {
+        CleanupWorktrees,
+        DeleteRun,
+        Back
+    }
+
     internal enum LeaderboardAction
     {
         Refresh,
@@ -293,6 +300,9 @@ namespace UnifiedPlatform.LlmEval.Models
         public string Model { get; set; } = string.Empty;
         public bool HasWorktrees { get; set; }
         public bool HasReport { get; set; }
+        public bool IsFullSuite { get; set; }
+        public int SelectedTaskCount { get; set; }
+        public int SuiteTaskCount { get; set; }
         public DateTimeOffset LastWriteTime { get; set; }
         public double? OverallScore { get; set; }
         public double? PatchScore { get; set; }

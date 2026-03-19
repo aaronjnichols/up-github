@@ -14,7 +14,7 @@ namespace UnifiedPlatform.LlmEval.Services
             PropertyNameCaseInsensitive = true
         };
 
-        public IReadOnlyList<SavedRunSummary> ListRuns(string runRoot)
+        public IReadOnlyList<SavedRunSummary> ListRuns(string runRoot, int? currentSuiteTaskCount = null)
         {
             if (!Directory.Exists(runRoot))
             {
@@ -22,14 +22,14 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             return Directory.GetDirectories(runRoot)
-                .Select(CreateSummary)
+                .Select(path => CreateSummary(path, currentSuiteTaskCount))
                 .OrderByDescending(x => x.LastWriteTime)
                 .ToList();
         }
 
         public RunComparisonSummary BuildComparison(EvalRunReport currentReport, IReadOnlyList<SavedRunSummary> priorRuns)
         {
-            var ordered = priorRuns
+            var ordered = FilterComparableRuns(priorRuns, currentReport.IsFullSuite, currentReport.SelectedTaskCount, currentReport.SuiteTaskCount)
                 .Where(x => x.OverallScore.HasValue)
                 .OrderByDescending(x => x.OverallScore)
                 .ThenByDescending(x => x.LastWriteTime)
@@ -55,7 +55,7 @@ namespace UnifiedPlatform.LlmEval.Services
         public LeaderboardView BuildLeaderboard(IReadOnlyList<SavedRunSummary> runs, LeaderboardSort sort, IReadOnlyList<string>? modelFilters = null)
         {
             var completedRuns = runs
-                .Where(x => x.HasReport && x.OverallScore.HasValue)
+                .Where(x => x.HasReport && x.OverallScore.HasValue && x.IsFullSuite)
                 .ToList();
 
             var normalizedFilters = NormalizeModelFilters(modelFilters);
@@ -75,7 +75,7 @@ namespace UnifiedPlatform.LlmEval.Services
             };
         }
 
-        private SavedRunSummary CreateSummary(string runDirectory)
+        private SavedRunSummary CreateSummary(string runDirectory, int? currentSuiteTaskCount)
         {
             var reportPath = Path.Combine(runDirectory, "reports", "report.json");
             var worktreePath = Path.Combine(runDirectory, "w");
@@ -98,7 +98,14 @@ namespace UnifiedPlatform.LlmEval.Services
                 var report = JsonSerializer.Deserialize<EvalRunReport>(File.ReadAllText(reportPath), JsonOptions);
                 if (report is not null)
                 {
+                    var selectedTaskCount = report.SelectedTaskCount > 0 ? report.SelectedTaskCount : report.TaskResults.Count;
+                    var suiteTaskCount = report.SuiteTaskCount > 0 ? report.SuiteTaskCount : currentSuiteTaskCount.GetValueOrDefault();
                     summary.Model = report.Model;
+                    summary.SelectedTaskCount = selectedTaskCount;
+                    summary.SuiteTaskCount = suiteTaskCount;
+                    summary.IsFullSuite = report.SuiteTaskCount > 0
+                        ? report.IsFullSuite
+                        : currentSuiteTaskCount.HasValue && selectedTaskCount == currentSuiteTaskCount.Value;
                     summary.OverallScore = report.NormalizedOverallScore;
                     summary.PatchScore = report.PatchNormalizedScore;
                     summary.AnalysisScore = report.AnalysisNormalizedScore;
@@ -172,6 +179,15 @@ namespace UnifiedPlatform.LlmEval.Services
             var materialized = values.Where(x => x.HasValue).Select(x => x!.Value).ToList();
             return materialized.Count == 0 ? 0 : Math.Round(materialized.Average(), decimals);
         }
+
+        private static IEnumerable<SavedRunSummary> FilterComparableRuns(
+            IEnumerable<SavedRunSummary> runs,
+            bool isFullSuite,
+            int selectedTaskCount,
+            int suiteTaskCount)
+            => isFullSuite
+                ? runs.Where(run => run.IsFullSuite)
+                : runs.Where(run => !run.IsFullSuite && run.SelectedTaskCount == selectedTaskCount && run.SuiteTaskCount == suiteTaskCount);
 
         private static IReadOnlyList<string> NormalizeModelFilters(IReadOnlyList<string>? modelFilters)
             => modelFilters is null
