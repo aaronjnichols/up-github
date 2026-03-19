@@ -16,8 +16,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="Spectre.Console.Analyzer">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="Assets\**\*.cs" />
+    <Compile Remove="artifacts\**\*.cs" />
     <Compile Remove="runs\**\*.cs" />
+    <None Remove="artifacts\**\*" />
     <None Remove="runs\**\*" />
     <None Include="suite.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

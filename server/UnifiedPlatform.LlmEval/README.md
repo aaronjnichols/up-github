@@ -1,19 +1,38 @@
 # UnifiedPlatform LLM Eval
 
-This directory contains a local-model evaluation harness for coding models that target this repository. It is designed for LM Studio's OpenAI-compatible server, creates an isolated git worktree for every task attempt, and scores both:
+This directory contains a local-model evaluation harness for coding models that target this repository. It is designed for OpenAI-compatible local servers such as LM Studio, vLLM, or SGLang, renders a live Spectre.Console TUI while a run is in progress, creates an isolated git worktree for every task attempt, and scores both:
 
 - executable coding tasks that must pass validators
 - fixed repo-grounding benchmark tasks scored against expected signals
 
 ## What It Tests
 
-The initial suite has 10 tasks:
+The current suite has 20 tasks:
 
-- 4 repo-grounding analysis tasks based on real repository conventions and files
-- 3 synthetic .NET tasks using MSTest and .NET 10
-- 3 synthetic frontend TypeScript tasks validated with Node against the repo's installed client toolchain
+- 7 repo-grounding analysis tasks based on real repository conventions and files
+- 4 synthetic .NET patch tasks
+- 6 synthetic frontend patch tasks
+- 3 repo-style generation and test-writing tasks targeting Angular and MSTest/Vitest workflows
 
-The patch tasks are intentionally small and deterministic. The harness copies a broken seed into a fresh worktree, prompts the model for whole-file replacements in a strict JSON schema, writes those files, runs validators, and optionally gives the model one repair round with validator output.
+The patch tasks are intentionally small to medium in scope and deterministic. The harness copies a broken seed into a fresh worktree, prompts the model for whole-file replacements in a strict JSON schema, writes those files, runs static file assertions and validator commands, and optionally gives the model one repair round with validator output.
+
+The harness also records token telemetry from LM Studio's OpenAI-compatible `usage` payload when available. Finished runs show:
+
+- average completion tokens per second across tasks
+- peak completion tokens per second
+- score per second
+- score per 1k tokens
+- prompt/completion/total token counts
+- per-task tokens per second in the final score table
+
+During a live run the TUI now exposes:
+
+- a compact run header with elapsed time, ETA, current task, and pending queue preview
+- a queue board showing what is running now and what is coming up next
+- prompt and response previews for the selected task
+- validator trace details with command, family, phase, subcommand, silence gap, live output preview, and final exit code
+- a scrolling event timeline so you can see what the harness has been doing
+- hotkeys for switching views and expanding the prompt/response panes
 
 ## Why This Design
 
@@ -36,7 +55,7 @@ Applied here, that means:
 
 ## Prerequisites
 
-- LM Studio running with the local server enabled
+- An OpenAI-compatible local model server running
 - .NET 10 SDK
 - client dependencies installed in `client`
 - server restore/build available in `server`
@@ -52,14 +71,90 @@ dotnet restore UnifiedPlatform.sln
 
 ## Running It
 
-List tasks:
+Launch the interactive TUI:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform\server\UnifiedPlatform.LlmEval
+dotnet run
+```
+
+The default screen lets you:
+
+- start a new run
+- edit defaults
+- inspect the task catalog
+- inspect the leaderboard
+- clean up previous preserved runs
+- view help
+
+The home screen keeps the larger hero banner, but run and submenu screens use a compact header so the terminal is mostly data.
+
+## Live Run Hotkeys
+
+While a run is active:
+
+- `1` Overview
+- `2` Queue
+- `3` Model I/O
+- `4` Validators
+- `5` Task Detail
+- `Tab` Cycle views
+- `Left` / `Right` Move focus between panels
+- `Up` / `Down` Scroll the focused panel
+- `Page Up` / `Page Down` Jump-scroll the focused panel
+- `Home` / `End` Jump to the start or end of the focused pane
+- `P` Expand/collapse the prompt preview
+- `R` Expand/collapse the response preview
+- `L` Toggle concise vs verbose timeline
+- `X` or `Esc` Cancel the run
+
+Anything exposed as a CLI parameter for `run` is also configurable in the TUI, including:
+
+- model name
+- endpoint URL
+- API key
+- attempts
+- repair rounds
+- temperature
+- max tokens
+- request timeout
+- keep worktrees
+- repo root
+- suite path
+- run root
+- task selection
+
+When you start a run interactively, the TUI now asks for the model name first, then shows the full default configuration and lets you choose only the fields you want to edit. The default `max tokens` is `128000`.
+
+List tasks from the command line:
 
 ```powershell
 Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
 dotnet run --project server\UnifiedPlatform.LlmEval -- list-tasks
 ```
 
-Run the full suite against a local LM Studio model:
+Show the saved-run leaderboard:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- leaderboard
+```
+
+Sort the leaderboard by efficiency:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- leaderboard --leaderboard-sort score-per-1k-tokens
+```
+
+Filter the leaderboard to matching model names:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- leaderboard --leaderboard-model qwen
+```
+
+Run the full suite against a local model:
 
 ```powershell
 Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
@@ -87,6 +182,13 @@ Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
 dotnet run --project server\UnifiedPlatform.LlmEval -- run --model kimi-dev-72b --endpoint http://127.0.0.1:1234/v1
 ```
 
+Verify patch seeds:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- verify-seeds
+```
+
 Increase the request timeout for slower local models:
 
 ```powershell
@@ -107,10 +209,36 @@ Each run writes:
 
 - `.llm-eval-runs/<run-id>/reports/report.json`
 - `.llm-eval-runs/<run-id>/reports/report.md`
+- `.llm-eval-runs/<run-id>/reports/events.jsonl`
+- `.llm-eval-runs/<run-id>/reports/runtime-summary.json`
 - `.llm-eval-runs/<run-id>/artifacts/<task>/attempt-<n>/response.txt`
-- validator logs and applied file manifests
+- validator logs, completion metrics, and applied file manifests
 
 If `--keep-worktrees` is set, the worktrees remain under `.llm-eval-runs/<run-id>/w/`.
+
+If a run aborts with an exception, the harness now cleans up the created worktrees before exiting, even when `--keep-worktrees` was supplied.
+
+`events.jsonl` is a chronological record of the run lifecycle, including task status changes, model requests, response parse failures, and validator completions. `runtime-summary.json` is a compact aggregate snapshot derived from that event stream.
+
+Patch-task validators now run through a structured wrapper that emits machine-readable phase transitions while still preserving the raw validator output in the log. For existing suite commands the harness infers validator families from the command text, so `.NET` and `node` validators can surface phases such as `restore`, `build`, `test`, or `run` without requiring a full suite rewrite.
+
+While a run is active in the TUI, press `X` or `Esc` to request cancellation. The harness will cancel the in-flight model/validator step, clean up created worktrees, and return you to the shell.
+
+## Cleanup
+
+Clean up preserved worktrees from all prior runs:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- cleanup
+```
+
+Clean up preserved worktrees for one run id:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- cleanup --run-id 20260317-045907-omnicoder-9b
+```
 
 ## Scoring
 
@@ -127,6 +255,16 @@ For model comparisons, use the same:
 - max tokens
 - attempts
 
+The leaderboard supports these sort keys:
+
+- `overall`
+- `patch`
+- `analysis`
+- `throughput`
+- `score-per-second`
+- `score-per-1k-tokens`
+- `newest`
+
 ## Extending The Suite
 
 Add a new task in `suite.json`.
@@ -135,9 +273,10 @@ For a new patch task:
 
 1. Add a broken seed under `Assets/Seed/<task-id>/`.
 2. Point `seedDirectory` to that seed.
-3. Choose a `workspaceDirectory` that lives inside the worktree.
-4. Restrict `editableFiles` to only the files the model should replace.
-5. Add one or more validator commands.
+3. Add `canonicalDirectory` if you want `verify-seeds` coverage.
+4. Choose a `workspaceDirectory` that lives inside the worktree.
+5. Restrict `editableFiles` to only the files the model should replace.
+6. Add any `contextFiles`, per-task token/time overrides, static `fileAssertions`, and validator commands needed for the task.
 
 For a new repo-grounding task:
 
@@ -158,4 +297,4 @@ For a new repo-grounding task:
 
 - Patch tasks use whole-file JSON replacements rather than tool-using agents.
 - Analysis scoring is lexical, not semantic.
-- The first version focuses on small deterministic tasks, not long-horizon agent workflows.
+- The suite now covers more realistic Angular and repo-style maintenance tasks, but it still does not benchmark long-horizon tool-using agents.

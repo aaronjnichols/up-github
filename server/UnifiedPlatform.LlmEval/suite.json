@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "name": "Unified Platform Coding Eval",
   "tasks": [
     {
@@ -25,180 +25,389 @@
       ]
     },
     {
-      "id": "repo-timestamp-convention",
-      "title": "State the timestamp convention",
+      "id": "repo-angular-component-conventions",
+      "title": "Describe the project's Angular component conventions",
       "kind": "analysis",
       "category": "repo-grounding",
       "points": 5,
-      "prompt": "What timestamp convention should code in this repo follow? Mention what should not be used.",
+      "prompt": "List the key Angular component conventions enforced in this project. Cover change detection strategy, how inputs and outputs are declared, what CSS framework is used, and which native control flow directives to use.",
+      "contextFiles": [
+        "client/AGENTS.md",
+        "client/src/app/components/button/button.ts"
+      ],
+      "requiredTerms": [
+        "onpush",
+        "input()",
+        "daisyui",
+        "@if"
+      ],
+      "preferredTerms": [
+        "standalone",
+        "changedetectionstrategy",
+        "signals"
+      ]
+    },
+    {
+      "id": "repo-authentication-pattern",
+      "title": "Describe the authentication pattern",
+      "kind": "analysis",
+      "category": "repo-grounding",
+      "points": 5,
+      "prompt": "Describe how authentication and authorization works in this repository's WebApi. Name the authentication scheme, what AD construct is used for authorization, and how the client sends credentials to the API.",
       "contextFiles": [
         "AGENTS.md",
+        "server/AGENTS.md",
+        "client/src/app/services/credentials-interceptor.ts"
+      ],
+      "requiredTerms": [
+        "windows authentication",
+        "negotiate",
+        "ad group",
+        "interceptor"
+      ],
+      "preferredTerms": [
+        "kerberos",
+        "withcredentials"
+      ]
+    },
+    {
+      "id": "client-notifications-view-state",
+      "title": "Fix Angular notification filtering and read-state updates",
+      "kind": "patch",
+      "category": "angular-view",
+      "points": 15,
+      "prompt": "Fix the notifications view so it behaves like a repo-style Angular view model. Filtering must work by calendar day, summary counts must reflect the filtered list, and marking a notification as read must use the current UnixTimeMilliseconds timestamp.",
+      "seedDirectory": "Assets/Seed/client-notifications-view-state/Broken",
+      "canonicalDirectory": "Assets/Seed/client-notifications-view-state/Canonical",
+      "workspaceDirectory": "client/.llm-eval/client-notifications-view-state",
+      "temperature": 0.1,
+      "maxTokens": 5000,
+      "requestTimeoutMinutes": 15,
+      "contextFiles": [
+        "client/src/app/modules/notifications/views/index.ts",
         "client/AGENTS.md"
       ],
-      "requiredTerms": [
-        "unixtimemilliseconds",
-        "not",
-        "unixtimeseconds"
+      "editableFiles": [
+        "client/.llm-eval/client-notifications-view-state/notifications-view.ts"
+      ],
+      "fileAssertions": [
+        {
+          "path": "client/.llm-eval/client-notifications-view-state/notifications-view.ts",
+          "description": "notifications view uses Angular signals",
+          "mustContain": [
+            "ChangeDetectionStrategy.OnPush",
+            "signal<",
+            "computed("
+          ],
+          "mustNotContain": [
+            "*ngIf",
+            "[ngClass]"
+          ]
+        }
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-notifications-view-state/validator.mjs",
+          "timeoutSeconds": 180
+        }
       ]
     },
     {
-      "id": "repo-client-testing-stack",
-      "title": "Describe the client unit test runner",
-      "kind": "analysis",
-      "category": "repo-grounding",
-      "points": 5,
-      "prompt": "Identify how the Angular client is configured to run unit tests and which runner config file it uses.",
+      "id": "client-observatory-service-tests",
+      "title": "Complete Vitest coverage for an Angular HTTP caching service",
+      "kind": "patch",
+      "category": "angular-service-tests",
+      "points": 15,
+      "prompt": "Replace every throw new Error('not implemented') stub in observatory-service.spec.ts with valid Vitest assertions. The tests must cover the default request, historical request, cache hit behavior, and force refresh behavior.",
+      "seedDirectory": "Assets/Seed/client-observatory-service-tests/Broken",
+      "canonicalDirectory": "Assets/Seed/client-observatory-service-tests/Canonical",
+      "workspaceDirectory": "client/.llm-eval/client-observatory-service-tests",
+      "temperature": 0.1,
+      "maxTokens": 5000,
+      "requestTimeoutMinutes": 15,
       "contextFiles": [
-        "client/angular.json",
-        "client/vitest.config.ts"
+        "client/src/app/modules/observatory/services/observatory-service.spec.ts",
+        "client/AGENTS.md"
       ],
-      "requiredTerms": [
-        "vitest.config.ts",
-        "@angular/build:unit-test",
-        "runnerconfig"
+      "editableFiles": [
+        "client/.llm-eval/client-observatory-service-tests/observatory-service.spec.ts"
       ],
-      "preferredTerms": [
-        "tsconfig.spec.json"
+      "fileAssertions": [
+        {
+          "path": "client/.llm-eval/client-observatory-service-tests/observatory-service.spec.ts",
+          "description": "observatory service spec conventions",
+          "mustContain": [
+            "provideZonelessChangeDetection()",
+            "HttpTestingController",
+            "environment.apiUrl"
+          ],
+          "mustNotContain": [
+            "throw new Error('not implemented')"
+          ]
+        }
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-observatory-service-tests/validator.mjs",
+          "timeoutSeconds": 180
+        }
       ]
     },
     {
-      "id": "repo-ef-regeneration",
-      "title": "Describe the EF model regeneration workflow",
-      "kind": "analysis",
-      "category": "repo-grounding",
-      "points": 5,
-      "prompt": "Summarize the recommended EF model regeneration workflow for the server. Mention the canonical script and one behavior it automates.",
+      "id": "client-task-filter-store",
+      "title": "Fix a signal-based task filtering store",
+      "kind": "patch",
+      "category": "angular-state",
+      "points": 15,
+      "prompt": "Fix the task filter store so it behaves like a repo-style signal store. It must hide completed tasks by default, trim and lowercase the query before filtering, and honor the requested sort direction.",
+      "seedDirectory": "Assets/Seed/client-task-filter-store/Broken",
+      "canonicalDirectory": "Assets/Seed/client-task-filter-store/Canonical",
+      "workspaceDirectory": "client/.llm-eval/client-task-filter-store",
+      "temperature": 0.1,
+      "maxTokens": 5000,
+      "requestTimeoutMinutes": 15,
+      "contextFiles": [
+        "client/src/app/modules/taskTracker/services/store.ts",
+        "client/AGENTS.md"
+      ],
+      "editableFiles": [
+        "client/.llm-eval/client-task-filter-store/task-filter-store.ts"
+      ],
+      "fileAssertions": [
+        {
+          "path": "client/.llm-eval/client-task-filter-store/task-filter-store.ts",
+          "description": "task filter store signals",
+          "mustContain": [
+            "signal(",
+            "computed("
+          ],
+          "mustNotContain": []
+        }
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-task-filter-store/validator.mjs",
+          "timeoutSeconds": 180
+        }
+      ]
+    },
+    {
+      "id": "client-form-component-workflow",
+      "title": "Refactor a request filter component into repo style",
+      "kind": "patch",
+      "category": "angular-component",
+      "points": 15,
+      "prompt": "Refactor the request filter panel so it follows the repository's Angular conventions while preserving its behavior. It must use input()/output(), OnPush, native control flow, and emit a trimmed query with the archived flag.",
+      "seedDirectory": "Assets/Seed/client-form-component-workflow/Broken",
+      "canonicalDirectory": "Assets/Seed/client-form-component-workflow/Canonical",
+      "workspaceDirectory": "client/.llm-eval/client-form-component-workflow",
+      "temperature": 0.1,
+      "maxTokens": 5000,
+      "requestTimeoutMinutes": 15,
+      "contextFiles": [
+        "client/AGENTS.md",
+        "client/src/app/components/button/button.ts"
+      ],
+      "editableFiles": [
+        "client/.llm-eval/client-form-component-workflow/request-filter-panel.ts"
+      ],
+      "fileAssertions": [
+        {
+          "path": "client/.llm-eval/client-form-component-workflow/request-filter-panel.ts",
+          "description": "request filter panel conventions",
+          "mustContain": [
+            "ChangeDetectionStrategy.OnPush",
+            "input(",
+            "output(",
+            "@if"
+          ],
+          "mustNotContain": [
+            "@Input()",
+            "@Output()",
+            "*ngIf",
+            "[(ngModel)]",
+            "standalone: true"
+          ]
+        }
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "client",
+          "command": "node .llm-eval/client-form-component-workflow/validator.mjs",
+          "timeoutSeconds": 180
+        }
+      ]
+    },
+    {
+      "id": "webapi-endpoint-result-mapping",
+      "title": "Fix WebApi endpoint result mapping and admin flow",
+      "kind": "patch",
+      "category": "webapi-endpoints",
+      "points": 15,
+      "prompt": "Fix the fake Title Research style endpoints so the tests pass. Multipart validation must be correct, not-found results must map to 404, and admin mode must come from the claims service.",
+      "seedDirectory": "Assets/Seed/webapi-endpoint-result-mapping/Broken",
+      "canonicalDirectory": "Assets/Seed/webapi-endpoint-result-mapping/Canonical",
+      "workspaceDirectory": "server/.llm-eval/webapi-endpoint-result-mapping",
+      "temperature": 0.1,
+      "maxTokens": 4500,
+      "requestTimeoutMinutes": 10,
+      "contextFiles": [
+        "server/UnifiedPlatform.Test/WebApi/TitleResearch/Endpoints/TitleResearchRequestEndpointsTests.cs",
+        "server/AGENTS.md"
+      ],
+      "editableFiles": [
+        "server/.llm-eval/webapi-endpoint-result-mapping/EndpointTask/RequestEndpoints.cs"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "server/.llm-eval/webapi-endpoint-result-mapping/EndpointTask",
+          "command": "dotnet test --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 240
+        }
+      ]
+    },
+    {
+      "id": "webapi-service-review-logic",
+      "title": "Fix C# service retry and blob-path logic",
+      "kind": "patch",
+      "category": "webapi-services",
+      "points": 20,
+      "prompt": "Fix the review request service so the tests pass. Non-admin retries must be forbidden, only failed entities should reset to pending, timestamps must use UnixTimeMilliseconds, absolute blob URLs must be normalized to request-relative paths, and aggregate status rules must match the tests.",
+      "seedDirectory": "Assets/Seed/webapi-service-review-logic/Broken",
+      "canonicalDirectory": "Assets/Seed/webapi-service-review-logic/Canonical",
+      "workspaceDirectory": "server/.llm-eval/webapi-service-review-logic",
+      "temperature": 0.1,
+      "maxTokens": 4500,
+      "requestTimeoutMinutes": 10,
+      "contextFiles": [
+        "server/UnifiedPlatform.WebApi/Modules/TitleResearch/Services/TitleResearchRequestsService.cs",
+        "server/UnifiedPlatform.Test/WebApi/TitleResearch/Services/TitleResearchRequestsServiceTests.cs"
+      ],
+      "editableFiles": [
+        "server/.llm-eval/webapi-service-review-logic/ReviewServiceTask/ReviewRequestService.cs"
+      ],
+      "validatorCommands": [
+        {
+          "workingDirectory": "server/.llm-eval/webapi-service-review-logic/ReviewServiceTask",
+          "command": "dotnet test --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 240
+        }
+      ]
+    },
+    {
+      "id": "webapi-module-and-policy-wiring",
+      "title": "Fix module registration, policy wiring, and route grouping",
+      "kind": "patch",
+      "category": "webapi-modules",
+      "points": 15,
+      "prompt": "Fix the fake WebApi module so it follows repository patterns. It must register the widget service, register the correct module policy, map the endpoint under the correct RootPath, and resolve the service to produce the expected response.",
+      "seedDirectory": "Assets/Seed/webapi-module-and-policy-wiring/Broken",
+      "canonicalDirectory": "Assets/Seed/webapi-module-and-policy-wiring/Canonical",
+      "workspaceDirectory": "server/.llm-eval/webapi-module-and-policy-wiring",
+      "temperature": 0.1,
+      "maxTokens": 4500,
+      "requestTimeoutMinutes": 10,
       "contextFiles": [
         "server/AGENTS.md",
-        "server/scripts/regenerate-ef-models.ps1"
+        "server/UnifiedPlatform.WebApi/Modules/TaskTracker/Module.cs"
       ],
-      "requiredTerms": [
-        "regenerate-ef-models.ps1",
-        "dotnet tool restore",
-        "dacpac"
-      ],
-      "preferredTerms": [
-        "auto-updates",
-        "config drift"
-      ]
-    },
-    {
-      "id": "dotnet-slugify",
-      "title": "Fix slug generation and duplicate numbering",
-      "kind": "patch",
-      "category": "synthetic-dotnet",
-      "points": 10,
-      "prompt": "Fix the slug generator so the tests pass. Keep the implementation simple and deterministic.",
-      "seedDirectory": "Assets/Seed/dotnet-slugify",
-      "workspaceDirectory": "server/.llm-eval/dotnet-slugify",
       "editableFiles": [
-        "server/.llm-eval/dotnet-slugify/SlugifyTask/SlugGenerator.cs"
+        "server/.llm-eval/webapi-module-and-policy-wiring/ModuleTask/Module.cs",
+        "server/.llm-eval/webapi-module-and-policy-wiring/ModuleTask/WidgetEndpoints.cs",
+        "server/.llm-eval/webapi-module-and-policy-wiring/ModuleTask/WidgetService.cs"
       ],
       "validatorCommands": [
         {
-          "workingDirectory": "server/.llm-eval/dotnet-slugify/SlugifyTask",
+          "workingDirectory": "server/.llm-eval/webapi-module-and-policy-wiring/ModuleTask",
           "command": "dotnet run --nologo -p:RestoreIgnoreFailedSources=true",
           "timeoutSeconds": 180
         }
       ]
     },
     {
-      "id": "dotnet-query-parser",
-      "title": "Fix query parsing defaults and validation",
+      "id": "mstest-service-tests-title-research",
+      "title": "Complete MSTest coverage for a review request service",
       "kind": "patch",
-      "category": "synthetic-dotnet",
-      "points": 10,
-      "prompt": "Update the query parser so all tests pass. Preserve the public API.",
-      "seedDirectory": "Assets/Seed/dotnet-query-parser",
-      "workspaceDirectory": "server/.llm-eval/dotnet-query-parser",
+      "category": "mstest-dotnet",
+      "points": 15,
+      "prompt": "Replace every throw new NotImplementedException() stub in ReviewRequestServiceTests.cs with valid MSTest assertions. The tests must cover forbidden retries, failed-entity reset behavior, blob path normalization, and aggregate status behavior.",
+      "seedDirectory": "Assets/Seed/mstest-service-tests-title-research/Broken",
+      "canonicalDirectory": "Assets/Seed/mstest-service-tests-title-research/Canonical",
+      "workspaceDirectory": "server/.llm-eval/mstest-service-tests-title-research",
+      "temperature": 0.1,
+      "maxTokens": 4500,
+      "requestTimeoutMinutes": 10,
+      "contextFiles": [
+        "server/UnifiedPlatform.Test/WebApi/TitleResearch/Services/TitleResearchRequestsServiceTests.cs",
+        "server/AGENTS.md"
+      ],
       "editableFiles": [
-        "server/.llm-eval/dotnet-query-parser/QueryParserTask/TaskQueryParser.cs"
+        "server/.llm-eval/mstest-service-tests-title-research/ServiceTestsTask/ReviewRequestServiceTests.cs"
+      ],
+      "fileAssertions": [
+        {
+          "path": "server/.llm-eval/mstest-service-tests-title-research/ServiceTestsTask/ReviewRequestServiceTests.cs",
+          "description": "review request service MSTest coverage",
+          "mustContain": [
+            "[TestMethod]",
+            "UseInMemoryDatabase",
+            "Assert.AreEqual"
+          ],
+          "mustNotContain": [
+            "throw new NotImplementedException()"
+          ]
+        }
       ],
       "validatorCommands": [
         {
-          "workingDirectory": "server/.llm-eval/dotnet-query-parser/QueryParserTask",
-          "command": "dotnet run --nologo -p:RestoreIgnoreFailedSources=true",
-          "timeoutSeconds": 180
+          "workingDirectory": "server/.llm-eval/mstest-service-tests-title-research/ServiceTestsTask",
+          "command": "dotnet test --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 240
         }
       ]
     },
     {
-      "id": "dotnet-route-key",
-      "title": "Normalize route keys for minimal API metadata",
+      "id": "mstest-endpoint-tests-title-research",
+      "title": "Complete MSTest coverage for WebApi endpoint mapping",
       "kind": "patch",
-      "category": "synthetic-dotnet",
+      "category": "mstest-dotnet",
       "points": 10,
-      "prompt": "Fix the route key builder so the generated keys match the tests. Favor predictable normalization over cleverness.",
-      "seedDirectory": "Assets/Seed/dotnet-route-key",
-      "workspaceDirectory": "server/.llm-eval/dotnet-route-key",
-      "editableFiles": [
-        "server/.llm-eval/dotnet-route-key/RouteKeyTask/RouteKeyBuilder.cs"
+      "prompt": "Replace every throw new NotImplementedException() stub in RequestEndpointsTests.cs with valid MSTest assertions. The tests must cover multipart validation, missing request payloads, not-found mapping, and admin retry behavior.",
+      "seedDirectory": "Assets/Seed/mstest-endpoint-tests-title-research/Broken",
+      "canonicalDirectory": "Assets/Seed/mstest-endpoint-tests-title-research/Canonical",
+      "workspaceDirectory": "server/.llm-eval/mstest-endpoint-tests-title-research",
+      "temperature": 0.1,
+      "maxTokens": 4500,
+      "requestTimeoutMinutes": 10,
+      "contextFiles": [
+        "server/UnifiedPlatform.Test/WebApi/TitleResearch/Endpoints/TitleResearchRequestEndpointsTests.cs",
+        "server/AGENTS.md"
       ],
-      "validatorCommands": [
+      "editableFiles": [
+        "server/.llm-eval/mstest-endpoint-tests-title-research/EndpointTestsTask/RequestEndpointsTests.cs"
+      ],
+      "fileAssertions": [
         {
-          "workingDirectory": "server/.llm-eval/dotnet-route-key/RouteKeyTask",
-          "command": "dotnet run --nologo -p:RestoreIgnoreFailedSources=true",
-          "timeoutSeconds": 180
+          "path": "server/.llm-eval/mstest-endpoint-tests-title-research/EndpointTestsTask/RequestEndpointsTests.cs",
+          "description": "request endpoints MSTest coverage",
+          "mustContain": [
+            "[TestMethod]",
+            "DefaultHttpContext",
+            "Assert.AreEqual"
+          ],
+          "mustNotContain": [
+            "throw new NotImplementedException()"
+          ]
         }
-      ]
-    },
-    {
-      "id": "client-status-badge",
-      "title": "Fix status badge label and classes",
-      "kind": "patch",
-      "category": "synthetic-client",
-      "points": 10,
-      "prompt": "Fix the frontend status badge helper so its validator passes. Keep the API simple and deterministic.",
-      "seedDirectory": "Assets/Seed/client-status-badge",
-      "workspaceDirectory": "client/.llm-eval/client-status-badge",
-      "editableFiles": [
-        "client/.llm-eval/client-status-badge/status-badge.ts"
       ],
       "validatorCommands": [
         {
-          "workingDirectory": "client",
-          "command": "node .llm-eval/client-status-badge/validator.mjs",
-          "timeoutSeconds": 60
-        }
-      ]
-    },
-    {
-      "id": "client-duration-format",
-      "title": "Fix duration formatting utility",
-      "kind": "patch",
-      "category": "synthetic-client",
-      "points": 10,
-      "prompt": "Fix the TypeScript duration utility so its tests pass. Return compact labels and handle edge cases.",
-      "seedDirectory": "Assets/Seed/client-duration-format",
-      "workspaceDirectory": "client/.llm-eval/client-duration-format",
-      "editableFiles": [
-        "client/.llm-eval/client-duration-format/duration-format.ts"
-      ],
-      "validatorCommands": [
-        {
-          "workingDirectory": "client",
-          "command": "node .llm-eval/client-duration-format/validator.mjs",
-          "timeoutSeconds": 60
-        }
-      ]
-    },
-    {
-      "id": "client-inline-alert",
-      "title": "Fix inline alert icon and tone handling",
-      "kind": "patch",
-      "category": "synthetic-client",
-      "points": 10,
-      "prompt": "Fix the inline alert helper so its validator passes. Keep the tone mapping readable.",
-      "seedDirectory": "Assets/Seed/client-inline-alert",
-      "workspaceDirectory": "client/.llm-eval/client-inline-alert",
-      "editableFiles": [
-        "client/.llm-eval/client-inline-alert/inline-alert.ts"
-      ],
-      "validatorCommands": [
-        {
-          "workingDirectory": "client",
-          "command": "node .llm-eval/client-inline-alert/validator.mjs",
-          "timeoutSeconds": 60
+          "workingDirectory": "server/.llm-eval/mstest-endpoint-tests-title-research/EndpointTestsTask",
+          "command": "dotnet test --nologo -p:RestoreIgnoreFailedSources=true",
+          "timeoutSeconds": 240
         }
       ]
     }

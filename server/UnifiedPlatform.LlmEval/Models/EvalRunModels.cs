@@ -10,6 +10,7 @@ namespace UnifiedPlatform.LlmEval.Models
         string Model,
         double Temperature,
         int MaxTokens,
+        int RequestTimeoutMinutes,
         int MaxRepairRounds,
         int Attempts,
         bool CleanupWorktrees,
@@ -20,6 +21,8 @@ namespace UnifiedPlatform.LlmEval.Models
         public string RunId { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
         public string Endpoint { get; set; } = string.Empty;
+        public int Attempts { get; set; }
+        public int MaxRepairRounds { get; set; }
         public DateTimeOffset StartedAt { get; set; }
         public DateTimeOffset FinishedAt { get; set; }
         public string RepositoryRevision { get; set; } = string.Empty;
@@ -29,8 +32,25 @@ namespace UnifiedPlatform.LlmEval.Models
         public int PassedTasks { get; set; }
         public int PatchTasks { get; set; }
         public int PatchPasses { get; set; }
+        public double PatchScore { get; set; }
+        public double PatchPossibleScore { get; set; }
         public double AnalysisScore { get; set; }
         public double AnalysisPossibleScore { get; set; }
+        public double NormalizedOverallScore { get; set; }
+        public double TaskPassRate { get; set; }
+        public double PatchPassRate { get; set; }
+        public double AnalysisNormalizedScore { get; set; }
+        public double PatchNormalizedScore { get; set; }
+        public double AverageTaskScore { get; set; }
+        public int PromptTokens { get; set; }
+        public int CompletionTokens { get; set; }
+        public int TotalTokens { get; set; }
+        public double AverageTokensPerSecond { get; set; }
+        public double PeakTokensPerSecond { get; set; }
+        public double ElapsedSeconds { get; set; }
+        public double ScorePerSecond { get; set; }
+        public double ScorePer1kTokens { get; set; }
+        public string Grade { get; set; } = string.Empty;
         public bool HasFailures { get; set; }
     }
 
@@ -38,23 +58,46 @@ namespace UnifiedPlatform.LlmEval.Models
     {
         public string TaskId { get; set; } = string.Empty;
         public string Kind { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
         public double Points { get; set; }
         public double Score { get; set; }
         public bool Passed { get; set; }
         public string ShortDetail { get; set; } = string.Empty;
         public int AttemptNumber { get; set; }
+        public int RepairRoundsUsed { get; set; }
         public string WorktreePath { get; set; } = string.Empty;
         public List<ValidatorExecutionResult> ValidatorResults { get; set; } = new();
         public string ModelResponsePath { get; set; } = string.Empty;
         public string? AppliedFilesPath { get; set; }
+        public int PromptTokens { get; set; }
+        public int CompletionTokens { get; set; }
+        public int TotalTokens { get; set; }
+        public double TokensPerSecond { get; set; }
+        public double CompletionSeconds { get; set; }
+        public DateTimeOffset StartedAt { get; set; }
+        public DateTimeOffset FinishedAt { get; set; }
     }
 
     internal sealed class ValidatorExecutionResult
     {
+        public string DisplayName { get; set; } = string.Empty;
+        public string Family { get; set; } = string.Empty;
         public string Command { get; set; } = string.Empty;
+        public string WorkingDirectory { get; set; } = string.Empty;
+        public int TimeoutSeconds { get; set; }
+        public string Phase { get; set; } = string.Empty;
+        public string Subcommand { get; set; } = string.Empty;
+        public DateTimeOffset LastOutputAt { get; set; }
+        public double SilentSeconds { get; set; }
+        public string ExpectedPhases { get; set; } = string.Empty;
         public bool Passed { get; set; }
         public int ExitCode { get; set; }
         public string LogPath { get; set; } = string.Empty;
+        public DateTimeOffset StartedAt { get; set; }
+        public DateTimeOffset FinishedAt { get; set; }
+        public double DurationSeconds { get; set; }
+        public string OutputPreview { get; set; } = string.Empty;
     }
 
     internal sealed class ModelEditResponse
@@ -67,5 +110,21 @@ namespace UnifiedPlatform.LlmEval.Models
     {
         public string Path { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty;
+    }
+
+    internal sealed class LlmCompletionResult
+    {
+        public string Content { get; set; } = string.Empty;
+        public int PromptTokens { get; set; }
+        public int CompletionTokens { get; set; }
+        public int TotalTokens { get; set; }
+        public double CompletionSeconds { get; set; }
+        public double TokensPerSecond { get; set; }
+        public DateTimeOffset StartedAt { get; set; }
+        public DateTimeOffset FinishedAt { get; set; }
+        public int PromptCharacters { get; set; }
+        public int PromptLines { get; set; }
+        public int ResponseCharacters { get; set; }
+        public int ResponseLines { get; set; }
     }
 }

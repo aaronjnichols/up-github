@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using UnifiedPlatform.LlmEval.Models;
 
 namespace UnifiedPlatform.LlmEval.Services
@@ -14,6 +15,11 @@ namespace UnifiedPlatform.LlmEval.Services
         {
             PropertyNameCaseInsensitive = true,
             WriteIndented = true
+        };
+
+        private static readonly JsonSerializerOptions EventJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
         };
 
         private readonly LmStudioClient _lmStudioClient;
@@ -30,26 +36,92 @@ namespace UnifiedPlatform.LlmEval.Services
             _commandRunner = commandRunner;
         }
 
-        public EvalRunReport Run(EvalRunRequest request)
+        public EvalRunReport Run(EvalRunRequest request, Action<RunEvent>? onProgress = null, CancellationToken cancellationToken = default)
         {
             var startedAt = DateTimeOffset.Now;
             var revision = _git.GetHeadRevision();
+            var createdWorktrees = new List<string>();
+            var runId = Path.GetFileName(request.RunDirectory);
+            Directory.CreateDirectory(request.RunDirectory);
+            using var eventWriter = new EventLogWriter(Path.Combine(request.RunDirectory, "reports", "events.jsonl"));
+
+            void Emit(RunEvent runEvent)
+            {
+                eventWriter.Write(runEvent);
+                onProgress?.Invoke(runEvent);
+            }
 
             var report = new EvalRunReport
             {
-                RunId = Path.GetFileName(request.RunDirectory),
+                RunId = runId,
                 Model = request.Model,
                 Endpoint = _lmStudioClient.Endpoint,
+                Attempts = request.Attempts,
+                MaxRepairRounds = request.MaxRepairRounds,
                 RepositoryRevision = revision,
                 StartedAt = startedAt
             };
 
+            Emit(new RunEvent
+            {
+                EventType = RunEventType.RunStarted,
+                Timestamp = startedAt,
+                RunId = runId,
+                Model = request.Model,
+                Detail = _lmStudioClient.Endpoint,
+                TotalTasks = request.Tasks.Count,
+                Status = TaskRunStatus.Preparing,
+                TaskCatalog = request.Tasks.Select((task, index) => new TaskListItem
+                {
+                    TaskId = task.Id,
+                    Title = task.Title,
+                    Kind = task.Kind,
+                    Category = task.Category,
+                    Points = task.Points,
+                    QueueIndex = index + 1
+                }).ToList()
+            });
+
             for (var taskIndex = 0; taskIndex < request.Tasks.Count; taskIndex++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var task = request.Tasks[taskIndex];
-                Console.WriteLine($"Running {task.Id}");
-                var bestResult = RunTaskWithAttempts(request, task, taskIndex + 1, revision);
-                report.TaskResults.Add(bestResult);
+                Emit(CreateTaskEvent(runId, request.Model, task, taskIndex + 1, request.Tasks.Count, 0, 0, "queued", "queued for execution", TaskRunStatus.Queued));
+                try
+                {
+                    var bestResult = RunTaskWithAttempts(request, task, taskIndex + 1, revision, createdWorktrees, Emit, cancellationToken);
+                    report.TaskResults.Add(bestResult);
+                }
+                catch (OperationCanceledException)
+                {
+                    CleanupCreatedWorktrees(createdWorktrees);
+                    Emit(new RunEvent
+                    {
+                        EventType = RunEventType.RunCancelled,
+                        Timestamp = DateTimeOffset.Now,
+                        RunId = runId,
+                        Model = request.Model,
+                        Detail = "Run cancelled. Cleaning up worktrees.",
+                        TotalTasks = request.Tasks.Count,
+                        Status = TaskRunStatus.Cancelled
+                    });
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    CleanupCreatedWorktrees(createdWorktrees);
+                    Emit(new RunEvent
+                    {
+                        EventType = RunEventType.RunFailed,
+                        Timestamp = DateTimeOffset.Now,
+                        RunId = runId,
+                        Model = request.Model,
+                        Detail = ex.Message,
+                        TotalTasks = request.Tasks.Count,
+                        Status = TaskRunStatus.Failed
+                    });
+                    throw;
+                }
             }
 
             report.FinishedAt = DateTimeOffset.Now;
@@ -58,65 +130,192 @@ namespace UnifiedPlatform.LlmEval.Services
             report.PassedTasks = report.TaskResults.Count(x => x.Passed);
             report.PatchTasks = report.TaskResults.Count(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase));
             report.PatchPasses = report.TaskResults.Count(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase) && x.Passed);
+            report.PatchScore = report.TaskResults.Where(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Score);
+            report.PatchPossibleScore = report.TaskResults.Where(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Points);
             report.AnalysisScore = report.TaskResults.Where(x => string.Equals(x.Kind, "analysis", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Score);
             report.AnalysisPossibleScore = report.TaskResults.Where(x => string.Equals(x.Kind, "analysis", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Points);
+            report.NormalizedOverallScore = Normalize(report.TotalScore, report.TotalPossibleScore);
+            report.TaskPassRate = Normalize(report.PassedTasks, report.TaskResults.Count);
+            report.PatchPassRate = Normalize(report.PatchPasses, report.PatchTasks);
+            report.AnalysisNormalizedScore = Normalize(report.AnalysisScore, report.AnalysisPossibleScore);
+            report.PatchNormalizedScore = Normalize(report.PatchScore, report.PatchPossibleScore);
+            report.AverageTaskScore = report.TaskResults.Count == 0 ? 0 : Math.Round(report.TaskResults.Average(x => Normalize(x.Score, x.Points)), 1);
+            report.PromptTokens = report.TaskResults.Sum(x => x.PromptTokens);
+            report.CompletionTokens = report.TaskResults.Sum(x => x.CompletionTokens);
+            report.TotalTokens = report.TaskResults.Sum(x => x.TotalTokens);
+            report.AverageTokensPerSecond = CalculateAverageTokensPerSecond(report.TaskResults);
+            report.PeakTokensPerSecond = report.TaskResults.Count == 0 ? 0 : Math.Round(report.TaskResults.Max(x => x.TokensPerSecond), 2);
+            report.ElapsedSeconds = Math.Round((report.FinishedAt - report.StartedAt).TotalSeconds, 2);
+            report.ScorePerSecond = report.ElapsedSeconds <= 0 ? 0 : Math.Round(report.NormalizedOverallScore / report.ElapsedSeconds, 3);
+            report.ScorePer1kTokens = report.TotalTokens <= 0 ? 0 : Math.Round(report.NormalizedOverallScore / report.TotalTokens * 1000, 3);
+            report.Grade = GetGrade(report.NormalizedOverallScore);
             report.HasFailures = report.TaskResults.Any(x => !x.Passed);
+
+            Emit(new RunEvent
+            {
+                EventType = RunEventType.RunCompleted,
+                Timestamp = report.FinishedAt,
+                RunId = runId,
+                Model = request.Model,
+                Detail = $"Run finished with {report.PassedTasks}/{report.TaskResults.Count} passing tasks.",
+                TotalTasks = request.Tasks.Count,
+                Status = report.HasFailures ? TaskRunStatus.Failed : TaskRunStatus.Passed,
+                Score = report.NormalizedOverallScore
+            });
 
             return report;
         }
 
-        private TaskRunResult RunTaskWithAttempts(EvalRunRequest request, TaskDefinition task, int taskNumber, string revision)
+        private TaskRunResult RunTaskWithAttempts(
+            EvalRunRequest request,
+            TaskDefinition task,
+            int taskNumber,
+            string revision,
+            ICollection<string> createdWorktrees,
+            Action<RunEvent> emit,
+            CancellationToken cancellationToken)
         {
             TaskRunResult? best = null;
 
             for (var attempt = 1; attempt <= request.Attempts; attempt++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var worktreeRoot = Path.Combine(request.RunDirectory, "w", $"t{taskNumber}-a{attempt}");
                 var artifactRoot = Path.Combine(request.RunDirectory, "artifacts", task.Id, $"attempt-{attempt}");
                 Directory.CreateDirectory(artifactRoot);
 
+                emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "preparing", "creating isolated git worktree", TaskRunStatus.Preparing));
                 _git.CreateWorktree(worktreeRoot, revision);
+                createdWorktrees.Add(worktreeRoot);
 
                 try
                 {
                     var result = string.Equals(task.Kind, "analysis", StringComparison.OrdinalIgnoreCase)
-                        ? RunAnalysisTask(request, task, attempt, worktreeRoot, artifactRoot)
-                        : RunPatchTask(request, task, attempt, worktreeRoot, artifactRoot);
+                        ? RunAnalysisTask(request, task, taskNumber, attempt, worktreeRoot, artifactRoot, emit, cancellationToken)
+                        : RunPatchTask(request, task, taskNumber, attempt, worktreeRoot, artifactRoot, emit, cancellationToken);
 
                     result.WorktreePath = worktreeRoot;
                     best = ChooseBetter(best, result);
+                    if (request.CleanupWorktrees)
+                    {
+                        emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "cleaning", "removing worktree", TaskRunStatus.Cleaning));
+                        _git.RemoveWorktree(worktreeRoot);
+                        createdWorktrees.Remove(worktreeRoot);
+                    }
+
+                    emit(CreateTaskEvent(
+                        Path.GetFileName(request.RunDirectory),
+                        request.Model,
+                        task,
+                        taskNumber,
+                        request.Tasks.Count,
+                        attempt,
+                        result.RepairRoundsUsed,
+                        result.Passed ? "passed" : "failed",
+                        result.ShortDetail,
+                        result.Passed ? TaskRunStatus.Passed : TaskRunStatus.Failed,
+                        result.Score,
+                        result.Passed));
 
                     if (result.Passed)
                     {
                         break;
                     }
                 }
-                finally
+                catch
                 {
-                    if (request.CleanupWorktrees)
+                    if (request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
                     {
+                        emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "cleaning", "removing worktree", TaskRunStatus.Cleaning));
                         _git.RemoveWorktree(worktreeRoot);
+                        createdWorktrees.Remove(worktreeRoot);
                     }
+
+                    throw;
                 }
             }
 
             return best ?? throw new InvalidOperationException($"Task {task.Id} did not produce a result.");
         }
 
-        private TaskRunResult RunAnalysisTask(EvalRunRequest request, TaskDefinition task, int attempt, string worktreeRoot, string artifactRoot)
+        private TaskRunResult RunAnalysisTask(
+            EvalRunRequest request,
+            TaskDefinition task,
+            int taskNumber,
+            int attempt,
+            string worktreeRoot,
+            string artifactRoot,
+            Action<RunEvent> emit,
+            CancellationToken cancellationToken)
         {
+            var taskStartedAt = DateTimeOffset.Now;
             var prompt = BuildAnalysisPrompt(task, worktreeRoot);
-            var response = _lmStudioClient.CompleteAsync(
+            var promptPreview = CreatePreview(prompt);
+            var promptPath = WritePromptArtifact(artifactRoot, 0, prompt);
+            var requestTimeout = TimeSpan.FromMinutes(task.RequestTimeoutMinutes ?? request.RequestTimeoutMinutes);
+
+            emit(new RunEvent
+            {
+                EventType = RunEventType.ModelRequestStarted,
+                Timestamp = DateTimeOffset.Now,
+                RunId = Path.GetFileName(request.RunDirectory),
+                Model = request.Model,
+                TaskId = task.Id,
+                TaskTitle = task.Title,
+                Kind = task.Kind,
+                Category = task.Category,
+                Points = task.Points,
+                QueueIndex = taskNumber,
+                TotalTasks = request.Tasks.Count,
+                Attempt = attempt,
+                Stage = "prompting",
+                Detail = "waiting for model response",
+                Status = TaskRunStatus.Prompting,
+                PromptPreview = promptPreview,
+                PromptArtifactPath = promptPath,
+                ArtifactPath = promptPath
+            });
+
+            var completion = _lmStudioClient.CompleteAsync(
                     request.Model,
                     "You are being evaluated on repository comprehension. Answer directly and cite file paths when helpful.",
                     prompt,
-                    request.Temperature,
-                    request.MaxTokens)
+                    task.Temperature ?? request.Temperature,
+                    task.MaxTokens ?? request.MaxTokens,
+                    requestTimeout,
+                    cancellationToken)
                 .GetAwaiter()
                 .GetResult();
+            var response = completion.Content;
+            var responsePreview = CreatePreview(response);
 
             var responsePath = Path.Combine(artifactRoot, "response.txt");
             File.WriteAllText(responsePath, response);
+            WriteCompletionMetrics(artifactRoot, 0, completion);
+
+            emit(new RunEvent
+            {
+                EventType = RunEventType.ModelRequestCompleted,
+                Timestamp = DateTimeOffset.Now,
+                RunId = Path.GetFileName(request.RunDirectory),
+                Model = request.Model,
+                TaskId = task.Id,
+                TaskTitle = task.Title,
+                Kind = task.Kind,
+                Category = task.Category,
+                Points = task.Points,
+                QueueIndex = taskNumber,
+                TotalTasks = request.Tasks.Count,
+                Attempt = attempt,
+                Stage = "prompting",
+                Detail = $"response received in {completion.CompletionSeconds:F1}s",
+                Status = TaskRunStatus.Prompting,
+                PromptPreview = promptPreview,
+                PromptArtifactPath = promptPath,
+                ResponsePreview = responsePreview,
+                ArtifactPath = responsePath,
+                Request = CreateRequestTelemetry(completion)
+            });
 
             var lower = response.ToLowerInvariant();
             var requiredHits = task.RequiredTerms.Count(term => lower.Contains(term.ToLowerInvariant(), StringComparison.Ordinal));
@@ -137,28 +336,50 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             score = Math.Round(Math.Min(score, task.Points), 2);
+            var finishedAt = DateTimeOffset.Now;
 
             return new TaskRunResult
             {
                 TaskId = task.Id,
+                Title = task.Title,
+                Category = task.Category,
                 Kind = task.Kind,
                 Points = task.Points,
                 Score = score,
                 Passed = requiredHits == task.RequiredTerms.Count,
                 ShortDetail = $"{requiredHits}/{task.RequiredTerms.Count} required terms",
                 AttemptNumber = attempt,
-                ModelResponsePath = responsePath
+                RepairRoundsUsed = 0,
+                ModelResponsePath = responsePath,
+                PromptTokens = completion.PromptTokens,
+                CompletionTokens = completion.CompletionTokens,
+                TotalTokens = completion.TotalTokens,
+                TokensPerSecond = completion.TokensPerSecond,
+                CompletionSeconds = completion.CompletionSeconds,
+                StartedAt = taskStartedAt,
+                FinishedAt = finishedAt
             };
         }
 
-        private TaskRunResult RunPatchTask(EvalRunRequest request, TaskDefinition task, int attempt, string worktreeRoot, string artifactRoot)
+        private TaskRunResult RunPatchTask(
+            EvalRunRequest request,
+            TaskDefinition task,
+            int taskNumber,
+            int attempt,
+            string worktreeRoot,
+            string artifactRoot,
+            Action<RunEvent> emit,
+            CancellationToken cancellationToken)
         {
-            PrepareWorkspace(task, request.ProjectRoot, worktreeRoot);
-            EnsureClientNodeModules(request.RepoRoot, worktreeRoot);
+            var taskStartedAt = DateTimeOffset.Now;
+            PatchTaskSupport.PrepareWorkspace(task, request.ProjectRoot, worktreeRoot);
+            PatchTaskSupport.EnsureClientNodeModules(request.RepoRoot, worktreeRoot);
             var responsePath = Path.Combine(artifactRoot, "response.txt");
             var appliedFilesPath = Path.Combine(artifactRoot, "applied-files.json");
             var validatorRoot = Path.Combine(artifactRoot, "validators");
             Directory.CreateDirectory(validatorRoot);
+            var validatorWrapperPath = Path.Combine(request.ProjectRoot, "Scripts", "validators", "Invoke-ValidatorWrapper.ps1");
+            var requestTimeout = TimeSpan.FromMinutes(task.RequestTimeoutMinutes ?? request.RequestTimeoutMinutes);
 
             var prompt = BuildPatchPrompt(task, worktreeRoot);
             var systemPrompt =
@@ -168,7 +389,7 @@ namespace UnifiedPlatform.LlmEval.Services
                 "  \"summary\": \"brief string\",\n" +
                 "  \"files\": [\n" +
                 "    {\n" +
-                "      \"path\": \"relative/path/from/repo/root\",\n" +
+                "      \"path\": \"relative/path-from-repo-root\",\n" +
                 "      \"content\": \"full replacement file content\"\n" +
                 "    }\n" +
                 "  ]\n" +
@@ -178,19 +399,221 @@ namespace UnifiedPlatform.LlmEval.Services
             string response = string.Empty;
             List<ValidatorExecutionResult> validatorResults = new();
             var passed = false;
+            var promptTokens = 0;
+            var completionTokens = 0;
+            var totalTokens = 0;
+            var completionSeconds = 0d;
+            var peakTokensPerSecond = 0d;
+            var repairRoundsUsed = 0;
 
             for (var repairRound = 0; repairRound <= request.MaxRepairRounds; repairRound++)
             {
-                response = _lmStudioClient.CompleteAsync(request.Model, systemPrompt, prompt, request.Temperature, request.MaxTokens)
+                cancellationToken.ThrowIfCancellationRequested();
+                repairRoundsUsed = repairRound;
+                var promptPreview = CreatePreview(prompt);
+                var promptPath = WritePromptArtifact(artifactRoot, repairRound, prompt);
+                emit(new RunEvent
+                {
+                    EventType = RunEventType.ModelRequestStarted,
+                    Timestamp = DateTimeOffset.Now,
+                    RunId = Path.GetFileName(request.RunDirectory),
+                    Model = request.Model,
+                    TaskId = task.Id,
+                    TaskTitle = task.Title,
+                    Kind = task.Kind,
+                    Category = task.Category,
+                    Points = task.Points,
+                    QueueIndex = taskNumber,
+                    TotalTasks = request.Tasks.Count,
+                    Attempt = attempt,
+                    RepairRound = repairRound,
+                    Stage = repairRound == 0 ? "prompting" : "repairing",
+                    Detail = repairRound == 0 ? "waiting for model response" : "requesting a repair attempt",
+                    Status = repairRound == 0 ? TaskRunStatus.Prompting : TaskRunStatus.Repairing,
+                    PromptPreview = promptPreview,
+                    PromptArtifactPath = promptPath,
+                    ArtifactPath = promptPath
+                });
+
+                var completion = _lmStudioClient.CompleteAsync(
+                        request.Model,
+                        systemPrompt,
+                        prompt,
+                        task.Temperature ?? request.Temperature,
+                        task.MaxTokens ?? request.MaxTokens,
+                        requestTimeout,
+                        cancellationToken)
                     .GetAwaiter()
                     .GetResult();
+                response = completion.Content;
+                promptTokens += completion.PromptTokens;
+                completionTokens += completion.CompletionTokens;
+                totalTokens += completion.TotalTokens;
+                completionSeconds += completion.CompletionSeconds;
+                peakTokensPerSecond = Math.Max(peakTokensPerSecond, completion.TokensPerSecond);
                 File.WriteAllText(responsePath, response);
+                WriteCompletionMetrics(artifactRoot, repairRound, completion);
 
-                var modelEdits = ParseModelResponse(response, task.EditableFiles);
-                ApplyEdits(modelEdits, worktreeRoot);
-                File.WriteAllText(appliedFilesPath, JsonSerializer.Serialize(modelEdits, JsonOptions));
+                var responsePreview = CreatePreview(response);
+                emit(new RunEvent
+                {
+                    EventType = RunEventType.ModelRequestCompleted,
+                    Timestamp = DateTimeOffset.Now,
+                    RunId = Path.GetFileName(request.RunDirectory),
+                    Model = request.Model,
+                    TaskId = task.Id,
+                    TaskTitle = task.Title,
+                    Kind = task.Kind,
+                    Category = task.Category,
+                    Points = task.Points,
+                    QueueIndex = taskNumber,
+                    TotalTasks = request.Tasks.Count,
+                    Attempt = attempt,
+                    RepairRound = repairRound,
+                    Stage = repairRound == 0 ? "prompting" : "repairing",
+                    Detail = $"response received in {completion.CompletionSeconds:F1}s",
+                    Status = repairRound == 0 ? TaskRunStatus.Prompting : TaskRunStatus.Repairing,
+                    PromptPreview = promptPreview,
+                    PromptArtifactPath = promptPath,
+                    ResponsePreview = responsePreview,
+                    ArtifactPath = responsePath,
+                    Request = CreateRequestTelemetry(completion)
+                });
 
-                validatorResults = RunValidators(task, worktreeRoot, validatorRoot, repairRound);
+                string? parseFailure = null;
+
+                try
+                {
+                    var modelEdits = ParseModelResponse(response, task.EditableFiles);
+                    ApplyEdits(modelEdits, worktreeRoot);
+                    File.WriteAllText(appliedFilesPath, JsonSerializer.Serialize(modelEdits, JsonOptions));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or JsonException)
+                {
+                    parseFailure = ex.Message;
+                }
+
+                if (!string.IsNullOrWhiteSpace(parseFailure))
+                {
+                    validatorResults = CreateResponseFormatFailure(validatorRoot, repairRound, parseFailure);
+                    passed = false;
+                    emit(new RunEvent
+                    {
+                        EventType = RunEventType.ModelResponseRejected,
+                        Timestamp = DateTimeOffset.Now,
+                        RunId = Path.GetFileName(request.RunDirectory),
+                        Model = request.Model,
+                        TaskId = task.Id,
+                        TaskTitle = task.Title,
+                        Kind = task.Kind,
+                        Category = task.Category,
+                        Points = task.Points,
+                        QueueIndex = taskNumber,
+                        TotalTasks = request.Tasks.Count,
+                        Attempt = attempt,
+                        RepairRound = repairRound,
+                        Stage = "repairing",
+                        Detail = parseFailure,
+                        Status = TaskRunStatus.Repairing,
+                        ResponsePreview = responsePreview,
+                        ValidatorPreview = parseFailure,
+                        ArtifactPath = validatorResults[0].LogPath
+                    });
+
+                    if (repairRound == request.MaxRepairRounds)
+                    {
+                        break;
+                    }
+
+                    prompt = BuildRepairPrompt(task, worktreeRoot, BuildValidatorSummary(validatorResults));
+                    continue;
+                }
+
+                emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, repairRound, "validating", "running validators", TaskRunStatus.Validating));
+                validatorResults = PatchTaskSupport.RunValidators(
+                    task,
+                    worktreeRoot,
+                    validatorRoot,
+                    repairRound,
+                    validatorWrapperPath,
+                    _commandRunner,
+                    cancellationToken,
+                    (validatorIndex, validator, telemetry) =>
+                    {
+                        emit(new RunEvent
+                        {
+                            EventType = RunEventType.ValidatorStarted,
+                            Timestamp = DateTimeOffset.Now,
+                            RunId = Path.GetFileName(request.RunDirectory),
+                            Model = request.Model,
+                            TaskId = task.Id,
+                            TaskTitle = task.Title,
+                            Kind = task.Kind,
+                            Category = task.Category,
+                            Points = task.Points,
+                            QueueIndex = taskNumber,
+                            TotalTasks = request.Tasks.Count,
+                            Attempt = attempt,
+                            RepairRound = repairRound,
+                            Stage = "validating",
+                            Detail = $"validator {validatorIndex + 1}/{task.ValidatorCommands.Count} started",
+                            Status = TaskRunStatus.Validating,
+                            ValidatorPreview = telemetry.OutputPreview,
+                            ArtifactPath = telemetry.LogPath,
+                            Validator = telemetry
+                        });
+                    },
+                    (validatorIndex, validator, telemetry) =>
+                    {
+                        emit(new RunEvent
+                        {
+                            EventType = RunEventType.TaskStatusChanged,
+                            Timestamp = DateTimeOffset.Now,
+                            RunId = Path.GetFileName(request.RunDirectory),
+                            Model = request.Model,
+                            TaskId = task.Id,
+                            TaskTitle = task.Title,
+                            Kind = task.Kind,
+                            Category = task.Category,
+                            Points = task.Points,
+                            QueueIndex = taskNumber,
+                            TotalTasks = request.Tasks.Count,
+                            Attempt = attempt,
+                            RepairRound = repairRound,
+                            Stage = "validating",
+                            Detail = $"validator {validatorIndex + 1}/{task.ValidatorCommands.Count}: {telemetry.Command} • {telemetry.ProgressDetail}",
+                            Status = TaskRunStatus.Validating,
+                            ValidatorPreview = telemetry.OutputPreview,
+                            ArtifactPath = telemetry.LogPath,
+                            Validator = telemetry
+                        });
+                    });
+                foreach (var validatorResult in validatorResults)
+                {
+                    emit(new RunEvent
+                    {
+                        EventType = RunEventType.ValidatorCompleted,
+                        Timestamp = validatorResult.FinishedAt == default ? DateTimeOffset.Now : validatorResult.FinishedAt,
+                        RunId = Path.GetFileName(request.RunDirectory),
+                        Model = request.Model,
+                        TaskId = task.Id,
+                        TaskTitle = task.Title,
+                        Kind = task.Kind,
+                        Category = task.Category,
+                        Points = task.Points,
+                        QueueIndex = taskNumber,
+                        TotalTasks = request.Tasks.Count,
+                        Attempt = attempt,
+                        RepairRound = repairRound,
+                        Stage = "validating",
+                        Detail = validatorResult.Command,
+                        Status = TaskRunStatus.Validating,
+                        ValidatorPreview = validatorResult.OutputPreview,
+                        ArtifactPath = validatorResult.LogPath,
+                        Validator = CreateValidatorTelemetry(validatorResult)
+                    });
+                }
+
                 passed = validatorResults.All(x => x.Passed);
 
                 if (passed || repairRound == request.MaxRepairRounds)
@@ -202,23 +625,89 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             var passedCount = validatorResults.Count(x => x.Passed);
-            var score = validatorResults.Count == 0
-                ? 0d
-                : Math.Round(task.Points * passedCount / validatorResults.Count, 2);
+            var score = validatorResults.Count == 0 ? 0d : Math.Round(task.Points * passedCount / validatorResults.Count, 2);
+            var finishedAt = DateTimeOffset.Now;
 
             return new TaskRunResult
             {
                 TaskId = task.Id,
+                Title = task.Title,
+                Category = task.Category,
                 Kind = task.Kind,
                 Points = task.Points,
                 Score = score,
                 Passed = passed,
                 ShortDetail = $"{passedCount}/{validatorResults.Count} validators passed",
                 AttemptNumber = attempt,
+                RepairRoundsUsed = repairRoundsUsed,
                 ValidatorResults = validatorResults,
                 ModelResponsePath = responsePath,
-                AppliedFilesPath = appliedFilesPath
+                AppliedFilesPath = appliedFilesPath,
+                PromptTokens = promptTokens,
+                CompletionTokens = completionTokens,
+                TotalTokens = totalTokens,
+                TokensPerSecond = peakTokensPerSecond,
+                CompletionSeconds = Math.Round(completionSeconds, 2),
+                StartedAt = taskStartedAt,
+                FinishedAt = finishedAt
             };
+        }
+
+        private static RunEvent CreateTaskEvent(
+            string runId,
+            string model,
+            TaskDefinition task,
+            int taskNumber,
+            int totalTasks,
+            int attempt,
+            int repairRound,
+            string stage,
+            string detail,
+            TaskRunStatus status,
+            double? score = null,
+            bool? passed = null)
+            => new()
+            {
+                EventType = RunEventType.TaskStatusChanged,
+                Timestamp = DateTimeOffset.Now,
+                RunId = runId,
+                Model = model,
+                TaskId = task.Id,
+                TaskTitle = task.Title,
+                Kind = task.Kind,
+                Category = task.Category,
+                Points = task.Points,
+                QueueIndex = taskNumber,
+                TotalTasks = totalTasks,
+                Attempt = attempt,
+                RepairRound = repairRound,
+                Stage = stage,
+                Detail = detail,
+                Status = status,
+                Score = score,
+                Passed = passed
+            };
+
+        private void CleanupCreatedWorktrees(IEnumerable<string> createdWorktrees)
+        {
+            foreach (var worktree in createdWorktrees.Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                try
+                {
+                    _git.RemoveWorktree(worktree);
+                }
+                catch
+                {
+                }
+            }
+
+            try
+            {
+                _git.PruneWorktrees();
+            }
+            catch
+            {
+            }
         }
 
         private static TaskRunResult ChooseBetter(TaskRunResult? current, TaskRunResult candidate)
@@ -234,83 +723,6 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             return candidate.Score > current.Score ? candidate : current;
-        }
-
-        private static void PrepareWorkspace(TaskDefinition task, string projectRoot, string worktreeRoot)
-        {
-            if (string.IsNullOrWhiteSpace(task.SeedDirectory) || string.IsNullOrWhiteSpace(task.WorkspaceDirectory))
-            {
-                throw new InvalidOperationException($"Patch task {task.Id} is missing SeedDirectory or WorkspaceDirectory.");
-            }
-
-            var source = Path.Combine(projectRoot, task.SeedDirectory);
-            var destination = Path.Combine(worktreeRoot, task.WorkspaceDirectory);
-
-            if (Directory.Exists(destination))
-            {
-                Directory.Delete(destination, true);
-            }
-
-            CopyDirectory(source, destination);
-        }
-
-        private static void CopyDirectory(string source, string destination)
-        {
-            Directory.CreateDirectory(destination);
-
-            foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
-            {
-                Directory.CreateDirectory(directory.Replace(source, destination, StringComparison.OrdinalIgnoreCase));
-            }
-
-            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-            {
-                var target = file.Replace(source, destination, StringComparison.OrdinalIgnoreCase);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target, true);
-            }
-        }
-
-        private static void EnsureClientNodeModules(string repoRoot, string worktreeRoot)
-        {
-            var sourceNodeModules = Path.Combine(repoRoot, "client", "node_modules");
-            if (!Directory.Exists(sourceNodeModules))
-            {
-                return;
-            }
-
-            var worktreeClient = Path.Combine(worktreeRoot, "client");
-            if (!Directory.Exists(worktreeClient))
-            {
-                return;
-            }
-
-            var targetNodeModules = Path.Combine(worktreeClient, "node_modules");
-            if (Directory.Exists(targetNodeModules))
-            {
-                return;
-            }
-
-            var startInfo = new System.Diagnostics.ProcessStartInfo(
-                "cmd",
-                $"/c mklink /J \"{targetNodeModules}\" \"{sourceNodeModules}\"")
-            {
-                WorkingDirectory = worktreeClient,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            using var process = System.Diagnostics.Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Failed to create node_modules junction.");
-            process.WaitForExit();
-
-            if (process.ExitCode != 0 && !Directory.Exists(targetNodeModules))
-            {
-                var error = process.StandardError.ReadToEnd();
-                throw new InvalidOperationException($"Failed to create client node_modules junction: {error}");
-            }
         }
 
         private static string BuildAnalysisPrompt(TaskDefinition task, string worktreeRoot)
@@ -343,6 +755,22 @@ namespace UnifiedPlatform.LlmEval.Services
             foreach (var file in task.EditableFiles)
             {
                 builder.AppendLine($"- {file}");
+            }
+
+            if (task.ContextFiles.Count > 0)
+            {
+                builder.AppendLine();
+                builder.AppendLine("Reference context:");
+
+                foreach (var file in task.ContextFiles)
+                {
+                    var path = Path.Combine(worktreeRoot, file);
+                    builder.AppendLine($"FILE: {file}");
+                    builder.AppendLine("```");
+                    builder.AppendLine(File.ReadAllText(path));
+                    builder.AppendLine("```");
+                    builder.AppendLine();
+                }
             }
 
             builder.AppendLine();
@@ -419,21 +847,6 @@ namespace UnifiedPlatform.LlmEval.Services
             }
         }
 
-        private List<ValidatorExecutionResult> RunValidators(TaskDefinition task, string worktreeRoot, string validatorRoot, int repairRound)
-        {
-            var results = new List<ValidatorExecutionResult>();
-
-            for (var index = 0; index < task.ValidatorCommands.Count; index++)
-            {
-                var validator = task.ValidatorCommands[index];
-                var workingDirectory = Path.Combine(worktreeRoot, validator.WorkingDirectory);
-                var logPath = Path.Combine(validatorRoot, $"repair-{repairRound}-validator-{index + 1}.log");
-                results.Add(_commandRunner.Run(workingDirectory, validator.Command, validator.TimeoutSeconds, logPath));
-            }
-
-            return results;
-        }
-
         private static string BuildValidatorSummary(IEnumerable<ValidatorExecutionResult> validatorResults)
         {
             var builder = new StringBuilder();
@@ -441,13 +854,158 @@ namespace UnifiedPlatform.LlmEval.Services
             {
                 builder.AppendLine($"Command: {result.Command}");
                 builder.AppendLine($"Passed: {result.Passed}");
-                builder.AppendLine(File.Exists(result.LogPath)
-                    ? File.ReadAllText(result.LogPath)
-                    : "No log available.");
+                builder.AppendLine(File.Exists(result.LogPath) ? File.ReadAllText(result.LogPath) : "No log available.");
                 builder.AppendLine();
             }
 
             return builder.ToString();
+        }
+
+        private static List<ValidatorExecutionResult> CreateResponseFormatFailure(string validatorRoot, int repairRound, string message)
+        {
+            var logPath = Path.Combine(validatorRoot, $"repair-{repairRound}-response-format.log");
+            File.WriteAllText(logPath, message);
+            var now = DateTimeOffset.Now;
+            return new List<ValidatorExecutionResult>
+            {
+                new()
+                {
+                    Command = "model-response-json",
+                    ExitCode = -1,
+                    Passed = false,
+                    LogPath = logPath,
+                    StartedAt = now,
+                    FinishedAt = now,
+                    DurationSeconds = 0,
+                    OutputPreview = CreatePreview(message)
+                }
+            };
+        }
+
+        private static double Normalize(double numerator, double denominator)
+            => denominator <= 0 ? 0 : Math.Round(numerator / denominator * 100, 1);
+
+        private static double CalculateAverageTokensPerSecond(IEnumerable<TaskRunResult> results)
+        {
+            var withTokens = results.Where(x => x.TokensPerSecond > 0).ToList();
+            return withTokens.Count == 0 ? 0 : Math.Round(withTokens.Average(x => x.TokensPerSecond), 2);
+        }
+
+        private static void WriteCompletionMetrics(string artifactRoot, int round, LlmCompletionResult completion)
+        {
+            var metricsDirectory = Path.Combine(artifactRoot, "metrics");
+            Directory.CreateDirectory(metricsDirectory);
+            var path = Path.Combine(metricsDirectory, $"completion-{round + 1}.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(completion, JsonOptions));
+        }
+
+        private static string WritePromptArtifact(string artifactRoot, int round, string prompt)
+        {
+            var promptsDirectory = Path.Combine(artifactRoot, "prompts");
+            Directory.CreateDirectory(promptsDirectory);
+            var path = Path.Combine(promptsDirectory, $"prompt-{round + 1}.txt");
+            File.WriteAllText(path, prompt);
+            return path;
+        }
+
+        private static string GetGrade(double normalizedScore)
+            => normalizedScore switch
+            {
+                >= 97 => "A+",
+                >= 93 => "A",
+                >= 90 => "A-",
+                >= 87 => "B+",
+                >= 83 => "B",
+                >= 80 => "B-",
+                >= 77 => "C+",
+                >= 73 => "C",
+                >= 70 => "C-",
+                >= 67 => "D+",
+                >= 63 => "D",
+                >= 60 => "D-",
+                _ => "F"
+            };
+
+        private static RequestTelemetry CreateRequestTelemetry(LlmCompletionResult completion)
+            => new()
+            {
+                StartedAt = completion.StartedAt,
+                FinishedAt = completion.FinishedAt,
+                LatencySeconds = completion.CompletionSeconds,
+                PromptTokens = completion.PromptTokens,
+                CompletionTokens = completion.CompletionTokens,
+                TotalTokens = completion.TotalTokens,
+                TokensPerSecond = completion.TokensPerSecond,
+                PromptCharacters = completion.PromptCharacters,
+                PromptLines = completion.PromptLines,
+                ResponseCharacters = completion.ResponseCharacters,
+                ResponseLines = completion.ResponseLines
+            };
+
+        private static ValidatorTelemetry CreateValidatorTelemetry(ValidatorExecutionResult result)
+            => new()
+            {
+                DisplayName = result.DisplayName,
+                Family = result.Family,
+                Command = result.Command,
+                WorkingDirectory = result.WorkingDirectory,
+                TimeoutSeconds = result.TimeoutSeconds,
+                Phase = result.Phase,
+                Subcommand = result.Subcommand,
+                LastOutputAt = result.LastOutputAt,
+                SilentSeconds = result.SilentSeconds,
+                ExpectedPhases = result.ExpectedPhases,
+                IsRunning = false,
+                Passed = result.Passed,
+                ExitCode = result.ExitCode,
+                StartedAt = result.StartedAt,
+                FinishedAt = result.FinishedAt,
+                DurationSeconds = result.DurationSeconds,
+                LogPath = result.LogPath,
+                ProgressDetail = result.Passed ? "passed" : "failed",
+                OutputPreview = result.OutputPreview
+            };
+
+        private static string CreatePreview(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            var normalized = value.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+            const int maxLength = 420;
+            const int maxLines = 12;
+            var lines = normalized.Split('\n').Take(maxLines).ToArray();
+            var preview = string.Join(Environment.NewLine, lines);
+            if (preview.Length > maxLength)
+            {
+                preview = preview[..maxLength];
+            }
+
+            return preview.Length == normalized.Length ? preview : preview.TrimEnd() + Environment.NewLine + "...";
+        }
+
+        private sealed class EventLogWriter : IDisposable
+        {
+            private readonly StreamWriter _writer;
+
+            public EventLogWriter(string path)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                _writer = new StreamWriter(path, append: false, Encoding.UTF8);
+            }
+
+            public void Write(RunEvent runEvent)
+            {
+                _writer.WriteLine(JsonSerializer.Serialize(runEvent, EventJsonOptions));
+                _writer.Flush();
+            }
+
+            public void Dispose()
+            {
+                _writer.Dispose();
+            }
         }
     }
 }

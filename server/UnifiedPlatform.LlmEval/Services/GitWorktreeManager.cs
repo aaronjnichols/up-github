@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Threading;
 
 namespace UnifiedPlatform.LlmEval.Services
 {
@@ -30,7 +33,65 @@ namespace UnifiedPlatform.LlmEval.Services
                 return;
             }
 
-            RunGit($"worktree remove --force \"{targetPath}\"");
+            InvalidOperationException? lastError = null;
+
+            for (var attempt = 1; attempt <= 5; attempt++)
+            {
+                try
+                {
+                    ResetAttributes(targetPath);
+                    RunGit($"worktree remove --force \"{targetPath}\"");
+                    return;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    if (IsNotAWorkingTreeError(ex))
+                    {
+                        DeleteDirectoryContents(targetPath);
+                        return;
+                    }
+
+                    lastError = ex;
+                    Thread.Sleep(TimeSpan.FromMilliseconds(300 * attempt));
+                }
+            }
+
+            try
+            {
+                DeleteDirectoryContents(targetPath);
+                return;
+            }
+            catch
+            {
+            }
+
+            throw new InvalidOperationException(
+                $"Failed to remove worktree '{targetPath}' after multiple retries. {lastError?.Message}");
+        }
+
+        public void PruneWorktrees()
+            => RunGit("worktree prune");
+
+        public void DeleteDirectoryContents(string targetPath)
+        {
+            if (!Directory.Exists(targetPath))
+            {
+                return;
+            }
+
+            ResetAttributes(targetPath);
+
+            foreach (var file in EnumerateFilesSafe(targetPath))
+            {
+                File.Delete(file);
+            }
+
+            foreach (var directory in EnumerateDirectoriesSafe(targetPath).OrderByDescending(path => path.Length))
+            {
+                Directory.Delete(directory, false);
+            }
+
+            Directory.Delete(targetPath, false);
         }
 
         private string RunGit(string arguments)
@@ -56,5 +117,76 @@ namespace UnifiedPlatform.LlmEval.Services
 
             return standardOutput;
         }
+
+        private static void ResetAttributes(string targetPath)
+        {
+            if (!Directory.Exists(targetPath))
+            {
+                return;
+            }
+
+            foreach (var directory in EnumerateDirectoriesSafe(targetPath).Prepend(targetPath))
+            {
+                var attributes = File.GetAttributes(directory);
+                var normalizedAttributes = attributes.HasFlag(FileAttributes.ReparsePoint)
+                    ? FileAttributes.Directory | FileAttributes.ReparsePoint
+                    : FileAttributes.Directory;
+                File.SetAttributes(directory, normalizedAttributes);
+            }
+
+            foreach (var file in EnumerateFilesSafe(targetPath))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+
+        private static IEnumerable<string> EnumerateDirectoriesSafe(string rootPath)
+        {
+            var pending = new Stack<string>();
+            pending.Push(rootPath);
+
+            while (pending.Count > 0)
+            {
+                var current = pending.Pop();
+                foreach (var directory in Directory.EnumerateDirectories(current))
+                {
+                    yield return directory;
+
+                    var attributes = File.GetAttributes(directory);
+                    if (!attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        pending.Push(directory);
+                    }
+                }
+            }
+        }
+
+        private static IEnumerable<string> EnumerateFilesSafe(string rootPath)
+        {
+            var pending = new Stack<string>();
+            pending.Push(rootPath);
+
+            while (pending.Count > 0)
+            {
+                var current = pending.Pop();
+
+                foreach (var file in Directory.EnumerateFiles(current))
+                {
+                    yield return file;
+                }
+
+                foreach (var directory in Directory.EnumerateDirectories(current))
+                {
+                    var attributes = File.GetAttributes(directory);
+                    if (!attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        pending.Push(directory);
+                    }
+                }
+            }
+        }
+
+        private static bool IsNotAWorkingTreeError(InvalidOperationException ex)
+            => ex.Message.Contains("is not a working tree", StringComparison.OrdinalIgnoreCase);
     }
 }

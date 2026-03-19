@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 
 namespace UnifiedPlatform.LlmEval.Services
 {
@@ -18,13 +19,64 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             var firstBrace = response.IndexOf('{');
-            var lastBrace = response.LastIndexOf('}');
-            if (firstBrace < 0 || lastBrace <= firstBrace)
+            if (firstBrace < 0)
             {
                 throw new InvalidOperationException("No JSON object found in model response.");
             }
 
-            return response[firstBrace..(lastBrace + 1)].Trim();
+            return ExtractBalancedJsonObject(response, firstBrace);
+        }
+
+        private static string ExtractBalancedJsonObject(string response, int startIndex)
+        {
+            var depth = 0;
+            var inString = false;
+            var isEscaped = false;
+            var builder = new StringBuilder();
+
+            for (var index = startIndex; index < response.Length; index++)
+            {
+                var ch = response[index];
+                builder.Append(ch);
+
+                if (isEscaped)
+                {
+                    isEscaped = false;
+                    continue;
+                }
+
+                if (ch == '\\')
+                {
+                    isEscaped = true;
+                    continue;
+                }
+
+                if (ch == '"')
+                {
+                    inString = !inString;
+                    continue;
+                }
+
+                if (inString)
+                {
+                    continue;
+                }
+
+                if (ch == '{')
+                {
+                    depth++;
+                }
+                else if (ch == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return builder.ToString().Trim();
+                    }
+                }
+            }
+
+            throw new InvalidOperationException("No complete JSON object found in model response.");
         }
     }
 }
