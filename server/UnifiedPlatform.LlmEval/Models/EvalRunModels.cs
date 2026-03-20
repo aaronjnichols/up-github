@@ -14,6 +14,7 @@ namespace UnifiedPlatform.LlmEval.Models
         int MaxRepairRounds,
         int Attempts,
         bool CleanupWorktrees,
+        string? VisionImageRoot,
         int SuiteTaskCount,
         IReadOnlyList<TaskDefinition> Tasks);
 
@@ -34,17 +35,23 @@ namespace UnifiedPlatform.LlmEval.Models
         public double TotalScore { get; set; }
         public double TotalPossibleScore { get; set; }
         public int PassedTasks { get; set; }
+        public int BinaryTasks { get; set; }
+        public int BinaryPasses { get; set; }
         public int PatchTasks { get; set; }
         public int PatchPasses { get; set; }
         public double PatchScore { get; set; }
         public double PatchPossibleScore { get; set; }
         public double AnalysisScore { get; set; }
         public double AnalysisPossibleScore { get; set; }
+        public int VisionTasks { get; set; }
+        public double VisionScore { get; set; }
+        public double VisionPossibleScore { get; set; }
         public double NormalizedOverallScore { get; set; }
         public double TaskPassRate { get; set; }
         public double PatchPassRate { get; set; }
         public double AnalysisNormalizedScore { get; set; }
         public double PatchNormalizedScore { get; set; }
+        public double VisionNormalizedScore { get; set; }
         public double AverageTaskScore { get; set; }
         public int PromptTokens { get; set; }
         public int CompletionTokens { get; set; }
@@ -62,11 +69,14 @@ namespace UnifiedPlatform.LlmEval.Models
     {
         public string TaskId { get; set; } = string.Empty;
         public string Kind { get; set; } = string.Empty;
+        public string ScoringMode { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
         public string Category { get; set; } = string.Empty;
         public double Points { get; set; }
         public double Score { get; set; }
         public bool Passed { get; set; }
+        public bool ScoreOnly { get; set; }
+        public bool ExecutionSucceeded { get; set; } = true;
         public string ShortDetail { get; set; } = string.Empty;
         public int AttemptNumber { get; set; }
         public int RepairRoundsUsed { get; set; }
@@ -74,6 +84,7 @@ namespace UnifiedPlatform.LlmEval.Models
         public List<ValidatorExecutionResult> ValidatorResults { get; set; } = new();
         public string ModelResponsePath { get; set; } = string.Empty;
         public string? AppliedFilesPath { get; set; }
+        public VisionTaskSummary? VisionSummary { get; set; }
         public int PromptTokens { get; set; }
         public int CompletionTokens { get; set; }
         public int TotalTokens { get; set; }
@@ -81,6 +92,22 @@ namespace UnifiedPlatform.LlmEval.Models
         public double CompletionSeconds { get; set; }
         public DateTimeOffset StartedAt { get; set; }
         public DateTimeOffset FinishedAt { get; set; }
+
+        public bool IsKind(string kind)
+            => string.Equals(Kind, kind, StringComparison.OrdinalIgnoreCase);
+
+        public string ResolveScoringMode()
+            => string.IsNullOrWhiteSpace(ScoringMode)
+                ? ScoreOnly
+                    ? TaskScoringModes.ContinuousScore
+                    : TaskScoringModes.BinaryPassFail
+                : ScoringMode;
+
+        public bool UsesContinuousScoring()
+            => string.Equals(ResolveScoringMode(), TaskScoringModes.ContinuousScore, StringComparison.OrdinalIgnoreCase);
+
+        public bool UsesBinaryPassFail()
+            => string.Equals(ResolveScoringMode(), TaskScoringModes.BinaryPassFail, StringComparison.OrdinalIgnoreCase);
     }
 
     internal sealed class ValidatorExecutionResult

@@ -1,0 +1,18 @@
+{
+  "benchmarkId": "title-research-runsheet-v1",
+  "worksheet": "Runsheet",
+  "hasHeaderRow": false,
+  "documentIdColumnNumber": 4,
+  "ignoredDocumentIds": ["Reception"],
+  "imageColumnNumbers": [11, 12, 13, 14, 15],
+  "imageMatchMode": "prefix",
+  "fields": {
+    "instrumentType": { "columnNumber": 1 },
+    "bookNumber": { "columnNumber": 2 },
+    "pageNumber": { "columnNumber": 3 },
+    "documentDate": { "columnNumber": 5 },
+    "filingDate": { "columnNumber": 6 },
+    "grantor": { "columnNumber": 7 },
+    "grantee": { "columnNumber": 8 }
+  }
+}

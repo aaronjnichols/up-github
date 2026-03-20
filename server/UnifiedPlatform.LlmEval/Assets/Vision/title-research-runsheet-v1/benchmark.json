@@ -1,0 +1,71 @@
+{
+  "benchmarkId": "title-research-runsheet-v1",
+  "title": "Title Research Runsheet Extraction",
+  "systemPrompt": "# Role\nYou are an expert Title Research Agent. Extract structured real estate data from scanned historical documents with high precision for chain-of-title analysis.\n\n# Workflow\n1. Consolidate information across all pages belonging to the same document.\n2. Process documents by their recording identifiers when possible.\n3. Prefer recording stamps and seals for Book, Page, and Filing Date.\n4. Normalize extracted values before returning them.\n\n# Extraction Priorities\n1. Instrument Type\n2. Book Number\n3. Page Number\n4. Document Date\n5. Filing Date\n6. Grantor\n7. Grantee\n\n# Normalization Rules\n- Return dates as YYYY-MM-DD.\n- Return book and page values as digits only.\n- Normalize text to readable proper capitalization when the correct capitalization is clear from the document.\n- Preserve meaningful abbreviations, initials, and entity names when they appear in the source.\n\n# Quality Rules\n- Do not invent missing facts.\n- If a value is missing or unreadable, return null.\n- Consolidate the best evidence across all provided pages before answering.\n- Return only the requested structured data.",
+  "promptTemplate": "# Role\nYou are an expert Title Research Agent. Extract structured real estate data from scanned historical documents with high precision for chain-of-title analysis.\n\n# Workflow\n1. Consolidate information across all pages belonging to the same document.\n2. Process documents by their recording identifiers when possible.\n3. Prefer recording stamps and seals for Book, Page, and Filing Date.\n\n# Extraction Priorities\n1. Instrument Type\n2. Book Number\n3. Page Number\n4. Document Date\n5. Filing Date\n6. Grantor\n7. Grantee\n\n# Output Requirements\n- Return one normalized document-level JSON object for this document only.\n- Return only these fields: instrumentType, bookNumber, pageNumber, documentDate, filingDate, grantor, grantee.\n- Do not return a reception number.\n\n# Normalization Rules\n- Return dates as YYYY-MM-DD.\n- Return bookNumber and pageNumber as digits only.\n- Normalize names and instrument text to readable proper capitalization when confidence is high.\n\n# Quality Rules\n- Do not invent missing facts.\n- If a value is missing or unreadable, return null.\n- The correct values may appear on different pages, so review all provided images before answering.",
+  "fields": [
+    {
+      "name": "instrumentType",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "collapse-whitespace", "ampersand-to-and", "lowercase", "strip-punctuation", "strip-leading-articles", "title-instrument-canonical"],
+      "weight": 1,
+      "instructions": "Return the document or instrument type exactly as shown, normalized as needed."
+    },
+    {
+      "name": "bookNumber",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "digits-only"],
+      "weight": 1,
+      "instructions": "Return the book number."
+    },
+    {
+      "name": "pageNumber",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "digits-only"],
+      "weight": 1,
+      "instructions": "Return the page number."
+    },
+    {
+      "name": "documentDate",
+      "outputType": "date",
+      "nullable": true,
+      "matcher": "normalized-date",
+      "normalizers": ["trim"],
+      "weight": 1,
+      "instructions": "Return the document date."
+    },
+    {
+      "name": "filingDate",
+      "outputType": "date",
+      "nullable": true,
+      "matcher": "normalized-date",
+      "normalizers": ["trim"],
+      "weight": 1,
+      "instructions": "Return the filing or recording date."
+    },
+    {
+      "name": "grantor",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "collapse-whitespace", "ampersand-to-and", "lowercase", "strip-punctuation", "strip-leading-role-labels", "strip-leading-articles"],
+      "weight": 1,
+      "instructions": "Return the full grantor text."
+    },
+    {
+      "name": "grantee",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "collapse-whitespace", "ampersand-to-and", "lowercase", "strip-punctuation", "strip-leading-role-labels", "strip-leading-articles"],
+      "weight": 1,
+      "instructions": "Return the full grantee text."
+    }
+  ]
+}

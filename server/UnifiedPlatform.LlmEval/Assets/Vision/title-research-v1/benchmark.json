@@ -1,0 +1,61 @@
+{
+  "benchmarkId": "title-research-v1",
+  "title": "Title Research Multi-Page Extraction",
+  "promptTemplate": "Extract the requested title-research fields from the provided document pages. Some values may appear on different pages. Use all pages before answering.",
+  "fields": [
+    {
+      "name": "bookNumber",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "digits-only"],
+      "weight": 1.0,
+      "instructions": "Return the recorded book number."
+    },
+    {
+      "name": "pageNumber",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "digits-only"],
+      "weight": 1.0,
+      "instructions": "Return the recorded page number."
+    },
+    {
+      "name": "recordingDate",
+      "outputType": "date",
+      "nullable": true,
+      "matcher": "normalized-date",
+      "normalizers": ["trim", "collapse-whitespace"],
+      "weight": 1.0,
+      "instructions": "Return the document recording date."
+    },
+    {
+      "name": "instrumentType",
+      "outputType": "string",
+      "nullable": true,
+      "matcher": "normalized-string",
+      "normalizers": ["trim", "collapse-whitespace", "ampersand-to-and", "lowercase", "strip-punctuation", "strip-leading-articles", "title-instrument-canonical"],
+      "weight": 1.0,
+      "instructions": "Return the instrument type or document type."
+    },
+    {
+      "name": "grantors",
+      "outputType": "string[]",
+      "nullable": true,
+      "matcher": "unordered-string-set-f1",
+      "normalizers": ["trim", "collapse-whitespace", "ampersand-to-and", "lowercase", "strip-punctuation", "strip-leading-role-labels", "strip-leading-articles"],
+      "weight": 1.5,
+      "instructions": "Return all grantor names as a list."
+    },
+    {
+      "name": "grantees",
+      "outputType": "string[]",
+      "nullable": true,
+      "matcher": "unordered-string-set-f1",
+      "normalizers": ["trim", "collapse-whitespace", "ampersand-to-and", "lowercase", "strip-punctuation", "strip-leading-role-labels", "strip-leading-articles"],
+      "weight": 1.5,
+      "instructions": "Return all grantee names as a list."
+    }
+  ]
+}

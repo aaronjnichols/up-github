@@ -50,9 +50,11 @@ namespace UnifiedPlatform.LlmEval
                 {
                     "list-tasks" => ListTasks(ui, suite),
                     "run" => RunSuite(ui, options, suite, repoRoot, projectRoot),
-                    "leaderboard" => Leaderboard(ui, options, projectRoot, suite.Tasks.Count),
+                    "leaderboard" => Leaderboard(ui, options, projectRoot, GetDefaultSuiteTaskCount(suite)),
                     "cleanup" => Cleanup(ui, options, repoRoot, projectRoot),
                     "verify-seeds" => VerifySeeds(ui, options, suite, repoRoot, projectRoot),
+                    "build-vision-dataset" => BuildVisionDataset(ui, options),
+                    "validate-vision-benchmark" => ValidateVisionBenchmark(ui, options, suite, projectRoot),
                     _ => Fail($"Unknown command '{options.Command}'. Use 'help' for usage.")
                 };
             }
@@ -84,20 +86,22 @@ namespace UnifiedPlatform.LlmEval
             var runRoot = options.ResolveRunRoot(projectRoot);
             Directory.CreateDirectory(runRoot);
             var runHistory = new RunHistoryService();
-            var priorRuns = runHistory.ListRuns(runRoot, suite.Tasks.Count);
+            var defaultSuiteTaskCount = GetDefaultSuiteTaskCount(suite);
+            var priorRuns = runHistory.ListRuns(runRoot, defaultSuiteTaskCount);
 
             var lmStudioClient = new LmStudioClient(options.Endpoint, options.ApiKey, TimeSpan.FromMinutes(options.RequestTimeoutMinutes));
             var git = new GitWorktreeManager(repoRoot);
             var commandRunner = new PowerShellCommandRunner();
             var runner = new TaskRunner(lmStudioClient, git, commandRunner);
 
-            var selectedTasks = suite.Tasks
-                .Where(task => options.TaskIds.Count == 0 || options.TaskIds.Contains(task.Id, StringComparer.OrdinalIgnoreCase))
-                .ToList();
-
-            if (selectedTasks.Count == 0)
+            IReadOnlyList<TaskDefinition> selectedTasks;
+            try
             {
-                return Fail("No tasks matched the supplied filters.");
+                selectedTasks = ResolveRunTasks(options, suite, Environment.CurrentDirectory);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Fail(ex.Message);
             }
 
             var runId = $"{DateTimeOffset.Now:yyyyMMdd-HHmmss}-{SanitizeForFileName(options.Model)}";
@@ -116,7 +120,10 @@ namespace UnifiedPlatform.LlmEval
                 options.MaxRepairRounds,
                 options.Attempts,
                 options.CleanupWorktrees,
-                suite.Tasks.Count,
+                string.IsNullOrWhiteSpace(options.VisionImageRoot)
+                    ? null
+                    : ResolveUserPath(Environment.CurrentDirectory, options.VisionImageRoot, "image root"),
+                defaultSuiteTaskCount,
                 selectedTasks);
             var report = ui.RunWithLiveDisplay((progress, cancellationToken) => runner.Run(request, progress, cancellationToken));
 
@@ -140,7 +147,7 @@ namespace UnifiedPlatform.LlmEval
 
             while (true)
             {
-                var recentRuns = new RunHistoryService().ListRuns(sessionOptions.ResolveRunRoot(projectRoot), suite.Tasks.Count);
+                var recentRuns = new RunHistoryService().ListRuns(sessionOptions.ResolveRunRoot(projectRoot), GetDefaultSuiteTaskCount(suite));
                 var action = ui.PromptHomeAction(sessionOptions, suite, recentRuns);
 
                 switch (action)
@@ -171,7 +178,7 @@ namespace UnifiedPlatform.LlmEval
                         ShowTasks(ui, suite);
                         break;
                     case HomeAction.Leaderboard:
-                        ShowLeaderboard(ui, sessionOptions, projectRoot, suite.Tasks.Count);
+                        ShowLeaderboard(ui, sessionOptions, projectRoot, GetDefaultSuiteTaskCount(suite));
                         break;
                     case HomeAction.CleanupRuns:
                     {
@@ -316,6 +323,120 @@ namespace UnifiedPlatform.LlmEval
             return summary.Results.Any(x => x.Verified && !x.Passed) ? 1 : 0;
         }
 
+        private static int BuildVisionDataset(ConsoleApp ui, CliOptions options)
+        {
+            var loader = new VisionBenchmarkLoader();
+            var compiler = new VisionDatasetCompiler();
+            var benchmarkPath = ResolveUserPath(Environment.CurrentDirectory, options.VisionBenchmarkPath, "benchmark");
+            var mappingPath = ResolveUserPath(Environment.CurrentDirectory, options.VisionMappingPath ?? GetSiblingPath(benchmarkPath, "spreadsheet-mapping.json"), "mapping");
+            var outputPath = ResolveUserPath(Environment.CurrentDirectory, options.VisionOutputPath ?? ResolveDefaultVisionOutputPath(benchmarkPath), "output");
+
+            if (string.IsNullOrWhiteSpace(options.VisionSpreadsheetPath))
+            {
+                return Fail("build-vision-dataset requires --vision-spreadsheet.");
+            }
+
+            if (string.IsNullOrWhiteSpace(options.VisionImageRoot))
+            {
+                return Fail("build-vision-dataset requires --vision-image-root.");
+            }
+
+            var spreadsheetPath = ResolveUserPath(Environment.CurrentDirectory, options.VisionSpreadsheetPath, "spreadsheet");
+            var imageRoot = ResolveUserPath(Environment.CurrentDirectory, options.VisionImageRoot, "image root");
+            var manifestImageRoot = CreatePortableVisionImageRoot(outputPath, imageRoot);
+
+            ui.ShowBanner(hero: false, title: "Build Vision Dataset", subtitle: Path.GetFileName(benchmarkPath));
+            var benchmark = loader.LoadBenchmark(benchmarkPath);
+            var mapping = loader.LoadMapping(mappingPath);
+            var dataset = compiler.Compile(benchmark, mapping, spreadsheetPath, imageRoot, manifestImageRoot);
+            loader.SaveDataset(outputPath, dataset);
+            AnsiConsole.MarkupLine($"[green]Built[/] {Markup.Escape(outputPath)}");
+            AnsiConsole.MarkupLine($"[bold]Cases:[/] {dataset.Cases.Count}");
+            AnsiConsole.MarkupLine($"[bold]Image Root:[/] {Markup.Escape(dataset.DefaultImageRoot)}");
+            return 0;
+        }
+
+        private static int ValidateVisionBenchmark(ConsoleApp ui, CliOptions options, TaskSuiteDefinition suite, string projectRoot)
+        {
+            var loader = new VisionBenchmarkLoader();
+            var scoringService = new VisionScoringService();
+            var validator = new VisionBenchmarkValidationService(scoringService);
+            IReadOnlyList<TaskDefinition> selectedTasks;
+            try
+            {
+                selectedTasks = ResolveVisionValidationTasks(options, suite, Environment.CurrentDirectory);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Fail(ex.Message);
+            }
+
+            ui.ShowBanner(hero: false, title: "Validate Vision Benchmark", subtitle: $"{selectedTasks.Count} selected");
+            var failed = false;
+
+            foreach (var task in selectedTasks)
+            {
+                var benchmarkPath = ResolveTaskVisionPath(projectRoot, task.BenchmarkPath, "benchmark");
+                var datasetPath = ResolveTaskVisionPath(projectRoot, task.DatasetPath, "dataset");
+                var benchmark = loader.LoadBenchmark(benchmarkPath);
+                var dataset = loader.LoadDataset(datasetPath);
+                var imageRoot = !string.IsNullOrWhiteSpace(options.VisionImageRoot)
+                    ? ResolveUserPath(Environment.CurrentDirectory, options.VisionImageRoot, "image root")
+                    : ResolveDatasetImageRoot(datasetPath, dataset.DefaultImageRoot);
+                var summary = validator.Validate(benchmark, dataset, imageRoot);
+                failed |= !summary.Passed;
+                var header = summary.Passed ? "[green]PASS[/]" : "[red]FAIL[/]";
+                AnsiConsole.MarkupLine($"{header} {Markup.Escape(task.Id)}  [grey]({summary.CaseCount} cases • self-score {summary.SelfScore:F1}%)[/]");
+                foreach (var issue in summary.Issues.Take(10))
+                {
+                    AnsiConsole.MarkupLine($"  [yellow]-[/] {Markup.Escape(issue)}");
+                }
+            }
+
+            return failed ? 1 : 0;
+        }
+
+        internal static IReadOnlyList<TaskDefinition> ResolveRunTasks(CliOptions options, TaskSuiteDefinition suite, string currentDirectory)
+        {
+            var hasAdHocPath = !string.IsNullOrWhiteSpace(options.VisionBenchmarkPath) || !string.IsNullOrWhiteSpace(options.VisionDatasetPath);
+            if (hasAdHocPath)
+            {
+                if (string.IsNullOrWhiteSpace(options.VisionBenchmarkPath) || string.IsNullOrWhiteSpace(options.VisionDatasetPath))
+                {
+                    throw new InvalidOperationException("run requires both --vision-benchmark and --vision-dataset when using an ad hoc vision benchmark.");
+                }
+
+                return
+                [
+                    new TaskDefinition
+                    {
+                        Id = "ad-hoc-vision-run",
+                        Title = "Ad hoc vision run",
+                        Kind = TaskKinds.VisionExtraction,
+                        ScoringMode = TaskScoringModes.ContinuousScore,
+                        ExecutionMode = TaskExecutionModes.Direct,
+                        Category = "vision-document",
+                        Points = 100,
+                        Prompt = string.Empty,
+                        BenchmarkPath = ResolveUserPath(currentDirectory, options.VisionBenchmarkPath, "benchmark"),
+                        DatasetPath = ResolveUserPath(currentDirectory, options.VisionDatasetPath, "dataset")
+                    }
+                ];
+            }
+
+            var selectedTasks = suite.Tasks
+                .Where(task => options.TaskIds.Count == 0
+                    ? task.IsIncludedInDefaultRun()
+                    : options.TaskIds.Contains(task.Id, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            if (selectedTasks.Count == 0)
+            {
+                throw new InvalidOperationException("No tasks matched the supplied filters.");
+            }
+
+            return selectedTasks;
+        }
+
         private static void PrintHelp()
         {
             var ui = new ConsoleApp();
@@ -329,6 +450,8 @@ namespace UnifiedPlatform.LlmEval
             table.AddRow("leaderboard", "Show saved run rankings and per-model aggregates.");
             table.AddRow("cleanup", "Remove preserved worktrees and prune Git metadata.");
             table.AddRow("verify-seeds", "Check that broken seeds fail and canonical files pass.");
+            table.AddRow("build-vision-dataset", "Compile a spreadsheet-backed vision dataset manifest.");
+            table.AddRow("validate-vision-benchmark", "Validate a vision benchmark, dataset, and image root.");
 
             var optionsTable = new Table().Border(TableBorder.Rounded).Expand();
             optionsTable.AddColumn("[bold]Option[/]");
@@ -346,7 +469,13 @@ namespace UnifiedPlatform.LlmEval
             optionsTable.AddRow("--temperature <n>", "Sampling temperature. Default: 0.2.");
             optionsTable.AddRow("--max-tokens <n>", "Max completion tokens. Default: 128000.");
             optionsTable.AddRow("--request-timeout-minutes <n>", "HTTP timeout for model calls. Default: 10.");
-            optionsTable.AddRow("--leaderboard-sort <key>", "Sort leaderboard by overall, patch, analysis, throughput, efficiency, or newest.");
+            optionsTable.AddRow("--vision-image-root <path>", "Override the dataset image root for vision tasks and vision commands.");
+            optionsTable.AddRow("--vision-benchmark <path>", "Path to a benchmark.json file for vision build/validate commands.");
+            optionsTable.AddRow("--vision-dataset <path>", "Path to a dataset.json file for validate-vision-benchmark.");
+            optionsTable.AddRow("--vision-spreadsheet <path>", "Spreadsheet input for build-vision-dataset.");
+            optionsTable.AddRow("--vision-mapping <path>", "Spreadsheet mapping config for build-vision-dataset.");
+            optionsTable.AddRow("--vision-output <path>", "Dataset output path for build-vision-dataset.");
+            optionsTable.AddRow("--leaderboard-sort <key>", "Sort leaderboard by overall, patch, analysis, vision, throughput, efficiency, or newest.");
             optionsTable.AddRow("--leaderboard-model <text>", "Filter leaderboard to models containing this text. Repeat to add more filters.");
             optionsTable.AddRow("--keep-worktrees", "Preserve worktrees for successful runs.");
 
@@ -358,6 +487,108 @@ namespace UnifiedPlatform.LlmEval
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
             return 1;
+        }
+
+        internal static IReadOnlyList<TaskDefinition> ResolveVisionValidationTasks(CliOptions options, TaskSuiteDefinition suite, string currentDirectory)
+        {
+            var hasAdHocPath = !string.IsNullOrWhiteSpace(options.VisionBenchmarkPath) || !string.IsNullOrWhiteSpace(options.VisionDatasetPath);
+            if (hasAdHocPath)
+            {
+                if (string.IsNullOrWhiteSpace(options.VisionBenchmarkPath) || string.IsNullOrWhiteSpace(options.VisionDatasetPath))
+                {
+                    throw new InvalidOperationException("validate-vision-benchmark requires both --vision-benchmark and --vision-dataset when using ad hoc files.");
+                }
+
+                return
+                [
+                    new TaskDefinition
+                    {
+                        Id = "ad-hoc-vision-benchmark",
+                        Title = "Ad hoc vision benchmark",
+                        Kind = TaskKinds.VisionExtraction,
+                        ScoringMode = TaskScoringModes.ContinuousScore,
+                        ExecutionMode = TaskExecutionModes.Direct,
+                        BenchmarkPath = ResolveUserPath(currentDirectory, options.VisionBenchmarkPath, "benchmark"),
+                        DatasetPath = ResolveUserPath(currentDirectory, options.VisionDatasetPath, "dataset")
+                    }
+                ];
+            }
+
+            var selectedTasks = suite.Tasks
+                .Where(task => task.IsKind(TaskKinds.VisionExtraction))
+                .Where(task => options.TaskIds.Count == 0
+                    ? task.IsIncludedInDefaultRun()
+                    : options.TaskIds.Contains(task.Id, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            if (selectedTasks.Count == 0)
+            {
+                throw new InvalidOperationException("validate-vision-benchmark requires a vision task selection or both --vision-benchmark and --vision-dataset.");
+            }
+
+            return selectedTasks;
+        }
+
+        internal static int GetDefaultSuiteTaskCount(TaskSuiteDefinition suite)
+            => suite.Tasks.Count(task => task.IsIncludedInDefaultRun());
+
+        internal static string ResolveUserPath(string currentDirectory, string? path, string label)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new InvalidOperationException($"Missing vision {label} path.");
+            }
+
+            path = Environment.ExpandEnvironmentVariables(path);
+            return Path.IsPathRooted(path)
+                ? Path.GetFullPath(path)
+                : Path.GetFullPath(Path.Combine(currentDirectory, path));
+        }
+
+        internal static string ResolveTaskVisionPath(string projectRoot, string? path, string label)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new InvalidOperationException($"Missing vision {label} path.");
+            }
+
+            path = Environment.ExpandEnvironmentVariables(path);
+            return Path.IsPathRooted(path)
+                ? Path.GetFullPath(path)
+                : Path.GetFullPath(Path.Combine(projectRoot, path));
+        }
+
+        private static string GetSiblingPath(string path, string fileName)
+            => Path.Combine(Path.GetDirectoryName(path)!, fileName);
+
+        internal static string ResolveDefaultVisionOutputPath(string benchmarkPath)
+        {
+            var datasetLocalExamplePath = GetSiblingPath(benchmarkPath, "dataset.local.example.json");
+            if (File.Exists(datasetLocalExamplePath))
+            {
+                return GetSiblingPath(benchmarkPath, "dataset.local.json");
+            }
+
+            return GetSiblingPath(benchmarkPath, "dataset.json");
+        }
+
+        internal static string CreatePortableVisionImageRoot(string datasetPath, string imageRoot)
+        {
+            var datasetDirectory = Path.GetDirectoryName(datasetPath)
+                ?? throw new InvalidOperationException($"Could not resolve dataset directory for '{datasetPath}'.");
+            var relativePath = Path.GetRelativePath(datasetDirectory, imageRoot);
+            return Path.IsPathRooted(relativePath) ? imageRoot : relativePath;
+        }
+
+        private static string ResolveDatasetImageRoot(string datasetPath, string defaultImageRoot)
+        {
+            if (string.IsNullOrWhiteSpace(defaultImageRoot))
+            {
+                throw new InvalidOperationException("Vision dataset is missing defaultImageRoot.");
+            }
+
+            return Path.IsPathRooted(defaultImageRoot)
+                ? defaultImageRoot
+                : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(datasetPath)!, defaultImageRoot));
         }
 
         private static RuntimeSummary BuildRuntimeSummary(string runDirectory)
@@ -470,6 +701,12 @@ namespace UnifiedPlatform.LlmEval
         public int MaxTokens { get; set; } = 128000;
         public int RequestTimeoutMinutes { get; set; } = 10;
         public bool CleanupWorktrees { get; set; } = true;
+        public string? VisionImageRoot { get; set; }
+        public string? VisionBenchmarkPath { get; set; }
+        public string? VisionDatasetPath { get; set; }
+        public string? VisionSpreadsheetPath { get; set; }
+        public string? VisionMappingPath { get; set; }
+        public string? VisionOutputPath { get; set; }
         public LeaderboardSort LeaderboardSort { get; set; } = LeaderboardSort.OverallScore;
         public string LeaderboardModelFilter { get; set; } = string.Empty;
         public List<string> TaskIds { get; } = new();
@@ -532,6 +769,24 @@ namespace UnifiedPlatform.LlmEval
                     case "--request-timeout-minutes":
                         options.RequestTimeoutMinutes = int.Parse(RequireValue(args, ref index, arg));
                         break;
+                    case "--vision-image-root":
+                        options.VisionImageRoot = RequireValue(args, ref index, arg);
+                        break;
+                    case "--vision-benchmark":
+                        options.VisionBenchmarkPath = RequireValue(args, ref index, arg);
+                        break;
+                    case "--vision-dataset":
+                        options.VisionDatasetPath = RequireValue(args, ref index, arg);
+                        break;
+                    case "--vision-spreadsheet":
+                        options.VisionSpreadsheetPath = RequireValue(args, ref index, arg);
+                        break;
+                    case "--vision-mapping":
+                        options.VisionMappingPath = RequireValue(args, ref index, arg);
+                        break;
+                    case "--vision-output":
+                        options.VisionOutputPath = RequireValue(args, ref index, arg);
+                        break;
                     case "--leaderboard-sort":
                         options.LeaderboardSort = ParseLeaderboardSort(RequireValue(args, ref index, arg));
                         break;
@@ -570,6 +825,12 @@ namespace UnifiedPlatform.LlmEval
                 MaxTokens = MaxTokens,
                 RequestTimeoutMinutes = RequestTimeoutMinutes,
                 CleanupWorktrees = CleanupWorktrees,
+                VisionImageRoot = VisionImageRoot,
+                VisionBenchmarkPath = VisionBenchmarkPath,
+                VisionDatasetPath = VisionDatasetPath,
+                VisionSpreadsheetPath = VisionSpreadsheetPath,
+                VisionMappingPath = VisionMappingPath,
+                VisionOutputPath = VisionOutputPath,
                 LeaderboardSort = LeaderboardSort,
                 LeaderboardModelFilter = LeaderboardModelFilter
             };
@@ -640,6 +901,7 @@ namespace UnifiedPlatform.LlmEval
                 "overall" => LeaderboardSort.OverallScore,
                 "patch" => LeaderboardSort.PatchScore,
                 "analysis" => LeaderboardSort.AnalysisScore,
+                "vision" => LeaderboardSort.VisionScore,
                 "throughput" => LeaderboardSort.AverageTokensPerSecond,
                 "tokens-per-second" => LeaderboardSort.AverageTokensPerSecond,
                 "score-per-second" => LeaderboardSort.ScorePerSecond,

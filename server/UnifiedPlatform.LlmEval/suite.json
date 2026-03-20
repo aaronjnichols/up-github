@@ -410,6 +410,37 @@
           "timeoutSeconds": 240
         }
       ]
+    },
+    {
+      "id": "vision-title-research-v1",
+      "title": "Extract title research fields from fixture title documents",
+      "kind": "vision-extraction",
+      "scoringMode": "continuous-score",
+      "executionMode": "direct",
+      "category": "vision-document",
+      "points": 20,
+      "prompt": "Extract the requested title research fields from each title document. The correct values may appear on different pages.",
+      "benchmarkPath": "Assets/Vision/title-research-v1/benchmark.json",
+      "datasetPath": "Assets/Vision/title-research-v1/dataset.json",
+      "temperature": 0,
+      "maxTokens": 4000,
+      "requestTimeoutMinutes": 10
+    },
+    {
+      "id": "vision-title-research-runsheet-v1",
+      "title": "Extract title research fields from the local runsheet benchmark",
+      "kind": "vision-extraction",
+      "includeInDefaultRun": false,
+      "scoringMode": "continuous-score",
+      "executionMode": "direct",
+      "category": "vision-document",
+      "points": 20,
+      "prompt": "Extract the requested title research fields from each title document in the runsheet benchmark package. The correct values may appear on different pages.",
+      "benchmarkPath": "Assets/Vision/title-research-runsheet-v1/benchmark.json",
+      "datasetPath": "Assets/Vision/title-research-runsheet-v1/dataset.local.json",
+      "temperature": 0,
+      "maxTokens": 4000,
+      "requestTimeoutMinutes": 10
     }
   ]
 }

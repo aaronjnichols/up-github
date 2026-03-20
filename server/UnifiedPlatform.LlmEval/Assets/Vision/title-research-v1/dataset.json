@@ -1,0 +1,44 @@
+{
+  "benchmarkId": "title-research-v1",
+  "defaultImageRoot": "fixtures/images",
+  "cases": [
+    {
+      "caseId": "doc-001",
+      "images": [
+        "doc-001-page-001.png",
+        "doc-001-page-002.png",
+        "doc-001-page-003.png"
+      ],
+      "truth": {
+        "bookNumber": "123",
+        "pageNumber": "456",
+        "recordingDate": "1978-04-12",
+        "instrumentType": "Warranty Deed",
+        "grantors": ["John Smith", "Mary Smith"],
+        "grantees": ["Acme Title Company LLC"]
+      },
+      "metadata": {
+        "fixture": true
+      }
+    },
+    {
+      "caseId": "doc-002",
+      "images": [
+        "doc-002-page-001.png",
+        "doc-002-page-002.png",
+        "doc-002-page-003.png"
+      ],
+      "truth": {
+        "bookNumber": "88",
+        "pageNumber": "901",
+        "recordingDate": "1986-11-03",
+        "instrumentType": "Quit Claim Deed",
+        "grantors": ["Desert Holdings Inc."],
+        "grantees": ["Sun Valley Ranch LLC", "Horizon Equity Partners"]
+      },
+      "metadata": {
+        "fixture": true
+      }
+    }
+  ]
+}

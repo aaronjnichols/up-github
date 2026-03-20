@@ -107,8 +107,9 @@ namespace UnifiedPlatform.LlmEval.Services
                         ? report.IsFullSuite
                         : currentSuiteTaskCount.HasValue && selectedTaskCount == currentSuiteTaskCount.Value;
                     summary.OverallScore = report.NormalizedOverallScore;
-                    summary.PatchScore = report.PatchNormalizedScore;
-                    summary.AnalysisScore = report.AnalysisNormalizedScore;
+                    summary.PatchScore = report.PatchPossibleScore > 0 ? report.PatchNormalizedScore : null;
+                    summary.AnalysisScore = report.AnalysisPossibleScore > 0 ? report.AnalysisNormalizedScore : null;
+                    summary.VisionScore = report.VisionTasks > 0 ? report.VisionNormalizedScore : null;
                     summary.AverageTokensPerSecond = report.AverageTokensPerSecond;
                     summary.ScorePerSecond = report.ScorePerSecond;
                     summary.ScorePer1kTokens = report.ScorePer1kTokens;
@@ -131,6 +132,7 @@ namespace UnifiedPlatform.LlmEval.Services
             {
                 LeaderboardSort.PatchScore => runs.OrderByDescending(x => x.PatchScore ?? double.MinValue).ThenByDescending(x => x.OverallScore ?? double.MinValue).ThenByDescending(x => x.LastWriteTime).ToList(),
                 LeaderboardSort.AnalysisScore => runs.OrderByDescending(x => x.AnalysisScore ?? double.MinValue).ThenByDescending(x => x.OverallScore ?? double.MinValue).ThenByDescending(x => x.LastWriteTime).ToList(),
+                LeaderboardSort.VisionScore => runs.OrderByDescending(x => x.VisionScore ?? double.MinValue).ThenByDescending(x => x.OverallScore ?? double.MinValue).ThenByDescending(x => x.LastWriteTime).ToList(),
                 LeaderboardSort.AverageTokensPerSecond => runs.OrderByDescending(x => x.AverageTokensPerSecond ?? double.MinValue).ThenByDescending(x => x.OverallScore ?? double.MinValue).ThenByDescending(x => x.LastWriteTime).ToList(),
                 LeaderboardSort.ScorePerSecond => runs.OrderByDescending(x => x.ScorePerSecond ?? double.MinValue).ThenByDescending(x => x.OverallScore ?? double.MinValue).ThenByDescending(x => x.LastWriteTime).ToList(),
                 LeaderboardSort.ScorePer1kTokens => runs.OrderByDescending(x => x.ScorePer1kTokens ?? double.MinValue).ThenByDescending(x => x.OverallScore ?? double.MinValue).ThenByDescending(x => x.LastWriteTime).ToList(),
@@ -150,10 +152,12 @@ namespace UnifiedPlatform.LlmEval.Services
                     {
                         Model = group.Key,
                         RunCount = group.Count(),
+                        VisionRunCount = group.Count(x => x.VisionScore.HasValue),
                         BestOverallScore = Math.Round(group.Max(x => x.OverallScore ?? 0), 1),
                         AverageOverallScore = RoundAverage(group.Select(x => x.OverallScore)),
                         AveragePatchScore = RoundAverage(group.Select(x => x.PatchScore)),
                         AverageAnalysisScore = RoundAverage(group.Select(x => x.AnalysisScore)),
+                        AverageVisionScore = RoundAverage(group.Select(x => x.VisionScore)),
                         AverageTokensPerSecond = RoundAverage(group.Select(x => x.AverageTokensPerSecond), 2),
                         AverageScorePerSecond = RoundAverage(group.Select(x => x.ScorePerSecond), 3),
                         AverageScorePer1kTokens = RoundAverage(group.Select(x => x.ScorePer1kTokens), 3),
@@ -166,6 +170,7 @@ namespace UnifiedPlatform.LlmEval.Services
             {
                 LeaderboardSort.PatchScore => aggregates.OrderByDescending(x => x.AveragePatchScore).ThenByDescending(x => x.BestOverallScore).ThenByDescending(x => x.LastRunAt).ToList(),
                 LeaderboardSort.AnalysisScore => aggregates.OrderByDescending(x => x.AverageAnalysisScore).ThenByDescending(x => x.BestOverallScore).ThenByDescending(x => x.LastRunAt).ToList(),
+                LeaderboardSort.VisionScore => aggregates.OrderByDescending(x => x.VisionRunCount).ThenByDescending(x => x.AverageVisionScore).ThenByDescending(x => x.BestOverallScore).ThenByDescending(x => x.LastRunAt).ToList(),
                 LeaderboardSort.AverageTokensPerSecond => aggregates.OrderByDescending(x => x.AverageTokensPerSecond).ThenByDescending(x => x.BestOverallScore).ThenByDescending(x => x.LastRunAt).ToList(),
                 LeaderboardSort.ScorePerSecond => aggregates.OrderByDescending(x => x.AverageScorePerSecond).ThenByDescending(x => x.BestOverallScore).ThenByDescending(x => x.LastRunAt).ToList(),
                 LeaderboardSort.ScorePer1kTokens => aggregates.OrderByDescending(x => x.AverageScorePer1kTokens).ThenByDescending(x => x.BestOverallScore).ThenByDescending(x => x.LastRunAt).ToList(),

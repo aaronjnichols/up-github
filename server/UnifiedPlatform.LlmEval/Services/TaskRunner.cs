@@ -25,6 +25,7 @@ namespace UnifiedPlatform.LlmEval.Services
         private readonly LmStudioClient _lmStudioClient;
         private readonly GitWorktreeManager _git;
         private readonly PowerShellCommandRunner _commandRunner;
+        private readonly VisionTaskExecutor _visionTaskExecutor;
 
         public TaskRunner(
             LmStudioClient lmStudioClient,
@@ -34,6 +35,10 @@ namespace UnifiedPlatform.LlmEval.Services
             _lmStudioClient = lmStudioClient;
             _git = git;
             _commandRunner = commandRunner;
+            _visionTaskExecutor = new VisionTaskExecutor(
+                _lmStudioClient,
+                new VisionBenchmarkLoader(),
+                new VisionScoringService());
         }
 
         public EvalRunReport Run(EvalRunRequest request, Action<RunEvent>? onProgress = null, CancellationToken cancellationToken = default)
@@ -130,18 +135,24 @@ namespace UnifiedPlatform.LlmEval.Services
             report.FinishedAt = DateTimeOffset.Now;
             report.TotalScore = report.TaskResults.Sum(x => x.Score);
             report.TotalPossibleScore = report.TaskResults.Sum(x => x.Points);
-            report.PassedTasks = report.TaskResults.Count(x => x.Passed);
-            report.PatchTasks = report.TaskResults.Count(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase));
-            report.PatchPasses = report.TaskResults.Count(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase) && x.Passed);
-            report.PatchScore = report.TaskResults.Where(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Score);
-            report.PatchPossibleScore = report.TaskResults.Where(x => string.Equals(x.Kind, "patch", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Points);
-            report.AnalysisScore = report.TaskResults.Where(x => string.Equals(x.Kind, "analysis", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Score);
-            report.AnalysisPossibleScore = report.TaskResults.Where(x => string.Equals(x.Kind, "analysis", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Points);
+            report.BinaryTasks = report.TaskResults.Count(x => x.UsesBinaryPassFail());
+            report.BinaryPasses = report.TaskResults.Count(x => x.UsesBinaryPassFail() && x.Passed);
+            report.PassedTasks = report.BinaryPasses;
+            report.PatchTasks = report.TaskResults.Count(x => x.IsKind(TaskKinds.Patch));
+            report.PatchPasses = report.TaskResults.Count(x => x.IsKind(TaskKinds.Patch) && x.Passed);
+            report.PatchScore = report.TaskResults.Where(x => x.IsKind(TaskKinds.Patch)).Sum(x => x.Score);
+            report.PatchPossibleScore = report.TaskResults.Where(x => x.IsKind(TaskKinds.Patch)).Sum(x => x.Points);
+            report.AnalysisScore = report.TaskResults.Where(x => x.IsKind(TaskKinds.Analysis)).Sum(x => x.Score);
+            report.AnalysisPossibleScore = report.TaskResults.Where(x => x.IsKind(TaskKinds.Analysis)).Sum(x => x.Points);
+            report.VisionTasks = report.TaskResults.Count(x => x.IsKind(TaskKinds.VisionExtraction));
+            report.VisionScore = report.TaskResults.Where(x => x.IsKind(TaskKinds.VisionExtraction)).Sum(x => x.Score);
+            report.VisionPossibleScore = report.TaskResults.Where(x => x.IsKind(TaskKinds.VisionExtraction)).Sum(x => x.Points);
             report.NormalizedOverallScore = Normalize(report.TotalScore, report.TotalPossibleScore);
-            report.TaskPassRate = Normalize(report.PassedTasks, report.TaskResults.Count);
+            report.TaskPassRate = Normalize(report.BinaryPasses, report.BinaryTasks);
             report.PatchPassRate = Normalize(report.PatchPasses, report.PatchTasks);
             report.AnalysisNormalizedScore = Normalize(report.AnalysisScore, report.AnalysisPossibleScore);
             report.PatchNormalizedScore = Normalize(report.PatchScore, report.PatchPossibleScore);
+            report.VisionNormalizedScore = Normalize(report.VisionScore, report.VisionPossibleScore);
             report.AverageTaskScore = report.TaskResults.Count == 0 ? 0 : Math.Round(report.TaskResults.Average(x => Normalize(x.Score, x.Points)), 1);
             report.PromptTokens = report.TaskResults.Sum(x => x.PromptTokens);
             report.CompletionTokens = report.TaskResults.Sum(x => x.CompletionTokens);
@@ -152,7 +163,7 @@ namespace UnifiedPlatform.LlmEval.Services
             report.ScorePerSecond = report.ElapsedSeconds <= 0 ? 0 : Math.Round(report.NormalizedOverallScore / report.ElapsedSeconds, 3);
             report.ScorePer1kTokens = report.TotalTokens <= 0 ? 0 : Math.Round(report.NormalizedOverallScore / report.TotalTokens * 1000, 3);
             report.Grade = GetGrade(report.NormalizedOverallScore);
-            report.HasFailures = report.TaskResults.Any(x => !x.Passed);
+            report.HasFailures = report.TaskResults.Any(x => !x.ExecutionSucceeded || (x.UsesBinaryPassFail() && !x.Passed));
 
             Emit(new RunEvent
             {
@@ -160,7 +171,7 @@ namespace UnifiedPlatform.LlmEval.Services
                 Timestamp = report.FinishedAt,
                 RunId = runId,
                 Model = request.Model,
-                Detail = $"Run finished with {report.PassedTasks}/{report.TaskResults.Count} passing tasks.",
+                Detail = $"Run finished with {report.BinaryPasses}/{report.BinaryTasks} binary tasks passing.",
                 TotalTasks = request.Tasks.Count,
                 Status = report.HasFailures ? TaskRunStatus.Failed : TaskRunStatus.Passed,
                 Score = report.NormalizedOverallScore
@@ -184,23 +195,35 @@ namespace UnifiedPlatform.LlmEval.Services
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var attemptStartedAt = DateTimeOffset.Now;
-                var worktreeRoot = Path.Combine(request.RunDirectory, "w", $"t{taskNumber}-a{attempt}");
+                var usesWorktree = task.UsesGitWorktree();
+                var worktreeRoot = usesWorktree
+                    ? Path.Combine(request.RunDirectory, "w", $"t{taskNumber}-a{attempt}")
+                    : string.Empty;
                 var artifactRoot = Path.Combine(request.RunDirectory, "artifacts", task.Id, $"attempt-{attempt}");
                 Directory.CreateDirectory(artifactRoot);
 
-                emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "preparing", "creating isolated git worktree", TaskRunStatus.Preparing));
-                _git.CreateWorktree(worktreeRoot, revision);
-                createdWorktrees.Add(worktreeRoot);
+                if (usesWorktree)
+                {
+                    emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "preparing", "creating isolated git worktree", TaskRunStatus.Preparing));
+                    _git.CreateWorktree(worktreeRoot, revision);
+                    createdWorktrees.Add(worktreeRoot);
+                }
+                else
+                {
+                    emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "preparing", "preparing direct task execution", TaskRunStatus.Preparing));
+                }
 
                 try
                 {
-                    var result = string.Equals(task.Kind, "analysis", StringComparison.OrdinalIgnoreCase)
+                    var result = task.IsKind(TaskKinds.Analysis)
                         ? RunAnalysisTask(request, task, taskNumber, attempt, worktreeRoot, artifactRoot, emit, cancellationToken)
-                        : RunPatchTask(request, task, taskNumber, attempt, worktreeRoot, artifactRoot, emit, cancellationToken);
+                        : task.IsKind(TaskKinds.VisionExtraction)
+                            ? _visionTaskExecutor.Execute(request, task, taskNumber, attempt, artifactRoot, emit, cancellationToken)
+                            : RunPatchTask(request, task, taskNumber, attempt, worktreeRoot, artifactRoot, emit, cancellationToken);
 
                     result.WorktreePath = worktreeRoot;
                     best = ChooseBetter(best, result);
-                    if (request.CleanupWorktrees)
+                    if (usesWorktree && request.CleanupWorktrees)
                     {
                         emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "cleaning", "removing worktree", TaskRunStatus.Cleaning));
                         _git.RemoveWorktree(worktreeRoot);
@@ -215,20 +238,22 @@ namespace UnifiedPlatform.LlmEval.Services
                         request.Tasks.Count,
                         attempt,
                         result.RepairRoundsUsed,
-                        result.Passed ? "passed" : "failed",
+                        result.ExecutionSucceeded
+                            ? result.UsesContinuousScoring() ? "scored" : result.Passed ? "passed" : "failed"
+                            : "failed",
                         result.ShortDetail,
-                        result.Passed ? TaskRunStatus.Passed : TaskRunStatus.Failed,
+                        result.ExecutionSucceeded ? TaskRunStatus.Passed : TaskRunStatus.Failed,
                         result.Score,
-                        result.Passed));
+                        result.UsesBinaryPassFail() ? result.Passed : null));
 
-                    if (result.Passed)
+                    if (result.ExecutionSucceeded && result.UsesBinaryPassFail() && result.Passed)
                     {
                         break;
                     }
                 }
                 catch (OperationCanceledException)
                 {
-                    if (request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
+                    if (usesWorktree && request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
                     {
                         emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "cleaning", "removing worktree", TaskRunStatus.Cleaning));
                         _git.RemoveWorktree(worktreeRoot);
@@ -239,7 +264,7 @@ namespace UnifiedPlatform.LlmEval.Services
                 }
                 catch (Exception ex)
                 {
-                    if (request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
+                    if (usesWorktree && request.CleanupWorktrees && createdWorktrees.Contains(worktreeRoot, StringComparer.OrdinalIgnoreCase))
                     {
                         emit(CreateTaskEvent(Path.GetFileName(request.RunDirectory), request.Model, task, taskNumber, request.Tasks.Count, attempt, 0, "cleaning", "removing worktree", TaskRunStatus.Cleaning));
                         _git.RemoveWorktree(worktreeRoot);
@@ -373,9 +398,12 @@ namespace UnifiedPlatform.LlmEval.Services
                 Title = task.Title,
                 Category = task.Category,
                 Kind = task.Kind,
+                ScoringMode = task.ResolveScoringMode(),
                 Points = task.Points,
                 Score = score,
                 Passed = requiredHits == task.RequiredTerms.Count,
+                ScoreOnly = false,
+                ExecutionSucceeded = true,
                 ShortDetail = $"{requiredHits}/{task.RequiredTerms.Count} required terms",
                 AttemptNumber = attempt,
                 RepairRoundsUsed = 0,
@@ -663,9 +691,12 @@ namespace UnifiedPlatform.LlmEval.Services
                 Title = task.Title,
                 Category = task.Category,
                 Kind = task.Kind,
+                ScoringMode = task.ResolveScoringMode(),
                 Points = task.Points,
                 Score = score,
                 Passed = passed,
+                ScoreOnly = false,
+                ExecutionSucceeded = true,
                 ShortDetail = $"{passedCount}/{validatorResults.Count} validators passed",
                 AttemptNumber = attempt,
                 RepairRoundsUsed = repairRoundsUsed,
@@ -746,7 +777,12 @@ namespace UnifiedPlatform.LlmEval.Services
                 return candidate;
             }
 
-            if (candidate.Passed && !current.Passed)
+            if (candidate.ExecutionSucceeded && !current.ExecutionSucceeded)
+            {
+                return candidate;
+            }
+
+            if (candidate.UsesBinaryPassFail() && candidate.Passed && (!current.ExecutionSucceeded || !current.UsesBinaryPassFail() || !current.Passed))
             {
                 return candidate;
             }
@@ -931,9 +967,12 @@ namespace UnifiedPlatform.LlmEval.Services
                 Title = task.Title,
                 Category = task.Category,
                 Kind = task.Kind,
+                ScoringMode = task.ResolveScoringMode(),
                 Points = task.Points,
                 Score = 0,
                 Passed = false,
+                ScoreOnly = task.UsesContinuousScoring(),
+                ExecutionSucceeded = false,
                 ShortDetail = detail,
                 AttemptNumber = attempt,
                 RepairRoundsUsed = 0,

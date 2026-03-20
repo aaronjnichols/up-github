@@ -38,7 +38,7 @@ namespace UnifiedPlatform.LlmEval.Services
             if (hero)
             {
                 AnsiConsole.Write(new FigletText("Atwell LLM Eval").LeftJustified().Color(Color.CadetBlue));
-                AnsiConsole.Write(new Rule("[grey]Local Coding Model Harness[/]").RuleStyle("grey").LeftJustified());
+                AnsiConsole.Write(new Rule("[grey]Local Coding + Vision Harness[/]").RuleStyle("grey").LeftJustified());
                 return;
             }
 
@@ -56,13 +56,20 @@ namespace UnifiedPlatform.LlmEval.Services
             var table = new Table().Border(TableBorder.Rounded).Expand();
             table.AddColumn("[bold]Id[/]");
             table.AddColumn("[bold]Kind[/]");
+            table.AddColumn("[bold]Scope[/]");
             table.AddColumn("[bold]Category[/]");
             table.AddColumn("[bold]Points[/]");
             table.AddColumn("[bold]Title[/]");
 
             foreach (var task in suite.Tasks.OrderBy(x => x.Kind).ThenBy(x => x.Id))
             {
-                table.AddRow(task.Id, task.Kind, task.Category, task.Points.ToString("0.##"), Markup.Escape(task.Title));
+                table.AddRow(
+                    task.Id,
+                    task.Kind,
+                    task.IsIncludedInDefaultRun() ? "default" : "opt-in",
+                    task.Category,
+                    task.Points.ToString("0.##"),
+                    Markup.Escape(task.Title));
             }
 
             AnsiConsole.Write(table);
@@ -101,26 +108,14 @@ namespace UnifiedPlatform.LlmEval.Services
 
             ShowBanner(hero: false, title: "Run Configuration", subtitle: editOnly ? "Defaults ready to edit" : "Defaults after model selection");
             AnsiConsole.Write(BuildRunConfigurationPanel(options, suite));
+            var editableFields = GetRunConfigurationEditableFields(suite);
 
             var selectedFields = AnsiConsole.Prompt(
                 new MultiSelectionPrompt<string>()
                     .Title("[bold]Select settings to change[/] ([grey]leave empty to keep everything as shown[/])")
                     .NotRequired()
                     .InstructionsText("[grey](Press [blue]<space>[/] to toggle, [green]<enter>[/] to continue)[/]")
-                    .AddChoices(
-                        "Model name",
-                        "Endpoint URL",
-                        "API key",
-                        "Attempts",
-                        "Max repair rounds",
-                        "Max tokens",
-                        "Request timeout minutes",
-                        "Temperature",
-                        "Keep successful worktrees",
-                        "Repo root",
-                        "Suite path",
-                        "Run root",
-                        "Tasks"));
+                    .AddChoices(editableFields));
 
             if (selectedFields.Contains("Model name", StringComparer.Ordinal))
             {
@@ -160,6 +155,11 @@ namespace UnifiedPlatform.LlmEval.Services
             if (selectedFields.Contains("Temperature", StringComparer.Ordinal))
             {
                 options.Temperature = PromptDouble("Temperature", options.Temperature, 0);
+            }
+
+            if (selectedFields.Contains("Vision image root", StringComparer.Ordinal))
+            {
+                options.VisionImageRoot = PromptString("Vision image root", options.VisionImageRoot ?? string.Empty, allowEmpty: true);
             }
 
             if (selectedFields.Contains("Keep successful worktrees", StringComparer.Ordinal))
@@ -311,9 +311,10 @@ namespace UnifiedPlatform.LlmEval.Services
             var telemetry = new Grid();
             telemetry.AddColumn();
             telemetry.AddColumn();
-            telemetry.AddRow("[bold]Task Pass Rate[/]", $"{report.TaskPassRate:F1}% ({report.PassedTasks}/{report.TaskResults.Count})");
+            telemetry.AddRow("[bold]Task Pass Rate[/]", report.BinaryTasks == 0 ? "n/a" : $"{report.TaskPassRate:F1}% ({report.BinaryPasses}/{report.BinaryTasks})");
             telemetry.AddRow("[bold]Patch Score[/]", $"{report.PatchNormalizedScore:F1}%");
             telemetry.AddRow("[bold]Analysis Score[/]", $"{report.AnalysisNormalizedScore:F1}%");
+            telemetry.AddRow("[bold]Vision Score[/]", report.VisionTasks == 0 ? "n/a" : $"{report.VisionNormalizedScore:F1}%");
             telemetry.AddRow("[bold]Avg Tokens/sec[/]", report.AverageTokensPerSecond > 0 ? $"{report.AverageTokensPerSecond:F2}" : "n/a");
             telemetry.AddRow("[bold]Peak Tokens/sec[/]", report.PeakTokensPerSecond > 0 ? $"{report.PeakTokensPerSecond:F2}" : "n/a");
             telemetry.AddRow("[bold]Score / sec[/]", report.ScorePerSecond > 0 ? $"{report.ScorePerSecond:F3}" : "n/a");
@@ -349,7 +350,7 @@ namespace UnifiedPlatform.LlmEval.Services
             {
                 table.AddRow(
                     Markup.Escape(task.TaskId),
-                    task.Passed ? "[green]pass[/]" : "[red]fail[/]",
+                    FormatTaskResult(task),
                     $"{task.Score:F1}/{task.Points:F1}",
                     task.AttemptNumber.ToString(),
                     task.RepairRoundsUsed.ToString(),
@@ -367,7 +368,8 @@ namespace UnifiedPlatform.LlmEval.Services
                 ? GetLeaderboardSortLabel(leaderboard.Sort)
                 : $"{GetLeaderboardSortLabel(leaderboard.Sort)} • {string.Join(", ", leaderboard.ModelFilters)}";
             ShowBanner(hero: false, title: "Leaderboard", subtitle: subtitle);
-            var bestRun = leaderboard.Runs.FirstOrDefault();
+            var bestRun = SelectBestOverallRun(leaderboard.Runs);
+            var bestVisionRun = SelectBestVisionRun(leaderboard.Runs);
             var fastestRun = leaderboard.Runs
                 .Where(run => run.AverageTokensPerSecond.HasValue && run.AverageTokensPerSecond.Value > 0)
                 .OrderByDescending(run => run.AverageTokensPerSecond)
@@ -382,6 +384,7 @@ namespace UnifiedPlatform.LlmEval.Services
                 BuildLeaderboardMetricCard("Sort", GetLeaderboardSortLabel(leaderboard.Sort), leaderboard.Runs.Count == 0 ? "No full-suite runs yet" : $"{leaderboard.Runs.Count} full-suite scored runs"),
                 BuildLeaderboardMetricCard("Model Filter", leaderboard.ModelFilters.Count == 0 ? "All models" : string.Join(", ", leaderboard.ModelFilters), leaderboard.ModelFilters.Count == 0 ? "No filter applied" : $"{leaderboard.Models.Count} models matched"),
                 BuildLeaderboardMetricCard("Best Overall", bestRun?.OverallScore is double best ? $"{best:F1}" : "-", bestRun is null ? "Waiting for full-suite reports" : $"{bestRun.Model} • {bestRun.RunId}"),
+                BuildLeaderboardMetricCard("Best Vision", bestVisionRun?.VisionScore is double bestVision ? $"{bestVision:F1}" : "-", bestVisionRun is null ? "No vision data" : $"{bestVisionRun.Model} • {bestVisionRun.RunId}"),
                 BuildLeaderboardMetricCard("Fastest", fastestRun?.AverageTokensPerSecond is double fastest ? $"{fastest:F2} t/s" : "-", fastestRun is null ? "No throughput data" : $"{fastestRun.Model} • {fastestRun.RunId}"),
                 BuildLeaderboardMetricCard("Efficient", mostEfficientRun?.ScorePer1kTokens is double efficient ? $"{efficient:F3}" : "-", mostEfficientRun is null ? "No token data" : $"{mostEfficientRun.Model} • {mostEfficientRun.RunId}")
             })
@@ -402,7 +405,7 @@ namespace UnifiedPlatform.LlmEval.Services
             runsTable.AddColumn("[bold]Run[/]");
             runsTable.AddColumn("[bold]Model[/]");
             runsTable.AddColumn("[bold]Overall[/]");
-            runsTable.AddColumn("[bold]Patch / Analysis[/]");
+            runsTable.AddColumn("[bold]Patch / Analysis / Vision[/]");
             runsTable.AddColumn("[bold]Throughput[/]");
             runsTable.AddColumn("[bold]Efficiency[/]");
             runsTable.AddColumn("[bold]Grade[/]");
@@ -415,7 +418,7 @@ namespace UnifiedPlatform.LlmEval.Services
                     Markup.Escape(run.RunId),
                     Markup.Escape(run.Model),
                     ScoreChip(run.OverallScore),
-                    $"{ScoreChip(run.PatchScore)} / {ScoreChip(run.AnalysisScore)}",
+                    $"{ScoreChip(run.PatchScore)} / {ScoreChip(run.AnalysisScore)} / {ScoreChip(run.VisionScore)}",
                     BuildRunThroughputCell(run),
                     BuildRunEfficiencyCell(run),
                     string.IsNullOrWhiteSpace(run.Grade) ? "-" : GradeMarkup(run.Grade),
@@ -432,6 +435,7 @@ namespace UnifiedPlatform.LlmEval.Services
             modelsTable.AddColumn("[bold]Runs[/]");
             modelsTable.AddColumn("[bold]Best[/]");
             modelsTable.AddColumn("[bold]Average[/]");
+            modelsTable.AddColumn("[bold]Vision[/]");
             modelsTable.AddColumn("[bold]Speed[/]");
             modelsTable.AddColumn("[bold]Last Run[/]");
 
@@ -442,6 +446,7 @@ namespace UnifiedPlatform.LlmEval.Services
                     model.RunCount.ToString(),
                     $"{ScoreChip(model.BestOverallScore)} {GradeMarkup(model.BestGrade)}",
                     $"{ScoreChip(model.AverageOverallScore)}  [grey]patch {model.AveragePatchScore:F1} • analysis {model.AverageAnalysisScore:F1}[/]",
+                    model.VisionRunCount > 0 ? $"[cadetblue]{model.AverageVisionScore:F1}[/]" : "[grey]n/a[/]",
                     model.AverageTokensPerSecond > 0 ? $"[cadetblue]{model.AverageTokensPerSecond:F2} t/s[/]  [grey]{model.AverageScorePerSecond:F3} score/s[/]" : "[grey]n/a[/]",
                     model.LastRunAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
             }
@@ -979,12 +984,18 @@ namespace UnifiedPlatform.LlmEval.Services
             var suiteGrid = new Grid();
             suiteGrid.AddColumn();
             suiteGrid.AddColumn();
+            var upcomingTasks = suite.Tasks
+                .Where(task => options.TaskIds.Count == 0
+                    ? task.IsIncludedInDefaultRun()
+                    : options.TaskIds.Contains(task.Id, StringComparer.OrdinalIgnoreCase))
+                .ToList();
             suiteGrid.AddRow("[bold]Suite[/]", Markup.Escape(suite.Name));
             suiteGrid.AddRow("[bold]Tasks[/]", suite.Tasks.Count.ToString());
             suiteGrid.AddRow("[bold]Analysis[/]", suite.Tasks.Count(task => task.Kind == "analysis").ToString());
             suiteGrid.AddRow("[bold]Patch[/]", suite.Tasks.Count(task => task.Kind == "patch").ToString());
-            suiteGrid.AddRow("[bold]Selected[/]", options.TaskIds.Count == 0 ? "all tasks" : $"{options.TaskIds.Count} filtered");
-            suiteGrid.AddRow("[bold]Upcoming[/]", Markup.Escape(string.Join(", ", suite.Tasks.Where(task => options.TaskIds.Count == 0 || options.TaskIds.Contains(task.Id, StringComparer.OrdinalIgnoreCase)).Take(3).Select(task => task.Id))));
+            suiteGrid.AddRow("[bold]Vision[/]", suite.Tasks.Count(task => task.Kind == "vision-extraction").ToString());
+            suiteGrid.AddRow("[bold]Selected[/]", options.TaskIds.Count == 0 ? "default task set" : $"{options.TaskIds.Count} filtered");
+            suiteGrid.AddRow("[bold]Upcoming[/]", Markup.Escape(string.Join(", ", upcomingTasks.Take(3).Select(task => task.Id))));
 
             var recentTable = new Table().Border(TableBorder.Rounded).Expand();
             recentTable.AddColumn("[bold]Run Id[/]");
@@ -1182,17 +1193,17 @@ namespace UnifiedPlatform.LlmEval.Services
         private void PromptTaskSelection(CliOptions options, TaskSuiteDefinition suite)
         {
             var taskPrompt = new MultiSelectionPrompt<string>()
-                .Title("[bold]Tasks[/] ([grey]select none for all tasks[/])")
+                .Title("[bold]Tasks[/] ([grey]select none for default task set[/])")
                 .NotRequired()
                 .InstructionsText("[grey](Press [blue]<space>[/] to toggle a task, [green]<enter>[/] to accept)[/]")
-                .AddChoices(suite.Tasks.Select(task => $"{task.Id}  ({task.Kind}) {task.Title}"));
+                .AddChoices(suite.Tasks.Select(FormatTaskChoice));
 
             foreach (var selected in options.TaskIds)
             {
                 var match = suite.Tasks.FirstOrDefault(task => string.Equals(task.Id, selected, StringComparison.OrdinalIgnoreCase));
                 if (match is not null)
                 {
-                    taskPrompt.Select($"{match.Id}  ({match.Kind}) {match.Title}");
+                    taskPrompt.Select(FormatTaskChoice(match));
                 }
             }
 
@@ -1221,6 +1232,7 @@ namespace UnifiedPlatform.LlmEval.Services
             config.AddRow("[bold]Max tokens[/]", options.MaxTokens.ToString());
             config.AddRow("[bold]Request timeout[/]", $"{options.RequestTimeoutMinutes} min");
             config.AddRow("[bold]Temperature[/]", options.Temperature.ToString("0.##"));
+            config.AddRow("[bold]Vision image root[/]", string.IsNullOrWhiteSpace(options.VisionImageRoot) ? "[grey](dataset default)[/]" : Markup.Escape(options.VisionImageRoot));
             config.AddRow("[bold]Keep successful worktrees[/]", options.CleanupWorktrees ? "No" : "Yes");
             config.AddRow("[bold]Repo root[/]", Markup.Escape(options.RepoRoot ?? string.Empty));
             config.AddRow("[bold]Suite path[/]", Markup.Escape(options.SuitePath ?? string.Empty));
@@ -1233,10 +1245,11 @@ namespace UnifiedPlatform.LlmEval.Services
             var taskSummary = new Grid();
             taskSummary.AddColumn();
             taskSummary.AddColumn();
-            taskSummary.AddRow("[bold]Selected[/]", options.TaskIds.Count == 0 ? "All tasks" : $"{options.TaskIds.Count} tasks");
+            taskSummary.AddRow("[bold]Selected[/]", options.TaskIds.Count == 0 ? "Default task set" : $"{options.TaskIds.Count} tasks");
             taskSummary.AddRow("[bold]Next up[/]", Markup.Escape(string.Join(", ", selectedTasks.Take(5).Select(task => task.Id))));
             taskSummary.AddRow("[bold]Patch[/]", selectedTasks.Count(task => string.Equals(task.Kind, "patch", StringComparison.OrdinalIgnoreCase)).ToString());
             taskSummary.AddRow("[bold]Analysis[/]", selectedTasks.Count(task => string.Equals(task.Kind, "analysis", StringComparison.OrdinalIgnoreCase)).ToString());
+            taskSummary.AddRow("[bold]Vision[/]", selectedTasks.Count(task => string.Equals(task.Kind, "vision-extraction", StringComparison.OrdinalIgnoreCase)).ToString());
 
             return new Panel(new Columns(new IRenderable[]
             {
@@ -1255,6 +1268,40 @@ namespace UnifiedPlatform.LlmEval.Services
                 is var apiKey && string.IsNullOrWhiteSpace(apiKey)
                     ? currentValue ?? string.Empty
                     : apiKey;
+
+        private static string FormatTaskChoice(TaskDefinition task)
+            => $"{task.Id}  ({task.Kind}) ({(task.IsIncludedInDefaultRun() ? "default" : "opt-in")}) {task.Title}";
+
+        internal static IReadOnlyList<string> GetRunConfigurationEditableFields(TaskSuiteDefinition suite)
+        {
+            var editableFields = new List<string>
+            {
+                "Model name",
+                "Endpoint URL",
+                "API key",
+                "Attempts",
+                "Max repair rounds",
+                "Max tokens",
+                "Request timeout minutes",
+                "Temperature"
+            };
+
+            if (suite.Tasks.Any(task => string.Equals(task.Kind, "vision-extraction", StringComparison.OrdinalIgnoreCase)))
+            {
+                editableFields.Add("Vision image root");
+            }
+
+            editableFields.AddRange(
+            [
+                "Keep successful worktrees",
+                "Repo root",
+                "Suite path",
+                "Run root",
+                "Tasks"
+            ]);
+
+            return editableFields;
+        }
 
         private static string PromptString(string label, string currentValue, bool allowEmpty = false)
         {
@@ -1373,6 +1420,7 @@ namespace UnifiedPlatform.LlmEval.Services
                 LeaderboardSort.OverallScore => "Overall Score",
                 LeaderboardSort.PatchScore => "Patch Score",
                 LeaderboardSort.AnalysisScore => "Analysis Score",
+                LeaderboardSort.VisionScore => "Vision Score",
                 LeaderboardSort.AverageTokensPerSecond => "Average Tokens/sec",
                 LeaderboardSort.ScorePerSecond => "Score per Second",
                 LeaderboardSort.ScorePer1kTokens => "Score per 1k Tokens",
@@ -1446,6 +1494,36 @@ namespace UnifiedPlatform.LlmEval.Services
 
         private static string ScoreMarkup(double score)
             => score >= 90 ? $"[green]{score:F1}/100[/]" : score >= 75 ? $"[yellow]{score:F1}/100[/]" : $"[red]{score:F1}/100[/]";
+
+        internal static SavedRunSummary? SelectBestOverallRun(IEnumerable<SavedRunSummary> runs)
+            => runs
+                .Where(run => run.OverallScore.HasValue)
+                .OrderByDescending(run => run.OverallScore)
+                .ThenByDescending(run => run.LastWriteTime)
+                .FirstOrDefault();
+
+        internal static SavedRunSummary? SelectBestVisionRun(IEnumerable<SavedRunSummary> runs)
+            => runs
+                .Where(run => run.VisionScore.HasValue)
+                .OrderByDescending(run => run.VisionScore)
+                .ThenByDescending(run => run.OverallScore)
+                .ThenByDescending(run => run.LastWriteTime)
+                .FirstOrDefault();
+
+        private static string FormatTaskResult(TaskRunResult task)
+        {
+            if (!task.ExecutionSucceeded)
+            {
+                return "[red]error[/]";
+            }
+
+            if (task.UsesContinuousScoring())
+            {
+                return "[cadetblue]scored[/]";
+            }
+
+            return task.Passed ? "[green]pass[/]" : "[red]fail[/]";
+        }
 
         private static string ScoreChip(double? score)
             => !score.HasValue ? "[grey]-[/]"

@@ -1,20 +1,24 @@
 # UnifiedPlatform LLM Eval
 
-This directory contains a local-model evaluation harness for coding models that target this repository. It is designed for OpenAI-compatible local servers such as LM Studio, vLLM, or SGLang, renders a live Spectre.Console TUI while a run is in progress, creates an isolated git worktree for every task attempt, and scores both:
+This directory contains a local-model evaluation harness for coding and vision models that target this repository. It is designed for OpenAI-compatible local servers such as LM Studio, vLLM, or SGLang, renders a live Spectre.Console TUI while a run is in progress, uses isolated git worktrees for repository-mutating tasks and direct execution for vision benchmarks, and scores:
 
 - executable coding tasks that must pass validators
 - fixed repo-grounding benchmark tasks scored against expected signals
+- multimodal vision-extraction tasks scored against structured truth datasets
 
 ## What It Tests
 
-The current suite has 20 tasks:
+The current suite has 21 tasks:
 
 - 7 repo-grounding analysis tasks based on real repository conventions and files
 - 4 synthetic .NET patch tasks
 - 6 synthetic frontend patch tasks
 - 3 repo-style generation and test-writing tasks targeting Angular and MSTest/Vitest workflows
+- 1 multi-page vision benchmark for title-research extraction
 
 The patch tasks are intentionally small to medium in scope and deterministic. The harness copies a broken seed into a fresh worktree, prompts the model for whole-file replacements in a strict JSON schema, writes those files, runs static file assertions and validator commands, and optionally gives the model one repair round with validator output.
+
+Vision tasks treat one logical document as one case with an ordered list of page images. The model sees all pages for that case in one multimodal request and returns one document-level JSON object. The harness scores the response with reusable field matchers such as normalized string, date, number, and unordered set F1.
 
 The harness also records token telemetry from LM Studio's OpenAI-compatible `usage` payload when available. Finished runs show:
 
@@ -118,6 +122,7 @@ Anything exposed as a CLI parameter for `run` is also configurable in the TUI, i
 - temperature
 - max tokens
 - request timeout
+- vision image root
 - keep worktrees
 - repo root
 - suite path
@@ -161,6 +166,13 @@ Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
 dotnet run --project server\UnifiedPlatform.LlmEval -- run --model qwen2.5-coder-14b
 ```
 
+Run the checked-in fixture title-research vision benchmark:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- run --model gpt-4.1-mini --task vision-title-research-v1
+```
+
 Run a single task:
 
 ```powershell
@@ -189,6 +201,31 @@ Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
 dotnet run --project server\UnifiedPlatform.LlmEval -- verify-seeds
 ```
 
+Validate the checked-in vision benchmark package:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- validate-vision-benchmark --task vision-title-research-v1
+```
+
+Build a local runsheet dataset manifest from a spreadsheet:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- build-vision-dataset --vision-benchmark server\UnifiedPlatform.LlmEval\Assets\Vision\title-research-runsheet-v1\benchmark.json --vision-mapping server\UnifiedPlatform.LlmEval\Assets\Vision\title-research-runsheet-v1\spreadsheet-mapping.json --vision-spreadsheet C:\title-research\truth.xlsx --vision-image-root C:\title-research\png --vision-output server\UnifiedPlatform.LlmEval\Assets\Vision\title-research-runsheet-v1\dataset.local.json
+```
+
+Relative paths passed to `build-vision-dataset` and ad hoc `validate-vision-benchmark` commands are resolved from the current working directory. Paths stored in `suite.json` stay relative to the `UnifiedPlatform.LlmEval` project.
+
+For the longer-term external-data workflow, keep the real PNG corpus outside the repo and generate `server\UnifiedPlatform.LlmEval\Assets\Vision\title-research-runsheet-v1\dataset.local.json`. That file is gitignored, the checked-in `dataset.local.example.json` shows the expected shape, and the dataset may use environment variables such as `%LLM_EVAL_TITLE_RESEARCH_IMAGE_ROOT%` in `defaultImageRoot`. The suite exposes this benchmark as the opt-in task `vision-title-research-runsheet-v1`, so the TUI can select it by task without changing CLI paths each time.
+
+Run the local runsheet benchmark after generating `dataset.local.json`:
+
+```powershell
+Set-Location C:\Users\amay\Code\Atwell.UnifiedPlatform
+dotnet run --project server\UnifiedPlatform.LlmEval -- run --model gpt-4.1-mini --task vision-title-research-runsheet-v1
+```
+
 Increase the request timeout for slower local models:
 
 ```powershell
@@ -213,6 +250,7 @@ Each run writes:
 - `.llm-eval-runs/<run-id>/reports/runtime-summary.json`
 - `.llm-eval-runs/<run-id>/artifacts/<task>/attempt-<n>/response.txt`
 - validator logs, completion metrics, and applied file manifests
+- for vision tasks: per-case prompts, responses, parsed JSON, score JSON, and a task summary under `.llm-eval-runs/<run-id>/artifacts/<task>/attempt-<n>/cases/`
 
 If `--keep-worktrees` is set, the worktrees remain under `.llm-eval-runs/<run-id>/w/`.
 
@@ -244,7 +282,8 @@ dotnet run --project server\UnifiedPlatform.LlmEval -- cleanup --run-id 20260317
 
 - Analysis tasks: required-term match plus a small preferred-term bonus.
 - Patch tasks: validator pass ratio for the best attempt.
-- Run summary: total score, task pass rate, patch-task pass rate, and analysis subtotal.
+- Vision tasks: weighted average structured extraction score across cases.
+- Run summary: total score, binary-task pass rates, patch-task pass rate, analysis subtotal, and vision subtotal.
 
 For model comparisons, use the same:
 
@@ -260,6 +299,7 @@ The leaderboard supports these sort keys:
 - `overall`
 - `patch`
 - `analysis`
+- `vision`
 - `throughput`
 - `score-per-second`
 - `score-per-1k-tokens`
@@ -283,6 +323,14 @@ For a new repo-grounding task:
 1. Add the prompt.
 2. Add concrete `contextFiles`.
 3. Add `requiredTerms` that represent the minimum acceptable answer.
+
+For a new vision-extraction task:
+
+1. Add a benchmark package under `Assets/Vision/<benchmark-id>/`.
+2. Define `benchmark.json` with `promptTemplate` and `fields`.
+3. Define or compile `dataset.json` with document cases and ordered page images.
+4. Add a `vision-extraction` task in `suite.json` that points to `benchmarkPath` and `datasetPath`.
+5. Use `validate-vision-benchmark` before trusting leaderboard results.
 
 ## Recommended Evaluation Practice
 

@@ -288,6 +288,7 @@ namespace UnifiedPlatform.LlmEval.Models
         OverallScore,
         PatchScore,
         AnalysisScore,
+        VisionScore,
         AverageTokensPerSecond,
         ScorePerSecond,
         ScorePer1kTokens,
@@ -307,6 +308,7 @@ namespace UnifiedPlatform.LlmEval.Models
         public double? OverallScore { get; set; }
         public double? PatchScore { get; set; }
         public double? AnalysisScore { get; set; }
+        public double? VisionScore { get; set; }
         public double? AverageTokensPerSecond { get; set; }
         public double? ScorePerSecond { get; set; }
         public double? ScorePer1kTokens { get; set; }
@@ -337,10 +339,12 @@ namespace UnifiedPlatform.LlmEval.Models
     {
         public string Model { get; set; } = string.Empty;
         public int RunCount { get; set; }
+        public int VisionRunCount { get; set; }
         public double BestOverallScore { get; set; }
         public double AverageOverallScore { get; set; }
         public double AveragePatchScore { get; set; }
         public double AverageAnalysisScore { get; set; }
+        public double AverageVisionScore { get; set; }
         public double AverageTokensPerSecond { get; set; }
         public double AverageScorePerSecond { get; set; }
         public double AverageScorePer1kTokens { get; set; }

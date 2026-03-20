@@ -372,6 +372,14 @@ server/.claude/
 # .NET
 .dotnet/
 
+# Python Virtual Environments
+.venv/
+venv/
+server/.venv/
+server/venv
+
+
 server/UnifiedPlatform.Service/due-diligence-temp/
 server/UnifiedPlatform.LlmEval/runs/
 .llm-eval-runs/
+server/UnifiedPlatform.LlmEval/Assets/Vision/**/dataset.local.json

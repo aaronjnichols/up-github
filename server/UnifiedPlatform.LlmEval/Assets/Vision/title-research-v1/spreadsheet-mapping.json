@@ -1,0 +1,29 @@
+{
+  "benchmarkId": "title-research-v1",
+  "worksheet": "TitleResearch",
+  "documentIdColumn": "DocumentId",
+  "imageKeyColumn": "DocumentId",
+  "imageMatchMode": "prefix",
+  "fields": {
+    "bookNumber": {
+      "column": "BookNumber"
+    },
+    "pageNumber": {
+      "column": "PageNumber"
+    },
+    "recordingDate": {
+      "column": "RecordingDate"
+    },
+    "instrumentType": {
+      "column": "InstrumentType"
+    },
+    "grantors": {
+      "column": "Grantors",
+      "delimiter": ";"
+    },
+    "grantees": {
+      "column": "Grantees",
+      "delimiter": ";"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "benchmarkId": "title-research-runsheet-v1",
+  "defaultImageRoot": "%LLM_EVAL_TITLE_RESEARCH_IMAGE_ROOT%",
+  "cases": []
+}
