@@ -7,6 +7,7 @@ import { Store } from 'app/modules/pto/services/store';
 import { PTOEmployee } from 'app/modules/pto/viewmodels/pto-employee';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
+import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -137,10 +138,11 @@ describe('Store', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should call direct reports once and set supervisor in loadCoreData', () => {
+  it('should call direct reports twice and set supervisor in loadCoreData', () => {
     service.loadCoreData();
 
-    expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledTimes(1);
+    expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledTimes(2);
+    expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledWith('123');
     expect(service.isSupervisor()).toBe(true);
   });
 
@@ -159,14 +161,14 @@ describe('Store', () => {
     expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledTimes(1);
     expect(employeesServiceSpy.getPTODelegatesByIdForCalendar).toHaveBeenCalledWith('123');
     expect(requestsServiceSpy.getPendingUpcomingEmployeesRequests).toHaveBeenCalledWith(
-      ['123'],
+      ['123', 'A', 'B'],
       'self',
     );
     expect(requestsServiceSpy.getApprovedUpcomingEmployeesRequests).toHaveBeenCalledWith(
-      ['123'],
+      ['123', 'A', 'B'],
       'self',
     );
-    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['123'], 'self');
+    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['123', 'A', 'B'], 'self');
     expect(service.isSupervisor()).toBe(true);
   });
 
@@ -253,5 +255,47 @@ describe('Store', () => {
 
     expect(teamHistoryDate).toBe(coreHistoryDate);
     expect(teamHolidayDate).toBe(coreHolidayDate);
+  });
+
+  it('should remove matching request id from both pending and approved collections', () => {
+    const pendingRequest: PTORequest = {
+      id: 1,
+      employeeNumber: '123',
+      firstName: 'Pending',
+      lastName: 'User',
+      email: 'pending.user@atwell.com',
+      supervisorNumber: '999',
+      supervisorFirstName: 'Supervisor',
+      supervisorLastName: 'User',
+      requestDate: 1735689600000,
+      startDate: 1735776000000,
+      endDate: 1735862400000,
+      totalHours: 8,
+      employeeNotes: null,
+      isApproved: false,
+      approvedBy: null,
+      approvedDate: null,
+      approvedNotes: null,
+      isDeleted: false,
+      deletedBy: null,
+      deletedDate: null,
+      deletedNotes: null,
+    };
+    const approvedRequest: PTORequest = {
+      ...pendingRequest,
+      id: 2,
+      firstName: 'Approved',
+      isApproved: true,
+      approvedBy: 'Manager User',
+      approvedDate: 1735603200000,
+      approvedNotes: 'Approved',
+    };
+    service.pendingRequests.set([pendingRequest]);
+    service.approvedRequests.set([approvedRequest]);
+
+    service.removeRequest(2);
+
+    expect(service.pendingRequests()).toEqual([pendingRequest]);
+    expect(service.approvedRequests()).toEqual([]);
   });
 });

@@ -66,9 +66,10 @@ export class RequestsService {
     );
   }
 
-  addPTORequest(request: PTORequest, files: File[] = []) {
+  addPTORequest(request: PTORequest, files: File[] = [], createOutlookEvent = true) {
     const formData = new FormData();
     formData.append('request', JSON.stringify(request));
+    formData.append('createOutlookEvent', `${createOutlookEvent}`);
     for (const file of files) {
       formData.append('files', file);
     }
