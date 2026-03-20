@@ -1140,11 +1140,16 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.OfficeName).HasMaxLength(50);
             entity.Property(e => e.ParentFolderName).HasMaxLength(255);
             entity.Property(e => e.ProjectName).HasMaxLength(255);
             entity.Property(e => e.ProjectNumber).HasMaxLength(50);
             entity.Property(e => e.ScriptPath).HasMaxLength(4000);
             entity.Property(e => e.ServerName).HasMaxLength(50);
+
+            entity.HasOne(d => d.Office).WithMany(p => p.ProjectFolderCreatorProjectFolderQueueEntries)
+                .HasForeignKey(d => d.OfficeId)
+                .HasConstraintName("FK_ProjectFolderQueueEntries_Offices");
         });
 
         modelBuilder.Entity<ProjectFolderCreatorServer>(entity =>
