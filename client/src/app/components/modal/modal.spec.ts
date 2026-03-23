@@ -46,4 +46,14 @@ describe('Modal', () => {
     expect(openedSpy).toHaveBeenCalledTimes(1);
     expect(closedSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should close when escape is pressed while visible', () => {
+    component.visible.set(true);
+    fixture.detectChanges();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(component.visible()).toBe(false);
+  });
 });

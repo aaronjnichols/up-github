@@ -98,7 +98,10 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 throw new InvalidOperationException("Unable to resolve hierarchy users.");
             }
 
-            var visionUserMap = visionUsers.Value.ToDictionary(x => x.EmployeeNumber, x => x.Username);
+            var visionUserMap = visionUsers.Value
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber) && !string.IsNullOrWhiteSpace(x.Username))
+                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(x => x.Key, x => x.Select(y => y.Username).First(), StringComparer.OrdinalIgnoreCase);
 
             var teamMembers = new List<TeamMemberViewModel>();
             foreach (var reportEntry in reportEntries)
@@ -405,6 +408,11 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             if (task.Status != model.Status)
             {
+                if (task.Status != "Completed" && model.Status == "Completed")
+                {
+                    await EnsureTaskCanBeCompletedAsync(id);
+                }
+
                 if (model.Status == "Completed")
                     await RecordHistoryAsync(id, "Completed", null, null, null);
                 else if (task.Status == "Completed")
@@ -609,6 +617,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             if (task == null) return null;
             var entraUserId = await GetCurrentEntraUserIdAsync();
             await EnsureCanMutateTaskAsync(task, entraUserId);
+            await EnsureTaskCanBeCompletedAsync(id);
 
             var userEmail = currentUserService.GetCurrentUser();
             task.Status = "Completed";
@@ -989,6 +998,19 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         {
             return await context.TaskTrackerProjectMembers
                 .FirstOrDefaultAsync(m => m.ProjectId == projectId && m.EntraUserId == entraUserId && !m.IsDeleted);
+        }
+
+        private async Task EnsureTaskCanBeCompletedAsync(int taskId)
+        {
+            var hasIncompleteSubTasks = await context.TaskTrackerTasks.AnyAsync(t =>
+                t.ParentTaskId == taskId &&
+                !t.IsDeleted &&
+                (t.Status != "Completed" || t.CompletedAt == null));
+
+            if (hasIncompleteSubTasks)
+            {
+                throw new ArgumentException("All sub-tasks must be completed before completing the parent task.");
+            }
         }
 
         private async Task EnsureCanMutateTaskAsync(TaskTrackerTask task, int entraUserId)

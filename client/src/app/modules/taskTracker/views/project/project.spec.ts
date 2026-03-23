@@ -20,6 +20,7 @@ describe('ProjectView', () => {
     createStatus: ReturnType<typeof vi.fn>;
     createTag: ReturnType<typeof vi.fn>;
     createTask: ReturnType<typeof vi.fn>;
+    completeTask: ReturnType<typeof vi.fn>;
     currentStatuses: ReturnType<
       typeof signal<
         { id: number; name: string; color: string; sortOrder: number; isSystem: boolean }[]
@@ -113,6 +114,7 @@ describe('ProjectView', () => {
       createStatus: vi.fn(() => of({})),
       createTag: vi.fn(() => of({})),
       createTask: vi.fn(() => of(createTask({ id: 12 }))),
+      completeTask: vi.fn(() => of(createTask({ status: 'Completed' }))),
       currentStatuses: signal([]),
       deleteCustomField: vi.fn(() => of(void 0)),
       deleteProject: vi.fn(() => of(void 0)),
@@ -330,5 +332,38 @@ describe('ProjectView', () => {
       { orderIndex: 1, taskId: 8 },
     ]);
     expect(toastService.success).toHaveBeenCalledWith('Tasks reordered successfully');
+  });
+
+  it('should not auto-complete sub-tasks when a parent task is marked completed', () => {
+    storeMock.updateTask.mockReturnValue(
+      of(
+        createTask({
+          id: 15,
+          status: 'Completed',
+        }),
+      ),
+    );
+    component['editingTask'].set(
+      createTask({
+        id: 15,
+        status: 'To Do',
+        subTasks: [
+          {
+            assignees: [],
+            id: 21,
+            priority: 'Low',
+            status: 'To Do',
+            title: 'Incomplete child',
+          },
+        ],
+      }),
+    );
+
+    component['onTaskFormSubmit']({
+      status: 'Completed',
+      title: 'Parent task',
+    });
+
+    expect(storeMock.completeTask).not.toHaveBeenCalled();
   });
 });

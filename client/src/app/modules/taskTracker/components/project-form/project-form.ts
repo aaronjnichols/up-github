@@ -327,6 +327,14 @@ export class ProjectForm {
       setTimeout(() => {
         const input = this.nameInput();
         if (input) {
+          const activeElement = document.activeElement as HTMLElement | null;
+          const isEditableElement =
+            activeElement?.tagName === 'INPUT' ||
+            activeElement?.tagName === 'TEXTAREA' ||
+            activeElement?.isContentEditable;
+          if (isEditableElement) {
+            return;
+          }
           const el = document.getElementById(input.inputId());
           el?.focus();
         }

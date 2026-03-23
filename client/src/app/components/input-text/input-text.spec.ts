@@ -32,4 +32,18 @@ describe('InputText', () => {
 
     expect(input.disabled).toBe(true);
   });
+
+  it('should keep the generated input id stable across change detection', () => {
+    fixture.componentRef.setInput('id', undefined);
+    fixture.detectChanges();
+
+    const initialId = fixture.nativeElement.querySelector('input')?.id;
+
+    fixture.detectChanges();
+
+    const currentId = fixture.nativeElement.querySelector('input')?.id;
+
+    expect(initialId).toBeTruthy();
+    expect(currentId).toBe(initialId);
+  });
 });

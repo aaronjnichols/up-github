@@ -408,8 +408,7 @@ export class TaskList {
             }
             if (
               typeof val === 'string' &&
-              col.columnKey !== 'system:Title' &&
-              col.columnKey !== 'system:Description'
+              (col.columnKey === 'system:DueDate' || col.columnKey === 'system:CreatedUtc')
             ) {
               const isoStr = toNoonIsoDateString(val);
               if (isoStr) {

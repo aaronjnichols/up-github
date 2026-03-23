@@ -33,6 +33,7 @@ export type ModalWidth =
   selector: 'app-modal',
   host: {
     '[attr.title]': 'null',
+    '(document:keydown.escape)': 'onEscape()',
   },
   imports: [Button, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -172,5 +173,13 @@ export class Modal {
       }
       this.wasVisible = isVisible;
     });
+  }
+
+  protected onEscape(): void {
+    if (!this.visible()) {
+      return;
+    }
+
+    this.visible.set(false);
   }
 }

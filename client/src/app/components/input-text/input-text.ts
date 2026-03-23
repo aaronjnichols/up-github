@@ -65,6 +65,7 @@ import { ElementIdService } from 'app/services/element-id-service';
 })
 export class InputText implements ControlValueAccessor, AfterViewInit {
   private readonly elementIdService = inject(ElementIdService);
+  private readonly fallbackId = this.elementIdService.generateId();
 
   readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputElement');
 
@@ -89,7 +90,7 @@ export class InputText implements ControlValueAccessor, AfterViewInit {
   protected readonly isDisabled = signal(false);
 
   inputId = computed(() => {
-    const id = this.id() ?? this.elementIdService.generateId();
+    const id = this.id() ?? this.fallbackId;
     this.generatedId.emit(id);
     return id;
   });

@@ -17,7 +17,7 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
   selector: 'app-task-list-column-settings-modal',
   imports: [CommonModule, Icon],
   template: `
-    <div class="flex h-full min-h-0 flex-col gap-4">
+    <div class="flex min-h-0 flex-col gap-4" [class.h-full]="!embedded()">
       <div class="flex items-center justify-between">
         <div>
           <p class="text-xs font-bold text-base-content/50 uppercase">Project Columns</p>
@@ -28,9 +28,10 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
         </div>
       </div>
 
-      <div class="flex min-h-0 flex-1 flex-col gap-4">
+      <div class="flex min-h-0 flex-col gap-4" [class.flex-1]="!embedded()">
         <div
-          class="flex-1 overflow-y-auto rounded-2xl border border-base-200 bg-base-100 shadow-sm">
+          class="overflow-y-auto rounded-2xl border border-base-200 bg-base-100 shadow-sm"
+          [class.flex-1]="!embedded()">
           @for (column of sortedColumns(); track column.columnKey) {
             <div
               class="flex items-center gap-3 border-b border-base-200 px-3 py-2 last:border-0"
@@ -71,13 +72,14 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
     </div>
   `,
   host: {
-    class: 'block h-full',
+    class: 'block min-w-0',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskListColumnSettingsModal {
   /** The complete set of columns for the project */
   readonly columns = input.required<TaskListColumnViewModel[]>();
+  readonly embedded = input(false);
 
   /** Emitted when the user saves column changes */
   readonly save = output<TaskListColumnViewModel[]>();

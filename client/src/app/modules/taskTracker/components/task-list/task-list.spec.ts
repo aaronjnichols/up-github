@@ -97,52 +97,45 @@ describe('TaskList', () => {
       expect(formatter({ value: 'task description' })).toBe('task description');
     });
 
-    it('should format YYYY-MM-DD strings as dates for non-title columns', () => {
+    it('should format YYYY-MM-DD strings as dates for due date columns', () => {
       fixture.componentRef.setInput('visibleColumns', [
         {
-          columnKey: 'system:Title',
-          label: 'Title',
+          columnKey: 'system:DueDate',
+          label: 'Due Date',
           columnType: 'System',
           isVisible: true,
           sortOrder: 0,
-        },
-        {
-          columnKey: 'system:Status',
-          label: 'Status',
-          columnType: 'System',
-          isVisible: true,
-          sortOrder: 1,
         },
       ]);
       fixture.detectChanges();
 
       const defs = component['columnDefs']();
-      const statusColumn = defs.find((d) => d.colId === 'system:Status');
-      const formatter = statusColumn?.valueFormatter as (params: { value: string }) => string;
+      const dueDateColumn = defs.find((d) => d.colId === 'system:DueDate');
+      const formatter = dueDateColumn?.valueFormatter as (params: { value: string }) => string;
 
       const dateStr = '2026-01-16';
       const expected = new Date('2026-01-16T12:00:00Z').toLocaleDateString();
       expect(formatter({ value: dateStr })).toBe(expected);
     });
 
-    it('should return original string if it does not match date patterns', () => {
+    it('should return original string for non-date columns', () => {
       fixture.componentRef.setInput('visibleColumns', [
         {
-          columnKey: 'system:Status',
-          label: 'Status',
+          columnKey: 'system:Project',
+          label: 'Project',
           columnType: 'System',
           isVisible: true,
-          sortOrder: 1,
+          sortOrder: 0,
         },
       ]);
       fixture.detectChanges();
 
       const defs = component['columnDefs']();
-      const statusColumn = defs.find((d) => d.colId === 'system:Status');
-      const formatter = statusColumn?.valueFormatter as (params: { value: string }) => string;
+      const projectColumn = defs.find((d) => d.colId === 'system:Project');
+      const formatter = projectColumn?.valueFormatter as (params: { value: string }) => string;
 
-      expect(formatter({ value: 'Normal Text' })).toBe('Normal Text');
-      expect(formatter({ value: 'Status Text' })).toBe('Status Text');
+      expect(formatter({ value: 'HAL 9000' })).toBe('HAL 9000');
+      expect(formatter({ value: '2026-01-01' })).toBe('2026-01-01');
     });
   });
 
