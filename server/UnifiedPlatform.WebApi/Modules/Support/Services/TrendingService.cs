@@ -27,22 +27,12 @@ public class TrendingService : ITrendingService
         _context = context;
         _configuration = configuration;
         _logger = logger;
-        _logsQueryClient = CreateLogsQueryClient(configuration);
+        _logsQueryClient = CreateLogsQueryClient();
     }
 
-    private static LogsQueryClient CreateLogsQueryClient(IConfiguration configuration)
+    private static LogsQueryClient CreateLogsQueryClient()
     {
-        var managedIdentityClientId = configuration["ApplicationInsights:ManagedIdentityClientId"];
-        if (!string.IsNullOrWhiteSpace(managedIdentityClientId)
-            && managedIdentityClientId.StartsWith("__", StringComparison.Ordinal)
-            && managedIdentityClientId.EndsWith("__", StringComparison.Ordinal))
-        {
-            managedIdentityClientId = null;
-        }
-
-        var credential = string.IsNullOrWhiteSpace(managedIdentityClientId)
-            ? new ManagedIdentityCredential()
-            : new ManagedIdentityCredential(managedIdentityClientId);
+        var credential = new ManagedIdentityCredential();
 
         return new LogsQueryClient(credential);
     }
