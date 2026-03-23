@@ -370,25 +370,23 @@ Entity Framework models in `UnifiedPlatform.Models` are auto-generated from the 
 ### Making Database Changes
 
 1. Make schema changes in `UnifiedPlatform.Data` SQL project
-2. Build the DACPAC:
-   ```bash
-   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
-   ```
-3. Regenerate models with the canonical CLI script:
+2. Regenerate models with the canonical CLI script:
    ```bash
    .\scripts\regenerate-ef-models.ps1
    ```
-4. If table/schema drift is reported, rerun with:
+   The script automatically rebuilds `UnifiedPlatform.Data.dacpac` when the DACPAC is missing or older than the SQL project inputs.
+   It also auto-updates `efcpt-config.json` and `efpt.renaming.json` when table/schema drift is detected.
+3. If you want drift to fail instead of being auto-corrected, run:
    ```bash
-   .\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig
+   .\scripts\regenerate-ef-models.ps1 -FailOnConfigDrift
    ```
-5. Review generated changes in `UnifiedPlatform.Models`
-6. Build and test:
+4. Review generated changes in `UnifiedPlatform.Models`
+5. Build and test:
    ```bash
    dotnet build UnifiedPlatform.sln
    dotnet test UnifiedPlatform.sln
    ```
-7. Commit both schema and model changes
+6. Commit both schema and model changes
 
 For live database scaffolding instead of DACPAC:
 

@@ -9,9 +9,10 @@ Use the canonical script only:
 
 ## Prerequisites
 - Run from repository root or `server` directory.
-- Build the DACPAC before default generation (recommended cross-platform command):
+- For the default DACPAC workflow, the script rebuilds `UnifiedPlatform.Data.dacpac` automatically when it is missing or stale.
+- If you need to build it explicitly, the recommended cross-platform command is:
 `dotnet build server/UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj --configuration Release`
-- If using a Visual Studio Developer shell, `msbuild` is also valid:
+- In a Visual Studio Developer shell, `msbuild` is also valid:
 `msbuild server/UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release`
 
 ## Commands
@@ -21,12 +22,12 @@ Use the canonical script only:
 `.\scripts\regenerate-ef-models.ps1`
 - Live database source:
 `.\server\scripts\regenerate-ef-models.ps1 -Source db -ConnectionString "<connection-string>"`
-- Allow config auto-updates when drift is detected:
-`.\server\scripts\regenerate-ef-models.ps1 -AutoUpdateConfig`
+- Fail instead of auto-updating config drift:
+`.\server\scripts\regenerate-ef-models.ps1 -FailOnConfigDrift`
 
 ## Drift Behavior
-- Default: fail-fast if table/schema drift is found between `UnifiedPlatform.Data` and `UnifiedPlatform.Models\efcpt-config.json`.
-- With `-AutoUpdateConfig`: update `efcpt-config.json` table list and add missing schema entries to `efpt.renaming.json`.
+- Default: update `efcpt-config.json` table list and add missing schema entries to `efpt.renaming.json`.
+- With `-FailOnConfigDrift`: fail-fast if table/schema drift is found between `UnifiedPlatform.Data` and `UnifiedPlatform.Models\efcpt-config.json`.
 
 ## Follow-up
 - Review generated diffs in `server\UnifiedPlatform.Models`.
@@ -35,6 +36,6 @@ Use the canonical script only:
 `dotnet test server\UnifiedPlatform.sln`
 
 ## Failure Triage
-- Missing DACPAC: build SQL project first.
+- Missing or stale DACPAC: rerun the script; it rebuilds the SQL project before scaffolding when needed.
 - Tool errors: run `dotnet tool restore` in `server` and retry.
 - Source mismatch: use `-Source db` with explicit `-ConnectionString` if DACPAC is not the intended source.

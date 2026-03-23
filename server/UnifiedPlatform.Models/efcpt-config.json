@@ -275,6 +275,18 @@
       "name": "[TaskTracker].[UserSettings]"
     },
     {
+      "name": "[TitleResearch].[Prompts]"
+    },
+    {
+      "name": "[TitleResearch].[Requests]"
+    },
+    {
+      "name": "[TitleResearch].[RequestSetFiles]"
+    },
+    {
+      "name": "[TitleResearch].[RequestSets]"
+    },
+    {
       "name": "[Whiteboard].[BoardMembers]"
     },
     {

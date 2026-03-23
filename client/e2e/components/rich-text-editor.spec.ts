@@ -21,6 +21,26 @@ const clearAndType = async (editor: Locator, text: string) => {
   await editor.type(text);
 };
 
+const setParagraphContent = async (editor: Locator, paragraphs: string[]) => {
+  await editor.evaluate((node, blocks) => {
+    const host = node.closest('app-rich-text-editor');
+    const ng = (window as typeof window & {
+      ng: { getComponent: (target: Element | null) => { editor: () => { commands: { focus: (pos?: string) => void; setContent: (content: object) => void } } } };
+    }).ng;
+    const component = ng.getComponent(host);
+    const instance = component.editor();
+
+    instance.commands.setContent({
+      type: 'doc',
+      content: blocks.map((text) => ({
+        type: 'paragraph',
+        content: text ? [{ type: 'text', text }] : [],
+      })),
+    });
+    instance.commands.focus('end');
+  }, paragraphs);
+};
+
 test.describe('Rich Text Editor Component', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo');
@@ -50,7 +70,7 @@ test.describe('Rich Text Editor Component', () => {
     const readOnlyEditor = getReadOnlyEditor(page);
     const toolbar = getToolbar(page);
 
-    await clearAndType(editableEditor, 'First item');
+    await setParagraphContent(editableEditor, ['First item']);
     await editableEditor.press('ControlOrMeta+A');
     await toolbar.getByRole('button', { name: 'Bold' }).click();
 
@@ -61,9 +81,7 @@ test.describe('Rich Text Editor Component', () => {
       '<p><strong>First item</strong></p>',
     );
 
-    await clearAndType(editableEditor, 'First item');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('Second item');
+    await setParagraphContent(editableEditor, ['First item', 'Second item']);
     await editableEditor.press('ControlOrMeta+A');
     await toolbar.getByRole('button', { name: 'Bullet List' }).click();
 

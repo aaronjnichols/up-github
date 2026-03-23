@@ -14,6 +14,7 @@ using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
 using UnifiedPlatform.Models.SoftwareDeploymentSchema;
 using UnifiedPlatform.Models.TaskTrackerSchema;
+using UnifiedPlatform.Models.TitleResearchSchema;
 using UnifiedPlatform.Models.WhiteboardSchema;
 
 namespace UnifiedPlatform.Models;
@@ -170,6 +171,14 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<TaskTrackerUserProjectOrder> TaskTrackerUserProjectOrders { get; set; }
 
     public virtual DbSet<TaskTrackerUserSetting> TaskTrackerUserSettings { get; set; }
+
+    public virtual DbSet<TitleResearchPrompt> TitleResearchPrompts { get; set; }
+
+    public virtual DbSet<TitleResearchRequest> TitleResearchRequests { get; set; }
+
+    public virtual DbSet<TitleResearchRequestSet> TitleResearchRequestSets { get; set; }
+
+    public virtual DbSet<TitleResearchRequestSetFile> TitleResearchRequestSetFiles { get; set; }
 
     public virtual DbSet<TrendingIssueSnapshot> TrendingIssueSnapshots { get; set; }
 
@@ -1824,6 +1833,80 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey<TaskTrackerUserSetting>(d => d.EntraUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserSettings_EntraUsers");
+        });
+
+        modelBuilder.Entity<TitleResearchPrompt>(entity =>
+        {
+            entity.ToTable("Prompts", "TitleResearch");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.PromptType).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<TitleResearchRequest>(entity =>
+        {
+            entity.ToTable("Requests", "TitleResearch");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+            entity.Property(e => e.Status)
+                .HasMaxLength(50)
+                .HasDefaultValue("PENDING");
+        });
+
+        modelBuilder.Entity<TitleResearchRequestSet>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_SetRequests");
+
+            entity.ToTable("RequestSets", "TitleResearch");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+            entity.Property(e => e.OutputUrl).HasMaxLength(4000);
+            entity.Property(e => e.Status)
+                .HasMaxLength(50)
+                .HasDefaultValue("PENDING");
+
+            entity.HasOne(d => d.Request).WithMany(p => p.TitleResearchRequestSets)
+                .HasForeignKey(d => d.RequestId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_RequestSets_Requests");
+        });
+
+        modelBuilder.Entity<TitleResearchRequestSetFile>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_SetRequestFiles");
+
+            entity.ToTable("RequestSetFiles", "TitleResearch");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.FileName).HasMaxLength(4000);
+            entity.Property(e => e.FileType).HasMaxLength(100);
+            entity.Property(e => e.FileUrl).HasMaxLength(4000);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.ReviewStatus)
+                .HasMaxLength(50)
+                .HasDefaultValue("PENDING");
+            entity.Property(e => e.ReviewedBy).HasMaxLength(50);
+            entity.Property(e => e.Status)
+                .HasMaxLength(50)
+                .HasDefaultValue("PENDING");
+
+            entity.HasOne(d => d.RequestSet).WithMany(p => p.TitleResearchRequestSetFiles)
+                .HasForeignKey(d => d.RequestSetId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_RequestSetFiles_RequestSets");
         });
 
         modelBuilder.Entity<TrendingIssueSnapshot>(entity =>

@@ -110,6 +110,11 @@
     <Build Include="Tables\Support\ErrorCodeMappings.sql" />
     <Build Include="Tables\Support\SupportArticles.sql" />
     <Build Include="Tables\Support\TrendingIssueSnapshots.sql" />
+    <Build Include="Security\Schemas\TitleResearch.sql" />
+    <Build Include="Tables\TitleResearch\Requests.sql" />
+    <Build Include="Tables\TitleResearch\RequestSets.sql" />
+    <Build Include="Tables\TitleResearch\RequestSetFiles.sql" />
+    <Build Include="Tables\TitleResearch\Prompts.sql" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Scripts" />
@@ -132,5 +137,6 @@
     <Folder Include="Tables\Support" />
     <Folder Include="Tables\Whiteboard" />
     <Folder Include="Tables\Observatory" />
+    <Folder Include="Tables\TitleResearch" />
   </ItemGroup>
 </Project>

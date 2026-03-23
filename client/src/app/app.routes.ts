@@ -116,6 +116,11 @@ export const routes: Routes = [
       import('app/modules/taskTracker/task-tracker.routes').then((m) => m.taskTrackerRoutes),
   },
   {
+    path: 'title-research',
+    loadChildren: () =>
+      import('app/modules/titleResearch/title-research.routes').then((m) => m.titleResearchRoutes),
+  },
+  {
     path: 'whiteboard',
     loadChildren: () =>
       import('app/modules/whiteboard/whiteboard.routes').then((m) => m.whiteboardRoutes),

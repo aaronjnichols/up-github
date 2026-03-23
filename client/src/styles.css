@@ -204,10 +204,6 @@ textarea {
   @apply transition-all duration-200 ease-in-out;
 }
 
-.cursor-grab:hover {
-  @apply scale-110;
-}
-
 button:active,
 .btn:active {
   @apply scale-95;

@@ -334,6 +334,22 @@
       "ObjectType": 0
     },
     {
+      "Name": "[TitleResearch].[Prompts]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[Requests]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[RequestSetFiles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[RequestSets]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[Whiteboard].[BoardMembers]",
       "ObjectType": 0
     },

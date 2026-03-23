@@ -13,6 +13,7 @@ namespace UnifiedPlatform.Common.Services
         string MicrosoftGraphTenantId { get; }
 
         ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; }
+        TitleResearchConfig TitleResearchConfig { get; }
         ProjectLocatorConfig ProjectLocatorConfig { get; }
         DocumentProcessorConfig DocumentProcessorConfig { get; }
         DocumentSearchConfig DocumentSearchConfig { get; }
