@@ -374,3 +374,7 @@ server/.claude/
 .dotnet/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
+
+# LLM eval local outputs
+.llm-eval-runs/
+server/UnifiedPlatform.LlmEval/Assets/**/dataset.local.json

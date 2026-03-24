@@ -1,19 +1,19 @@
 <required_report_sections>
-Use only the sections below that are supported by the JSON data.
-If a section's data is missing, empty, or has no site-specific values, omit that section entirely and do not reference its exhibit.
+Use only the sections below that have a corresponding top-level key in the JSON data.
+If a section's JSON key is absent from the data, you MUST completely omit that entire section (no heading, no text, no placeholder). Do not mention missing data or unavailable information — just skip the section.
 
 # Site Description
-## Location
+## Location [requires: `location`, `plss`]
 The subject property is located in Section [SECTION] of Township [TOWNSHIP], Range [RANGE] in [COUNTY] County, [STATE]. See **Exhibit - Vicinity Map** and **Exhibit - Location Map** for the property's location.
 
-## Topography
+## Topography [requires: `elevation`]
 The subject property has an elevation range of approximately [MIN_ELEV] ft to [MAX_ELEV] ft with a total relief of [RELIEF] ft based on United States Geological Survey (USGS) topographic data. **Exhibit - Topographic Map** illustrates the topography on the property.
 
-## FEMA FIRM Panels
+## FEMA FIRM Panels [requires: `fema`]
 The subject property contains Federal Emergency Management Agency (FEMA) Flood Zone designations [ZONES] and is located within the following Federal Emergency Management Agency (FEMA) Flood Insurance Rate Map (FIRM) panels:
 - [PANEL_NUMBER] (Effective Date: [DATE])
 
-# Flood Hazard Analysis
+# Flood Hazard Analysis [requires: `fema`]
 The subject property contains Federal Emergency Management Agency (FEMA) Flood Zone designations [ZONES]. The floodzones are defined as follows:
 - **Zone [ZONE]**: [DEFINITION]
 
@@ -24,7 +24,7 @@ Table - Flood Hazard Areas
 |------|-------|--------------------|
 |      |       |                    |
 
-# Wetlands Assessment
+# Wetlands Assessment [requires: `wetlands`]
 The National Wetlands Inventory (NWI) data obtained from the U.S. Fish and Wildlife Service (USFWS) indicates that there are potential wetlands on the subject property (see **Exhibit - Wetlands Map**). The following table shows the acreage and percentage of the subject property comprised of each NWI wetland type:
 
 Table - Wetland Areas
@@ -32,7 +32,7 @@ Table - Wetland Areas
 |--------------|-------|---------|
 |              |       |         |
 
-# Soil Conditions
+# Soil Conditions [requires: `soils`]
 The National Resource Conservation Service (NRCS) Soil Survey Geographic (SSURGO) database was used to assess the soil conditions on the subject property. The following tables show the acreage and percentage of the subject property comprised of each soil type and of each hydrologic soil group (HSG). **Exhibit - Soils Map** illustrates the soil types present on the property classified by HSG.
 
 Table - Soils Types
@@ -45,7 +45,7 @@ Table - Hydrologic Soil Groups
 |-----|-------------|-------|---------|
 |     |             |       |         |
 
-# Endangered Species Analysis
+# Endangered Species Analysis [requires: `endangered_species`]
 The U.S. Fish and Wildlife Service (USFWS) Critical Habitat data was used to assess potential critical habitat on the subject property. **Exhibit - Endangered Species Map** illustrates the critical habitat present on the property. The following table shows the acreage and percentage of the subject property comprised of each critical habitat type:
 
 Table - Critical Habitat Areas
@@ -53,7 +53,7 @@ Table - Critical Habitat Areas
 |-------------|-----------------|--------|-------|---------|
 |             |                 |        |       |         |
 
-# Precipitation Data
+# Precipitation Data [requires: `noaa`]
 ## NOAA Atlas 14
 The following table provides precipitation frequency estimates for the subject property based on NOAA Atlas 14 data:
 

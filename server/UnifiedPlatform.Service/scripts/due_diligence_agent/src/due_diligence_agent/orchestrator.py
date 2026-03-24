@@ -206,7 +206,7 @@ def run_pipeline(
     report_provider: str = "openai",
     report_model: Optional[str] = None,
     report_formats: Optional[list] = None,
-    report_max_tokens: int = 8000,
+    report_max_tokens: int = 48000,
     # Metadata
     metadata: Optional[Dict[str, str]] = None,
     # Global exhibit options
