@@ -395,4 +395,36 @@ describe('MyTeamView', () => {
       }),
     ]);
   });
+
+  it('should not auto-complete sub-tasks when a parent task is marked completed', () => {
+    storeMock.updateTask.mockReturnValue(
+      of({
+        ...createTask('anichols@atwell.com'),
+        id: 25,
+        status: 'Completed',
+      }),
+    );
+    (component as unknown as { editingTask: { set: (task: TeamTask) => void } }).editingTask.set({
+      ...createTask('anichols@atwell.com'),
+      id: 25,
+      subTasks: [
+        {
+          assignees: [],
+          id: 26,
+          priority: 'Low',
+          status: 'To Do',
+          title: 'Existing child',
+        },
+      ],
+    });
+
+    (
+      component as unknown as { onTaskFormSubmit: (taskData: Partial<TeamTask>) => void }
+    ).onTaskFormSubmit({
+      status: 'Completed',
+      title: 'Task 1',
+    });
+
+    expect(storeMock.completeTask).not.toHaveBeenCalled();
+  });
 });

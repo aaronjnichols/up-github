@@ -99,6 +99,10 @@
       "ObjectType": 0
     },
     {
+      "Name": "[dbo].[EmailSubscriptions]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[dbo].[EntraUsers]",
       "ObjectType": 0
     },
@@ -331,6 +335,22 @@
     },
     {
       "Name": "[TaskTracker].[UserSettings]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[Prompts]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[Requests]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[RequestSetFiles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TitleResearch].[RequestSets]",
       "ObjectType": 0
     },
     {

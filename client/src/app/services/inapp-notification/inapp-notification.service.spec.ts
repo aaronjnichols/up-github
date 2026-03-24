@@ -253,5 +253,18 @@ describe('InAppNotificationService', () => {
     const markReadReq = httpMock.expectOne(`${environment.apiUrl}/notifications/inapp/5/read`);
     expect(markReadReq.request.method).toBe('PUT');
     markReadReq.flush({});
+    expect(service.unreadCount()).toBe(0);
+  });
+
+  it('should decrement unread count when markAsRead succeeds', () => {
+    service.unreadCount.set(2);
+
+    service.markAsRead(9).subscribe();
+
+    const markReadReq = httpMock.expectOne(`${environment.apiUrl}/notifications/inapp/9/read`);
+    expect(markReadReq.request.method).toBe('PUT');
+    markReadReq.flush({});
+
+    expect(service.unreadCount()).toBe(1);
   });
 });

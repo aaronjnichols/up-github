@@ -14,7 +14,8 @@ import {
 import { Modal, ModalHeight, ModalWidth } from 'app/components/modal/modal';
 import { TaskDetailSplitPane } from '../task-detail-split-pane/task-detail-split-pane';
 
-const DESKTOP_BREAKPOINT = 1024;
+const DESKTOP_BREAKPOINT = 1280;
+const DESKTOP_MIN_EDITOR_WIDTH = 860;
 
 type TaskEditorLayout = 'desktop' | 'mobile';
 type TaskEditorTemplateContext = {
@@ -64,7 +65,7 @@ type TaskEditorTemplateContext = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskEditorShell {
-  readonly desktopMinWidth = input(690);
+  readonly desktopMinWidth = input(DESKTOP_MIN_EDITOR_WIDTH);
   readonly desktopMinMainWidth = input(350);
   readonly visible = model(false);
   readonly mobileTitle = input('');

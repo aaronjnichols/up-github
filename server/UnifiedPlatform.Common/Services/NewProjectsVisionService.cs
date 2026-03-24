@@ -1,10 +1,9 @@
 ﻿using Dapper;
 using Microsoft.Data.SqlClient;
+using UnifiedPlatform.Common.Models.NewProjects;
 using UnifiedPlatform.Common.Results;
-using UnifiedPlatform.Common.Services;
-using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
-namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
+namespace UnifiedPlatform.Common.Services
 {
     /// <inheritdoc />
     public class NewProjectsVisionService : INewProjectsVisionService
@@ -175,7 +174,14 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 SELECT
                     PR.Org as ProfitCenter,
                     CONCAT(ISNULL(EM.LastName, ''), ', ', ISNULL(EM.FirstName, '')) AS ProjectManager,
-                    CONCAT(ISNULL(Contacts.LastName, ''), ', ', ISNULL(Contacts.FirstName, '')) AS Contact,
+                    CONCAT(
+                        ISNULL(Contacts.LastName, ''),
+                        CASE
+                            WHEN ISNULL(Contacts.LastName, '') <> '' AND ISNULL(Contacts.FirstName, '') <> '' THEN ', '
+                            ELSE ''
+                        END,
+                        ISNULL(Contacts.FirstName, '')
+                    ) AS Contact,
                     CL.Name AS Client,
                     CASE
                         WHEN PR.WBS2 <> ' ' THEN CONCAT(PR.WBS1, ': ', PR.WBS2)
@@ -235,7 +241,14 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 SELECT
                     PR.Org as ProfitCenter,
                     CONCAT(ISNULL(EM.LastName, ''), ', ', ISNULL(EM.FirstName, '')) AS ProjectManager,
-                    CONCAT(ISNULL(Contacts.LastName, ''), ', ', ISNULL(Contacts.FirstName, '')) AS Contact,
+                    CONCAT(
+                        ISNULL(Contacts.LastName, ''),
+                        CASE
+                            WHEN ISNULL(Contacts.LastName, '') <> '' AND ISNULL(Contacts.FirstName, '') <> '' THEN ', '
+                            ELSE ''
+                        END,
+                        ISNULL(Contacts.FirstName, '')
+                    ) AS Contact,
                     CL.Name AS Client,
                     CASE
                         WHEN PR.WBS2 <> ' ' THEN CONCAT(PR.WBS1, ': ', PR.WBS2)
@@ -286,7 +299,14 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
                 SELECT
                     PR.Org as ProfitCenter,
                     CONCAT(ISNULL(EM.LastName, ''), ', ', ISNULL(EM.FirstName, '')) AS ProjectManager,
-                    CONCAT(ISNULL(Contacts.LastName, ''), ', ', ISNULL(Contacts.FirstName, '')) AS Contact,
+                    CONCAT(
+                        ISNULL(Contacts.LastName, ''),
+                        CASE
+                            WHEN ISNULL(Contacts.LastName, '') <> '' AND ISNULL(Contacts.FirstName, '') <> '' THEN ', '
+                            ELSE ''
+                        END,
+                        ISNULL(Contacts.FirstName, '')
+                    ) AS Contact,
                     CL.Name AS Client,
                     PR.WBS1 AS Project,
                     PR.LongName AS ProjectName,

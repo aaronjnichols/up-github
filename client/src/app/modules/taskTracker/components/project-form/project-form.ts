@@ -277,6 +277,7 @@ export class ProjectForm {
   protected readonly isSubTaskAssigneeOverridesDisabled = computed(
     () => !this.formValue()?.subTasksEnabled,
   );
+  private readonly loadedProjectId = signal<number | null>(null);
 
   protected readonly hasChanges = computed(() => {
     const project = this.project();
@@ -302,19 +303,38 @@ export class ProjectForm {
       const p = this.project();
 
       if (p) {
-        this.projectForm.patchValue({
-          name: p.name,
-          description: p.description,
-          subTasksEnabled: p.subTasksEnabled,
-          subTaskAssigneesEnabled: p.subTaskAssigneesEnabled,
-        });
+        const shouldReinitialize = this.loadedProjectId() !== p.id || !this.projectForm.dirty;
+
+        if (shouldReinitialize) {
+          this.projectForm.patchValue({
+            name: p.name,
+            description: p.description,
+            subTasksEnabled: p.subTasksEnabled,
+            subTaskAssigneesEnabled: p.subTaskAssigneesEnabled,
+          });
+          this.projectForm.markAsPristine();
+          this.projectForm.markAsUntouched();
+        }
+
+        this.loadedProjectId.set(p.id);
       } else {
         this.projectForm.reset({ subTasksEnabled: false, subTaskAssigneesEnabled: true });
+        this.projectForm.markAsPristine();
+        this.projectForm.markAsUntouched();
+        this.loadedProjectId.set(null);
       }
 
       setTimeout(() => {
         const input = this.nameInput();
         if (input) {
+          const activeElement = document.activeElement as HTMLElement | null;
+          const isEditableElement =
+            activeElement?.tagName === 'INPUT' ||
+            activeElement?.tagName === 'TEXTAREA' ||
+            activeElement?.isContentEditable;
+          if (isEditableElement) {
+            return;
+          }
           const el = document.getElementById(input.inputId());
           el?.focus();
         }

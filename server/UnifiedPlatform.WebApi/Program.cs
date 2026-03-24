@@ -1,5 +1,4 @@
 using Azure.Identity;
-using Dapper;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +6,7 @@ using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.TypeHandlers;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Extensions;
@@ -15,7 +15,6 @@ using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.Services;
-using UnifiedPlatform.WebApi.TypeHandlers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -146,6 +145,8 @@ foreach (var moduleType in moduleTypes)
 
 builder.Services.AddSingleton<IModuleRegistry>(new ModuleRegistry(modules));
 
+DapperTypeHandlerRegistrar.RegisterDateOnlyHandler();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -163,8 +164,6 @@ app.UseAuthorization();
 app.MapHub<MainHub>("/hubs/main");
 
 app.UseMiddleware<UserActivityTrackingMiddleware>();
-
-SqlMapper.AddTypeHandler(new SqlDateOnlyTypeHandler());
 
 foreach (var module in modules)
 {

@@ -65,6 +65,7 @@ import { ElementIdService } from 'app/services/element-id-service';
 })
 export class TextArea implements ControlValueAccessor {
   private readonly elementIdService = inject(ElementIdService);
+  private readonly fallbackId = this.elementIdService.generateId();
 
   readonly name = input<string>();
   readonly formControl = input<FormControl>();
@@ -82,7 +83,7 @@ export class TextArea implements ControlValueAccessor {
   protected readonly isDisabled = signal(false);
 
   protected textAreaId = computed(() => {
-    const id = this.id() ?? this.elementIdService.generateId();
+    const id = this.id() ?? this.fallbackId;
     this.generatedId.emit(id);
     return id;
   });

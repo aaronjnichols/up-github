@@ -183,7 +183,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           """
             };
 
-            message.Subject = $"PTO request for {requestor.NameToString()} approved";
+            message.Subject = $"PTO request for {requestor.NameToString()} was approved";
 
             var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(approvedRequest.Id);
             var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
@@ -276,7 +276,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           """
             };
 
-            message.Subject = $"PTO request for {requestor.NameToString()} denied";
+            message.Subject = $"PTO request for {requestor.NameToString()} was denied";
 
             var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(deniedRequest.Id);
             var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
@@ -365,7 +365,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           """
             };
 
-            message.Subject = $"PTO request for {requestor.NameToString()} deleted";
+            if (deletedRequest.IsApproved)
+            {
+                message.Subject = $"Approved PTO request for {requestor.NameToString()} was deleted";
+            }
+            else
+            {
+                message.Subject = $"PTO request for {requestor.NameToString()} was deleted";
+            }
 
             var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(deletedRequest.Id);
             var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];

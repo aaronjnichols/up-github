@@ -15,6 +15,8 @@ namespace UnifiedPlatform.Common.Services
 
         public ProjectFolderCreatorConfig ProjectFolderCreatorConfig { get; init; }
 
+        public TitleResearchConfig TitleResearchConfig { get; init; }
+
         public DocumentProcessorConfig DocumentProcessorConfig { get; init; }
 
         public DocumentSearchConfig DocumentSearchConfig { get; init; }
@@ -52,6 +54,11 @@ namespace UnifiedPlatform.Common.Services
                 ContainerName = config["ProjectFolderCreator:ContainerName"] ?? "portal-projectfoldercreator"
             };
 
+            this.TitleResearchConfig = new TitleResearchConfig
+            {
+                ContainerName = config["TitleResearch:ContainerName"] ?? "title-research"
+            };
+
             this.ProjectLocatorConfig = new ProjectLocatorConfig
             {
                 ApiKey = config["ProjectLocator:ApiKey"]!
@@ -79,7 +86,8 @@ namespace UnifiedPlatform.Common.Services
             this.NotificationConfig = new NotificationConfig
             {
                 SystemSenderEmail = config["Notifications:SystemSenderEmail"] ?? "system@atwell-group.com",
-                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system"
+                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system",
+                ClientAppUrl = config["Notifications:ClientAppUrl"] ?? "https://portal.atwell.com"
             };
 
             this.EntraUserConfig = new EntraUserConfig

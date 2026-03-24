@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Button } from 'app/components/button/button';
+import { Checkbox } from 'app/components/checkbox/checkbox';
 import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
 import { FileInput } from 'app/components/file-input/file-input';
 import { TextArea } from 'app/components/textarea/textarea';
@@ -24,12 +25,13 @@ type IPTORequestForm = {
   endDate: FormControl<number | null>;
   employeeNotes: FormControl<string | null>;
   isAllDay: FormControl<boolean | null>;
+  createOutlookEvent: FormControl<boolean | null>;
 };
 
 @Component({
   selector: 'app-new-edit-request-form',
   standalone: true,
-  imports: [Button, DateTimeSelect, ReactiveFormsModule, FileInput, TextArea],
+  imports: [Button, Checkbox, DateTimeSelect, FileInput, ReactiveFormsModule, TextArea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="ptoRequestForm" (ngSubmit)="submitRequestForm()" (resetForm)="resetForm()">
@@ -49,6 +51,13 @@ type IPTORequestForm = {
           [formControl]="ptoRequestForm.controls.employeeNotes"
           placeholder="Add some notes! (Optional)" />
       </div>
+      @if (!selectedRequestData()) {
+        <div class="my-2">
+          <app-checkbox
+            label="Create Outlook Calendar Event"
+            [formControl]="ptoRequestForm.controls.createOutlookEvent" />
+        </div>
+      }
       <app-file-input (fileSelected)="onFileSelected($event)" />
       <div class="mb-4">
         @for (file of filesToDisplay(); track file.uniqueId) {
@@ -102,6 +111,7 @@ export class NewEditRequestForm implements OnInit {
     endDate: new FormControl<number>(Date.now()),
     employeeNotes: new FormControl<string>(''),
     isAllDay: new FormControl<boolean>(false),
+    createOutlookEvent: new FormControl<boolean>(true),
   });
 
   ngOnInit() {
@@ -236,19 +246,21 @@ export class NewEditRequestForm implements OnInit {
       request.startDate = formValue.startDate!;
       request.endDate = formValue.endDate!;
 
-      this.requestsService.addPTORequest(request, this.selectedFiles()).subscribe({
-        next: (response) => {
-          this.store.addNewRequest(response);
-          this.toastService.success(
-            'Request Submitted',
-            'Your PTO request has been successfully submitted.',
-          );
-        },
-        error: (e: unknown) => {
-          console.log(e);
-          this.toastService.error('Submission Failed', 'Failed to submit PTO request.');
-        },
-      });
+      this.requestsService
+        .addPTORequest(request, this.selectedFiles(), formValue.createOutlookEvent ?? true)
+        .subscribe({
+          next: (response) => {
+            this.store.addNewRequest(response);
+            this.toastService.success(
+              'Request Submitted',
+              'Your PTO request has been successfully submitted.',
+            );
+          },
+          error: (e: unknown) => {
+            console.log(e);
+            this.toastService.error('Submission Failed', 'Failed to submit PTO request.');
+          },
+        });
     }
     this.ptoRequestForm.reset();
     this.dialogClosed.emit();

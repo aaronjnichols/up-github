@@ -369,9 +369,14 @@ server/.claude/
 
 # Playwright
 .playwright-mcp/
+.playwright-cli/
 
 # .NET
 .dotnet/
+
+# Python Virtual Environments
+.venv/
+server/.venv/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
 

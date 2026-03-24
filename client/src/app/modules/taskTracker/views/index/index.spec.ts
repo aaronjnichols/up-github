@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { ToastService } from 'app/components/toast/toast.service';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TaskEditorDraftStore } from '../../components/task-form/task-editor-draft-store';
 import { TaskTrackerStore } from '../../services/store';
 import { Project, StatusDefinition, Task } from '../../viewmodels/task';
 import { Index } from './index';
@@ -11,6 +12,7 @@ import { Index } from './index';
 describe('Index', () => {
   let component: Index;
   let fixture: ComponentFixture<Index>;
+  let taskEditorDraftStore: TaskEditorDraftStore;
   let storeMock: {
     completeTask: ReturnType<typeof vi.fn>;
     createCustomField: ReturnType<typeof vi.fn>;
@@ -160,6 +162,7 @@ describe('Index', () => {
       imports: [Index],
       providers: [
         provideZonelessChangeDetection(),
+        TaskEditorDraftStore,
         {
           provide: Router,
           useValue: {
@@ -185,6 +188,7 @@ describe('Index', () => {
 
     fixture = TestBed.createComponent(Index);
     component = fixture.componentInstance;
+    taskEditorDraftStore = fixture.componentRef.injector.get(TaskEditorDraftStore);
     fixture.detectChanges();
   });
 
@@ -313,6 +317,17 @@ describe('Index', () => {
     expect(storeMock.updateTask).toHaveBeenCalledWith(12, { title: 'Updated task' });
   });
 
+  it('should clear the draft store when opening and closing the task editor', () => {
+    const clearSpy = vi.spyOn(taskEditorDraftStore, 'clear');
+
+    component['onCreateTask']();
+    component['onCreateSubTask'](25);
+    component['onEditTask'](createTask({ id: 12, title: 'Existing task' }));
+    component['onCloseTaskModal']();
+
+    expect(clearSpy).toHaveBeenCalledTimes(4);
+  });
+
   it('should create a sub-task under the parent task project', () => {
     storeMock.tasks.set([
       createTask({
@@ -332,7 +347,7 @@ describe('Index', () => {
     });
   });
 
-  it('should complete incomplete sub-tasks when a parent task is marked completed', () => {
+  it('should not auto-complete sub-tasks when a parent task is marked completed', () => {
     storeMock.updateTask.mockReturnValue(
       of(
         createTask({
@@ -387,8 +402,7 @@ describe('Index', () => {
       title: 'Parent task',
     });
 
-    expect(storeMock.completeTask).toHaveBeenCalledOnce();
-    expect(storeMock.completeTask).toHaveBeenCalledWith(21);
+    expect(storeMock.completeTask).not.toHaveBeenCalled();
   });
 
   it('should update board task status and show a success toast', () => {

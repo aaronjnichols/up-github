@@ -98,6 +98,9 @@
       "name": "[dbo].[ClientLogs]"
     },
     {
+      "name": "[dbo].[EmailSubscriptions]"
+    },
+    {
       "name": "[dbo].[EntraUsers]"
     },
     {
@@ -273,6 +276,18 @@
     },
     {
       "name": "[TaskTracker].[UserSettings]"
+    },
+    {
+      "name": "[TitleResearch].[Prompts]"
+    },
+    {
+      "name": "[TitleResearch].[Requests]"
+    },
+    {
+      "name": "[TitleResearch].[RequestSetFiles]"
+    },
+    {
+      "name": "[TitleResearch].[RequestSets]"
     },
     {
       "name": "[Whiteboard].[BoardMembers]"

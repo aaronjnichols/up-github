@@ -12,7 +12,7 @@ public static class ErrorCodeMappingEndpoints
 
         app.MapGet(path, GetAllMappingsAsync)
             .WithName("GetAllMappings")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapPost(path, CreateMappingAsync)
             .WithName("CreateMapping")

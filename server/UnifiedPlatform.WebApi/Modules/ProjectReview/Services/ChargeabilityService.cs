@@ -185,14 +185,16 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
                 foreach (var employee in employeeGroups)
                 {
                     var hoursByLabelAndType = employee
-                        .GroupBy(e => (e.Label, IsDirect: e.ChargeType == "R"))
+                        .GroupBy(e => BuildHoursKey(e.Label, e.ChargeType == "R"))
                         .ToDictionary(
                             g => g.Key,
                             g => g.Sum(e => e.Hours)
                         );
 
-                    double GetHours(string label, bool isDirect) =>
-                        hoursByLabelAndType.TryGetValue((label, isDirect), out double hours) ? hours : 0;
+                    double GetHours(string label, bool isDirect)
+                    {
+                        return hoursByLabelAndType.TryGetValue(BuildHoursKey(label, isDirect), out double hours) ? hours : 0;
+                    }
 
                     var firstEmployee = employee.First();
                     var standardHours = firstEmployee.StandardHours;
@@ -380,24 +382,11 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
 
             var sql = new StringBuilder();
 
-            var weeksToCalculate = new[]
-            {
-                ("@ThisWeekStart", "@ThisWeekEnd", "This Week"),
-                ("@LastWeekStart", "@LastWeekEnd", "Last Week"),
-                ("@TwoWeeksAgoStart", "@TwoWeeksAgoEnd", "Two Weeks Ago"),
-                ("@ThreeWeeksAgoStart", "@ThreeWeeksAgoEnd", "Three Weeks Ago"),
-                ("@FourWeeksAgoStart", "@FourWeeksAgoEnd", "Four Weeks Ago")
-            };
-
-            foreach (var (startDate, endDate, label) in weeksToCalculate)
-            {
-                var dateFilter = $"_Atwell_BI_FACT_LaborDetail.TransDate >= {startDate} AND _Atwell_BI_FACT_LaborDetail.TransDate <= {endDate}";
-
-                sql.AppendLine(GetTimesheetQuery(startDate, endDate, label, dateFilter));
-                sql.AppendLine("UNION ALL");
-                sql.AppendLine(GetLaborDetailQuery(startDate, endDate, label, dateFilter));
-                sql.AppendLine("UNION ALL");
-            }
+            AppendWeekRange(sql, "@ThisWeekStart", "@ThisWeekEnd", "This Week");
+            AppendWeekRange(sql, "@LastWeekStart", "@LastWeekEnd", "Last Week");
+            AppendWeekRange(sql, "@TwoWeeksAgoStart", "@TwoWeeksAgoEnd", "Two Weeks Ago");
+            AppendWeekRange(sql, "@ThreeWeeksAgoStart", "@ThreeWeeksAgoEnd", "Three Weeks Ago");
+            AppendWeekRange(sql, "@FourWeeksAgoStart", "@FourWeeksAgoEnd", "Four Weeks Ago");
 
             var currentPeriodDateFilter = "_Atwell_BI_FACT_LaborDetail.TransDate >= @CurrentPeriodStart AND _Atwell_BI_FACT_LaborDetail.TransDate <= @CurrentPeriodEnd";
             var currentPeriodPeriodFilter = "_Atwell_BI_FACT_LaborDetail.Period = @CurrentPeriod";
@@ -411,6 +400,21 @@ SELECT * FROM @Results ORDER BY LastName, FirstName";
             sql.AppendLine(GetLaborDetailQuery("@YTDStart", "@YTDEnd", "YTD", ytdFilter));
 
             return sql.ToString();
+
+            static void AppendWeekRange(StringBuilder sql, string startDate, string endDate, string label)
+            {
+                var dateFilter = $"_Atwell_BI_FACT_LaborDetail.TransDate >= {startDate} AND _Atwell_BI_FACT_LaborDetail.TransDate <= {endDate}";
+
+                sql.AppendLine(GetTimesheetQuery(startDate, endDate, label, dateFilter));
+                sql.AppendLine("UNION ALL");
+                sql.AppendLine(GetLaborDetailQuery(startDate, endDate, label, dateFilter));
+                sql.AppendLine("UNION ALL");
+            }
+        }
+
+        private static string BuildHoursKey(string label, bool isDirect)
+        {
+            return $"{label}|{(isDirect ? "direct" : "indirect")}";
         }
 
         private static async Task<List<ChargeabilityDailySummaryResult>> getWeeklyChargeabilityReport(SqlConnection connection, DateTime monday, IEnumerable<string> employees)

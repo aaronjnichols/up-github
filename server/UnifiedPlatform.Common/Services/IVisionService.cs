@@ -1,4 +1,4 @@
-﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Results;
 
 namespace UnifiedPlatform.Common.Services
 {

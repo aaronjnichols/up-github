@@ -413,11 +413,24 @@ export class PTOTables {
     },
     { headerName: 'Approval Notes', field: 'approvedNotes', filter: false },
     {
-      headerName: 'Add To Calendar',
+      headerName: 'Actions',
       sortable: false,
       filter: false,
+      minWidth: 170,
       cellRenderer: RequestOutlookRenderer,
-      headerTooltip: 'Add this event to your Outlook calendar.',
+      cellRendererParams: {
+        canDelete: (request: PTORequest) =>
+          request.employeeNumber === this.store.getCurrentUserEmployeeNumber(),
+        onDelete: (request: PTORequest) => {
+          if (request.employeeNumber !== this.store.getCurrentUserEmployeeNumber()) {
+            return;
+          }
+          this.requestDataSelected.emit(request);
+          this.managementActionSelected.emit('delete');
+          this.managementFormVisible.emit(true);
+        },
+      },
+      headerTooltip: 'Add this event to Outlook. You may also delete your own approved requests.',
     },
   ];
 

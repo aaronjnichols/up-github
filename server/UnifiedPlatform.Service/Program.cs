@@ -1,9 +1,11 @@
 using Azure.Identity;
+using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.TypeHandlers;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
@@ -47,7 +49,7 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 builder.Services.AddScoped<ICurrentUserService, WorkerUserService>();
 builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddMemoryCache();
-builder.Services.AddSingleton(sp =>
+builder.Services.AddScoped(sp =>
 {
     var config = sp.GetRequiredService<IConfigurationService>();
     var scopes = new[] { "https://graph.microsoft.com/.default" };
@@ -67,11 +69,16 @@ builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
 builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
 builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
+builder.Services.AddScoped<IVisionService, VisionService>();
+builder.Services.AddScoped<INewProjectsVisionService, NewProjectsVisionService>();
+builder.Services.AddScoped<ISubscriptionReportGenerator, NewProjectsReportGenerator>();
+builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
+builder.Services.AddSingleton(_ => CreateBlobServiceClient(azureConnectionString));
 builder.Services.AddAzureClients(clientBuilder =>
 {
-    clientBuilder.AddBlobServiceClient(azureConnectionString);
 });
 
 var projectFolderCreatorWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:ProjectFolderCreatorWorker:Enabled", true);
@@ -98,11 +105,25 @@ if (dueDiligenceWorkerEnabled)
     builder.Services.AddHostedService<DueDiligenceWorker>();
 }
 
+var scheduledEmailWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:ScheduledEmailWorker:Enabled", true);
+if (scheduledEmailWorkerEnabled)
+{
+    builder.Services.AddHostedService<ScheduledEmailWorker>();
+}
+
 var supportTrendingWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:SupportTrendingWorker:Enabled", true);
 if (supportTrendingWorkerEnabled)
 {
     builder.Services.AddHostedService<SupportTrendingWorker>();
 }
+
+var titleResearchWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:TitleResearchWorker:Enabled", true);
+if (titleResearchWorkerEnabled && OperatingSystem.IsWindows())
+{
+    builder.Services.AddHostedService<TitleResearchWorker>();
+}
+
+DapperTypeHandlerRegistrar.RegisterDateOnlyHandler();
 
 var host = builder.Build();
 
@@ -122,3 +143,12 @@ catch (Exception ex)
     logger.LogCritical(ex, "Application terminated unexpectedly");
     throw;
 }
+
+static bool IsAzuriteConnectionString(string connectionString)
+    => connectionString.Contains("devstoreaccount1", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("127.0.0.1:10000", StringComparison.OrdinalIgnoreCase);
+
+static BlobServiceClient CreateBlobServiceClient(string connectionString)
+    => IsAzuriteConnectionString(connectionString)
+        ? new BlobServiceClient(connectionString, new BlobClientOptions(BlobClientOptions.ServiceVersion.V2023_11_03))
+        : new BlobServiceClient(connectionString);

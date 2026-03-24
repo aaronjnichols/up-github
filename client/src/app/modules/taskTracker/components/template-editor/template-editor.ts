@@ -110,7 +110,7 @@ const TEMPLATE_EDITOR_TABS = [
         } @else if (activeTab() === 'columns') {
           <div
             class="animate-in fade-in slide-in-from-bottom-2 grid grid-cols-1 gap-12 duration-300 md:grid-cols-2">
-            <div class="space-y-6">
+            <div class="min-w-0 space-y-6">
               <div class="flex items-center gap-3">
                 <div class="rounded-lg bg-primary/10 p-2 text-primary">
                   <app-icon iconCode="view_column" class="text-xl" />
@@ -132,7 +132,7 @@ const TEMPLATE_EDITOR_TABS = [
                 (optionDeleted)="onOptionDeleted($event)" />
             </div>
 
-            <div class="space-y-6 border-l border-base-300 pl-12">
+            <div class="min-w-0 space-y-6 border-l border-base-300 pl-12">
               <div class="flex items-center gap-3">
                 <div class="rounded-lg bg-primary/10 p-2 text-primary">
                   <app-icon iconCode="settings" class="text-xl" />
@@ -146,6 +146,7 @@ const TEMPLATE_EDITOR_TABS = [
               </div>
               <app-task-list-column-settings-modal
                 [columns]="localColumns()"
+                [embedded]="true"
                 (save)="onColumnsSaved($event)" />
             </div>
           </div>

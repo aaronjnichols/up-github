@@ -216,6 +216,11 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var formdata = form["request"].FirstOrDefault();
             if (string.IsNullOrEmpty(formdata))
                 return Results.BadRequest("Request data not provided.");
+            var createOutlookEvent = true;
+            if (bool.TryParse(form["createOutlookEvent"].FirstOrDefault(), out var parsedCreateOutlookEvent))
+            {
+                createOutlookEvent = parsedCreateOutlookEvent;
+            }
 
             var ptoRequest = JsonSerializer.Deserialize<PtoRequest>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
@@ -256,23 +261,26 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 attendees.Add(supervisor.Email);
             }
 
-            CalendarEvent newCalendarEvent = CreatePtoCalendarEvent(
-                requestsService: requestsService,
-                title: $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
-                startDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
-                endDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
-                description: ptoRequest.EmployeeNotes,
-                attendees: attendees,
-                showAs: CalendarEventShowAs.Free);
+            if (createOutlookEvent)
+            {
+                CalendarEvent newCalendarEvent = CreatePtoCalendarEvent(
+                    requestsService: requestsService,
+                    title: $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
+                    startDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
+                    endDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
+                    description: ptoRequest.EmployeeNotes,
+                    attendees: attendees,
+                    showAs: CalendarEventShowAs.Free);
 
-            try
-            {
-                var eventId = await calendarService.CreateEventAsync(username, newCalendarEvent);
-                await requestsService.AddEventToRequestAsync(eventId, ptoRequest.Id);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Failed to create new Outlook event: {ex.Message}");
+                try
+                {
+                    var eventId = await calendarService.CreateEventAsync(username, newCalendarEvent);
+                    await requestsService.AddEventToRequestAsync(eventId, ptoRequest.Id);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to create new Outlook event: {ex.Message}");
+                }
             }
 
             foreach (var file in form.Files)
@@ -513,7 +521,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         {
             var username = currentUserService.GetCurrentUser();
 
-            var authResult = await requestsService.CanUserAccessRequestAsync(request, username);
+            var existingRequestResult = await requestsService.GetRequestByIdAsync(request.Id);
+            if (existingRequestResult.IsFailure)
+                return Results.NotFound(existingRequestResult.Error.Description);
+
+            var existingRequest = existingRequestResult.Value;
+
+            var authResult = await requestsService.CanUserAccessRequestAsync(existingRequest, username);
             if (authResult.IsFailure || !authResult.Value)
                 return Results.Unauthorized();
 
@@ -523,20 +537,31 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var currentUser = currentUserResult.Value;
 
-            var denyResult = await requestsService.DenyRequestAsync(request, request.DeletedBy, request.DeletedNotes ?? "");
+            if (existingRequest.IsApproved &&
+                string.Equals(request.DeletedNotes, "Deleted", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(existingRequest.EmployeeNumber, currentUser.EmployeeNumber, StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Forbid();
+            }
+
+            existingRequest.DeletedBy = request.DeletedBy;
+            existingRequest.DeletedDate = request.DeletedDate;
+            existingRequest.DeletedNotes = request.DeletedNotes;
+
+            var denyResult = await requestsService.DenyRequestAsync(existingRequest, existingRequest.DeletedBy, existingRequest.DeletedNotes ?? "");
             if (denyResult.IsFailure)
             {
                 Console.WriteLine($"Failed to deny or delete PTO Request: {denyResult.Error.Description}");
                 return Results.Problem(denyResult.Error.Description);
             }
 
-            var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(request.Id);
+            var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(existingRequest.Id);
             if (eventIdResult.IsSuccess)
             {
                 try
                 {
                     await calendarService.DeleteEventAsync(username, eventIdResult.Value);
-                    await requestsService.RemoveEventFromRequestAsync(eventIdResult.Value, request.Id);
+                    await requestsService.RemoveEventFromRequestAsync(eventIdResult.Value, existingRequest.Id);
                 }
                 catch (Exception ex)
                 {
@@ -544,13 +569,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 }
             }
 
-            if (request.DeletedNotes == "Deleted")
+            if (string.Equals(existingRequest.DeletedNotes, "Deleted", StringComparison.OrdinalIgnoreCase))
             {
-                await emailService.SendDeletedRequestNotification(username, containerName, request, currentUser);
+                await emailService.SendDeletedRequestNotification(username, containerName, existingRequest, currentUser);
             }
             else
             {
-                await emailService.SendDeniedRequestNotification(username, containerName, request, currentUser);
+                await emailService.SendDeniedRequestNotification(username, containerName, existingRequest, currentUser);
             }
 
             return Results.Ok();
@@ -580,9 +605,38 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (userResult.IsFailure)
                 return Results.NotFound(userResult.Error.Description);
 
+            var requestOwnerResult = await employeesService.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber);
+            if (requestOwnerResult.IsFailure)
+                return Results.NotFound(requestOwnerResult.Error.Description);
+            string eventOwnerIdentity = requestOwnerResult.Value.Email.Split("@")[0];
             var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(request.Id);
             if (eventIdResult.IsFailure)
-                return Results.NotFound(eventIdResult.Error.Description);
+            {
+                var attendees = new List<string> { userResult.Value.Email };
+                var eventDetails = CreatePtoCalendarEvent(
+                    requestsService: requestsService,
+                    title: $"{request.NameToString()} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(request.StartDate):d}",
+                    startDate: DateTimeOffset.FromUnixTimeMilliseconds(request.StartDate),
+                    endDate: DateTimeOffset.FromUnixTimeMilliseconds(request.EndDate),
+                    description: request.EmployeeNotes,
+                    attendees: attendees,
+                    showAs: request.IsApproved ? CalendarEventShowAs.Busy : CalendarEventShowAs.Free);
+
+                try
+                {
+                    var createdEventId = await calendarService.CreateEventAsync(eventOwnerIdentity, eventDetails);
+                    var mapResult = await requestsService.AddEventToRequestAsync(createdEventId, request.Id);
+                    if (mapResult.IsFailure)
+                        return Results.Problem(mapResult.Error.Description);
+
+                    return Results.Ok("No existing event was found. New event created and attendee added successfully");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to create Outlook event on demand: {ex.Message}");
+                    return Results.Problem("Failed to create Outlook event.");
+                }
+            }
 
             var addAttendeeResult = await calendarService.AddAttendeeToEventAsync(username, eventIdResult.Value, userResult.Value.Email);
 

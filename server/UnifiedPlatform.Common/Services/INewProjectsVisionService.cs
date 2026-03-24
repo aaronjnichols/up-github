@@ -1,7 +1,7 @@
+﻿using UnifiedPlatform.Common.Models.NewProjects;
 using UnifiedPlatform.Common.Results;
-using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
-namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
+namespace UnifiedPlatform.Common.Services
 {
     /// <summary>
     /// Defines methods for retrieving organizational codes and project summary information from Vision.
