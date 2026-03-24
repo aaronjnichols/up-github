@@ -153,7 +153,7 @@ namespace UnifiedPlatform.LlmEval.Services
             }
 
             return field.OutputType.ToLowerInvariant() switch
-                {
+            {
                 "string" or "date" => value.ValueKind == JsonValueKind.String
                     ? value.Clone()
                     : throw new InvalidOperationException($"{sourceLabel} field '{field.Name}' must be a JSON string or null."),
