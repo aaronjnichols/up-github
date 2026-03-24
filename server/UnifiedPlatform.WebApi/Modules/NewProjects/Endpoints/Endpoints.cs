@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Models.NewProjects;
 using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Modules.NewProjects.Services;
-using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
-namespace UnifiedPlatform.WebApi.Modules.NewProjects
+namespace UnifiedPlatform.WebApi.Modules.NewProjects.Endpoints
 {
     public static class Endpoints
     {

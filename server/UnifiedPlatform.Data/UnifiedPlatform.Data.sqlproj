@@ -51,6 +51,7 @@
     <Build Include="Tables\dbo\ModuleSecurityGroups.sql" />
     <Build Include="Tables\dbo\NavigationRoutes.sql" />
     <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
+    <Build Include="Tables\dbo\EmailSubscriptions.sql" />
     <Build Include="Tables\dbo\Roles.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />

@@ -98,6 +98,9 @@
       "name": "[dbo].[ClientLogs]"
     },
     {
+      "name": "[dbo].[EmailSubscriptions]"
+    },
+    {
       "name": "[dbo].[EntraUsers]"
     },
     {

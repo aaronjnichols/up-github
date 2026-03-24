@@ -51,7 +51,8 @@ public class TitleResearchRequestsServiceTests
         public NotificationConfig NotificationConfig => new()
         {
             SystemSenderEmail = "system@atwell.com",
-            InAppSenderIdentifier = "system"
+            InAppSenderIdentifier = "system",
+            ClientAppUrl = string.Empty
         };
         public EntraUserConfig EntraUserConfig => new();
     }
@@ -707,7 +708,7 @@ public class TitleResearchRequestsServiceTests
                 FileSize = 123,
                 FileUrl = "42/2/beta.pdf",
                 Status = "COMPLETED",
-                Response = CreateExtractionJson(1, "Set Two"),
+                Response = CreateExtractionJson(2, "Set Two"),
                 ReviewStatus = "REVIEWED",
                 ReviewedUtc = now,
                 ReviewedBy = "owner",

@@ -90,6 +90,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DueDiligenceServiceOutputOption> DueDiligenceServiceOutputOptions { get; set; }
 
+    public virtual DbSet<EmailSubscription> EmailSubscriptions { get; set; }
+
     public virtual DbSet<EntraUser> EntraUsers { get; set; }
 
     public virtual DbSet<ErrorCodeMapping> ErrorCodeMappings { get; set; }
@@ -890,6 +892,23 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.ServiceOutputId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ServiceOutputOptions_ServiceOutputs");
+        });
+
+        modelBuilder.Entity<EmailSubscription>(entity =>
+        {
+            entity.HasIndex(e => new { e.IsActive, e.IsDeleted, e.NextExecutionUtc }, "IX_EmailSubscriptions_NextExecution").HasFilter("[IsActive] = 1 AND [IsDeleted] = 0");
+
+            entity.HasIndex(e => new { e.SubscriberUsername, e.ModuleCode }, "IX_EmailSubscriptions_Subscriber").HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModuleCode).HasMaxLength(50);
+            entity.Property(e => e.Subject).HasMaxLength(200);
+            entity.Property(e => e.SubscriberDisplayName).HasMaxLength(200);
+            entity.Property(e => e.SubscriberEmail).HasMaxLength(256);
+            entity.Property(e => e.SubscriberUsername).HasMaxLength(100);
+            entity.Property(e => e.TimeZoneId).HasMaxLength(100);
         });
 
         modelBuilder.Entity<EntraUser>(entity =>

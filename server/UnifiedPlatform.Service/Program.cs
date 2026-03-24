@@ -5,6 +5,7 @@ using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.TypeHandlers;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
@@ -21,13 +22,13 @@ var builder = Host.CreateApplicationBuilder(settings);
 builder.Services.AddWindowsService(opt => opt.ServiceName = "Unified Platform Service");
 
 var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
-builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
+if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
 {
-    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
     {
         options.ConnectionString = appInsightsConnectionString;
-    }
-});
+    });
+}
 
 if (OperatingSystem.IsWindows())
 {
@@ -66,6 +67,11 @@ builder.Services.AddScoped<IEmailService, GraphEmailService>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
+builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
+builder.Services.AddScoped<IVisionService, VisionService>();
+builder.Services.AddScoped<INewProjectsVisionService, NewProjectsVisionService>();
+builder.Services.AddScoped<ISubscriptionReportGenerator, NewProjectsReportGenerator>();
 builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
 builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
 
@@ -99,6 +105,12 @@ if (dueDiligenceWorkerEnabled)
     builder.Services.AddHostedService<DueDiligenceWorker>();
 }
 
+var scheduledEmailWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:ScheduledEmailWorker:Enabled", true);
+if (scheduledEmailWorkerEnabled)
+{
+    builder.Services.AddHostedService<ScheduledEmailWorker>();
+}
+
 var supportTrendingWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:SupportTrendingWorker:Enabled", true);
 if (supportTrendingWorkerEnabled)
 {
@@ -110,6 +122,8 @@ if (titleResearchWorkerEnabled && OperatingSystem.IsWindows())
 {
     builder.Services.AddHostedService<TitleResearchWorker>();
 }
+
+DapperTypeHandlerRegistrar.RegisterDateOnlyHandler();
 
 var host = builder.Build();
 

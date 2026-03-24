@@ -86,7 +86,8 @@ namespace UnifiedPlatform.Common.Services
             this.NotificationConfig = new NotificationConfig
             {
                 SystemSenderEmail = config["Notifications:SystemSenderEmail"] ?? "system@atwell-group.com",
-                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system"
+                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system",
+                ClientAppUrl = config["Notifications:ClientAppUrl"] ?? "https://portal.atwell.com"
             };
 
             this.EntraUserConfig = new EntraUserConfig

@@ -99,6 +99,10 @@
       "ObjectType": 0
     },
     {
+      "Name": "[dbo].[EmailSubscriptions]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[dbo].[EntraUsers]",
       "ObjectType": 0
     },

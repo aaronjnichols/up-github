@@ -1,7 +1,7 @@
-﻿using System.Data;
+using System.Data;
 using Dapper;
 
-namespace UnifiedPlatform.WebApi.TypeHandlers
+namespace UnifiedPlatform.Common.TypeHandlers
 {
     public class SqlDateOnlyTypeHandler : SqlMapper.TypeHandler<DateOnly>
     {
