@@ -12,6 +12,14 @@ _ALBERS_CRS = "EPSG:5070"
 _SQM_TO_ACRES = 0.000247105
 
 
+def _has_positive_summary_values(summary: Dict[str, Any]) -> bool:
+    """Return True when a summary contains any positive numeric value."""
+    for value in summary.values():
+        if isinstance(value, (int, float)) and value > 0:
+            return True
+    return False
+
+
 def _format_endangered_species(raw_results: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Format endangered species analysis data."""
     es_analysis = raw_results.get("endangered_species_analysis")
@@ -31,6 +39,9 @@ def _format_endangered_species(raw_results: Dict[str, Any]) -> Optional[Dict[str
             "acres": round(species.get("acres", 0), 2),
             "pct": round(species.get("pct", 0), 2)
         })
+
+    if not species_list or not _has_positive_summary_values(summary):
+        return None
 
     return {
         "summary": summary,
@@ -243,6 +254,9 @@ def _format_wetlands(raw_results: Dict[str, Any], aoi_acres: float) -> Optional[
             "acres": round(wtype.get("acres", 0), 2),
             "pct": round(wtype.get("pct", 0), 2)
         })
+
+    if not types or not _has_positive_summary_values(summary):
+        return None
 
     return {
         "summary": summary,

@@ -35,8 +35,9 @@ def generate_report(
     metadata: Dict[str, str],
     output_dir: str,
     formats: List[str],
-    temperature: float = 0.3,
-    max_tokens: int = 8000
+    temperature: float = 0,
+    max_tokens: int = 48000,
+    reasoning_effort: Optional[str] = "high",
 ) -> Dict[str, Optional[str]]:
     """
     Generate narrative report from analysis results.
@@ -49,7 +50,8 @@ def generate_report(
         output_dir: Directory for output files.
         formats: List of output formats ("markdown", "docx", "pdf").
         temperature: LLM sampling temperature (default 0.3).
-        max_tokens: Maximum tokens to generate (default 8000).
+        max_tokens: Maximum tokens to generate (default 48000).
+        reasoning_effort: GPT-5 reasoning effort level for report generation.
 
     Returns:
         Dict with paths to generated files {"markdown": path, "docx": path, "pdf": path}.
@@ -78,7 +80,8 @@ def generate_report(
         system_prompt=full_system_prompt,
         user_message=user_message,
         temperature=temperature,
-        max_tokens=max_tokens
+        max_tokens=max_tokens,
+        reasoning_effort=reasoning_effort,
     )
 
     format_set = {fmt.lower() for fmt in formats}
@@ -146,15 +149,18 @@ def _load_prompt(prompts_dir: str, filename: str) -> str:
 
 def _build_user_message(results: Dict[str, Any], metadata: Dict[str, str]) -> str:
     """Build the user message containing analysis data."""
+    available_keys = sorted(results.keys())
     return f"""Generate a due diligence report for this site:
 
 **Project:** {metadata.get('project_name', 'TBD')} | {metadata.get('project_no', 'TBD')}
 **By:** {metadata.get('company_name', 'ATWELL')}
 
+## Available data sections
+The JSON contains ONLY these top-level keys: {', '.join(f'`{k}`' for k in available_keys)}
+Any report section whose required key is NOT in this list must be completely omitted.
+
 ## Data
 {json.dumps(results, separators=(',', ':'))}
-
-Write all sections from the report guide. Reference exhibits where appropriate.
 """
 
 

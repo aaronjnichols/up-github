@@ -45,14 +45,14 @@ def test_download_endangered_species_with_features(tmp_path, monkeypatch):
         {
             "type": "Feature",
             "geometry": box(0, 0, 1, 1).__geo_interface__,
-            "properties": {"COMNAME": "Species A", "ACRES": 10.0},
+            "properties": {"COMNAME": "Species A", "SCINAME": "Sci A", "listing_status": "Endangered", "status": "Final", "ACRES": 10.0},
         }
     ]
     features_proposed = [
         {
             "type": "Feature",
             "geometry": box(1, 1, 2, 2).__geo_interface__,
-            "properties": {"COMNAME": "Species B", "ACRES": 5.0},
+            "properties": {"COMNAME": "Species B", "SCINAME": "Sci B", "listing_status": "Threatened", "status": "Final", "ACRES": 5.0},
         }
     ]
 
@@ -65,7 +65,12 @@ def test_download_endangered_species_with_features(tmp_path, monkeypatch):
     monkeypatch.setattr(endangered_species, "_build_esri_polygon", lambda *_: {"dummy": True})
     monkeypatch.setattr(endangered_species, "_query_habitat_all", _fake_query)
 
+    captured = {}
+
     def _touch(self, path, driver=None):
+        captured["columns"] = list(self.columns)
+        captured["path"] = path
+        captured["driver"] = driver
         with open(path, "w", encoding="utf-8") as f:
             f.write("ok")
 
@@ -75,10 +80,17 @@ def test_download_endangered_species_with_features(tmp_path, monkeypatch):
         aoi_path="dummy.shp",
         output_dir=str(tmp_path),
         include_proposed=True,
-        output_format="gpkg"
     )
 
     assert result["feature_count"] == 2
     assert sorted(result["species_list"]) == ["Species A", "Species B"]
     assert result["total_acres"] == pytest.approx(15.0)
+    assert result["habitat_path"].endswith(".shp")
     assert os.path.exists(result["habitat_path"])
+    assert captured["driver"] == "ESRI Shapefile"
+    assert captured["path"].endswith(".shp")
+    assert "COMNAME" in captured["columns"]
+    assert "SCINAME" in captured["columns"]
+    assert "LISTING_ST" in captured["columns"]
+    assert "STATUS" in captured["columns"]
+    assert "HABITAT_ST" in captured["columns"]

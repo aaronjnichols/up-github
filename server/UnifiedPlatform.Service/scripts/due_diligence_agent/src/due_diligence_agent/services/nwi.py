@@ -14,6 +14,7 @@ import geopandas as gpd
 import requests
 
 from ..utils.geo import _build_esri_polygon, _load_wgs84_geometry
+from ..utils.wetlands import standardize_wetland_type_field
 from ._registry import register_dataset
 
 # NWI REST Service Configuration
@@ -184,7 +185,7 @@ def _query_nwi_all(esri_geom: Dict, out_fields: str = "*") -> List[Dict]:
 def download_nwi_data(
     aoi_path: str,
     output_dir: str,
-    output_format: str = "gpkg",
+    output_format: str = "shp",
 ) -> Dict[str, Any]:
     """
     Download NWI wetlands data for a given AOI.
@@ -287,6 +288,7 @@ def download_nwi_data(
     else:
         ext = ".shp"
         driver = "ESRI Shapefile"
+        gdf = standardize_wetland_type_field(gdf)
 
     output_path = os.path.join(output_dir, f"nwi_wetlands{ext}")
 

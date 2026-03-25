@@ -314,6 +314,7 @@ paket-files/
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
 *.pyc
+server/.venv/
 
 # Cake - Uncomment if you are using it
 # tools/**
@@ -378,3 +379,10 @@ server/.claude/
 server/.venv/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
+
+# Agent working folders
+.agent/
+
+# LLM eval local outputs
+.llm-eval-runs/
+server/UnifiedPlatform.LlmEval/Assets/**/dataset.local.json

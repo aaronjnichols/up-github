@@ -33,9 +33,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-# Caption pattern: "Table 2.1 - Title"
+# Caption patterns: "Table 2.1 - Title" or "Table - Title"
 _TABLE_CAPTION_RE = re.compile(
-    r"^Table\s+\d+(?:\.\d+)?\s*[-:\u2013\u2014]\s+.+",
+    r"^Table(?:\s+\d+(?:\.\d+)?)?\s*[-:\u2013\u2014]\s+.+",
     flags=re.IGNORECASE
 )
 
@@ -528,14 +528,25 @@ def _looks_like_table_row(line: str) -> bool:
     return stripped.startswith("|") or stripped.endswith("|")
 
 
+def _looks_like_list_item(line: str) -> bool:
+    """Heuristic to identify markdown unordered and ordered list items."""
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if re.match(r"^[-*+]\s+.+", stripped):
+        return True
+    return bool(re.match(r"^\d+[.)]\s+.+", stripped))
+
+
 def _normalize_markdown_tables(md_content: str) -> str:
-    """Normalize markdown tables so they parse reliably."""
+    """Normalize markdown tables and lists so they parse reliably."""
     lines = md_content.splitlines()
     out = []
     in_code_block = False
 
     for idx, line in enumerate(lines):
         stripped = line.strip()
+        next_line = lines[idx + 1] if idx + 1 < len(lines) else ""
 
         if stripped.startswith("```"):
             in_code_block = not in_code_block
@@ -544,8 +555,22 @@ def _normalize_markdown_tables(md_content: str) -> str:
 
         if not in_code_block and _is_table_caption(stripped):
             out.append(line)
-            next_line = lines[idx + 1] if idx + 1 < len(lines) else ""
             if _looks_like_table_row(next_line):
+                out.append("")
+            continue
+
+        if not in_code_block and _looks_like_list_item(line):
+            if (
+                out
+                and out[-1].strip()
+                and not _looks_like_list_item(out[-1])
+                and not _looks_like_table_row(out[-1])
+            ):
+                out.append("")
+
+            out.append(line)
+
+            if next_line.strip() and not _looks_like_list_item(next_line):
                 out.append("")
             continue
 
@@ -568,33 +593,13 @@ def _ensure_appendices(doc: Document, md_content: str) -> None:
     # Check if limitations disclaimer exists
     if "limitations" not in content_lower and "disclaimer" not in content_lower:
         doc.add_page_break()
-        doc.add_paragraph("Appendix C: Limitations and Disclaimer", style='Heading 1')
+        doc.add_paragraph("Limitations and Disclaimer", style='Heading 1')
 
         disclaimer = doc.add_paragraph()
         disclaimer.add_run(
-            "This desktop due diligence report is based on publicly available "
-            "GIS data and remote sensing information. Field verification has not "
-            "been performed. The findings and recommendations herein are preliminary "
-            "and subject to change upon completion of field investigations, surveys, "
-            "and detailed engineering studies."
-        )
-
-        doc.add_paragraph()
-
-        disclaimer2 = doc.add_paragraph()
-        disclaimer2.add_run(
-            "This report is intended for planning purposes only and should not be "
-            "used for final design or permitting without appropriate field verification "
-            "and professional engineering review."
+            "This preliminary due diligence report is based on publicly available "
+            "GIS data for the user-specified area of interest. The AI-generated text "
+            "in this report is based on the available GIS data obtained for the area. "
+            "Expert review of the contents of this report is required. This is not intended "
+            "to be a final deliverable."
         ).italic = True
-
-    # Add footer note
-    doc.add_paragraph()
-    footer = doc.add_paragraph()
-    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = footer.add_run(
-        "Report prepared using automated GIS analysis tools. "
-        "All data sources are publicly available government datasets."
-    )
-    run.italic = True
-    run.font.size = Pt(9)

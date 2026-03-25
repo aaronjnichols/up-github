@@ -39,7 +39,7 @@ def get_default_report_options() -> Dict[str, Any]:
         "provider": "openai",
         "model": None,
         "formats": ["markdown", "docx", "pdf"],
-        "max_tokens": 8000
+        "max_tokens": 48000
     }
 
 
