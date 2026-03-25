@@ -30,6 +30,12 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         Task<DueDiligenceReportRequest?> GetByIdAsync(int id);
 
         /// <summary>
+        /// Asynchronously retrieves a due diligence report request when the current caller can access it.
+        /// Returns null when the request is missing or access is denied.
+        /// </summary>
+        Task<DueDiligenceReportRequest?> GetVisibleByIdAsync(int id, string username, bool isAdmin);
+
+        /// <summary>
         /// Creates a new due diligence report request asynchronously based on the provided submission details.
         /// </summary>
         /// <param name="submission">The submission containing the information required to generate the due diligence report. Cannot be null.</param>

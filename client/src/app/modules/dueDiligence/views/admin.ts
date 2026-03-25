@@ -14,10 +14,7 @@ import { DueDiligenceServiceViewModel } from '../viewmodels/due-diligence-servic
   template: `
     <app-page>
       <ng-template #navBar>
-        <app-due-diligence-nav-bar
-          [isLoading]="isLoading()"
-          (refresh)="reload()"
-          [showRefresh]="false" />
+        <app-due-diligence-nav-bar />
       </ng-template>
 
       <div class="flex h-full flex-col gap-6 overflow-y-auto p-6">

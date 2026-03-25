@@ -19,44 +19,13 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent, _draw_legend_box
 )
 from ._registry import register_exhibit
-
-# =============================================================================
-# Wetland Type Colors
-# =============================================================================
-WETLAND_COLORS = {
-    "Freshwater Emergent Wetland": "#90EE90",         # Light green
-    "Freshwater Forested/Shrub Wetland": "#228B22",   # Forest green
-    "Freshwater Pond": "#4169E1",                     # Royal blue
-    "Lake": "#1E90FF",                                # Dodger blue
-    "Riverine": "#00CED1",                            # Dark turquoise
-    "Estuarine and Marine Wetland": "#20B2AA",        # Light sea green
-    "Estuarine and Marine Deepwater": "#000080",      # Navy
-    "Other": "#808080"                                # Gray
-}
-
-# Short labels for legend display
-WETLAND_SHORT_LABELS = {
-    "Freshwater Emergent Wetland": "EMERGENT",
-    "Freshwater Forested/Shrub Wetland": "FORESTED/SHRUB",
-    "Freshwater Pond": "POND",
-    "Lake": "LAKE",
-    "Riverine": "RIVERINE",
-    "Estuarine and Marine Wetland": "ESTUARINE",
-    "Estuarine and Marine Deepwater": "MARINE DEEPWATER",
-    "Other": "OTHER"
-}
-
-# Order for legend display
-WETLAND_ORDER = [
-    "Freshwater Emergent Wetland",
-    "Freshwater Forested/Shrub Wetland",
-    "Freshwater Pond",
-    "Lake",
-    "Riverine",
-    "Estuarine and Marine Wetland",
-    "Estuarine and Marine Deepwater",
-    "Other"
-]
+from ..utils.viewer_styles import (
+    AOI_BOUNDARY_COLOR,
+    AOI_BOUNDARY_WIDTH,
+    WETLAND_COLORS,
+    WETLAND_ORDER,
+    WETLAND_SHORT_LABELS,
+)
 
 
 def _build_wetland_lookup(wetland_types_list: list) -> Dict[str, Dict[str, float]]:
@@ -183,7 +152,7 @@ def generate_wetlands_exhibit(
                 )
 
     # 6. Plot AOI boundary
-    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 7. Add scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)
@@ -192,7 +161,7 @@ def generate_wetlands_exhibit(
     # 8. Build legend items
     legend_items = [
         {
-            'color': '#FF0000',
+            'color': AOI_BOUNDARY_COLOR,
             'label': 'SITE BOUNDARY',
             'value': None,
             'style': 'outline'

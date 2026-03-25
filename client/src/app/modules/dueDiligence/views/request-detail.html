@@ -1,0 +1,300 @@
+<div class="space-y-4 p-4 md:p-6">
+  <section
+    class="rounded-[2rem] border border-base-300 bg-[linear-gradient(135deg,_rgba(28,43,57,0.08),_rgba(255,255,255,0.96)),radial-gradient(circle_at_top_right,_rgba(174,19,42,0.14),_transparent_32%)] p-5 shadow-sm md:p-6">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div class="space-y-2">
+        <div class="text-xs font-semibold tracking-[0.32em] text-atwell-red uppercase">
+          Request Workspace
+        </div>
+        <h1 class="text-2xl font-semibold tracking-tight text-atwell-blue md:text-3xl">
+          {{ viewer()?.request?.projectName || 'Due Diligence Request' }}
+        </h1>
+        <div class="flex flex-wrap items-center gap-3 text-sm text-base-content/70">
+          <span class="badge badge-outline">#{{ requestId() }}</span>
+          @if (viewer()?.request; as request) {
+            <span>{{ request.projectNumber }}</span>
+            <span>•</span>
+            <span>{{ request.companyName }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a class="btn btn-ghost btn-sm" routerLink="/due-diligence/history">Back to History</a>
+        <app-button
+          text="Refresh"
+          icon="refresh"
+          color="Ghost"
+          [disabled]="isLoading()"
+          [loading]="isLoading()"
+          (click)="refresh()" />
+      </div>
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="alert rounded-[1.5rem] alert-error">
+      <app-icon iconCode="error" />
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (viewer()?.warnings?.length) {
+    <div class="alert rounded-[1.5rem] alert-warning">
+      <app-icon iconCode="warning" />
+      <span>{{ viewer()?.warnings?.[0] }}</span>
+    </div>
+  }
+
+  <div class="grid gap-4 xl:grid-cols-[21rem_minmax(0,1fr)_22rem]">
+    <aside
+      class="min-h-[calc(100vh-13rem)] overflow-hidden rounded-[2rem] border border-base-300 bg-base-100 shadow-sm">
+      <div class="flex h-full flex-col">
+        <div class="border-b border-base-300 p-5">
+          <div class="text-xs font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+            Request Status
+          </div>
+          <div class="mt-2 flex items-center gap-3">
+            <span
+              class="badge badge-outline"
+              [class]="statusTone(viewer()?.requestStatus || 'PENDING')">
+              {{ viewer()?.requestStatus || 'PENDING' }}
+            </span>
+            @if (!isTerminalStatus(viewer()?.requestStatus || 'PENDING')) {
+              <span class="text-xs text-base-content/55">Polling for updates</span>
+            }
+          </div>
+          @if (viewer()?.request; as request) {
+            <div class="mt-4 space-y-2 text-sm text-base-content/70">
+              <div>Created {{ formatDate(request.createdUtc) }}</div>
+              <div>Requested by {{ request.createdBy }}</div>
+              <div>Report {{ request.includeReport ? 'included' : 'not requested' }}</div>
+            </div>
+          }
+        </div>
+
+        <div class="flex-1 space-y-5 overflow-y-auto p-5">
+          <div class="space-y-3">
+            <div class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+              Layer Catalog
+            </div>
+            @for (group of layerGroups(); track group.name) {
+              <div class="space-y-3 rounded-[1.5rem] border border-base-300 bg-base-200/30 p-4">
+                <div class="text-sm font-semibold text-atwell-blue">{{ group.name }}</div>
+                @for (layer of group.layers; track layer.id) {
+                  <div class="rounded-[1.25rem] border border-base-300 bg-base-100 p-3">
+                    <label class="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        class="checkbox mt-1 checkbox-primary"
+                        [checked]="isLayerVisible(layer.id)"
+                        (change)="toggleLayer(layer.id)" />
+                      <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold">{{ layer.name }}</div>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                          @for (
+                            legendItem of layer.legendItems;
+                            track legendItem.label + (legendItem.value || '')
+                          ) {
+                            <div
+                              class="inline-flex items-center gap-2 rounded-full border border-base-300 px-2.5 py-1 text-[0.68rem] text-base-content/70">
+                              <span
+                                class="inline-flex w-6 rounded-sm border border-base-300/70"
+                                [style.background]="legendBackground(legendItem.style)"
+                                [style.border-color]="legendBorderColor(legendItem.style)"
+                                [style.height.px]="legendHeight(legendItem.style)"></span>
+                              <span>{{ legendItem.label }}</span>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <div
+                class="rounded-[1.5rem] border border-dashed border-base-300 px-4 py-4 text-sm text-base-content/55">
+                Spatial layers will appear here as soon as processing finishes.
+              </div>
+            }
+          </div>
+
+          <div class="space-y-3">
+            <div class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+              Downloads
+            </div>
+            @for (artifact of viewer()?.artifactDownloads ?? []; track artifact.id) {
+              <a
+                class="flex items-center justify-between rounded-[1.25rem] border border-base-300 bg-base-100 px-4 py-3 transition hover:border-atwell-blue/30 hover:bg-base-200/40"
+                [href]="resolveViewerUrl(artifact.downloadUrl)"
+                target="_blank"
+                rel="noreferrer">
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-semibold">{{ artifact.name }}</div>
+                  <div class="text-xs text-base-content/55">{{ artifact.kind }}</div>
+                </div>
+                <app-icon iconCode="download" />
+              </a>
+            } @empty {
+              <div
+                class="rounded-[1.5rem] border border-dashed border-base-300 px-4 py-4 text-sm text-base-content/55">
+                Downloadable outputs will appear when the request starts producing artifacts.
+              </div>
+            }
+          </div>
+
+          <div class="space-y-3">
+            <div class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+              Analysis Summary
+            </div>
+            @for (section of analysisSections(); track section.id) {
+              <div class="rounded-[1.25rem] border border-base-300 bg-base-100 px-4 py-3">
+                <div class="text-sm font-semibold">{{ section.title }}</div>
+                <div class="mt-1 text-sm text-base-content/65">{{ section.preview }}</div>
+              </div>
+            } @empty {
+              <div
+                class="rounded-[1.5rem] border border-dashed border-base-300 px-4 py-4 text-sm text-base-content/55">
+                The structured analysis summary will appear here once processing is complete.
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="relative min-h-[calc(100vh-13rem)]">
+      <app-due-diligence-viewer-map
+        [activeBasemap]="activeBasemapId()"
+        [fallbackPreview]="fallbackPreview()"
+        [layers]="viewer()?.layerCatalog ?? []"
+        [requestKey]="requestId() || 0"
+        [visibleLayerIds]="visibleLayerIds()"
+        (basemapChanged)="activeBasemapId.set($event)" />
+
+      @if (isLoading() && !viewer()) {
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div
+            class="rounded-[1.5rem] border border-base-100/80 bg-base-100/92 px-5 py-4 shadow-lg backdrop-blur">
+            <span class="loading loading-md loading-spinner"></span>
+            <span class="ml-3 text-sm font-medium">Loading request workspace…</span>
+          </div>
+        </div>
+      }
+
+      @if (!hasMapContext()) {
+        <div class="pointer-events-none absolute inset-x-5 bottom-5">
+          <div
+            class="rounded-[1.5rem] border border-base-100/80 bg-base-100/90 px-4 py-3 shadow-lg backdrop-blur">
+            <div class="text-sm font-semibold text-atwell-blue">
+              {{ processingMessage() }}
+            </div>
+            <div class="mt-1 text-sm text-base-content/65">
+              The map will show the AOI and result layers as soon as processing finishes.
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+
+    <aside
+      class="min-h-[calc(100vh-13rem)] overflow-hidden rounded-[2rem] border border-base-300 bg-base-100 shadow-sm">
+      <div class="flex h-full flex-col">
+        <div class="border-b border-base-300 p-5">
+          <div class="text-xs font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+            Ask the analyst
+          </div>
+          <div class="mt-1 text-xl font-semibold text-atwell-blue">
+            Ask questions about the completed analysis
+          </div>
+          <div class="mt-2 text-sm text-base-content/65">
+            Ask questions about floodplain coverage, wetlands, soils, habitat, or any other result
+            included in the completed analysis.
+          </div>
+        </div>
+
+        <div class="flex-1 space-y-4 overflow-y-auto p-5">
+          @if (!chatEnabled()) {
+            <div
+              class="rounded-[1.5rem] border border-dashed border-base-300 px-4 py-4 text-sm text-base-content/55">
+              Chat will unlock automatically after the analysis finishes.
+            </div>
+          } @else if (!chatMessages().length) {
+            <div
+              class="rounded-[1.5rem] border border-base-300 bg-base-200/40 px-4 py-4 text-sm text-base-content/70">
+              Try asking:
+              <div class="mt-3 space-y-2">
+                <div class="rounded-xl bg-base-100 px-3 py-2">
+                  What percent of the site is in the floodplain?
+                </div>
+                <div class="rounded-xl bg-base-100 px-3 py-2">
+                  Which mapped constraints are most likely to affect grading or permits?
+                </div>
+                <div class="rounded-xl bg-base-100 px-3 py-2">
+                  If we modify the floodplain, what would that likely mean for scope?
+                </div>
+              </div>
+            </div>
+          }
+
+          @for (message of chatMessages(); track $index) {
+            <div
+              class="rounded-[1.5rem] px-4 py-3"
+              [class.bg-base-200/60]="message.role === 'assistant'"
+              [class.bg-atwell-blue]="message.role === 'user'"
+              [class.text-white]="message.role === 'user'"
+              [class.text-base-content]="message.role === 'assistant'">
+              <div class="text-xs font-semibold tracking-[0.18em] uppercase opacity-65">
+                {{ message.role === 'assistant' ? 'Analysis' : 'You' }}
+              </div>
+              <div class="mt-2 text-sm leading-6 whitespace-pre-wrap">
+                {{ message.message }}
+              </div>
+
+              @if (message.usedSections?.length) {
+                <div class="mt-3 flex flex-wrap gap-2">
+                  @for (section of message.usedSections; track section) {
+                    <span
+                      class="rounded-full border border-base-300 px-2.5 py-1 text-[0.68rem] tracking-[0.18em] uppercase"
+                      [class.border-white/20]="message.role === 'user'"
+                      [class.text-white/70]="message.role === 'user'">
+                      {{ section }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="border-t border-base-300 p-5">
+          <label class="form-control">
+            <span class="label-text text-sm font-medium">Question</span>
+            <textarea
+              class="textarea-bordered textarea h-28 w-full"
+              [disabled]="!chatEnabled() || isChatLoading()"
+              [value]="chatDraft()"
+              (input)="updateChatDraft($event)"></textarea>
+          </label>
+
+          <div class="mt-4 flex items-center justify-between gap-3">
+            <div class="text-xs text-base-content/55">
+              {{
+                chatEnabled()
+                  ? 'Responses stay grounded in the completed analysis.'
+                  : 'Waiting for analysis results.'
+              }}
+            </div>
+            <app-button
+              text="Send"
+              icon="send"
+              [disabled]="!canSendChat()"
+              [loading]="isChatLoading()"
+              (click)="sendChat()" />
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

@@ -53,4 +53,18 @@ export type DueDiligenceReportRequestViewModel = {
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
   status: string;
+  outputs: DueDiligenceReportRequestOutputViewModel[];
+};
+
+export type DueDiligenceReportRequestOutputViewModel = {
+  id: number;
+  reportRequestId: number;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  fileUrl: string;
+  createdUtc: number;
+  createdBy: string;
+  modifiedUtc: number;
+  modifiedBy: string;
 };

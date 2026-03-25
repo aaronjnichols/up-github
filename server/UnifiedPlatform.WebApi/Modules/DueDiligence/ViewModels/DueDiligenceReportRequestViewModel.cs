@@ -11,12 +11,13 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public required string LogoUrl { get; set; }
         public int MapScale { get; set; }
         public bool IncludeReport { get; set; }
+        public required string Status { get; set; }
         public long CreatedUtc { get; set; }
         public required string CreatedBy { get; set; }
         public long ModifiedUtc { get; set; }
         public required string ModifiedBy { get; set; }
         public long? ProcessingStartedUtc { get; set; }
-
         public long? ProcessingCompletedUtc { get; set; }
+        public List<DueDiligenceReportRequestOutputViewModel> Outputs { get; set; } = [];
     }
 }

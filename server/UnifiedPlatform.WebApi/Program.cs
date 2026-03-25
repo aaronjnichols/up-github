@@ -86,6 +86,7 @@ builder.Services.AddScoped<IEmailService, GraphEmailService>();
 builder.Services.AddScoped<ICalendarService, GraphCalendarService>();
 builder.Services.AddScoped<IClaimsService, ClaimsService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
 
 // Register ICurrentUserContext adapter - bridges ICurrentUserService to DbContext
 // This avoids having DbContext depend directly on ICurrentUserService

@@ -22,15 +22,19 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent, _draw_legend_box
 )
 from ._registry import register_exhibit
+from ..utils.viewer_styles import (
+    AOI_BOUNDARY_COLOR,
+    AOI_BOUNDARY_WIDTH,
+    CONTOUR_INDEX_COLOR,
+    CONTOUR_INDEX_WIDTH,
+    CONTOUR_MINOR_COLOR,
+    CONTOUR_MINOR_WIDTH,
+)
 
 
 # =============================================================================
 # Contour Styling Constants
 # =============================================================================
-MINOR_CONTOUR_COLOR = "#505050"      # Dark grey
-INDEX_CONTOUR_COLOR = "#000000"      # Black
-MINOR_CONTOUR_WIDTH = 0.26
-INDEX_CONTOUR_WIDTH = 0.26           # Same as minor
 LABEL_FONT_SIZE = 8
 
 # Label path effects for white halo/mask
@@ -367,8 +371,8 @@ def generate_contour_exhibit(
         ax.contour(
             X, Y, elev_array,
             levels=minor_levels,
-            colors=MINOR_CONTOUR_COLOR,
-            linewidths=MINOR_CONTOUR_WIDTH,
+            colors=CONTOUR_MINOR_COLOR,
+            linewidths=CONTOUR_MINOR_WIDTH,
             zorder=5
         )
 
@@ -378,8 +382,8 @@ def generate_contour_exhibit(
         index_cs = ax.contour(
             X, Y, elev_array,
             levels=index_levels,
-            colors=INDEX_CONTOUR_COLOR,
-            linewidths=INDEX_CONTOUR_WIDTH,
+            colors=CONTOUR_INDEX_COLOR,
+            linewidths=CONTOUR_INDEX_WIDTH,
             zorder=6
         )
 
@@ -389,7 +393,7 @@ def generate_contour_exhibit(
             _add_contour_labels(ax, index_cs, LABEL_PATH_EFFECTS)
 
     # 12. Plot AOI boundary
-    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 13. Add scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)
@@ -397,10 +401,10 @@ def generate_contour_exhibit(
 
     # 14. Build and draw legend
     legend_items = [
-        {'color': '#FF0000', 'label': 'SITE BOUNDARY', 'value': None, 'style': 'outline'},
-        {'color': INDEX_CONTOUR_COLOR, 'label': f"INDEX CONTOUR ({index_interval}')",
+        {'color': AOI_BOUNDARY_COLOR, 'label': 'SITE BOUNDARY', 'value': None, 'style': 'outline'},
+        {'color': CONTOUR_INDEX_COLOR, 'label': f"INDEX CONTOUR ({index_interval}')",
          'value': None, 'style': 'line', 'linewidth': 1.5},
-        {'color': MINOR_CONTOUR_COLOR, 'label': f"MINOR CONTOUR ({minor_interval}')",
+        {'color': CONTOUR_MINOR_COLOR, 'label': f"MINOR CONTOUR ({minor_interval}')",
          'value': None, 'style': 'line', 'linewidth': 1.0}
     ]
     _draw_legend_box(ax, legend_items, title="LEGEND")

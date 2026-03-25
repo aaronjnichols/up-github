@@ -1,0 +1,505 @@
+<div class="space-y-4 p-4 md:p-6">
+  <section
+    class="overflow-hidden rounded-[2rem] border border-base-300 bg-[radial-gradient(circle_at_top_left,_rgba(174,19,42,0.12),_transparent_38%),linear-gradient(135deg,_rgba(28,43,57,0.04),_rgba(255,255,255,0.9))] shadow-sm">
+    <div class="flex flex-col gap-4 p-5 md:flex-row md:items-end md:justify-between md:p-6">
+      <div class="space-y-2">
+        <div class="text-xs font-semibold tracking-[0.35em] text-atwell-red uppercase">
+          Due Diligence Studio
+        </div>
+        <h1 class="text-2xl font-semibold tracking-tight text-atwell-blue md:text-3xl">
+          Build the analysis envelope directly on the map.
+        </h1>
+        <p class="max-w-3xl text-sm leading-6 text-base-content/70 md:text-base">
+          Upload a boundary or sketch one in the map, tune the datasets and exhibits inline, then
+          queue the full report package without leaving the workspace.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <div class="rounded-[1.5rem] border border-base-100/80 bg-base-100/85 px-4 py-3 shadow-sm">
+          <div
+            class="text-[0.68rem] font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+            AOI Source
+          </div>
+          <div class="mt-1 text-lg font-semibold text-atwell-blue">
+            {{ activeAoiMode() === 'upload' ? 'Upload' : 'Draw' }}
+          </div>
+        </div>
+        <div class="rounded-[1.5rem] border border-base-100/80 bg-base-100/85 px-4 py-3 shadow-sm">
+          <div
+            class="text-[0.68rem] font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+            Datasets
+          </div>
+          <div class="mt-1 text-lg font-semibold text-atwell-blue">
+            {{ selectedServiceIds().size }}
+          </div>
+        </div>
+        <div class="rounded-[1.5rem] border border-base-100/80 bg-base-100/85 px-4 py-3 shadow-sm">
+          <div
+            class="text-[0.68rem] font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+            Exhibits
+          </div>
+          <div class="mt-1 text-lg font-semibold text-atwell-blue">
+            {{ selectedOutputIds().size }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid gap-4 xl:grid-cols-[24rem_minmax(0,1fr)_20rem]">
+    <section
+      class="flex min-h-[calc(100vh-13rem)] flex-col overflow-hidden rounded-[2rem] border border-base-300 bg-base-100 shadow-sm">
+      <div class="flex-1 overflow-y-auto p-4 md:p-5">
+        <div class="space-y-5">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+                  Area of Interest
+                </div>
+                <div class="mt-1 text-lg font-semibold text-atwell-blue">
+                  Choose the boundary source
+                </div>
+              </div>
+              <div class="inline-flex rounded-full border border-base-300 bg-base-200 p-1">
+                <button
+                  type="button"
+                  class="rounded-full px-3 py-1.5 text-xs font-semibold tracking-[0.16em] uppercase transition"
+                  [class.bg-atwell-blue]="activeAoiMode() === 'upload'"
+                  [class.text-white]="activeAoiMode() === 'upload'"
+                  [class.text-base-content/70]="activeAoiMode() !== 'upload'"
+                  (click)="selectAoiMode('upload')">
+                  Upload
+                </button>
+                <button
+                  type="button"
+                  class="rounded-full px-3 py-1.5 text-xs font-semibold tracking-[0.16em] uppercase transition"
+                  [class.bg-atwell-blue]="activeAoiMode() === 'draw'"
+                  [class.text-white]="activeAoiMode() === 'draw'"
+                  [class.text-base-content/70]="activeAoiMode() !== 'draw'"
+                  (click)="selectAoiMode('draw')">
+                  Draw
+                </button>
+              </div>
+            </div>
+
+            @if (activeAoiMode() === 'upload') {
+              <div class="rounded-[1.5rem] border border-base-300 bg-base-200/40 p-4">
+                <div class="text-sm text-base-content/70">
+                  Upload a zipped shapefile, GeoJSON, or KML and the map will zoom to the normalized
+                  AOI preview.
+                </div>
+                <div class="mt-4">
+                  <app-file-input (fileSelected)="onUploadFilesSelected($event)" />
+                </div>
+
+                @if (uploadDraft().file; as file) {
+                  <div
+                    class="mt-4 flex items-center justify-between gap-3 rounded-[1.25rem] border border-base-300 bg-base-100 px-4 py-3">
+                    <div class="min-w-0">
+                      <div class="truncate text-sm font-semibold">{{ file.name }}</div>
+                      <div class="text-xs text-base-content/55">
+                        {{ formatBytes(file.size) }}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-circle btn-ghost btn-sm"
+                      title="Remove AOI"
+                      (click)="clearUploadDraft()">
+                      <app-icon iconCode="close" />
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="rounded-[1.5rem] border border-base-300 bg-base-200/40 p-4">
+                <div class="text-sm text-base-content/70">
+                  Use the polygon or rectangle tools in the map to sketch an AOI directly, then
+                  queue the full analysis from that geometry.
+                </div>
+                <div
+                  class="mt-4 rounded-[1.25rem] bg-base-100 px-4 py-3 text-sm text-base-content/65">
+                  {{
+                    drawDraft().drawnGeoJson
+                      ? 'Geometry sketched and ready for validation.'
+                      : 'No geometry drawn yet.'
+                  }}
+                </div>
+              </div>
+            }
+
+            @if (currentPreviewError()) {
+              <div class="alert rounded-[1.5rem] alert-error">
+                <app-icon iconCode="error" />
+                <span>{{ currentPreviewError() }}</span>
+              </div>
+            }
+
+            @if (currentPreview(); as preview) {
+              <div class="rounded-[1.5rem] border border-success/30 bg-success/8 p-4">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-xs font-semibold tracking-[0.22em] text-success uppercase">
+                      Preview Ready
+                    </div>
+                    <div class="mt-1 text-base font-semibold text-atwell-blue">
+                      {{ preview.metadata.geometryType }} AOI
+                    </div>
+                  </div>
+                  <div class="badge badge-outline badge-success">
+                    {{ preview.metadata.featureCount }} feature{{
+                      preview.metadata.featureCount === 1 ? '' : 's'
+                    }}
+                  </div>
+                </div>
+
+                <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div class="rounded-xl bg-base-100 px-3 py-2">
+                    <div class="text-[0.68rem] tracking-[0.18em] text-base-content/45 uppercase">
+                      Area
+                    </div>
+                    <div class="mt-1 font-semibold">
+                      {{ formatArea(preview.metadata.areaSquareMeters) }}
+                    </div>
+                  </div>
+                  <div class="rounded-xl bg-base-100 px-3 py-2">
+                    <div class="text-[0.68rem] tracking-[0.18em] text-base-content/45 uppercase">
+                      Source
+                    </div>
+                    <div class="mt-1 font-semibold">
+                      {{
+                        preview.metadata.sourceFileName ||
+                          (activeAoiMode() === 'draw' ? 'Drawn on map' : 'Uploaded AOI')
+                      }}
+                    </div>
+                  </div>
+                </div>
+
+                @if (preview.warnings.length) {
+                  <div class="mt-3 space-y-2">
+                    @for (warning of preview.warnings; track warning) {
+                      <div
+                        class="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-base-content/75">
+                        {{ warning }}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <form class="space-y-4" [formGroup]="form">
+            <div>
+              <div class="text-xs font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+                Project Setup
+              </div>
+              <div class="mt-1 text-lg font-semibold text-atwell-blue">
+                Report metadata and deliverables
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3">
+              <label class="form-control">
+                <span class="label-text text-sm font-medium">Project Name</span>
+                <input class="input-bordered input w-full" formControlName="projectName" />
+              </label>
+              <label class="form-control">
+                <span class="label-text text-sm font-medium">Project Number</span>
+                <input class="input-bordered input w-full" formControlName="projectNumber" />
+              </label>
+              <label class="form-control">
+                <span class="label-text text-sm font-medium">Company Name</span>
+                <input class="input-bordered input w-full" formControlName="companyName" />
+              </label>
+              <label class="form-control">
+                <span class="label-text text-sm font-medium">Drawn By</span>
+                <input class="input-bordered input w-full" formControlName="drawnBy" />
+              </label>
+              <label class="form-control">
+                <span class="label-text text-sm font-medium">Map Scale</span>
+                <input
+                  class="input-bordered input w-full"
+                  formControlName="mapScale"
+                  min="1"
+                  placeholder="24000"
+                  type="number" />
+                <span class="mt-2 text-xs text-base-content/55">
+                  Enter the denominator used for the exhibit scale, such as 24000.
+                </span>
+              </label>
+              <label
+                class="flex items-center justify-between rounded-[1.5rem] border border-base-300 bg-base-200/40 px-4 py-3">
+                <div>
+                  <div class="text-sm font-semibold text-base-content">Include Report</div>
+                  <div class="text-xs text-base-content/55">
+                    Generate the narrative due diligence report with the exhibits.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  class="toggle toggle-primary"
+                  formControlName="includeReport" />
+              </label>
+            </div>
+          </form>
+
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+                  Analysis Scope
+                </div>
+                <div class="mt-1 text-lg font-semibold text-atwell-blue">
+                  Select the datasets and deliverables to generate
+                </div>
+              </div>
+              @if (isLoadingServices()) {
+                <span class="loading loading-sm loading-spinner"></span>
+              }
+            </div>
+
+            @if (!services().length && !isLoadingServices()) {
+              <div
+                class="rounded-[1.5rem] border border-base-300 bg-base-200/40 px-4 py-5 text-sm text-base-content/65">
+                No due diligence datasets are configured on the portal yet.
+              </div>
+            }
+
+            <div class="space-y-3">
+              @for (service of services(); track service.id) {
+                <div class="overflow-hidden rounded-[1.5rem] border border-base-300 bg-base-100">
+                  <div class="flex items-center justify-between gap-3 px-4 py-4">
+                    <label class="flex min-w-0 items-center gap-3">
+                      <input
+                        type="checkbox"
+                        class="checkbox checkbox-primary"
+                        [checked]="isServiceSelected(service.id)"
+                        (change)="toggleService(service.id)" />
+                      <div class="min-w-0">
+                        <div class="truncate text-sm font-semibold text-base-content">
+                          {{ service.name }}
+                        </div>
+                        <div class="truncate text-xs text-base-content/55">
+                          {{ service.description || 'Select this dataset to configure it.' }}
+                        </div>
+                      </div>
+                    </label>
+
+                    <button
+                      type="button"
+                      class="btn btn-circle btn-ghost btn-sm"
+                      [title]="isServiceExpanded(service.id) ? 'Collapse' : 'Expand'"
+                      (click)="toggleServiceExpanded(service.id)">
+                      <app-icon
+                        [iconCode]="
+                          isServiceExpanded(service.id) ? 'expand_less' : 'expand_more'
+                        " />
+                    </button>
+                  </div>
+
+                  @if (isServiceExpanded(service.id)) {
+                    <div class="space-y-4 border-t border-base-300 bg-base-200/20 px-4 py-4">
+                      @if (activeServiceOptions(service).length) {
+                        <div class="space-y-3">
+                          <div
+                            class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+                            Dataset Options
+                          </div>
+                          @for (option of activeServiceOptions(service); track option.id) {
+                            <app-due-diligence-option-editor
+                              [disabled]="!isServiceSelected(service.id)"
+                              [option]="option"
+                              [value]="serviceOptionValues()[option.id]"
+                              (valueChanged)="setServiceOptionValue(option, $event)" />
+                          }
+                        </div>
+                      }
+
+                      <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                          <div
+                            class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+                            Deliverables
+                          </div>
+                          <div class="text-xs text-base-content/55">
+                            {{ selectedOutputCountForService(service) }}/{{
+                              activeOutputCountForService(service)
+                            }}
+                            selected
+                          </div>
+                        </div>
+
+                        @for (output of service.outputs; track output.id) {
+                          @if (output.isActive) {
+                            <div class="rounded-[1.25rem] border border-base-300 bg-base-100 p-3">
+                              <label class="flex items-start gap-3">
+                                <input
+                                  type="checkbox"
+                                  class="checkbox mt-1 checkbox-primary"
+                                  [checked]="isOutputSelected(output.id)"
+                                  [disabled]="!isServiceSelected(service.id)"
+                                  (change)="toggleOutput(service.id, output.id)" />
+                                <div class="min-w-0 flex-1">
+                                  <div class="text-sm font-semibold text-base-content">
+                                    {{ output.name }}
+                                  </div>
+                                  <div class="text-xs text-base-content/55">
+                                    Exhibit for {{ service.name }}
+                                  </div>
+                                </div>
+                              </label>
+
+                              @if (activeOutputOptions(output).length && isOutputSelected(output.id)) {
+                                <div class="mt-3 space-y-3">
+                                  @for (option of activeOutputOptions(output); track option.id) {
+                                    <app-due-diligence-option-editor
+                                      [option]="option"
+                                      [value]="outputOptionValues()[option.id]"
+                                      (valueChanged)="setOutputOptionValue(option, $event)" />
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-base-300 bg-base-100/95 p-4 backdrop-blur">
+        @if (errorMessage()) {
+          <div
+            class="mb-3 rounded-[1.25rem] border border-error/25 bg-error/10 px-4 py-3 text-sm text-base-content/75">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-base-content">Ready to queue the full analysis?</div>
+            <div class="text-xs text-base-content/55">
+              {{ selectedServiceIds().size }} datasets • {{ selectedOutputIds().size }} exhibits
+            </div>
+          </div>
+
+          <app-button
+            text="Queue Analysis"
+            icon="arrow_forward"
+            [disabled]="!canSubmit()"
+            [loading]="isSubmitting()"
+            (click)="queueAnalysis()" />
+        </div>
+
+        @if (!canSubmit()) {
+          <div
+            class="mt-3 rounded-[1.25rem] border border-base-300 bg-base-200/35 px-4 py-3 text-sm text-base-content/70">
+            <div class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+              What is still missing
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2">
+              @for (reason of queueBlockingReasons(); track reason) {
+                <span class="badge badge-outline badge-sm">{{ reason }}</span>
+              }
+            </div>
+          </div>
+        } @else {
+          <div
+            class="mt-3 rounded-[1.25rem] border border-success/25 bg-success/10 px-4 py-3 text-sm text-base-content/75">
+            Everything is ready. Queue the request when you want the analysis to start.
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="min-h-[calc(100vh-13rem)]">
+      <app-due-diligence-builder-map
+        [activeBasemap]="activeBasemapId()"
+        [activeSource]="activeAoiMode()"
+        [isBusy]="isPreviewing()"
+        [preview]="currentPreview()"
+        (basemapChanged)="activeBasemapId.set($event)"
+        (drawnGeometryChanged)="onDrawnGeometryChanged($event)" />
+    </section>
+
+    <aside
+      class="min-h-[calc(100vh-13rem)] overflow-hidden rounded-[2rem] border border-base-300 bg-base-100 shadow-sm">
+      <div class="flex h-full flex-col">
+        <div class="border-b border-base-300 p-5">
+          <div class="text-xs font-semibold tracking-[0.22em] text-base-content/45 uppercase">
+            Run Snapshot
+          </div>
+          <div class="mt-1 text-xl font-semibold text-atwell-blue">
+            {{ form.controls.projectName.value || 'Untitled Due Diligence Request' }}
+          </div>
+          <div class="mt-2 text-sm text-base-content/65">
+            {{ form.controls.projectNumber.value || 'Project number pending' }}
+          </div>
+        </div>
+
+        <div class="flex-1 space-y-5 overflow-y-auto p-5">
+          <div class="rounded-[1.5rem] bg-base-200/50 p-4">
+            <div class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+              AOI Status
+            </div>
+            <div class="mt-2 text-sm text-base-content/75">
+              @if (currentPreview()) {
+                The workspace is zoomed to the validated AOI and ready for analysis.
+              } @else if (activeAoiMode() === 'upload') {
+                Upload a boundary file to validate the AOI and fit the map.
+              } @else {
+                Draw a rectangle or polygon to validate the AOI and fit the map.
+              }
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="text-xs font-semibold tracking-[0.18em] text-base-content/45 uppercase">
+              Selected Datasets
+            </div>
+            @for (service of selectedServices(); track service.id) {
+              <div class="rounded-[1.25rem] border border-base-300 bg-base-100 px-4 py-3">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold">{{ service.name }}</div>
+                    <div class="mt-1 text-xs text-base-content/55">
+                      {{ selectedOutputCountForService(service) }} exhibit{{
+                        selectedOutputCountForService(service) === 1 ? '' : 's'
+                      }}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-3 flex flex-wrap gap-2">
+                  @for (output of selectedOutputsForService(service); track output.id) {
+                    <span
+                      class="rounded-full border border-base-300 bg-base-200 px-2.5 py-1 text-[0.68rem] font-medium text-base-content/70">
+                      {{ output.name }}
+                    </span>
+                  } @empty {
+                    <span class="text-xs text-base-content/55">
+                      This dataset is selected, but no exhibits have been chosen yet.
+                    </span>
+                  }
+                </div>
+              </div>
+            } @empty {
+              <div
+                class="rounded-[1.25rem] border border-dashed border-base-300 px-4 py-3 text-sm text-base-content/55">
+                Select at least one dataset to build the request.
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

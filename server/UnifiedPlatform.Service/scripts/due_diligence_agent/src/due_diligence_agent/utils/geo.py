@@ -331,7 +331,19 @@ def _force_2d_gdf(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
 
 def _normalize_aoi_geometries(gdf: gpd.GeoDataFrame) -> Tuple[gpd.GeoDataFrame, bool]:
     """Normalize supported AOI geometries into polygon features."""
-    geom_types = set(gdf.geometry.geom_type)
+    gdf = gdf[gdf.geometry.notna()].copy()
+    if gdf.empty:
+        raise ValueError("AOI file does not contain any valid geometry.")
+
+    gdf = gdf[~gdf.geometry.is_empty].copy()
+    if gdf.empty:
+        raise ValueError("AOI file does not contain any valid geometry.")
+
+    geom_types = {
+        geom_type
+        for geom_type in gdf.geometry.geom_type
+        if isinstance(geom_type, str) and geom_type.strip()
+    }
     invalid_types = geom_types - _SUPPORTED_AOI_GEOMETRY_TYPES
 
     if invalid_types:

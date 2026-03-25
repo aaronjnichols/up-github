@@ -21,6 +21,7 @@ from ._exhibit_base import (
     _get_engineering_scale, _add_basemap, _add_north_arrow, _add_scale_bar,
     _setup_title_block
 )
+from ..utils.viewer_styles import AOI_BOUNDARY_COLOR, AOI_BOUNDARY_WIDTH
 _SQM_TO_ACRES = 0.000247105
 
 
@@ -212,7 +213,7 @@ def generate_vicinity_map(
     ax.set_ylim(new_min_y, new_max_y)
     
     # Plot AOI
-    gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
     
     # Add Basemap (Aerial) - High Res
     _add_basemap(ax, gdf.crs, source=ctx.providers.Esri.WorldImagery)

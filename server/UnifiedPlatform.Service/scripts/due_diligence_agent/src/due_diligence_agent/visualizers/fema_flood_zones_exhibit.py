@@ -20,61 +20,15 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent
 )
 from ._registry import register_exhibit
-
-# =============================================================================
-# Official FEMA NFHL Color Scheme
-# Colors from FEMA ArcGIS MapServer symbology
-# =============================================================================
-FLOOD_ZONE_COLORS = {
-    # A Zone Family - Blue spectrum (inland SFHA)
-    "A": "#0077B6",       # Deep ocean blue - base A zone
-    "AE": "#00B4D8",      # Bright cyan - most common
-    "AH": "#48CAE4",      # Light cyan - shallow ponding
-    "AO": "#90E0EF",      # Pale cyan - sheet flow
-    "AR": "#5E60CE",      # Purple-blue - decertified
-    "A99": "#7209B7",     # Purple - under construction
-    # V Zone Family - Teal tones (coastal, distinct from blue A zones)
-    "V": "#006D77",       # Dark teal
-    "VE": "#83C5BE",      # Light teal
-    # 0.2% Annual Chance (500-year) - Orange
-    "X_SHADED": "#FF8000",
-    # Minimal Risk - Light yellow
-    "X": "#FFFFBE",
-    "X_UNSHADED": "#FFFFBE",
-    # Undetermined - Yellow
-    "D": "#E6E600",
-}
-
-# Floodway color (red with hatching)
-FLOODWAY_COLOR = "#FF0000"
-FLOODWAY_HATCH = "///"
-
-# Display order for legend (top to bottom)
-ZONE_DISPLAY_ORDER = [
-    "FLOODWAY",
-    "VE", "V",
-    "AE", "A", "AH", "AO", "AR", "A99",
-    "X_SHADED",
-    "X",
-    "D",
-]
-
-# Short labels for legend
-ZONE_SHORT_LABELS = {
-    "FLOODWAY": "FLOODWAY",
-    "A": "ZONE A",
-    "AE": "ZONE AE",
-    "AH": "ZONE AH",
-    "AO": "ZONE AO",
-    "AR": "ZONE AR",
-    "A99": "ZONE A99",
-    "V": "ZONE V",
-    "VE": "ZONE VE",
-    "X_SHADED": "ZONE X (0.2%)",
-    "X": "ZONE X",
-    "X_UNSHADED": "ZONE X",
-    "D": "ZONE D",
-}
+from ..utils.viewer_styles import (
+    AOI_BOUNDARY_COLOR,
+    AOI_BOUNDARY_WIDTH,
+    FEMA_FLOODWAY_COLOR,
+    FEMA_FLOODWAY_HATCH,
+    FEMA_FLOOD_ZONE_COLORS,
+    FEMA_FLOOD_ZONE_DISPLAY_ORDER,
+    FEMA_ZONE_SHORT_LABELS,
+)
 
 
 def _get_zone_key(zone_code: str, subtype: Optional[str]) -> str:
@@ -316,7 +270,7 @@ def generate_fema_flood_zones_exhibit(
         if "_zone_key" in flood_outside_aoi.columns:
             subset = flood_outside_aoi[flood_outside_aoi["_zone_key"] == zone_key]
             if len(subset) > 0:
-                color = FLOOD_ZONE_COLORS.get(zone_key, "#CCCCCC")
+                color = FEMA_FLOOD_ZONE_COLORS.get(zone_key, "#CCCCCC")
                 subset.plot(
                     ax=ax,
                     facecolor=color,
@@ -331,7 +285,7 @@ def generate_fema_flood_zones_exhibit(
         if "_zone_key" in flood_in_aoi.columns:
             subset = flood_in_aoi[flood_in_aoi["_zone_key"] == zone_key]
             if len(subset) > 0:
-                color = FLOOD_ZONE_COLORS.get(zone_key, "#CCCCCC")
+                color = FEMA_FLOOD_ZONE_COLORS.get(zone_key, "#CCCCCC")
                 subset.plot(
                     ax=ax,
                     facecolor=color,
@@ -348,8 +302,8 @@ def generate_fema_flood_zones_exhibit(
             floodway_outside.plot(
                 ax=ax,
                 facecolor='none',
-                edgecolor=FLOODWAY_COLOR,
-                hatch=FLOODWAY_HATCH,
+                edgecolor=FEMA_FLOODWAY_COLOR,
+                hatch=FEMA_FLOODWAY_HATCH,
                 linewidth=0.5,
                 alpha=0.15,
                 zorder=6
@@ -361,15 +315,15 @@ def generate_fema_flood_zones_exhibit(
             floodway_inside.plot(
                 ax=ax,
                 facecolor='none',
-                edgecolor=FLOODWAY_COLOR,
-                hatch=FLOODWAY_HATCH,
+                edgecolor=FEMA_FLOODWAY_COLOR,
+                hatch=FEMA_FLOODWAY_HATCH,
                 linewidth=0.5,
                 alpha=0.9,
                 zorder=7
             )
 
     # 6. Plot AOI boundary
-    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 7. Add scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)
@@ -378,7 +332,7 @@ def generate_fema_flood_zones_exhibit(
     # 8. Build legend items
     legend_items = [
         {
-            'color': '#FF0000',
+            'color': AOI_BOUNDARY_COLOR,
             'label': 'SITE BOUNDARY',
             'value': None,
             'style': 'outline'
@@ -395,7 +349,7 @@ def generate_fema_flood_zones_exhibit(
         zone_summary[key]["pct"] += zb.get("area_pct", 0)
 
     # Only show zones that actually intersect the AOI (have acreage > 0)
-    for zone_key in ZONE_DISPLAY_ORDER:
+    for zone_key in FEMA_FLOOD_ZONE_DISPLAY_ORDER:
         in_summary = zone_key in zone_summary and zone_summary[zone_key]["acres"] > 0
 
         if in_summary:
@@ -404,16 +358,16 @@ def generate_fema_flood_zones_exhibit(
 
             if zone_key == "FLOODWAY":
                 legend_items.append({
-                    'color': FLOODWAY_COLOR,
-                    'label': ZONE_SHORT_LABELS.get(zone_key, zone_key),
+                    'color': FEMA_FLOODWAY_COLOR,
+                    'label': FEMA_ZONE_SHORT_LABELS.get(zone_key, zone_key),
                     'value': value_str,
                     'style': 'hatch',
-                    'hatch': FLOODWAY_HATCH
+                    'hatch': FEMA_FLOODWAY_HATCH
                 })
             else:
                 legend_items.append({
-                    'color': FLOOD_ZONE_COLORS.get(zone_key, "#CCCCCC"),
-                    'label': ZONE_SHORT_LABELS.get(zone_key, f"ZONE {zone_key}"),
+                    'color': FEMA_FLOOD_ZONE_COLORS.get(zone_key, "#CCCCCC"),
+                    'label': FEMA_ZONE_SHORT_LABELS.get(zone_key, f"ZONE {zone_key}"),
                     'value': value_str,
                     'style': 'fill'
                 })

@@ -7,7 +7,7 @@ import { DueDiligenceServiceViewModel } from 'app/modules/dueDiligence/viewmodel
   selector: 'app-due-diligence-service-list-card',
   imports: [Button, Card],
   template: `
-    <app-card title="Data Downloads">
+    <app-card title="Analysis Scope">
       <div class="flex flex-col gap-3">
         @if (isLoading()) {
           <div class="flex items-center gap-3 opacity-70">

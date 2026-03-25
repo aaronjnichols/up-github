@@ -39,6 +39,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             _blobServiceClientMock = new Mock<BlobServiceClient>();
             _containerClientMock = new Mock<BlobContainerClient>();
             _blobClientMock = new Mock<BlobClient>();
+            var containerSectionMock = new Mock<IConfigurationSection>();
+            containerSectionMock.SetupGet(x => x.Value).Returns("test-container");
+            _configurationMock.Setup(x => x.GetSection("DueDiligence:ContainerName")).Returns(containerSectionMock.Object);
 
             var options = new DbContextOptionsBuilder<UnifiedPlatformDataContext>()
                 .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
@@ -57,14 +60,29 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
 
             _blobServiceClientMock.Setup(x => x.GetBlobContainerClient(It.IsAny<string>())).Returns(_containerClientMock.Object);
             _containerClientMock.Setup(x => x.GetBlobClient(It.IsAny<string>())).Returns(_blobClientMock.Object);
+            _containerClientMock.Setup(x => x.CreateIfNotExistsAsync(
+                    It.IsAny<PublicAccessType>(),
+                    It.IsAny<IDictionary<string, string>>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Mock.Of<Response<BlobContainerInfo>>());
+            _containerClientMock.Setup(x => x.CreateIfNotExistsAsync(
+                    It.IsAny<PublicAccessType>(),
+                    It.IsAny<IDictionary<string, string>>(),
+                    It.IsAny<BlobContainerEncryptionScopeOptions>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Mock.Of<Response<BlobContainerInfo>>());
+            _blobClientMock.SetupGet(x => x.Uri)
+                .Returns(new Uri("https://storage.blob.core.windows.net/test-container/test.zip"));
+            _blobClientMock.Setup(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Callback<string, CancellationToken>((path, _) => File.WriteAllText(path, "{}"));
+            _blobClientMock.Setup(x => x.UploadAsync(It.IsAny<Stream>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Mock.Of<Response<BlobContentInfo>>());
         }
 
         [TestMethod]
         public async Task ExecuteAsync_HappyPath_ProcessesPendingRequests()
         {
             // Arrange
-            var cts = new CancellationTokenSource();
-
             _configurationMock.Setup(x => x.GetSection(It.IsAny<string>())).Returns(new Mock<IConfigurationSection>().Object);
             _configurationMock.Setup(x => x[It.IsAny<string>()]).Returns("test-value");
             _configurationMock.Setup(x => x["DueDiligence:ContainerName"]).Returns("test-container");
@@ -79,8 +97,7 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             _pythonRunnerMock.Setup(x => x.GetPythonPath()).Returns("python");
             _pythonRunnerMock.Setup(x => x.GetWorkingDirectory()).Returns("C:\\scripts");
             _pythonRunnerMock.Setup(x => x.RunModuleAsync(It.IsAny<PythonModuleOptions>()))
-                .ReturnsAsync(0)
-                .Callback(() => cts.Cancel()); // Cancel after first processing to break loop
+                .ReturnsAsync(0);
 
             // Seed DB
             var service = new DueDiligenceService
@@ -154,14 +171,7 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             );
 
             // Act
-            try
-            {
-                await worker.PublicExecuteAsync(cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // Expected
-            }
+            await worker.PublicProcessPendingRequestsAsync(CancellationToken.None);
 
             // Assert
             var updatedRequest = await _dbContext.DueDiligenceReportRequests.FindAsync(1);
@@ -175,6 +185,186 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             _fileSystemMock.Verify(x => x.WriteAllText(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
             _blobClientMock.Verify(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         }
+
+        [TestMethod]
+        public async Task ExecuteAsync_WhenReportRequestFileUrlIsInvalid_MarksRequestError()
+        {
+            _configurationMock.Setup(x => x["DueDiligence:ContainerName"]).Returns("test-container");
+            _fileSystemMock.Setup(x => x.DirectoryExists(It.IsAny<string>())).Returns(false);
+            _pythonRunnerMock.Setup(x => x.GetPythonPath()).Returns("python");
+            _pythonRunnerMock.Setup(x => x.GetWorkingDirectory()).Returns("C:\\scripts");
+
+            var service = new DueDiligenceService
+            {
+                Id = 1,
+                Code = "SERVICE1",
+                Name = "Service 1",
+                Description = "Desc",
+                BaseUrl = "http://service1",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var reportRequest = new DueDiligenceReportRequest
+            {
+                Id = 1,
+                Status = "PENDING",
+                ProjectName = "Test Project",
+                ProjectNumber = "123",
+                CompanyName = "Test Company",
+                DrawnBy = "Tester",
+                LogoUrl = "https://logo.com",
+                MapScale = 1,
+                IncludeReport = true,
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var reportRequestFile = new DueDiligenceReportRequestFile
+            {
+                Id = 1,
+                ReportRequestId = 1,
+                FileName = @"..\bad.geojson",
+                FileType = "geojson",
+                FileSize = 1024,
+                FileUrl = "not-a-valid-url",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var reportRequestService = new DueDiligenceReportRequestService
+            {
+                Id = 1,
+                ReportRequestId = 1,
+                ServiceId = 1,
+                Service = service,
+                Status = "PENDING",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            _dbContext.DueDiligenceServices.Add(service);
+            _dbContext.DueDiligenceReportRequests.Add(reportRequest);
+            _dbContext.DueDiligenceReportRequestFiles.Add(reportRequestFile);
+            _dbContext.DueDiligenceReportRequestServices.Add(reportRequestService);
+            await _dbContext.SaveChangesAsync();
+
+            var worker = new DueDiligenceWorkerTestable(
+                _loggerMock.Object,
+                _configurationMock.Object,
+                _scopeFactoryMock.Object,
+                _blobServiceClientMock.Object
+            );
+
+            await worker.PublicProcessPendingRequestsAsync(CancellationToken.None);
+
+            var updatedRequest = await _dbContext.DueDiligenceReportRequests.FindAsync(1);
+            Assert.IsNotNull(updatedRequest);
+            Assert.AreEqual("ERROR", updatedRequest.Status);
+            Assert.IsNotNull(updatedRequest.ProcessingStartedUtc);
+            Assert.IsNotNull(updatedRequest.ProcessingCompletedUtc);
+
+            _blobClientMock.Verify(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_WhenOutputUploadFails_DoesNotMarkRequestComplete()
+        {
+            _configurationMock.Setup(x => x["DueDiligence:ContainerName"]).Returns("test-container");
+            _fileSystemMock.Setup(x => x.DirectoryExists(It.IsAny<string>())).Returns(false);
+            _pythonRunnerMock.Setup(x => x.GetPythonPath()).Returns("python");
+            _pythonRunnerMock.Setup(x => x.GetWorkingDirectory()).Returns("C:\\scripts");
+            _pythonRunnerMock.Setup(x => x.RunModuleAsync(It.IsAny<PythonModuleOptions>())).ReturnsAsync(0);
+            _blobClientMock.Setup(x => x.UploadAsync(It.IsAny<Stream>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("blob upload failed"));
+
+            var service = new DueDiligenceService
+            {
+                Id = 1,
+                Code = "SERVICE1",
+                Name = "Service 1",
+                Description = "Desc",
+                BaseUrl = "http://service1",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var reportRequest = new DueDiligenceReportRequest
+            {
+                Id = 1,
+                Status = "PENDING",
+                ProjectName = "Test Project",
+                ProjectNumber = "123",
+                CompanyName = "Test Company",
+                DrawnBy = "Tester",
+                LogoUrl = "https://logo.com",
+                MapScale = 1,
+                IncludeReport = true,
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var reportRequestFile = new DueDiligenceReportRequestFile
+            {
+                Id = 1,
+                ReportRequestId = 1,
+                FileName = "input.geojson",
+                FileType = "geojson",
+                FileSize = 1024,
+                FileUrl = "https://storage.example/duediligence/input-blob",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var reportRequestService = new DueDiligenceReportRequestService
+            {
+                Id = 1,
+                ReportRequestId = 1,
+                ServiceId = 1,
+                Service = service,
+                Status = "PENDING",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            _dbContext.DueDiligenceServices.Add(service);
+            _dbContext.DueDiligenceReportRequests.Add(reportRequest);
+            _dbContext.DueDiligenceReportRequestFiles.Add(reportRequestFile);
+            _dbContext.DueDiligenceReportRequestServices.Add(reportRequestService);
+            await _dbContext.SaveChangesAsync();
+
+            var worker = new DueDiligenceWorkerTestable(
+                _loggerMock.Object,
+                _configurationMock.Object,
+                _scopeFactoryMock.Object,
+                _blobServiceClientMock.Object
+            );
+
+            await worker.PublicProcessPendingRequestsAsync(CancellationToken.None);
+
+            var updatedRequest = await _dbContext.DueDiligenceReportRequests.FindAsync(1);
+            Assert.IsNotNull(updatedRequest);
+            Assert.AreEqual("ERROR", updatedRequest.Status);
+            Assert.IsNotNull(updatedRequest.ProcessingStartedUtc);
+            Assert.IsNotNull(updatedRequest.ProcessingCompletedUtc);
+            Assert.AreEqual(0, await _dbContext.DueDiligenceReportRequestOutputs.CountAsync());
+        }
     }
 
     public class DueDiligenceWorkerTestable(
@@ -185,5 +375,7 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
         : DueDiligenceWorker(logger, configuration, serviceScopeFactory, blobServiceClient)
     {
         public Task PublicExecuteAsync(CancellationToken stoppingToken) => ExecuteAsync(stoppingToken);
+
+        public Task PublicProcessPendingRequestsAsync(CancellationToken stoppingToken) => ProcessPendingRequestsAsync(stoppingToken);
     }
 }

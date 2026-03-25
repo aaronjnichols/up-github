@@ -1,0 +1,109 @@
+<div class="space-y-4 p-4 md:p-6">
+  <section
+    class="rounded-[2rem] border border-base-300 bg-[linear-gradient(135deg,_rgba(28,43,57,0.06),_rgba(255,255,255,0.95)),radial-gradient(circle_at_top_right,_rgba(225,183,76,0.18),_transparent_35%)] p-5 shadow-sm md:p-6">
+    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div class="space-y-2">
+        <div class="text-xs font-semibold tracking-[0.32em] text-atwell-red uppercase">
+          Request History
+        </div>
+        <h1 class="text-2xl font-semibold tracking-tight text-atwell-blue md:text-3xl">
+          Reopen live workspaces and completed analyses.
+        </h1>
+        <p class="max-w-3xl text-sm leading-6 text-base-content/70 md:text-base">
+          Every request opens into the map viewer, whether it is still processing or already
+          complete.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <app-button
+          text="Refresh"
+          icon="refresh"
+          color="Ghost"
+          [disabled]="isLoading()"
+          [loading]="isLoading()"
+          (click)="loadRequests()" />
+        <a class="btn btn-primary" routerLink="/due-diligence/new">
+          <app-icon iconCode="add" />
+          New Request
+        </a>
+      </div>
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="alert rounded-[1.5rem] alert-error">
+      <app-icon iconCode="error" />
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="flex justify-center p-10">
+      <span class="loading loading-lg loading-spinner"></span>
+    </div>
+  } @else if (!requests().length) {
+    <section
+      class="rounded-[2rem] border border-dashed border-base-300 bg-base-100 px-6 py-12 text-center text-base-content/60 shadow-sm">
+      No due diligence requests have been queued yet.
+    </section>
+  } @else {
+    <section class="overflow-hidden rounded-[2rem] border border-base-300 bg-base-100 shadow-sm">
+      <div
+        class="hidden grid-cols-[1.3fr_0.9fr_0.8fr_0.8fr_0.8fr] gap-4 border-b border-base-300 px-6 py-4 text-xs font-semibold tracking-[0.2em] text-base-content/45 uppercase lg:grid">
+        <div>Project</div>
+        <div>Created</div>
+        <div>Status</div>
+        <div>Artifacts</div>
+        <div></div>
+      </div>
+
+      <div class="divide-y divide-base-300">
+        @for (request of requests(); track request.id) {
+          <div class="grid gap-4 px-5 py-5 lg:grid-cols-[1.3fr_0.9fr_0.8fr_0.8fr_0.8fr] lg:px-6">
+            <div class="space-y-2">
+              <div class="flex items-center gap-3">
+                <div class="text-lg font-semibold text-atwell-blue">
+                  {{ request.projectName }}
+                </div>
+                <span class="badge badge-outline">#{{ request.id }}</span>
+              </div>
+              <div class="text-sm text-base-content/65">
+                {{ request.projectNumber }} • {{ request.companyName }}
+              </div>
+              <div class="text-xs text-base-content/45">Requested by {{ request.createdBy }}</div>
+            </div>
+
+            <div class="space-y-1 text-sm">
+              <div class="font-semibold">{{ formatDate(request.createdUtc) }}</div>
+              <div class="text-base-content/55">Updated {{ formatDate(request.modifiedUtc) }}</div>
+            </div>
+
+            <div class="flex items-start lg:items-center">
+              <span class="badge badge-outline" [class]="statusTone(request.status)">
+                {{ request.status }}
+              </span>
+            </div>
+
+            <div class="space-y-1 text-sm text-base-content/70">
+              <div>
+                {{ request.outputs.length }} output{{ request.outputs.length === 1 ? '' : 's' }}
+              </div>
+              <div>
+                {{ request.files.length }} source file{{ request.files.length === 1 ? '' : 's' }}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-start lg:justify-end">
+              <a
+                class="btn btn-sm btn-primary"
+                [routerLink]="['/due-diligence/requests', request.id]">
+                Open Workspace
+              </a>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>

@@ -134,6 +134,62 @@ def test_run_pipeline_uses_normalized_aoi_path_for_downstream_steps(tmp_path, mo
     assert captured["aoi_path"] == normalized_path
 
 
+def test_run_pipeline_generates_viewer_manifest_artifact(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+    viewer_manifest_path = os.path.join(str(tmp_path), "viewer_manifest.json")
+    captured = {}
+
+    monkeypatch.setattr(orchestrator, "normalize_aoi_path", lambda *args, **kwargs: ("dummy.shp", aoi_gdf, False))
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+
+    def _build_viewer_preview(aoi_path, output_dir, source_output_dir=None):
+        captured["aoi_path"] = aoi_path
+        captured["output_dir"] = output_dir
+        captured["source_output_dir"] = source_output_dir
+        with open(viewer_manifest_path, "w", encoding="utf-8") as f:
+            json.dump({"layers": []}, f)
+        return {"viewer_manifest_path": viewer_manifest_path}
+
+    monkeypatch.setattr(orchestrator, "build_viewer_preview", _build_viewer_preview)
+
+    results = orchestrator.run_pipeline(
+        aoi_path="dummy.shp",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=False,
+        include_dem=False,
+        include_nwi=False,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=False,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    assert captured["aoi_path"] == "dummy.shp"
+    assert captured["output_dir"] == str(tmp_path)
+    assert captured["source_output_dir"] == str(tmp_path)
+    assert results["viewer_manifest"] == viewer_manifest_path
+
+    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    viewer_entries = [entry for entry in manifest["files"] if entry["id"] == "viewer_manifest"]
+    assert len(viewer_entries) == 1
+    assert viewer_entries[0]["path"] == viewer_manifest_path
+    assert viewer_entries[0]["success"] is True
+
+
 def test_main_returns_failure_on_config_error(monkeypatch):
     monkeypatch.setattr(orchestrator, "parse_config_file", lambda *_: (_ for _ in ()).throw(ValueError("bad")))
     monkeypatch.setattr(orchestrator, "run_pipeline", lambda *args, **kwargs: {})

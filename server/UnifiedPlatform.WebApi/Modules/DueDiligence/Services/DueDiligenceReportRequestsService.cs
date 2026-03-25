@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DueDiligenceSchema;
+using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels;
 
@@ -22,6 +23,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         public async Task<List<DueDiligenceReportRequest>> GetAllAsync()
             => await _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)
+                .Include(r => r.DueDiligenceReportRequestOutputs)
                 .AsNoTracking()
                 .Where(r => !r.IsDeleted)
                 .OrderByDescending(r => r.CreatedUtc)
@@ -31,6 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         {
             var query = _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)
+                .Include(r => r.DueDiligenceReportRequestOutputs)
                 .AsNoTracking()
                 .Where(r => !r.IsDeleted && r.CreatedUtc >= createdFromUtc);
 
@@ -47,8 +50,23 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         public async Task<DueDiligenceReportRequest?> GetByIdAsync(int id)
             => await _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)
+                .Include(r => r.DueDiligenceReportRequestOutputs)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
+
+        public async Task<DueDiligenceReportRequest?> GetVisibleByIdAsync(int id, string username, bool isAdmin)
+        {
+            var item = await GetByIdAsync(id);
+
+            if (item is null)
+            {
+                return null;
+            }
+
+            return isAdmin || string.Equals(item.CreatedBy, username, StringComparison.OrdinalIgnoreCase)
+                ? item
+                : null;
+        }
 
         public async Task<DueDiligenceReportRequest> CreateAsync(DueDiligenceReportRequestSubmission submission)
         {
@@ -111,12 +129,23 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
                 foreach (var fileSub in submission.Files)
                 {
+                    var fileUrl = NormalizeFileUrl(fileSub.FileUrl);
+                    var attachment = await _dbContext.FileAttachments
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(file => file.AzureUri == fileUrl);
+
+                    if (attachment is null)
+                    {
+                        throw new ArgumentException("File URL must reference a portal-managed uploaded AOI attachment.", nameof(submission));
+                    }
+
+                    var fileName = NormalizeFileName(fileSub.FileName);
                     var fileEntity = new DueDiligenceReportRequestFile
                     {
-                        FileName = fileSub.FileName.Trim(),
+                        FileName = fileName,
                         FileType = fileSub.FileType.Trim(),
                         FileSize = fileSub.FileSize,
-                        FileUrl = fileSub.FileUrl.Trim(),
+                        FileUrl = attachment.AzureUri,
                         CreatedUtc = now,
                         CreatedBy = currentUser,
                         ModifiedUtc = now,
@@ -173,6 +202,23 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                     await transaction.DisposeAsync();
                 }
             }
+        }
+
+        private static string NormalizeFileUrl(string fileUrl)
+        {
+            var normalized = fileUrl?.Trim() ?? string.Empty;
+            return normalized.TrimEnd('/');
+        }
+
+        private static string NormalizeFileName(string fileName)
+        {
+            var normalized = Path.GetFileName((fileName?.Trim() ?? string.Empty));
+            if (string.IsNullOrWhiteSpace(normalized) || normalized is "." or "..")
+            {
+                throw new ArgumentException("File name is required.");
+            }
+
+            return normalized;
         }
     }
 }

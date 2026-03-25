@@ -45,7 +45,7 @@ public static class DueDiligenceReportRequestsEndpoints
             ? await service.GetRecentAsync(recentFromUtc)
             : await service.GetRecentAsync(recentFromUtc, currentUser);
 
-        return Results.Ok(requests.Select(ToViewModel));
+        return Results.Ok(requests.Select(DueDiligenceMappings.ToViewModel));
     }
 
     public static async Task<IResult> GetByIdAsync(
@@ -61,23 +61,13 @@ public static class DueDiligenceReportRequestsEndpoints
             return Results.NotFound();
 
         var currentUser = currentUserService.GetCurrentUser();
-        var hasAccess = false;
-
-        if (currentUser == item.CreatedBy)
-            hasAccess = true;
-
-        if (!hasAccess)
-        {
-            var isAdmin = await claimsService.HasClaimAsync(currentUser, "DUEDILIGENCE_ADMIN");
-
-            if (isAdmin)
-                hasAccess = true;
-        }
+        var isAdmin = await claimsService.HasClaimAsync(currentUser, "DUEDILIGENCE_ADMIN");
+        var hasAccess = string.Equals(currentUser, item.CreatedBy, StringComparison.OrdinalIgnoreCase) || isAdmin;
 
         if (!hasAccess)
             return Results.NotFound();
 
-        return Results.Ok(ToViewModel(item));
+        return Results.Ok(DueDiligenceMappings.ToViewModel(item));
     }
 
     public static async Task<IResult> CreateAsync(
@@ -87,39 +77,12 @@ public static class DueDiligenceReportRequestsEndpoints
         try
         {
             var created = await service.CreateAsync(submission);
-            return Results.Created($"/duediligence/reportrequests/{created.Id}", ToViewModel(created));
+            return Results.Created($"/duediligence/reportrequests/{created.Id}", DueDiligenceMappings.ToViewModel(created));
         }
         catch (ArgumentException ex)
         {
             return Results.BadRequest(new { ex.Message });
         }
     }
-
-    private static DueDiligenceReportRequestViewModel ToViewModel(DueDiligenceReportRequest item)
-        => new()
-        {
-            Id = item.Id,
-            Files = item.DueDiligenceReportRequestFiles.Select(f => new DueDiligenceReportRequestFileViewModel
-            {
-                Id = f.Id,
-                FileName = f.FileName,
-                FileType = f.FileType,
-                FileSize = f.FileSize,
-                FileUrl = f.FileUrl
-            }).ToList(),
-            ProjectName = item.ProjectName,
-            ProjectNumber = item.ProjectNumber,
-            CompanyName = item.CompanyName,
-            DrawnBy = item.DrawnBy,
-            LogoUrl = item.LogoUrl,
-            MapScale = item.MapScale,
-            IncludeReport = item.IncludeReport,
-            CreatedUtc = item.CreatedUtc,
-            CreatedBy = item.CreatedBy,
-            ModifiedUtc = item.ModifiedUtc,
-            ModifiedBy = item.ModifiedBy,
-            ProcessingStartedUtc = item.ProcessingStartedUtc,
-            ProcessingCompletedUtc = item.ProcessingCompletedUtc
-        };
 }
 

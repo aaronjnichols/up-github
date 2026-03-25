@@ -44,6 +44,7 @@ from .utils.geo import (
 from .utils.results_formatter import format_results_for_report
 from .utils.output import init_output, get_output, StepStatus
 from .utils.manifest import ManifestWriter
+from .utils.viewer import build_viewer_preview
 from .utils.config import (
     parse_config_file,
     ParsedConfig,
@@ -281,7 +282,8 @@ def run_pipeline(
         generate_vicinity_map, generate_location_map, generate_soils_exhibit, generate_wetlands_exhibit,
         generate_fema_exhibit, generate_fema_flood_zones_exhibit, generate_contour_exhibit,
         generate_endangered_species_exhibit,
-        1  # For reporting step
+        1,  # For reporting step
+        1,  # For viewer artifact generation
     ])
     output.set_total_steps(total_steps)
 
@@ -987,6 +989,30 @@ def run_pipeline(
             if manifest:
                 manifest.add_error("llm_report", str(e))
             output.progress("llm_report", StepStatus.FAILED, "Report generation failed")
+
+    output.progress("viewer_manifest", StepStatus.STARTED, "Generating viewer artifacts")
+    try:
+        viewer_result = build_viewer_preview(
+            aoi_path=aoi_path,
+            output_dir=output_dir,
+            source_output_dir=output_dir,
+        )
+        results["viewer_manifest"] = viewer_result["viewer_manifest_path"]
+        output.progress("viewer_manifest", StepStatus.COMPLETED, "Viewer artifacts generated")
+        if manifest:
+            manifest.add_entry(
+                "analysis",
+                "viewer_manifest",
+                viewer_result["viewer_manifest_path"],
+                "json",
+                True,
+            )
+    except Exception as e:
+        output.warning(f"Viewer artifacts: {e}", step="viewer_manifest")
+        if manifest:
+            manifest.add_entry("analysis", "viewer_manifest", "", "json", False, error=str(e))
+            manifest.add_error("viewer_manifest", str(e))
+        output.progress("viewer_manifest", StepStatus.FAILED, "Viewer artifact generation failed")
 
     # Write manifest
     if manifest:

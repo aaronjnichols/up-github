@@ -22,6 +22,7 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent
 )
 from ._registry import register_exhibit
+from ..utils.viewer_styles import AOI_BOUNDARY_COLOR, AOI_BOUNDARY_WIDTH
 
 # =============================================================================
 # FEMA ArcGIS REST Configuration
@@ -166,7 +167,7 @@ def generate_fema_exhibit(
         print("  Warning: FEMA NFHL imagery unavailable")
 
     # 5. Plot AOI/Site boundary
-    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 6. Add scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)

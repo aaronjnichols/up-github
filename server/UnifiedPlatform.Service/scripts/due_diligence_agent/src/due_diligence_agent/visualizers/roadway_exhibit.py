@@ -21,6 +21,7 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent, _draw_legend_box
 )
 from ._registry import register_exhibit
+from ..utils.viewer_styles import AOI_BOUNDARY_COLOR, AOI_BOUNDARY_WIDTH, ROAD_STYLES
 
 # =============================================================================
 # Road Classification + Styles
@@ -39,19 +40,32 @@ _FM_TOKENS = (
     " FARM TO MARKET", " RANCH TO MARKET", " PARK ROAD"
 )
 
-ROAD_STYLES = {
-    "Interstate": {"color": "#D4A017", "linewidth": 4.5, "zorder": 8},
-    "US Highway": {"color": "#B8A038", "linewidth": 3.5, "zorder": 7},
-    "State Highway": {"color": "#B8A038", "linewidth": 3.0, "zorder": 6},
-    "FM/Park Road": {"color": "#B8A038", "linewidth": 2.4, "zorder": 6},
-    "Local Road": {"color": "#666666", "linewidth": 0.8, "zorder": 5},
-}
-
 _LABEL_PE = [path_effects.Stroke(linewidth=3, foreground="white"), path_effects.Normal()]
 
 
-def _normalize_name(name: str) -> str:
-    return f" {name.upper().strip()} "
+def _is_missing_value(value: Any) -> bool:
+    if value is None:
+        return True
+    try:
+        return bool(np.isnan(value))  # type: ignore[arg-type]
+    except Exception:
+        return False
+
+
+def _normalize_name(name: Any) -> str:
+    return f" {str(name or '').upper().strip()} "
+
+
+def _join_text_parts(parts: List[Any]) -> str:
+    cleaned_parts = []
+    for part in parts:
+        if _is_missing_value(part):
+            continue
+        text = str(part).strip()
+        if not text or text.lower() in {"nan", "none", "null"}:
+            continue
+        cleaned_parts.append(text)
+    return " ".join(cleaned_parts)
 
 
 def _is_fm_road(name: str) -> bool:
@@ -72,7 +86,7 @@ def _build_fullname(row: gpd.GeoSeries) -> str:
         row.get("NAME"),
         row.get("SUFTYPEABRV") or row.get("SUFTYP"),
     ]
-    return " ".join(str(p).strip() for p in parts if p)
+    return _join_text_parts(parts)
 
 
 def _classify_road(row: gpd.GeoSeries, is_texas: bool) -> str:
@@ -320,7 +334,7 @@ def generate_location_map(
     )
 
     # 7. AOI boundary
-    aoi_gdf.plot(ax=ax, facecolor="none", edgecolor="#FF0000", linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor="none", edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 8. Scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)
@@ -328,7 +342,7 @@ def generate_location_map(
 
     # 9. Legend
     legend_items = [
-        {"color": "#FF0000", "label": "SITE BOUNDARY", "value": None, "style": "outline"},
+        {"color": AOI_BOUNDARY_COLOR, "label": "SITE BOUNDARY", "value": None, "style": "outline"},
     ]
     for road_class in ["Interstate", "US Highway", "State Highway", "FM/Park Road", "Local Road"]:
         if road_class in road_classes_present:

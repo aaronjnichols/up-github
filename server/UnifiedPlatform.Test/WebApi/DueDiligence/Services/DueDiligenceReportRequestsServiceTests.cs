@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.Services;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels;
@@ -32,6 +33,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateAsync_WhenValid_CreatesRequestWithAuditFields()
         {
             await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenValid_CreatesRequestWithAuditFields));
+            SeedAttachment(dbContext, "https://example.test/siteplan.pdf", "siteplan.pdf");
             var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
 
             var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
@@ -78,6 +80,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateAsync_NormalizesProjectNameAndDrawnByToUpperInvariant()
         {
             await using var dbContext = CreateDbContext(nameof(CreateAsync_NormalizesProjectNameAndDrawnByToUpperInvariant));
+            SeedAttachment(dbContext, "https://example.test/siteplan.pdf", "siteplan.pdf");
             var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
 
             var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
@@ -114,6 +117,8 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         {
             await using var dbContext = CreateDbContext(nameof(GetAllAsync_ExcludesDeleted));
             var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+            SeedAttachment(dbContext, "https://example.test/a.pdf", "a.pdf");
+            SeedAttachment(dbContext, "https://example.test/b.pdf", "b.pdf");
 
             var created1 = await service.CreateAsync(new DueDiligenceReportRequestSubmission
             {
@@ -286,6 +291,7 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
         public async Task CreateAsync_WhenLogoUrlBlank_PreservesBlankValue()
         {
             await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenLogoUrlBlank_PreservesBlankValue));
+            SeedAttachment(dbContext, "https://example.test/siteplan.pdf", "siteplan.pdf");
             var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
 
             var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
@@ -310,6 +316,180 @@ namespace UnifiedPlatform.Test.WebApi.DueDiligence.Services
             });
 
             Assert.AreEqual(string.Empty, created.LogoUrl);
+        }
+
+        [TestMethod]
+        public async Task CreateAsync_WhenFileNameContainsPathTraversal_NormalizesToLeafName()
+        {
+            await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenFileNameContainsPathTraversal_NormalizesToLeafName));
+            SeedAttachment(dbContext, "https://example.test/siteplan.pdf", "siteplan.pdf");
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            var created = await service.CreateAsync(new DueDiligenceReportRequestSubmission
+            {
+                Files = new List<DueDiligenceReportRequestFileSubmission>
+                {
+                    new DueDiligenceReportRequestFileSubmission
+                    {
+                        FileName = @"..\siteplan.pdf",
+                        FileType = "pdf",
+                        FileSize = 123,
+                        FileUrl = "https://example.test/siteplan.pdf"
+                    }
+                },
+                ProjectName = "Project",
+                ProjectNumber = "P-001",
+                CompanyName = "Company",
+                DrawnBy = "JD",
+                LogoUrl = "",
+                MapScale = 100,
+                IncludeReport = true
+            });
+
+            Assert.AreEqual("siteplan.pdf", created.DueDiligenceReportRequestFiles.First().FileName);
+        }
+
+        [TestMethod]
+        public async Task CreateAsync_WhenFileUrlDoesNotMatchPortalAttachment_ThrowsArgumentException()
+        {
+            await using var dbContext = CreateDbContext(nameof(CreateAsync_WhenFileUrlDoesNotMatchPortalAttachment_ThrowsArgumentException));
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            try
+            {
+                await service.CreateAsync(new DueDiligenceReportRequestSubmission
+                {
+                    Files = new List<DueDiligenceReportRequestFileSubmission>
+                    {
+                        new DueDiligenceReportRequestFileSubmission
+                        {
+                            FileName = "siteplan.pdf",
+                            FileType = "pdf",
+                            FileSize = 123,
+                            FileUrl = "https://example.test/not-portal-owned.pdf"
+                        }
+                    },
+                    ProjectName = "Project",
+                    ProjectNumber = "P-001",
+                    CompanyName = "Company",
+                    DrawnBy = "JD",
+                    LogoUrl = "",
+                    MapScale = 100,
+                    IncludeReport = true
+                });
+                Assert.Fail("Expected ArgumentException.");
+            }
+            catch (ArgumentException ex)
+            {
+                StringAssert.Contains(ex.Message, "portal-managed uploaded AOI attachment");
+            }
+
+            Assert.AreEqual(0, await dbContext.DueDiligenceReportRequests.CountAsync());
+        }
+
+        [TestMethod]
+        public async Task GetVisibleByIdAsync_WhenRequestBelongsToCurrentUser_ReturnsRequest()
+        {
+            await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenRequestBelongsToCurrentUser_ReturnsRequest));
+            dbContext.DueDiligenceReportRequests.Add(new Models.DueDiligenceSchema.DueDiligenceReportRequest
+            {
+                Id = 42,
+                ProjectName = "Project",
+                ProjectNumber = "P-001",
+                CompanyName = "Company",
+                DrawnBy = "JD",
+                LogoUrl = "",
+                MapScale = 100,
+                IncludeReport = true,
+                Status = "READY",
+                CreatedUtc = 1000,
+                CreatedBy = "AHI\\TESTUSER",
+                ModifiedUtc = 1000,
+                ModifiedBy = "AHI\\TESTUSER",
+                IsDeleted = false
+            });
+            await dbContext.SaveChangesAsync();
+
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            var visible = await service.GetVisibleByIdAsync(42, "ahi\\testuser", false);
+
+            Assert.IsNotNull(visible);
+            Assert.AreEqual(42, visible.Id);
+            Assert.AreEqual("READY", visible.Status);
+        }
+
+        [TestMethod]
+        public async Task GetVisibleByIdAsync_WhenRequestBelongsToAdmin_ReturnsRequest()
+        {
+            await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenRequestBelongsToAdmin_ReturnsRequest));
+            dbContext.DueDiligenceReportRequests.Add(new Models.DueDiligenceSchema.DueDiligenceReportRequest
+            {
+                Id = 42,
+                ProjectName = "Project",
+                ProjectNumber = "P-001",
+                CompanyName = "Company",
+                DrawnBy = "JD",
+                LogoUrl = "",
+                MapScale = 100,
+                IncludeReport = true,
+                Status = "READY",
+                CreatedUtc = 1000,
+                CreatedBy = "AHI\\OTHERUSER",
+                ModifiedUtc = 1000,
+                ModifiedBy = "AHI\\OTHERUSER",
+                IsDeleted = false
+            });
+            await dbContext.SaveChangesAsync();
+
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            var visible = await service.GetVisibleByIdAsync(42, "ahi\\admin", true);
+
+            Assert.IsNotNull(visible);
+            Assert.AreEqual(42, visible.Id);
+        }
+
+        [TestMethod]
+        public async Task GetVisibleByIdAsync_WhenRequestBelongsToAnotherUser_ReturnsNull()
+        {
+            await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenRequestBelongsToAnotherUser_ReturnsNull));
+            dbContext.DueDiligenceReportRequests.Add(new Models.DueDiligenceSchema.DueDiligenceReportRequest
+            {
+                Id = 42,
+                ProjectName = "Project",
+                ProjectNumber = "P-001",
+                CompanyName = "Company",
+                DrawnBy = "JD",
+                LogoUrl = "",
+                MapScale = 100,
+                IncludeReport = true,
+                Status = "READY",
+                CreatedUtc = 1000,
+                CreatedBy = "AHI\\OTHERUSER",
+                ModifiedUtc = 1000,
+                ModifiedBy = "AHI\\OTHERUSER",
+                IsDeleted = false
+            });
+            await dbContext.SaveChangesAsync();
+
+            var service = new DueDiligenceReportRequestsService(dbContext, CurrentUserService);
+
+            var visible = await service.GetVisibleByIdAsync(42, "ahi\\testuser", false);
+
+            Assert.IsNull(visible);
+        }
+
+        private static void SeedAttachment(UnifiedPlatformDataContext dbContext, string azureUri, string fileName)
+        {
+            dbContext.FileAttachments.Add(new FileAttachment
+            {
+                UniqueId = Guid.NewGuid(),
+                FileName = fileName,
+                ContentType = "application/octet-stream",
+                AzureUri = azureUri
+            });
+            dbContext.SaveChanges();
         }
     }
 }

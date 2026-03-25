@@ -23,43 +23,13 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent, _draw_legend_box
 )
 from ._registry import register_exhibit
-
-# =============================================================================
-# Listing Status Colors (muted tones to not conflict with red site boundary)
-# =============================================================================
-LISTING_STATUS_COLORS = {
-    "Endangered": "#8B0000",              # Dark red / maroon
-    "Threatened": "#CC7000",              # Darker orange / burnt orange
-    "Proposed Endangered": "#A04040",     # Muted red
-    "Proposed Threatened": "#B8860B",     # Dark goldenrod
-    "E": "#8B0000",                        # Endangered (abbreviated)
-    "T": "#CC7000",                        # Threatened (abbreviated)
-    "PE": "#A04040",                       # Proposed Endangered
-    "PT": "#B8860B",                       # Proposed Threatened
-    "Other": "#696969"                     # Dim gray (unknown status)
-}
-
-# Full names for legend display
-LISTING_STATUS_LABELS = {
-    "Endangered": "ENDANGERED",
-    "Threatened": "THREATENED",
-    "Proposed Endangered": "PROPOSED ENDANGERED",
-    "Proposed Threatened": "PROPOSED THREATENED",
-    "E": "ENDANGERED",
-    "T": "THREATENED",
-    "PE": "PROPOSED ENDANGERED",
-    "PT": "PROPOSED THREATENED",
-    "Other": "OTHER"
-}
-
-# Display order for legend
-LISTING_ORDER = [
-    "Endangered", "E",
-    "Threatened", "T",
-    "Proposed Endangered", "PE",
-    "Proposed Threatened", "PT",
-    "Other"
-]
+from ..utils.viewer_styles import (
+    AOI_BOUNDARY_COLOR,
+    AOI_BOUNDARY_WIDTH,
+    LISTING_ORDER,
+    LISTING_STATUS_COLORS,
+    LISTING_STATUS_LABELS,
+)
 
 
 def _build_species_lookup(species_list: list) -> Dict[str, Dict[str, Any]]:
@@ -228,7 +198,7 @@ def generate_endangered_species_exhibit(
             )
 
     # 6. Plot AOI boundary
-    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 7. Add scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)
@@ -237,7 +207,7 @@ def generate_endangered_species_exhibit(
     # 8. Build legend items
     legend_items = [
         {
-            'color': '#FF0000',
+            'color': AOI_BOUNDARY_COLOR,
             'label': 'SITE BOUNDARY',
             'value': None,
             'style': 'outline'

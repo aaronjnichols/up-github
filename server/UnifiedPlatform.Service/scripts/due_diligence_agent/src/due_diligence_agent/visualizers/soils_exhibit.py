@@ -18,23 +18,12 @@ from ._exhibit_base import (
     _setup_title_block, _calculate_map_extent, _draw_legend_box
 )
 from ._registry import register_exhibit
-
-# =============================================================================
-# HSG Color Palette
-# =============================================================================
-HSG_COLORS = {
-    "A": "#2ECC71",      # Green - high infiltration
-    "B": "#3498DB",      # Blue - moderate
-    "C": "#F39C12",      # Orange - slow infiltration
-    "D": "#E74C3C",      # Red - very slow/clay
-    "A/D": "#27AE60",    # Green variant
-    "B/D": "#2980B9",    # Blue variant
-    "C/D": "#D68910",    # Orange variant
-    "Unknown": "#95A5A6" # Gray
-}
-
-# Order for legend display
-HSG_ORDER = ["A", "B", "C", "D", "A/D", "B/D", "C/D", "Unknown"]
+from ..utils.viewer_styles import (
+    AOI_BOUNDARY_COLOR,
+    AOI_BOUNDARY_WIDTH,
+    HSG_COLORS,
+    HSG_ORDER,
+)
 
 
 @register_exhibit(
@@ -140,7 +129,7 @@ def generate_soils_exhibit(
                 )
 
     # 6. Plot AOI boundary
-    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor='#FF0000', linewidth=2.5, zorder=10)
+    aoi_gdf.plot(ax=ax, facecolor='none', edgecolor=AOI_BOUNDARY_COLOR, linewidth=AOI_BOUNDARY_WIDTH, zorder=10)
 
     # 7. Add scale bar and north arrow
     _add_scale_bar(ax, eng_scale, scale_factor)
@@ -149,7 +138,7 @@ def generate_soils_exhibit(
     # 8. Build legend items
     legend_items = [
         {
-            'color': '#FF0000',
+            'color': AOI_BOUNDARY_COLOR,
             'label': 'SITE BOUNDARY',
             'value': None,
             'style': 'outline'
