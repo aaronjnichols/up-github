@@ -380,6 +380,9 @@ server/.venv/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
 
+# Agent working folders
+.agent/
+
 # LLM eval local outputs
 .llm-eval-runs/
 server/UnifiedPlatform.LlmEval/Assets/**/dataset.local.json
