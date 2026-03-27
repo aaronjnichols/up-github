@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
@@ -73,10 +74,14 @@ import { forkJoin } from 'rxjs';
         </div>
 
         @if (activeTab() === 'new') {
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <app-due-diligence-aoi-card (aoiFilesSelected)="onAoiFilesSelected($event)" />
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div class="lg:col-span-7">
+              <app-due-diligence-aoi-card (aoiFilesSelected)="onAoiFilesSelected($event)" />
+            </div>
 
-            <app-due-diligence-project-info-card [isSubmitting]="isSubmitting()" />
+            <div class="lg:col-span-5">
+              <app-due-diligence-project-info-card [isSubmitting]="isSubmitting()" />
+            </div>
           </div>
 
           <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -275,8 +280,14 @@ export class DueDiligenceIndex implements OnInit {
 
           this.isLoading.set(false);
         },
-        error: () => {
-          this.errorMessage.set('Failed to load Due Diligence configuration.');
+        error: (error) => {
+          this.errorMessage.set(
+            this.getRequestErrorMessage(
+              'Failed to load Due Diligence configuration.',
+              'Failed to load Due Diligence configuration. The API may not be reachable.',
+              error,
+            ),
+          );
           this.isLoading.set(false);
         },
       });
@@ -286,8 +297,14 @@ export class DueDiligenceIndex implements OnInit {
           this.reportRequests.set(requests);
           this.isLoading.set(false);
         },
-        error: () => {
-          this.errorMessage.set('Failed to load request history.');
+        error: (error) => {
+          this.errorMessage.set(
+            this.getRequestErrorMessage(
+              'Failed to load request history.',
+              'Failed to load request history. The API may not be reachable.',
+              error,
+            ),
+          );
           this.isLoading.set(false);
         },
       });
@@ -533,6 +550,14 @@ export class DueDiligenceIndex implements OnInit {
   private getFileExtension(fileName: string) {
     const idx = fileName.lastIndexOf('.');
     return idx >= 0 ? fileName.slice(idx + 1) : '';
+  }
+
+  private getRequestErrorMessage(defaultMessage: string, unreachableMessage: string, error: unknown) {
+    if (error instanceof HttpErrorResponse && error.status === 0) {
+      return unreachableMessage;
+    }
+
+    return defaultMessage;
   }
 
   private resetNewRequest() {

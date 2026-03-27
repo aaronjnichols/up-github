@@ -60,7 +60,9 @@ public class DueDiligenceWorker(
 
                     foreach (var pendingReportRequest in pendingReportRequests)
                     {
-                        if (pendingReportRequest.DueDiligenceReportRequestFiles.Count == 0)
+                        var aoiFiles = pendingReportRequest.DueDiligenceReportRequestFiles.ToList();
+
+                        if (aoiFiles.Count == 0)
                         {
                             pendingReportRequest.Status = "ERROR";
                             dbContext.SaveChanges();
@@ -73,17 +75,19 @@ public class DueDiligenceWorker(
                             fileSystem.CreateDirectory(reportRequestFolder);
                         Directory.CreateDirectory(reportRequestFolder);
 
-                        string firstLocalFilePath = "";
+                        var shouldZipAoiFiles = aoiFiles.Count > 1;
+                        var aoiPath = string.Empty;
+                        var createdZipFile = false;
 
-                        foreach (var file in pendingReportRequest.DueDiligenceReportRequestFiles)
+                        foreach (var file in aoiFiles)
                         {
                             var blobName = new Uri(file.FileUrl).Segments.Last().TrimEnd('/');
                             var blobClient = containerClient.GetBlobClient(blobName);
                             var localFilePath = Path.Combine(reportRequestFolder, file.FileName);
 
-                            if (string.IsNullOrEmpty(firstLocalFilePath))
+                            if (string.IsNullOrEmpty(aoiPath))
                             {
-                                firstLocalFilePath = localFilePath;
+                                aoiPath = localFilePath;
                             }
 
                             logger.LogInformation("Downloading {blobName} to {localFilePath}", blobName, localFilePath);
@@ -92,14 +96,18 @@ public class DueDiligenceWorker(
 
                         var zipFilePath = Path.Combine(tempPath, $"{pendingReportRequest.Id}.zip");
 
-                        if (File.Exists(zipFilePath))
-                            File.Delete(zipFilePath);
+                        if (shouldZipAoiFiles)
+                        {
+                            if (File.Exists(zipFilePath))
+                                File.Delete(zipFilePath);
 
-                        logger.LogInformation("Creating ZIP file at {zipFilePath}", zipFilePath);
-                        ZipFile.CreateFromDirectory(reportRequestFolder, zipFilePath);
-                        Directory.EnumerateFiles(reportRequestFolder).ToList().ForEach(File.Delete);
+                            logger.LogInformation("Creating ZIP file at {zipFilePath}", zipFilePath);
+                            ZipFile.CreateFromDirectory(reportRequestFolder, zipFilePath);
+                            Directory.EnumerateFiles(reportRequestFolder).ToList().ForEach(File.Delete);
 
-                        firstLocalFilePath = zipFilePath;
+                            aoiPath = zipFilePath;
+                            createdZipFile = true;
+                        }
 
                         List<Dataset> dataSets = new();
                         List<Exhibit> exhibits = new();
@@ -129,7 +137,7 @@ public class DueDiligenceWorker(
 
                         var requestConfig = new Configuration
                         {
-                            AoiPath = firstLocalFilePath,
+                            AoiPath = aoiPath,
                             OutputDir = reportRequestFolder,
                             ProjectName = pendingReportRequest.ProjectName,
                             ProjectNumber = pendingReportRequest.ProjectNumber,
@@ -213,7 +221,7 @@ public class DueDiligenceWorker(
 
                         try
                         {
-                            if (File.Exists(zipFilePath))
+                            if (createdZipFile && File.Exists(zipFilePath))
                                 File.Delete(zipFilePath);
 
                             if (File.Exists(zipOutputFilePath))

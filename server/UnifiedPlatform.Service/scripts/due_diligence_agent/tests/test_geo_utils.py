@@ -47,6 +47,19 @@ class TestValidateAoi:
         assert len(result) == 1
         assert result.crs.to_epsg() == 4326
 
+    def test_valid_geojson_aoi_passes(self, temp_dir):
+        """Test that valid GeoJSON AOI passes validation."""
+        polygon = box(-111.5, 33.4, -111.4, 33.5)
+        gdf = gpd.GeoDataFrame({"geometry": [polygon]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "valid_aoi.geojson")
+        gdf.to_file(aoi_path, driver="GeoJSON")
+
+        result = validate_aoi(aoi_path)
+
+        assert len(result) == 1
+        assert result.crs.to_epsg() == 4326
+        assert result.geometry.iloc[0].geom_type == "Polygon"
+
     def test_valid_multipolygon_aoi_passes(self, temp_dir):
         """Test that valid multipolygon AOI passes validation."""
         poly1 = box(-111.5, 33.4, -111.4, 33.5)

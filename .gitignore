@@ -379,6 +379,7 @@ server/.claude/
 server/.venv/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
+server/azurite/
 
 # Agent working folders
 .agent/
