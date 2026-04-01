@@ -119,18 +119,18 @@ type DueDiligenceBasemap = 'hybrid' | 'roads' | 'satellite';
         <div
           class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-end">
           <div
-            class="pointer-events-auto w-full min-w-[18rem] max-w-[19.5rem] rounded-box border border-base-300/80 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur">
-            <div class="flex items-center justify-between gap-3">
+            class="pointer-events-auto w-full min-w-[11.75rem] max-w-[12rem] rounded-box border border-base-300/80 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur">
+            <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
                   View Scale
                 </div>
                 <div class="mt-1 text-[10px] whitespace-nowrap opacity-65">
-                  Edit to zoom the map view.
+                  Edit to zoom map.
                 </div>
               </div>
               <div
-                class="shrink-0 rounded-full border border-base-300/80 bg-base-100 px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap tabular-nums text-base-content/80">
+                class="shrink-0 rounded-full border border-base-300/80 bg-base-100 px-2 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap tabular-nums text-base-content/80">
                 {{ currentViewScaleLabel() }}
               </div>
             </div>
