@@ -55,11 +55,7 @@ export function createAoiGeoJsonFile(
   fileName = drawnAoiFileName,
   featureProjection = 'EPSG:3857',
 ): File {
-  return new File(
-    [serializeAoiFeaturesToGeoJsonString(features, featureProjection)],
-    fileName,
-    {
-      type: drawnAoiMimeType,
-    },
-  );
+  return new File([serializeAoiFeaturesToGeoJsonString(features, featureProjection)], fileName, {
+    type: drawnAoiMimeType,
+  });
 }

@@ -116,33 +116,33 @@ type DueDiligenceBasemap = 'hybrid' | 'roads' | 'satellite';
           #mapHost
           class="h-[420px] w-full overflow-hidden rounded-box border border-base-300 bg-base-200"></div>
 
-        <div
-          class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-end">
+        <div class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-end">
           <div
-            class="pointer-events-auto w-full min-w-[11.75rem] max-w-[12rem] rounded-box border border-base-300/80 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur">
+            class="pointer-events-auto w-full max-w-[12rem] min-w-[11.75rem] rounded-box border border-base-300/80 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
+                <div
+                  class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
                   View Scale
                 </div>
-                <div class="mt-1 text-[10px] whitespace-nowrap opacity-65">
-                  Edit to zoom map.
-                </div>
+                <div class="mt-1 text-[10px] whitespace-nowrap opacity-65">Edit to zoom map.</div>
               </div>
               <div
-                class="shrink-0 rounded-full border border-base-300/80 bg-base-100 px-2 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap tabular-nums text-base-content/80">
+                class="shrink-0 rounded-full border border-base-300/80 bg-base-100 px-2 py-0.5 text-[10px] leading-none font-semibold whitespace-nowrap text-base-content/80 tabular-nums">
                 {{ currentViewScaleLabel() }}
               </div>
             </div>
-            <div class="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 whitespace-nowrap">
-              <div class="flex shrink-0 items-center gap-1 text-sm font-medium text-base-content/70">
+            <div
+              class="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 whitespace-nowrap">
+              <div
+                class="flex shrink-0 items-center gap-1 text-sm font-medium text-base-content/70">
                 <span>1"</span>
                 <span>=</span>
               </div>
               <input
                 type="number"
                 min="1"
-                class="input-bordered input input-sm min-w-0 w-full text-right tabular-nums"
+                class="input-bordered input input-sm w-full min-w-0 text-right tabular-nums"
                 [value]="viewScaleInput()"
                 placeholder="Scale"
                 (input)="onViewScaleInput($event)"

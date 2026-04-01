@@ -1,12 +1,12 @@
 import { Injectable } from '@angular/core';
 import { createAoiGeoJsonFile } from 'app/modules/dueDiligence/components/due-diligence-aoi-geojson';
-import Feature from 'ol/Feature';
-import GeoJSON from 'ol/format/GeoJSON';
-import GeometryCollection from 'ol/geom/GeometryCollection';
-import KML from 'ol/format/KML';
-import type Geometry from 'ol/geom/Geometry';
 import type { Extent } from 'ol/extent';
 import { createEmpty, extend, isEmpty } from 'ol/extent';
+import Feature from 'ol/Feature';
+import GeoJSON from 'ol/format/GeoJSON';
+import KML from 'ol/format/KML';
+import type Geometry from 'ol/geom/Geometry';
+import GeometryCollection from 'ol/geom/GeometryCollection';
 import shp from 'shpjs';
 
 type ShpJsGeoJson = {
@@ -46,7 +46,9 @@ export class DueDiligenceAoiImportService {
   }
 
   private async importZipFile(file: File): Promise<DueDiligenceAoiImportResult> {
-    const parsed = (await shp(await this.readFileAsArrayBuffer(file))) as ShpJsGeoJson | ShpJsGeoJson[];
+    const parsed = (await shp(await this.readFileAsArrayBuffer(file))) as
+      | ShpJsGeoJson
+      | ShpJsGeoJson[];
 
     if (Array.isArray(parsed)) {
       if (parsed.length !== 1) {

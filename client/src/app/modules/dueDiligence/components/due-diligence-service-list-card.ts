@@ -28,7 +28,7 @@ import { DueDiligenceServiceViewModel } from 'app/modules/dueDiligence/viewmodel
             @if (hasOptions(service)) {
               <button
                 type="button"
-                class="btn btn-ghost btn-circle btn-xs"
+                class="btn btn-circle btn-ghost btn-xs"
                 aria-label="Configure service options"
                 title="Options"
                 (click)="onOpenOptions(service.id)">

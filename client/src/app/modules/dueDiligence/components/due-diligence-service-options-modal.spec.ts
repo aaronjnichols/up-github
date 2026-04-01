@@ -50,7 +50,9 @@ describe('DueDiligenceServiceOptionsModal', () => {
   it('renders uppercase boolean defaults as checked', () => {
     fixture.detectChanges();
 
-    const checkbox = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    const checkbox = fixture.nativeElement.querySelector(
+      'input[type="checkbox"]',
+    ) as HTMLInputElement;
 
     expect(checkbox.checked).toBe(true);
   });
@@ -58,7 +60,9 @@ describe('DueDiligenceServiceOptionsModal', () => {
   it('uses the primary toggle styling for boolean options', () => {
     fixture.detectChanges();
 
-    const checkbox = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    const checkbox = fixture.nativeElement.querySelector(
+      'input[type="checkbox"]',
+    ) as HTMLInputElement;
 
     expect(checkbox.className).toContain('toggle-primary');
   });

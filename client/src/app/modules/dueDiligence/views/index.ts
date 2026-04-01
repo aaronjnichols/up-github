@@ -91,8 +91,7 @@ import { forkJoin } from 'rxjs';
                   </div>
                 </div>
 
-                <app-due-diligence-project-info-card
-                  [isSubmitting]="isSubmitting()" />
+                <app-due-diligence-project-info-card [isSubmitting]="isSubmitting()" />
 
                 <app-card title="Downloads" bodyClasses="gap-3">
                   <div class="flex items-center justify-between gap-3 text-xs opacity-70">
@@ -137,7 +136,8 @@ import { forkJoin } from 'rxjs';
                   </div>
 
                   <div class="rounded-box border border-base-300 bg-base-100 px-3 py-2">
-                    <div class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
+                    <div
+                      class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
                       Submission Requirements
                     </div>
                     <div class="mt-1 text-xs opacity-70">

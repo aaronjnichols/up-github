@@ -38,7 +38,7 @@ export type DueDiligenceOutputRow = DueDiligenceServiceOutputViewModel & {
             @if (output.optionCount) {
               <button
                 type="button"
-                class="btn btn-ghost btn-circle btn-xs"
+                class="btn btn-circle btn-ghost btn-xs"
                 aria-label="Configure exhibit options"
                 title="Options"
                 (click)="onOpenOptions(output.serviceId)">

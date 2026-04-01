@@ -4,6 +4,7 @@ import { DueDiligenceAoiSearchService } from 'app/modules/dueDiligence/services/
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import Polygon from 'ol/geom/Polygon';
+import type Map from 'ol/Map';
 import { fromLonLat } from 'ol/proj';
 import View from 'ol/View';
 import { of } from 'rxjs';
@@ -61,7 +62,7 @@ describe('DueDiligenceAoiMapEditor', () => {
         fit: fitSpy,
       }),
       setTarget: vi.fn(),
-    } as any;
+    } as unknown as Map;
 
     component['syncImportedFeatures']([
       new Feature({
@@ -207,7 +208,7 @@ describe('DueDiligenceAoiMapEditor', () => {
     component['map'] = {
       getView: () => view,
       setTarget: vi.fn(),
-    } as any;
+    } as unknown as Map;
 
     component['updateCurrentViewScale']();
 
@@ -226,7 +227,7 @@ describe('DueDiligenceAoiMapEditor', () => {
     component['map'] = {
       getView: () => view,
       setTarget: vi.fn(),
-    } as any;
+    } as unknown as Map;
 
     component['applyRequestedViewScale'](400);
 
@@ -242,11 +243,13 @@ describe('DueDiligenceAoiMapEditor', () => {
     component['map'] = {
       getView: () => view,
       setTarget: vi.fn(),
-    } as any;
+    } as unknown as Map;
     component['updateCurrentViewScale']();
     component['viewScaleInput'].set('-25');
     component['commitViewScale']();
 
-    expect(component['viewScaleInput']()).toBe(component['formatViewScaleInput'](component['currentViewScale']()));
+    expect(component['viewScaleInput']()).toBe(
+      component['formatViewScaleInput'](component['currentViewScale']()),
+    );
   });
 });

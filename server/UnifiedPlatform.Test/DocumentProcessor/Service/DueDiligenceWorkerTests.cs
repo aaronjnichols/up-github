@@ -1,6 +1,5 @@
-﻿using Azure;
+﻿using System.Text.Json;
 using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +9,6 @@ using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Service.Workers;
-using System.Text.Json;
 
 namespace UnifiedPlatform.Test.DocumentProcessor.Service
 {

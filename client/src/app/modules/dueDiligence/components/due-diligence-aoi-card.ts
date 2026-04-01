@@ -90,7 +90,8 @@ import {
             <div class="min-w-0">
               <span class="font-medium">{{ importedAoi.sourceFile.name }}</span>
               <span class="ml-2 opacity-70">
-                {{ formatBytes(importedAoi.sourceFile.size) }} &bull; {{ importedAoi.statusMessage }}
+                {{ formatBytes(importedAoi.sourceFile.size) }} &bull;
+                {{ importedAoi.statusMessage }}
               </span>
             </div>
           </div>
