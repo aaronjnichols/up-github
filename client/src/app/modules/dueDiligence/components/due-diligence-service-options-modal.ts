@@ -36,8 +36,8 @@ import {
                     @if (opt.typeCode === 'Boolean') {
                       <input
                         type="checkbox"
-                        class="toggle toggle-error"
-                        [checked]="getOptionValue(opt) === 'true'"
+                        class="toggle toggle-primary"
+                        [checked]="isBooleanOptionEnabled(opt)"
                         (change)="onBooleanOptionChange(opt, $event)" />
                     } @else if (opt.typeCode === 'Dropdown') {
                       <app-dropdown
@@ -110,6 +110,10 @@ export class DueDiligenceServiceOptionsModal {
 
   protected getOptionValue(opt: DueDiligenceServiceOptionViewModel) {
     return this.values()[opt.id] ?? opt.defaultValue;
+  }
+
+  protected isBooleanOptionEnabled(opt: DueDiligenceServiceOptionViewModel) {
+    return this.getOptionValue(opt).trim().toLowerCase() === 'true';
   }
 
   protected onOptionValueChange(opt: DueDiligenceServiceOptionViewModel, event: Event) {
