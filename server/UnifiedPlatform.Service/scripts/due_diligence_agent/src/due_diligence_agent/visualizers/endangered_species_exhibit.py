@@ -12,6 +12,7 @@ import contextily as ctx
 import geopandas as gpd
 import matplotlib.pyplot as plt
 
+from ..utils.geo import validate_aoi
 from ..utils.endangered_species import (
     find_common_name_column,
     find_listing_status_column,
@@ -149,7 +150,7 @@ def generate_endangered_species_exhibit(
     metadata.setdefault("exhibit_name", "EXHIBIT - CRITICAL HABITAT MAP")
 
     # 1. Load Data
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     habitat_gdf = gpd.read_file(habitat_path)
 
     # Reproject to Web Mercator

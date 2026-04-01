@@ -21,7 +21,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Download NOAA Atlas 14 precipitation data for an AOI"
     )
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
     parser.add_argument("output_dir", help="Output directory for downloaded data")
     parser.add_argument("--no-excel", action="store_true", help="Skip Excel generation")
     parser.add_argument("--no-pdf", action="store_true", help="Skip PDF generation")

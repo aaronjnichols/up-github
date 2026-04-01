@@ -14,17 +14,19 @@ export function serializeAoiFeatureToGeoJson(
   feature: Feature<Geometry>,
   featureProjection = 'EPSG:3857',
 ): DrawnAoiGeoJson {
+  return serializeAoiFeaturesToGeoJson([feature], featureProjection);
+}
+
+export function serializeAoiFeaturesToGeoJson(
+  features: Feature<Geometry>[],
+  featureProjection = 'EPSG:3857',
+): DrawnAoiGeoJson {
   const format = new GeoJSON();
 
-  return {
-    type: 'FeatureCollection',
-    features: [
-      format.writeFeatureObject(feature, {
-        dataProjection: 'EPSG:4326',
-        featureProjection,
-      }) as Record<string, unknown>,
-    ],
-  };
+  return format.writeFeaturesObject(features, {
+    dataProjection: 'EPSG:4326',
+    featureProjection,
+  }) as DrawnAoiGeoJson;
 }
 
 export function serializeAoiFeatureToGeoJsonString(
@@ -34,13 +36,28 @@ export function serializeAoiFeatureToGeoJsonString(
   return JSON.stringify(serializeAoiFeatureToGeoJson(feature, featureProjection), null, 2);
 }
 
+export function serializeAoiFeaturesToGeoJsonString(
+  features: Feature<Geometry>[],
+  featureProjection = 'EPSG:3857',
+): string {
+  return JSON.stringify(serializeAoiFeaturesToGeoJson(features, featureProjection), null, 2);
+}
+
 export function createDrawnAoiFile(
   feature: Feature<Geometry>,
   featureProjection = 'EPSG:3857',
 ): File {
+  return createAoiGeoJsonFile([feature], drawnAoiFileName, featureProjection);
+}
+
+export function createAoiGeoJsonFile(
+  features: Feature<Geometry>[],
+  fileName = drawnAoiFileName,
+  featureProjection = 'EPSG:3857',
+): File {
   return new File(
-    [serializeAoiFeatureToGeoJsonString(feature, featureProjection)],
-    drawnAoiFileName,
+    [serializeAoiFeaturesToGeoJsonString(features, featureProjection)],
+    fileName,
     {
       type: drawnAoiMimeType,
     },

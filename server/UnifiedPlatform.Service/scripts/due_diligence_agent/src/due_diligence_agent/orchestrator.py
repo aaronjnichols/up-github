@@ -219,7 +219,7 @@ def run_pipeline(
     Run the full due diligence pipeline for a given AOI.
 
     Args:
-        aoi_path: Path to the input AOI file (Shapefile/GeoJSON).
+        aoi_path: Path to the input AOI file (zipped Shapefile, GeoJSON, or KML).
         output_dir: Directory to save downloaded data and reports.
         include_plss: Whether to download PLSS data.
         include_fema: Whether to download FEMA flood data.
@@ -267,6 +267,8 @@ def run_pipeline(
 
     # Create output directory
     os.makedirs(output_dir, exist_ok=True)
+    logs_dir = os.path.join(output_dir, "logs")
+    os.makedirs(logs_dir, exist_ok=True)
 
     # Initialize manifest writer
     manifest = ManifestWriter(output_dir, aoi_path) if write_manifest else None
@@ -287,6 +289,7 @@ def run_pipeline(
 
     # Load and validate AOI early for use throughout pipeline
     try:
+        input_was_kml = aoi_path.lower().endswith(".kml")
         # Extract ZIP if necessary
         if aoi_path.lower().endswith(".zip"):
             output.info(f"Extracting AOI ZIP archive: {os.path.basename(aoi_path)}")
@@ -296,7 +299,11 @@ def run_pipeline(
             aoi_path,
             os.path.join(output_dir, "aoi"),
         )
-        if was_polygonized:
+        if input_was_kml:
+            output.info(
+                f"Converted KML AOI to normalized polygon shapefile: {os.path.basename(aoi_path)}"
+            )
+        elif was_polygonized:
             output.info(
                 f"Converted AOI polyline input to polygon shapefile: {os.path.basename(aoi_path)}"
             )
@@ -320,7 +327,7 @@ def run_pipeline(
         output.warning(f"Could not determine location: {e}")
 
     if manifest:
-        location_path = os.path.join(output_dir, "analysis_results.json")
+        location_path = os.path.join(logs_dir, "analysis_results.json")
         if location_info:
             manifest.add_entry(
                 "analysis",
@@ -907,7 +914,7 @@ def run_pipeline(
 
     try:
         formatted_results = format_results_for_report(results, aoi_gdf)
-        results_path = os.path.join(output_dir, "analysis_results.json")
+        results_path = os.path.join(logs_dir, "analysis_results.json")
         with open(results_path, "w", encoding="utf-8") as f:
             json.dump(formatted_results, f, indent=2)
         output.progress("reporting", StepStatus.COMPLETED, f"Results saved to {results_path}")
@@ -1007,7 +1014,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run Due Diligence Agent")
 
     # Positional argument (optional if using --config or --capabilities)
-    parser.add_argument("aoi_path", nargs="?", help="Path to the AOI shapefile/geojson")
+    parser.add_argument(
+        "aoi_path",
+        nargs="?",
+        help="Path to the AOI file (zipped Shapefile, GeoJSON, or KML)",
+    )
     parser.add_argument("--output", "-o", default="output", help="Output directory")
 
     # New mode flags

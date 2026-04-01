@@ -146,9 +146,20 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('loads services on init', () => {
-    fixture.detectChanges();
+    component.ngOnInit();
     expect(dueDiligenceServicesService.getAllServices).toHaveBeenCalled();
     expect(component['services']().length).toBe(1);
+  });
+
+  it('renders downloads and exhibits together in the request builder', () => {
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-due-diligence-service-list-card')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-due-diligence-output-list-card')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Submission Requirements');
+    expect(fixture.nativeElement.textContent).toContain(
+      'These inputs are required before processing can begin.',
+    );
   });
 
   it('shows an API-unreachable message when configuration loading fails with status 0', () => {
@@ -156,7 +167,7 @@ describe('DueDiligenceIndex', () => {
       throwError(() => new HttpErrorResponse({ status: 0 })),
     );
 
-    fixture.detectChanges();
+    component.ngOnInit();
 
     expect(component['errorMessage']()).toBe(
       'Failed to load Due Diligence configuration. The API may not be reachable.',
@@ -164,7 +175,7 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('toggles selected service', () => {
-    fixture.detectChanges();
+    component.ngOnInit();
     component['toggleService'](1);
     expect(component['selectedServiceCount']()).toBe(0);
     component['toggleService'](1);
@@ -172,19 +183,10 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('starts processing by uploading a drawn geojson file and creating request', () => {
-    fixture.detectChanges();
-
-    const infoCard = component['projectInfoCard']();
-    expect(infoCard).toBeTruthy();
-
-    infoCard!['form'].patchValue({
-      projectName: 'Project',
-      projectNumber: 'PN',
-      companyName: 'Company',
-      drawnBy: 'AI',
-      mapScale: '0',
-      includeReport: true,
-    });
+    component.ngOnInit();
+    const reset = vi.fn();
+    mockProjectInfoCard(component, reset);
+    mockAoiCard(component);
 
     const aoiFile = new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' });
     component['aoiFiles'].set([aoiFile]);
@@ -199,28 +201,41 @@ describe('DueDiligenceIndex', () => {
     expect(component['showSuccessModal']()).toBe(true);
     expect(component['activeTab']()).toBe('history');
     expect(component['aoiFiles']()).toEqual([]);
-    expect(infoCard!['form'].getRawValue()).toEqual({
-      projectName: '',
-      projectNumber: '',
-      companyName: 'Atwell',
-      drawnBy: '',
-      mapScale: '0',
-      includeReport: true,
-    });
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts processing by uploading a zipped shapefile bundle unchanged', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+    mockAoiCard(component);
+
+    const aoiFile = new File(['zip'], 'site.zip', { type: 'application/zip' });
+    component['aoiFiles'].set([aoiFile]);
+
+    component['startProcessing']();
+
+    expect(fileService.uploadAttachment).toHaveBeenCalledWith(aoiFile, 'duediligence');
+    expect(dueDiligenceReportRequestsService.create).toHaveBeenCalled();
+  });
+
+  it('starts processing by uploading a normalized geojson file from an imported kml', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+    mockAoiCard(component);
+
+    const aoiFile = new File(['{}'], 'site.geojson', { type: 'application/geo+json' });
+    component['aoiFiles'].set([aoiFile]);
+
+    component['startProcessing']();
+
+    expect(fileService.uploadAttachment).toHaveBeenCalledWith(aoiFile, 'duediligence');
+    expect(dueDiligenceReportRequestsService.create).toHaveBeenCalled();
   });
 
   it('includes service in payload if it has selected exhibits even if the service itself is not selected', () => {
-    fixture.detectChanges();
-
-    const infoCard = component['projectInfoCard']();
-    infoCard!['form'].patchValue({
-      projectName: 'Project',
-      projectNumber: 'PN',
-      companyName: 'Company',
-      drawnBy: 'AI',
-      mapScale: '0',
-      includeReport: true,
-    });
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+    mockAoiCard(component);
 
     component['aoiFiles'].set([new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' })]);
 
@@ -246,17 +261,8 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('can submit with a saved drawn geojson AOI file', () => {
-    fixture.detectChanges();
-
-    const infoCard = component['projectInfoCard']();
-    infoCard!['form'].patchValue({
-      projectName: 'Project',
-      projectNumber: 'PN',
-      companyName: 'Company',
-      drawnBy: 'AI',
-      mapScale: '0',
-      includeReport: true,
-    });
+    component.ngOnInit();
+    mockProjectInfoCard(component);
 
     expect(component['canSubmit']()).toBe(false);
 
@@ -265,8 +271,21 @@ describe('DueDiligenceIndex', () => {
     expect(component['canSubmit']()).toBe(true);
   });
 
+  it('tracks request readiness details for the desktop request builder', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+
+    expect(component['hasSelectedAoi']()).toBe(false);
+    expect(component['isProjectInfoReady']()).toBe(true);
+    expect(component['hasSelectedItems']()).toBe(true);
+
+    component['aoiFiles'].set([new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' })]);
+
+    expect(component['hasSelectedAoi']()).toBe(true);
+  });
+
   it('opens service options modal and loads details', () => {
-    fixture.detectChanges();
+    component.ngOnInit();
 
     component['openServiceOptions'](1);
 
@@ -275,16 +294,37 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('refreshes request history', () => {
-    fixture.detectChanges();
-
     component['switchToHistory']();
-    fixture.detectChanges();
 
     expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(1);
 
     component['refreshHistory']();
-    fixture.detectChanges();
 
     expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(2);
   });
 });
+
+function mockProjectInfoCard(component: DueDiligenceIndex, reset = vi.fn()) {
+  Object.defineProperty(component, 'projectInfoCard', {
+    value: () => ({
+      valid: () => true,
+      reset,
+      value: () => ({
+        projectName: 'Project',
+        projectNumber: 'PN',
+        companyName: 'Company',
+        drawnBy: 'AI',
+        mapScale: '0',
+        includeReport: true,
+      }),
+    }),
+  });
+}
+
+function mockAoiCard(component: DueDiligenceIndex) {
+  Object.defineProperty(component, 'aoiCard', {
+    value: () => ({
+      reset: vi.fn(),
+    }),
+  });
+}

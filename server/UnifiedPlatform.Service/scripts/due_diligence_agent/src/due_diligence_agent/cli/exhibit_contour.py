@@ -20,7 +20,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate a topographic map exhibit for an AOI"
     )
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
     parser.add_argument("dem_file", help="Path to DEM GeoTIFF file")
     parser.add_argument("output_pdf", help="Output PDF file path")
     parser.add_argument("--minor-interval", type=int, default=1,

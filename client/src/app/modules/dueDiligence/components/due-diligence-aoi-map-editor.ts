@@ -7,7 +7,9 @@ import {
   ElementRef,
   OnDestroy,
   computed,
+  effect,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -24,6 +26,8 @@ import {
   DueDiligenceAoiSearchResult,
   DueDiligenceAoiSearchService,
 } from 'app/modules/dueDiligence/services/due-diligence-aoi-search.service';
+import type { Extent } from 'ol/extent';
+import { isEmpty } from 'ol/extent';
 import Feature from 'ol/Feature';
 import type Geometry from 'ol/geom/Geometry';
 import Draw, { createBox } from 'ol/interaction/Draw';
@@ -32,9 +36,13 @@ import Snap from 'ol/interaction/Snap';
 import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
 import Map from 'ol/Map';
-import { fromLonLat } from 'ol/proj';
+import { fromLonLat, getPointResolution } from 'ol/proj';
 import OSM from 'ol/source/OSM';
 import VectorSource from 'ol/source/Vector';
+import XYZ from 'ol/source/XYZ';
+import Fill from 'ol/style/Fill';
+import Stroke from 'ol/style/Stroke';
+import Style from 'ol/style/Style';
 import View from 'ol/View';
 import {
   catchError,
@@ -47,6 +55,8 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+
+type DueDiligenceBasemap = 'hybrid' | 'roads' | 'satellite';
 
 @Component({
   selector: 'app-due-diligence-aoi-map-editor',
@@ -82,9 +92,67 @@ import {
         }
       </div>
 
-      <div
-        #mapHost
-        class="h-[420px] w-full overflow-hidden rounded-box border border-base-300 bg-base-200"></div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs font-medium tracking-wide text-base-content/60 uppercase">Basemap</div>
+
+        <div class="inline-flex rounded-box bg-base-200 p-1">
+          @for (basemapOption of basemapOptions; track basemapOption.value) {
+            <button
+              type="button"
+              class="flex items-center gap-2 rounded-box px-3 py-2 text-sm transition"
+              [class.bg-base-100]="selectedBasemap() === basemapOption.value"
+              [class.shadow-sm]="selectedBasemap() === basemapOption.value"
+              [class.text-primary]="selectedBasemap() === basemapOption.value"
+              (click)="setBasemap(basemapOption.value)">
+              <app-icon [iconCode]="basemapOption.iconCode" class="text-base" />
+              <span>{{ basemapOption.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="relative">
+        <div
+          #mapHost
+          class="h-[420px] w-full overflow-hidden rounded-box border border-base-300 bg-base-200"></div>
+
+        <div
+          class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-end">
+          <div
+            class="pointer-events-auto w-full min-w-[18rem] max-w-[19.5rem] rounded-box border border-base-300/80 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
+                  View Scale
+                </div>
+                <div class="mt-1 text-[10px] whitespace-nowrap opacity-65">
+                  Edit to zoom the map view.
+                </div>
+              </div>
+              <div
+                class="shrink-0 rounded-full border border-base-300/80 bg-base-100 px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap tabular-nums text-base-content/80">
+                {{ currentViewScaleLabel() }}
+              </div>
+            </div>
+            <div class="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 whitespace-nowrap">
+              <div class="flex shrink-0 items-center gap-1 text-sm font-medium text-base-content/70">
+                <span>1"</span>
+                <span>=</span>
+              </div>
+              <input
+                type="number"
+                min="1"
+                class="input-bordered input input-sm min-w-0 w-full text-right tabular-nums"
+                [value]="viewScaleInput()"
+                placeholder="Scale"
+                (input)="onViewScaleInput($event)"
+                (blur)="commitViewScale()"
+                (keydown.enter)="commitViewScale()" />
+              <span class="shrink-0 text-sm font-medium text-base-content/70">'</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +160,9 @@ import {
 export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly aoiSearchService = inject(DueDiligenceAoiSearchService);
+
+  /** Imported AOI features rendered as a read-only preview layer. */
+  readonly importedFeatures = input<Feature<Geometry>[]>([]);
 
   /** Emitted when the current AOI is saved as a GeoJSON file. */
   readonly aoiSaved = output<File>();
@@ -102,30 +173,91 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   /** Emitted when the editor gains or loses a drawn feature. */
   readonly featureChanged = output<boolean>();
 
-  protected readonly mapHost = viewChild.required<ElementRef<HTMLDivElement>>('mapHost');
+  protected readonly mapHost = viewChild<ElementRef<HTMLDivElement>>('mapHost');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly hasFeature = signal(false);
   protected readonly searchText = signal('');
   protected readonly isSearching = signal(false);
   protected readonly isDirty = signal(false);
+  protected readonly viewScaleInput = signal('');
+  protected readonly selectedBasemap = signal<DueDiligenceBasemap>('roads');
   protected readonly searchResults = signal<DueDiligenceAoiSearchResult[]>([]);
+  protected readonly currentViewScale = signal<number | null>(null);
   protected readonly showSearchPanel = computed(
     () =>
       this.isSearching() || this.searchResults().length > 0 || this.searchText().trim().length >= 3,
   );
+  protected readonly currentViewScaleLabel = computed(() => {
+    const currentViewScale = this.currentViewScale();
+    return currentViewScale === null ? 'Unavailable' : this.formatScaleLabel(currentViewScale);
+  });
+  protected readonly basemapOptions = [
+    {
+      iconCode: 'map',
+      label: 'Roads',
+      value: 'roads',
+    },
+    {
+      iconCode: 'satellite_alt',
+      label: 'Satellite',
+      value: 'satellite',
+    },
+    {
+      iconCode: 'layers',
+      label: 'Hybrid',
+      value: 'hybrid',
+    },
+  ] as const;
 
   private readonly defaultCenter: [number, number] = [-98.5795, 39.8283];
   private readonly defaultZoom = 4;
   private readonly targetZoom = 16;
-  private readonly vectorSource = new VectorSource();
-  private readonly vectorLayer = new VectorLayer({
-    source: this.vectorSource,
+  private readonly defaultDpi = 25.4 / 0.28;
+  private readonly inchesPerMeter = 1000 / 25.4;
+  private readonly aoiOutlineStyle = new Style({
+    fill: new Fill({
+      color: 'rgba(220, 38, 38, 0)',
+    }),
+    stroke: new Stroke({
+      color: '#dc2626',
+      width: 3,
+    }),
+  });
+  private readonly roadsLayer = new TileLayer({
+    source: new OSM(),
+    visible: true,
+  });
+  private readonly satelliteLayer = new TileLayer({
+    source: new XYZ({
+      attributions: 'Tiles © Esri',
+      crossOrigin: 'anonymous',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    }),
+    visible: false,
+  });
+  private readonly hybridLabelsLayer = new TileLayer({
+    source: new XYZ({
+      attributions: 'Labels © Esri',
+      crossOrigin: 'anonymous',
+      url: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    }),
+    visible: false,
+  });
+  private readonly drawSource = new VectorSource();
+  private readonly drawLayer = new VectorLayer({
+    source: this.drawSource,
+    style: this.aoiOutlineStyle,
+  });
+  private readonly previewSource = new VectorSource();
+  private readonly previewLayer = new VectorLayer({
+    source: this.previewSource,
+    style: this.aoiOutlineStyle,
   });
   private readonly modifyInteraction = new Modify({
-    source: this.vectorSource,
+    source: this.drawSource,
   });
   private readonly snapInteraction = new Snap({
-    source: this.vectorSource,
+    source: this.drawSource,
   });
   private drawInteraction: Draw | null = null;
   private map: Map | null = null;
@@ -155,16 +287,29 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((results) => this.searchResults.set(results));
+
+    effect(() => {
+      this.syncImportedFeatures(this.importedFeatures());
+    });
+
+    this.syncBasemapVisibility(this.selectedBasemap());
   }
 
   ngAfterViewInit(): void {
+    const mapHost = this.mapHost();
+
+    if (!mapHost) {
+      return;
+    }
+
     this.map = new Map({
-      target: this.mapHost().nativeElement,
+      target: mapHost.nativeElement,
       layers: [
-        new TileLayer({
-          source: new OSM(),
-        }),
-        this.vectorLayer,
+        this.roadsLayer,
+        this.satelliteLayer,
+        this.hybridLabelsLayer,
+        this.previewLayer,
+        this.drawLayer,
       ],
       view: new View({
         center: fromLonLat(this.defaultCenter),
@@ -177,9 +322,13 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.map.addInteraction(this.snapInteraction);
 
     this.modifyInteraction.on('modifyend', () => this.syncEditorState());
-    this.vectorSource.on('addfeature', () => this.syncEditorState());
-    this.vectorSource.on('removefeature', () => this.syncEditorState());
+    this.drawSource.on('addfeature', () => this.syncEditorState());
+    this.drawSource.on('removefeature', () => this.syncEditorState());
+    this.map.getView().on('change:resolution', () => this.updateCurrentViewScale());
+    this.map.on('moveend', () => this.updateCurrentViewScale());
 
+    this.syncImportedFeatures(this.importedFeatures());
+    this.updateCurrentViewScale();
     requestAnimationFrame(() => this.map?.updateSize());
   }
 
@@ -192,7 +341,8 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   startPolygonDrawing(): void {
     this.startDrawing(
       new Draw({
-        source: this.vectorSource,
+        source: this.drawSource,
+        style: this.aoiOutlineStyle,
         type: 'Polygon',
       }),
     );
@@ -201,9 +351,10 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   startRectangleDrawing(): void {
     this.startDrawing(
       new Draw({
-        source: this.vectorSource,
+        source: this.drawSource,
         type: 'Circle',
         geometryFunction: createBox(),
+        style: this.aoiOutlineStyle,
       }),
     );
   }
@@ -223,7 +374,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   clearAoi(): void {
     this.savedGeoJson = '';
     this.setDrawInteraction(null);
-    this.vectorSource.clear();
+    this.drawSource.clear();
     this.setHasFeature(false);
     this.setDirty(false);
   }
@@ -233,6 +384,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.searchText.set('');
     this.searchResults.set([]);
     this.isSearching.set(false);
+    this.previewSource.clear();
     this.clearAoi();
 
     if (!this.map) {
@@ -241,6 +393,12 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
 
     this.map.getView().setCenter(fromLonLat(this.defaultCenter));
     this.map.getView().setZoom(this.defaultZoom);
+    this.updateCurrentViewScale();
+  }
+
+  protected setBasemap(basemap: DueDiligenceBasemap): void {
+    this.selectedBasemap.set(basemap);
+    this.syncBasemapVisibility(basemap);
   }
 
   protected selectSearchResult(result: DueDiligenceAoiSearchResult): void {
@@ -258,6 +416,22 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.isSearching.set(false);
   }
 
+  protected onViewScaleInput(event: Event): void {
+    this.viewScaleInput.set((event.target as HTMLInputElement).value);
+  }
+
+  protected commitViewScale(): void {
+    const currentViewScale = this.currentViewScale();
+    const requestedFeetPerInch = this.normalizeViewScale(this.viewScaleInput());
+
+    if (requestedFeetPerInch === null) {
+      this.viewScaleInput.set(this.formatViewScaleInput(currentViewScale));
+      return;
+    }
+
+    this.applyRequestedViewScale(requestedFeetPerInch);
+  }
+
   private startDrawing(drawInteraction: Draw): void {
     if (!this.map) {
       return;
@@ -267,7 +441,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
       this.setDirty(true);
     }
 
-    this.vectorSource.clear();
+    this.drawSource.clear();
     this.setHasFeature(false);
     this.setDrawInteraction(drawInteraction);
 
@@ -290,8 +464,66 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   }
 
   private getCurrentFeature(): Feature<Geometry> | null {
-    const [feature] = this.vectorSource.getFeatures();
+    const [feature] = this.drawSource.getFeatures();
     return feature ?? null;
+  }
+
+  private syncImportedFeatures(features: Feature<Geometry>[]): void {
+    this.previewSource.clear();
+
+    if (!features.length) {
+      return;
+    }
+
+    this.previewSource.addFeatures(
+      features.map((feature) => {
+        const previewFeature = feature.clone();
+        previewFeature.setStyle(this.aoiOutlineStyle);
+        return previewFeature;
+      }),
+    );
+    this.fitToAoi(this.previewSource.getExtent());
+  }
+
+  private fitToAoi(extent: Extent | null): void {
+    if (!this.map || !extent || isEmpty(extent)) {
+      return;
+    }
+
+    this.map.getView().fit(extent, {
+      padding: [24, 24, 24, 24],
+      duration: 250,
+      maxZoom: this.targetZoom,
+    });
+  }
+
+  private syncBasemapVisibility(basemap: DueDiligenceBasemap): void {
+    this.roadsLayer.setVisible(basemap === 'roads');
+    this.satelliteLayer.setVisible(basemap === 'satellite' || basemap === 'hybrid');
+    this.hybridLabelsLayer.setVisible(basemap === 'hybrid');
+  }
+
+  private updateCurrentViewScale(): void {
+    const view = this.map?.getView();
+    const center = view?.getCenter();
+    const resolution = view?.getResolution();
+    const projection = view?.getProjection();
+
+    if (!center || !resolution || !projection) {
+      this.currentViewScale.set(null);
+      return;
+    }
+
+    const pointResolution = getPointResolution(projection, resolution, center, 'm');
+
+    if (!Number.isFinite(pointResolution) || pointResolution <= 0) {
+      this.currentViewScale.set(null);
+      return;
+    }
+
+    const currentViewScale = (pointResolution * this.inchesPerMeter * this.defaultDpi) / 12;
+    this.currentViewScale.set(currentViewScale);
+    this.viewScaleInput.set(this.formatViewScaleInput(currentViewScale));
   }
 
   private syncEditorState(): void {
@@ -326,5 +558,52 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
 
     this.hasFeature.set(hasFeature);
     this.featureChanged.emit(hasFeature);
+  }
+
+  private applyRequestedViewScale(requestedFeetPerInch: number): void {
+    if (!Number.isFinite(requestedFeetPerInch) || requestedFeetPerInch <= 0 || !this.map) {
+      return;
+    }
+
+    const view = this.map.getView();
+    const center = view.getCenter();
+    const resolution = view.getResolution();
+    const projection = view.getProjection();
+
+    if (!center || !resolution || !projection) {
+      return;
+    }
+
+    const pointResolution = getPointResolution(projection, resolution, center, 'm');
+    const pointResolutionFactor = pointResolution / resolution;
+    const targetPointResolution =
+      (requestedFeetPerInch * 12) / (this.inchesPerMeter * this.defaultDpi);
+    const targetResolution = targetPointResolution / pointResolutionFactor;
+
+    if (!Number.isFinite(targetResolution) || targetResolution <= 0) {
+      return;
+    }
+
+    view.setResolution(targetResolution);
+  }
+
+  private formatScaleLabel(feetPerInch: number) {
+    const roundedFeetPerInch =
+      feetPerInch >= 100 ? Math.round(feetPerInch) : Math.round(feetPerInch * 10) / 10;
+
+    return `1" = ${roundedFeetPerInch.toLocaleString()}'`;
+  }
+
+  private formatViewScaleInput(feetPerInch: number | null) {
+    if (feetPerInch === null) {
+      return '';
+    }
+
+    return Math.max(1, Math.round(feetPerInch)).toString();
+  }
+
+  private normalizeViewScale(value: string) {
+    const parsed = Number.parseInt(value.trim(), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
 }

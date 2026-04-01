@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ColDef } from 'ag-grid-community';
 import { Button } from 'app/components/button/button';
+import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import { PageComponent } from 'app/components/page/page';
 import { Table } from 'app/components/table/table';
@@ -35,6 +36,7 @@ import { forkJoin } from 'rxjs';
   selector: 'app-due-diligence',
   imports: [
     Button,
+    Card,
     DueDiligenceAoiCard,
     DueDiligenceNavBar,
     DueDiligenceOutputListCard,
@@ -53,7 +55,7 @@ import { forkJoin } from 'rxjs';
         <app-due-diligence-nav-bar [isLoading]="isLoading()" [showRefresh]="false" />
       </ng-template>
 
-      <div class="flex h-full flex-col gap-6 overflow-y-auto p-6 pb-10">
+      <div class="flex min-h-full flex-col gap-6 p-6 pb-10">
         <div role="tablist" class="tabs-box tabs">
           <button
             type="button"
@@ -74,67 +76,137 @@ import { forkJoin } from 'rxjs';
         </div>
 
         @if (activeTab() === 'new') {
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div class="lg:col-span-7">
+          <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+            <div class="order-2 xl:order-1 xl:col-span-5">
+              <div
+                class="flex flex-col gap-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-7rem)] xl:self-start xl:overflow-y-auto xl:pr-2">
+                <div class="rounded-box border border-base-300 bg-base-100 px-4 py-3 shadow-sm">
+                  <div
+                    class="text-xs font-semibold tracking-[0.24em] text-base-content/50 uppercase">
+                    Request Builder
+                  </div>
+                  <div class="mt-1 text-sm opacity-70">
+                    Select the downloads and exhibits you want, then queue the request once the AOI
+                    is ready.
+                  </div>
+                </div>
+
+                <app-due-diligence-project-info-card
+                  [isSubmitting]="isSubmitting()" />
+
+                <app-card title="Downloads" bodyClasses="gap-3">
+                  <div class="flex items-center justify-between gap-3 text-xs opacity-70">
+                    <span>Source data and analysis services</span>
+                    <span class="badge badge-sm">{{ services().length }}</span>
+                  </div>
+
+                  <app-due-diligence-service-list-card
+                    [services]="services()"
+                    [selectedServiceIds]="selectedServiceIds()"
+                    [isLoading]="isLoading()"
+                    (serviceToggled)="toggleService($event)"
+                    (optionsOpened)="openServiceOptions($event)" />
+                </app-card>
+
+                <app-card title="Exhibits" bodyClasses="gap-3">
+                  <div class="flex items-center justify-between gap-3 text-xs opacity-70">
+                    <span>Generated mapping and deliverable outputs</span>
+                    <span class="badge badge-sm">{{ outputs().length }}</span>
+                  </div>
+
+                  <app-due-diligence-output-list-card
+                    [outputs]="outputs()"
+                    [selectedOutputIds]="selectedOutputIds()"
+                    [selectedServiceIds]="selectedServiceIds()"
+                    [isLoading]="isLoading()"
+                    (outputToggled)="toggleOutput($event)"
+                    (optionsOpened)="openOutputOptions($event)" />
+                </app-card>
+
+                @if (errorMessage()) {
+                  <div class="alert alert-error">
+                    <app-icon iconCode="error" />
+                    <span>{{ errorMessage() }}</span>
+                  </div>
+                }
+
+                <app-card title="Submit" bodyClasses="gap-3">
+                  <div class="flex items-center justify-between gap-3 text-xs opacity-70">
+                    <span>{{ selectedServiceCount() }} downloads selected</span>
+                    <span>{{ selectedOutputCount() }} exhibits selected</span>
+                  </div>
+
+                  <div class="rounded-box border border-base-300 bg-base-100 px-3 py-2">
+                    <div class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
+                      Submission Requirements
+                    </div>
+                    <div class="mt-1 text-xs opacity-70">
+                      These inputs are required before processing can begin.
+                    </div>
+                  </div>
+
+                  <ul class="space-y-1 text-xs">
+                    <li class="flex items-center gap-2">
+                      <app-icon
+                        [iconCode]="hasSelectedAoi() ? 'check_circle' : 'radio_button_unchecked'"
+                        class="text-sm"
+                        [class.text-success]="hasSelectedAoi()"
+                        [class.opacity-40]="!hasSelectedAoi()" />
+                      <span [class.opacity-50]="!hasSelectedAoi()">AOI selected</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <app-icon
+                        [iconCode]="
+                          isProjectInfoReady() ? 'check_circle' : 'radio_button_unchecked'
+                        "
+                        class="text-sm"
+                        [class.text-success]="isProjectInfoReady()"
+                        [class.opacity-40]="!isProjectInfoReady()" />
+                      <span [class.opacity-50]="!isProjectInfoReady()">Project info complete</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <app-icon
+                        [iconCode]="hasSelectedItems() ? 'check_circle' : 'radio_button_unchecked'"
+                        class="text-sm"
+                        [class.text-success]="hasSelectedItems()"
+                        [class.opacity-40]="!hasSelectedItems()" />
+                      <span [class.opacity-50]="!hasSelectedItems()">
+                        Downloads or exhibits chosen
+                      </span>
+                    </li>
+                  </ul>
+
+                  <app-button
+                    icon="play_arrow"
+                    text="Queue for Processing"
+                    color="Primary"
+                    classes="w-full btn-sm"
+                    [disabled]="!canSubmit()"
+                    [loading]="isSubmitting()"
+                    (click)="startProcessing()" />
+                </app-card>
+              </div>
+            </div>
+
+            <div class="order-1 xl:order-2 xl:col-span-7">
               <app-due-diligence-aoi-card (aoiFilesSelected)="onAoiFilesSelected($event)" />
             </div>
-
-            <div class="lg:col-span-5">
-              <app-due-diligence-project-info-card [isSubmitting]="isSubmitting()" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <app-due-diligence-service-list-card
-              [services]="services()"
-              [selectedServiceIds]="selectedServiceIds()"
-              [isLoading]="isLoading()"
-              (serviceToggled)="toggleService($event)"
-              (optionsOpened)="openServiceOptions($event)" />
-
-            <app-due-diligence-output-list-card
-              [outputs]="outputs()"
-              [selectedOutputIds]="selectedOutputIds()"
-              [selectedServiceIds]="selectedServiceIds()"
-              [isLoading]="isLoading()"
-              (outputToggled)="toggleOutput($event)"
-              (optionsOpened)="openOutputOptions($event)" />
-          </div>
-
-          @if (errorMessage()) {
-            <div class="alert alert-error">
-              <app-icon iconCode="error" />
-              <span>{{ errorMessage() }}</span>
-            </div>
-          }
-
-          <div class="flex items-center justify-between gap-4">
-            <div class="text-sm opacity-70">
-              {{ selectedServiceCount() }} downloads, {{ selectedOutputCount() }} exhibits selected
-            </div>
-
-            <app-button
-              icon="play_arrow"
-              text="Queue for Processing"
-              color="Primary"
-              [fab]="true"
-              [disabled]="!canSubmit()"
-              [loading]="isSubmitting()"
-              (click)="startProcessing()" />
           </div>
         } @else {
-          <div class="flex h-full flex-col">
-            <app-button
-              [fab]="true"
-              icon="refresh"
-              text="Refresh"
-              color="Primary"
-              classes="btn-sm"
-              [loading]="isLoading()"
-              [disabled]="isLoading()"
-              (click)="refreshHistory()" />
+          <div class="flex h-full min-h-0 flex-col gap-4">
+            <div class="flex justify-end">
+              <app-button
+                icon="refresh"
+                text="Refresh"
+                color="Primary"
+                classes="btn-sm"
+                [loading]="isLoading()"
+                [disabled]="isLoading()"
+                (click)="refreshHistory()" />
+            </div>
+
             <app-table
-              class="flex flex-1 flex-col"
+              class="flex min-h-0 flex-1 flex-col"
               [rowData]="reportRequests()"
               [columnDefs]="columnDefs"
               [defaultColumnDefs]="defaultColDef"
@@ -197,6 +269,14 @@ export class DueDiligenceIndex implements OnInit {
 
   protected readonly selectedServiceCount = computed(() => this.selectedServiceIds().size);
   protected readonly selectedOutputCount = computed(() => this.selectedOutputIds().size);
+  protected readonly hasSelectedAoi = computed(() => this.aoiFiles().length > 0);
+  protected readonly isProjectInfoReady = computed(() => {
+    const info = this.projectInfoCard();
+    return !!info && info.valid();
+  });
+  protected readonly hasSelectedItems = computed(
+    () => this.selectedServiceCount() > 0 || this.selectedOutputCount() > 0,
+  );
 
   protected readonly defaultColDef: ColDef = {
     sortable: true,
@@ -552,7 +632,11 @@ export class DueDiligenceIndex implements OnInit {
     return idx >= 0 ? fileName.slice(idx + 1) : '';
   }
 
-  private getRequestErrorMessage(defaultMessage: string, unreachableMessage: string, error: unknown) {
+  private getRequestErrorMessage(
+    defaultMessage: string,
+    unreachableMessage: string,
+    error: unknown,
+  ) {
     if (error instanceof HttpErrorResponse && error.status === 0) {
       return unreachableMessage;
     }

@@ -150,7 +150,12 @@ public class DueDiligenceWorker(
                             Exhibits = exhibits
                         };
 
-                        var configFilePath = Path.Combine(reportRequestFolder, "config.json");
+                        var logsFolder = Path.Combine(reportRequestFolder, "logs");
+                        if (!fileSystem.DirectoryExists(logsFolder))
+                            fileSystem.CreateDirectory(logsFolder);
+                        Directory.CreateDirectory(logsFolder);
+
+                        var configFilePath = Path.Combine(logsFolder, "config.json");
                         var configJson = JsonSerializer.Serialize(requestConfig, new JsonSerializerOptions { WriteIndented = true });
                         fileSystem.WriteAllText(configFilePath, configJson);
 

@@ -16,6 +16,7 @@ from matplotlib.patches import Rectangle
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 import numpy as np
 
+from ..utils.geo import validate_aoi
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT, MAP_WIDTH, MAP_HEIGHT,
     _get_engineering_scale, _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -50,7 +51,7 @@ def generate_vicinity_map(
     metadata.setdefault("exhibit_name", "EXHIBIT - VICINITY MAP")
         
     # 1. Load Data
-    gdf = gpd.read_file(aoi_path)
+    gdf = validate_aoi(aoi_path)
     
     # Reproject to Web Mercator for Contextily
     if gdf.crs.to_epsg() != 3857:

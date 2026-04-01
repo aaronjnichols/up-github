@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   output,
   signal,
   viewChild,
@@ -10,219 +11,231 @@ import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { FileInput } from 'app/components/file-input/file-input';
 import { Icon } from 'app/components/icon/icon';
-import { Modal } from 'app/components/modal/modal';
 import { DueDiligenceAoiMapEditor } from 'app/modules/dueDiligence/components/due-diligence-aoi-map-editor';
-
-export type DueDiligenceAoiSourceMode = 'draw' | 'upload';
+import {
+  DueDiligenceAoiImportResult,
+  DueDiligenceAoiImportService,
+} from 'app/modules/dueDiligence/services/due-diligence-aoi-import.service';
 
 @Component({
   selector: 'app-due-diligence-aoi-card',
-  imports: [Button, Card, DueDiligenceAoiMapEditor, FileInput, Icon, Modal],
+  imports: [Button, Card, DueDiligenceAoiMapEditor, FileInput, Icon],
   template: `
-    <app-card title="AOI" classes="h-full">
-      <div class="flex flex-col gap-4">
-        <div class="text-sm opacity-70">
-          Draw an AOI on the map or upload an existing shapefile bundle.
+    <app-card title="AOI" classes="h-full" bodyClasses="gap-3 xl:gap-4">
+      <div class="flex flex-col gap-3 xl:gap-4">
+        <app-due-diligence-aoi-map-editor
+          [importedFeatures]="importedPreviewFeatures()"
+          (aoiSaved)="onDrawnAoiSaved($event)"
+          (dirtyChanged)="onDrawnAoiDirtyChanged($event)"
+          (featureChanged)="onDrawnFeatureChanged($event)" />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <app-button
+            text="Draw Polygon"
+            icon="shape_line"
+            color="Primary"
+            classes="btn-sm"
+            (click)="startPolygonDrawing()" />
+          <app-button
+            text="Draw Rectangle"
+            icon="crop_square"
+            color="Primary"
+            classes="btn-sm btn-outline"
+            (click)="startRectangleDrawing()" />
+          <app-button
+            text="Save AOI"
+            icon="save"
+            color="Primary"
+            classes="btn-sm"
+            [disabled]="!hasDrawnFeature()"
+            (click)="saveDrawnAoi()" />
+
+          <div class="mx-1 hidden h-6 w-px bg-base-300 sm:block"></div>
+
+          <app-file-input
+            accept=".zip,.kml"
+            [multiple]="false"
+            (fileSelected)="onUploadFilesSelected($event)" />
+
+          <div class="mx-1 hidden h-6 w-px bg-base-300 sm:block"></div>
+
+          <app-button
+            text="Clear"
+            icon="delete"
+            color="Ghost"
+            classes="btn-sm"
+            [disabled]="!canClearActiveAoi()"
+            (click)="clearActiveAoi()" />
         </div>
 
-        <div class="grid grid-cols-2 gap-2 rounded-box bg-base-200 p-1">
-          <button
-            type="button"
-            class="rounded-box px-4 py-2 text-sm font-medium transition"
-            [class.bg-base-100]="sourceMode() === 'draw'"
-            [class.shadow-sm]="sourceMode() === 'draw'"
-            [class.text-primary]="sourceMode() === 'draw'"
-            (click)="requestSourceChange('draw')">
-            Draw AOI
-          </button>
-          <button
-            type="button"
-            class="rounded-box px-4 py-2 text-sm font-medium transition"
-            [class.bg-base-100]="sourceMode() === 'upload'"
-            [class.shadow-sm]="sourceMode() === 'upload'"
-            [class.text-primary]="sourceMode() === 'upload'"
-            (click)="requestSourceChange('upload')">
-            Upload Files
-          </button>
-        </div>
-
-        @if (sourceMode() === 'draw') {
-          <app-due-diligence-aoi-map-editor
-            (aoiSaved)="onDrawnAoiSaved($event)"
-            (dirtyChanged)="onDrawnAoiDirtyChanged($event)"
-            (featureChanged)="onDrawnFeatureChanged($event)" />
-
-          <div class="flex flex-wrap gap-2">
-            <app-button
-              text="Draw Polygon"
-              icon="shape_line"
-              color="Primary"
-              classes="btn-sm"
-              (click)="startPolygonDrawing()" />
-            <app-button
-              text="Draw Rectangle"
-              icon="crop_square"
-              color="Secondary"
-              classes="btn-sm"
-              (click)="startRectangleDrawing()" />
-            <app-button
-              text="Clear"
-              icon="delete"
-              color="Ghost"
-              classes="btn-sm"
-              [disabled]="!hasDrawnFeature()"
-              (click)="clearDrawnAoi()" />
-            <app-button
-              text="Save AOI"
-              icon="save"
-              color="Primary"
-              classes="btn-sm"
-              [disabled]="!hasDrawnFeature()"
-              (click)="saveDrawnAoi()" />
-          </div>
-
+        @if (isImportingUpload()) {
           <div
-            class="flex items-center gap-3 rounded-box border bg-base-200 px-4 py-3 text-sm"
-            [class.border-warning]="isDrawnAoiDirty()"
-            [class.border-success]="!isDrawnAoiDirty() && !!drawnFile()"
-            [class.border-base-300]="!isDrawnAoiDirty() && !drawnFile()"
-            [class.text-warning]="isDrawnAoiDirty()"
-            [class.text-success]="!isDrawnAoiDirty() && !!drawnFile()">
-            <app-icon [iconCode]="drawStatusIcon()" />
-            <span>{{ drawStatusText() }}</span>
+            class="flex items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm">
+            <app-icon iconCode="sync" class="animate-spin" />
+            <span>Preparing AOI preview...</span>
           </div>
-        } @else {
-          <app-file-input (fileSelected)="onUploadFilesSelected($event)" />
+        }
 
-          <div class="flex flex-col gap-2">
-            @for (file of uploadFiles(); track file.name) {
-              <div
-                class="flex justify-between rounded border border-base-300 bg-base-200 px-3 py-2 text-sm">
-                <div class="flex items-center gap-2">
-                  <div class="font-medium">{{ file.name }}</div>
-                  <span class="opacity-50">-</span>
-                  <div class="opacity-70">{{ formatBytes(file.size) }}</div>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-circle btn-ghost btn-xs"
-                  title="Remove File"
-                  (click)="removeSelectedFile(file)">
-                  <app-icon iconCode="close" class="text-xs!" classList="block" />
-                </button>
-              </div>
-            }
+        @if (uploadErrorMessage()) {
+          <div class="alert alert-error">
+            <app-icon iconCode="error" />
+            <span>{{ uploadErrorMessage() }}</span>
+          </div>
+        }
+
+        @if (uploadedAoi(); as importedAoi) {
+          <div
+            class="flex items-center gap-3 rounded-box border border-success bg-base-100 px-4 py-2.5 text-sm">
+            <app-icon iconCode="check_circle" class="text-success" />
+            <div class="min-w-0">
+              <span class="font-medium">{{ importedAoi.sourceFile.name }}</span>
+              <span class="ml-2 opacity-70">
+                {{ formatBytes(importedAoi.sourceFile.size) }} &bull; {{ importedAoi.statusMessage }}
+              </span>
+            </div>
+          </div>
+        }
+
+        @if (!uploadedAoi() && !isImportingUpload() && !uploadErrorMessage()) {
+          <div
+            class="flex items-center gap-2 rounded-box border px-3 py-2 text-sm"
+            [class.border-base-300]="statusTone() === 'default'"
+            [class.border-warning]="statusTone() === 'warning'"
+            [class.border-success]="statusTone() === 'success'"
+            [class.text-warning]="statusTone() === 'warning'"
+            [class.text-success]="statusTone() === 'success'">
+            <app-icon [iconCode]="statusIcon()" />
+            <span>{{ statusText() }}</span>
           </div>
         }
       </div>
     </app-card>
-
-    <app-modal [(visible)]="showReplaceSourceModal" title="Replace AOI" width="Small">
-      <div class="text-sm opacity-80">
-        Switching AOI sources will clear the current AOI selection. Continue?
-      </div>
-      <ng-template #footer>
-        <div class="flex justify-end gap-2">
-          <app-button text="Cancel" color="Ghost" classes="btn-sm" (click)="cancelSourceChange()" />
-          <app-button
-            text="Replace AOI"
-            color="Primary"
-            classes="btn-sm"
-            (click)="confirmSourceChange()" />
-        </div>
-      </ng-template>
-    </app-modal>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DueDiligenceAoiCard {
+  private readonly aoiImportService = inject(DueDiligenceAoiImportService);
+
   /** Emitted when the active AOI files change. */
   readonly aoiFilesSelected = output<File[]>();
 
   protected readonly mapEditor = viewChild(DueDiligenceAoiMapEditor);
-  protected readonly sourceMode = signal<DueDiligenceAoiSourceMode>('draw');
-  protected readonly uploadFiles = signal<File[]>([]);
+  protected readonly uploadInput = viewChild(FileInput);
   protected readonly drawnFile = signal<File | null>(null);
   protected readonly hasDrawnFeature = signal(false);
   protected readonly isDrawnAoiDirty = signal(false);
-  protected readonly showReplaceSourceModal = signal(false);
-  protected readonly pendingSourceMode = signal<DueDiligenceAoiSourceMode | null>(null);
-  protected readonly hasActiveAoi = computed(
+  protected readonly uploadedAoi = signal<DueDiligenceAoiImportResult | null>(null);
+  protected readonly isImportingUpload = signal(false);
+  protected readonly uploadErrorMessage = signal('');
+  protected readonly importedPreviewFeatures = computed(() => this.uploadedAoi()?.features ?? []);
+  protected readonly canClearActiveAoi = computed(
     () =>
-      this.uploadFiles().length > 0 ||
+      this.uploadedAoi() !== null ||
       this.drawnFile() !== null ||
       this.hasDrawnFeature() ||
       this.isDrawnAoiDirty(),
   );
-  protected readonly drawStatusIcon = computed(() => {
+  protected readonly statusTone = computed(() => {
+    if (this.uploadErrorMessage()) {
+      return 'error';
+    }
+
+    if (this.isImportingUpload() || this.isDrawnAoiDirty()) {
+      return 'warning';
+    }
+
+    if (this.uploadedAoi() || this.drawnFile()) {
+      return 'success';
+    }
+
+    return 'default';
+  });
+  protected readonly statusIcon = computed(() => {
+    if (this.uploadErrorMessage()) {
+      return 'error';
+    }
+
+    if (this.isImportingUpload()) {
+      return 'sync';
+    }
+
     if (this.isDrawnAoiDirty()) {
       return 'warning';
     }
 
-    return this.drawnFile() ? 'check_circle' : 'polyline';
+    if (this.uploadedAoi() || this.drawnFile()) {
+      return 'check_circle';
+    }
+
+    return 'map';
   });
-  protected readonly drawStatusText = computed(() => {
+  protected readonly statusText = computed(() => {
+    if (this.uploadErrorMessage()) {
+      return this.uploadErrorMessage();
+    }
+
+    if (this.isImportingUpload()) {
+      return 'Preparing AOI preview...';
+    }
+
+    if (this.uploadedAoi()) {
+      return this.uploadedAoi()!.statusMessage;
+    }
+
     if (this.isDrawnAoiDirty()) {
       return 'Unsaved changes. Save the AOI before submitting the request.';
     }
 
     if (this.drawnFile()) {
-      return `Saved as ${this.drawnFile()!.name}.`;
+      return 'Saved AOI';
     }
 
-    return 'No AOI saved.';
+    if (this.hasDrawnFeature()) {
+      return 'AOI drawn. Save the AOI before submitting the request.';
+    }
+
+    return 'No AOI selected.';
   });
 
   reset() {
-    this.sourceMode.set('draw');
-    this.uploadFiles.set([]);
+    this.uploadInput()?.reset();
+    this.uploadedAoi.set(null);
+    this.uploadErrorMessage.set('');
+    this.isImportingUpload.set(false);
     this.drawnFile.set(null);
     this.hasDrawnFeature.set(false);
     this.isDrawnAoiDirty.set(false);
-    this.showReplaceSourceModal.set(false);
-    this.pendingSourceMode.set(null);
     this.mapEditor()?.reset();
     this.aoiFilesSelected.emit([]);
   }
 
-  protected requestSourceChange(mode: DueDiligenceAoiSourceMode) {
-    if (mode === this.sourceMode()) {
+  protected async onUploadFilesSelected(files: File[]) {
+    const [file] = files ?? [];
+
+    if (!file) {
       return;
     }
 
-    if (this.hasActiveAoi()) {
-      this.pendingSourceMode.set(mode);
-      this.showReplaceSourceModal.set(true);
-      return;
+    this.isImportingUpload.set(true);
+    this.uploadErrorMessage.set('');
+
+    try {
+      const importedAoi = await this.aoiImportService.importFile(file);
+      this.clearDrawnState(false);
+      this.uploadedAoi.set(importedAoi);
+      this.isImportingUpload.set(false);
+      this.aoiFilesSelected.emit([importedAoi.submissionFile]);
+    } catch (error) {
+      this.clearImportedAoi(false);
+      this.clearDrawnState(false);
+      this.aoiFilesSelected.emit([]);
+      this.isImportingUpload.set(false);
+      this.uploadErrorMessage.set(this.getImportErrorMessage(error));
     }
-
-    this.sourceMode.set(mode);
-  }
-
-  protected confirmSourceChange() {
-    const nextSourceMode = this.pendingSourceMode();
-
-    if (!nextSourceMode) {
-      return;
-    }
-
-    this.clearActiveAoi();
-    this.sourceMode.set(nextSourceMode);
-    this.pendingSourceMode.set(null);
-    this.showReplaceSourceModal.set(false);
-  }
-
-  protected cancelSourceChange() {
-    this.pendingSourceMode.set(null);
-    this.showReplaceSourceModal.set(false);
-  }
-
-  protected onUploadFilesSelected(files: File[]) {
-    this.uploadFiles.set(files ?? []);
-    this.aoiFilesSelected.emit(files ?? []);
   }
 
   protected onDrawnAoiSaved(file: File) {
+    this.uploadErrorMessage.set('');
     this.drawnFile.set(file);
     this.isDrawnAoiDirty.set(false);
     this.aoiFilesSelected.emit([file]);
@@ -241,10 +254,18 @@ export class DueDiligenceAoiCard {
   }
 
   protected startPolygonDrawing() {
+    if (this.uploadedAoi()) {
+      this.clearImportedAoi(true);
+    }
+
     this.mapEditor()?.startPolygonDrawing();
   }
 
   protected startRectangleDrawing() {
+    if (this.uploadedAoi()) {
+      this.clearImportedAoi(true);
+    }
+
     this.mapEditor()?.startRectangleDrawing();
   }
 
@@ -252,18 +273,10 @@ export class DueDiligenceAoiCard {
     this.mapEditor()?.saveAoi();
   }
 
-  protected clearDrawnAoi() {
-    this.mapEditor()?.clearAoi();
-    this.drawnFile.set(null);
-    this.hasDrawnFeature.set(false);
-    this.isDrawnAoiDirty.set(false);
+  protected clearActiveAoi() {
+    this.clearImportedAoi(false);
+    this.clearDrawnState(false);
     this.aoiFilesSelected.emit([]);
-  }
-
-  protected removeSelectedFile(fileToRemove: File) {
-    const updatedFiles = this.uploadFiles().filter((file) => file.name !== fileToRemove.name);
-    this.uploadFiles.set(updatedFiles);
-    this.aoiFilesSelected.emit(updatedFiles);
   }
 
   protected formatBytes(bytes: number) {
@@ -274,12 +287,32 @@ export class DueDiligenceAoiCard {
     return `${mb.toFixed(1)} MB`;
   }
 
-  private clearActiveAoi() {
-    this.uploadFiles.set([]);
+  private clearDrawnState(emitSelection: boolean) {
+    this.mapEditor()?.clearAoi();
     this.drawnFile.set(null);
     this.hasDrawnFeature.set(false);
     this.isDrawnAoiDirty.set(false);
-    this.mapEditor()?.reset();
-    this.aoiFilesSelected.emit([]);
+
+    if (emitSelection) {
+      this.aoiFilesSelected.emit([]);
+    }
+  }
+
+  private clearImportedAoi(emitSelection: boolean) {
+    this.uploadInput()?.reset();
+    this.uploadedAoi.set(null);
+    this.uploadErrorMessage.set('');
+
+    if (emitSelection) {
+      this.aoiFilesSelected.emit([]);
+    }
+  }
+
+  private getImportErrorMessage(error: unknown) {
+    if (error instanceof Error && error.message) {
+      return error.message;
+    }
+
+    return 'Unable to preview the uploaded AOI.';
   }
 }

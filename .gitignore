@@ -379,6 +379,7 @@ server/.claude/
 server/.venv/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
+server/UnifiedPlatform.Service/scripts/due_diligence_agent/.env.local
 server/azurite/
 
 # Agent working folders
@@ -387,3 +388,11 @@ server/azurite/
 # LLM eval local outputs
 .llm-eval-runs/
 server/UnifiedPlatform.LlmEval/Assets/**/dataset.local.json
+
+# Temporary output folders
+server/output/
+server/test-results/
+client/output/
+
+# Codex logs
+.codex-logs/

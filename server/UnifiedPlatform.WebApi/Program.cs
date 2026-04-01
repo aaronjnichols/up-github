@@ -1,4 +1,5 @@
 using Azure.Identity;
+using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -112,10 +113,10 @@ string azureConnectionString = builder.Configuration.GetConnectionString("azureC
 
 builder.Services.AddAzureClients(clientBuilder =>
 {
-    clientBuilder.AddBlobServiceClient(azureConnectionString);
     clientBuilder.AddQueueServiceClient(azureConnectionString);
     clientBuilder.AddTableServiceClient(azureConnectionString);
 });
+builder.Services.AddSingleton(_ => CreateBlobServiceClient(azureConnectionString));
 
 builder.Services.Configure<FormOptions>(x =>
 {
@@ -171,3 +172,12 @@ foreach (var module in modules)
 }
 
 app.Run();
+
+static bool IsAzuriteConnectionString(string connectionString)
+    => connectionString.Contains("devstoreaccount1", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("127.0.0.1:10000", StringComparison.OrdinalIgnoreCase);
+
+static BlobServiceClient CreateBlobServiceClient(string connectionString)
+    => IsAzuriteConnectionString(connectionString)
+        ? new BlobServiceClient(connectionString, new BlobClientOptions(BlobClientOptions.ServiceVersion.V2023_11_03))
+        : new BlobServiceClient(connectionString);

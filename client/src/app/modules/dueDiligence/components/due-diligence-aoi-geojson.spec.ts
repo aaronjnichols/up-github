@@ -53,7 +53,8 @@ describe('due diligence AOI GeoJSON helpers', () => {
     const file = createDrawnAoiFile(polygonFeature);
 
     expect(file.name).toBe(drawnAoiFileName);
-    expect(file.type).toBe(drawnAoiMimeType);
+    expect(drawnAoiMimeType).toBe('application/geo+json');
+    expect(file.type).toBe('application/geo+json');
     expect(file.size).toBeGreaterThan(0);
   });
 

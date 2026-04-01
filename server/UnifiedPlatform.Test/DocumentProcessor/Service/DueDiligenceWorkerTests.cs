@@ -27,7 +27,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
         private Mock<BlobContainerClient> _containerClientMock = null!;
         private Mock<BlobClient> _blobClientMock = null!;
         private UnifiedPlatformDataContext _dbContext = null!;
+        private string _capturedConfigPath = string.Empty;
         private string _capturedConfigJson = string.Empty;
+        private string _capturedPythonArguments = string.Empty;
 
         [TestInitialize]
         public void Initialize()
@@ -90,6 +92,20 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
         }
 
         [TestMethod]
+        public async Task ExecuteAsync_SingleKml_AoiPathPassesThrough()
+        {
+            await ExecuteWorkerAsync(new[]
+            {
+                CreateFile(1, 1, "site.kml", "application/vnd.google-earth.kml+xml"),
+            });
+
+            var aoiPath = GetAoiPathFromConfig();
+            Assert.AreEqual("site.kml", Path.GetFileName(aoiPath));
+            Assert.IsFalse(aoiPath.EndsWith("1.zip", StringComparison.OrdinalIgnoreCase));
+            await AssertWorkerCompletedAsync(1, 1);
+        }
+
+        [TestMethod]
         public async Task ExecuteAsync_MultipleFiles_ZipsAoi()
         {
             await ExecuteWorkerAsync(new[]
@@ -108,7 +124,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
         private async Task ExecuteWorkerAsync(IEnumerable<DueDiligenceReportRequestFile> files)
         {
             var cts = new CancellationTokenSource();
+            _capturedConfigPath = string.Empty;
             _capturedConfigJson = string.Empty;
+            _capturedPythonArguments = string.Empty;
 
             SetupCommonWorkerMocks(cts);
             SeedPendingRequest(1, files);
@@ -139,13 +157,21 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             _fileSystemMock.Setup(x => x.CreateDirectory(It.IsAny<string>()));
             _fileSystemMock.Setup(x => x.DeleteDirectory(It.IsAny<string>(), It.IsAny<bool>()));
             _fileSystemMock.Setup(x => x.WriteAllText(It.IsAny<string>(), It.IsAny<string>()))
-                .Callback<string, string>((_, contents) => _capturedConfigJson = contents);
+                .Callback<string, string>((path, contents) =>
+                {
+                    _capturedConfigPath = path;
+                    _capturedConfigJson = contents;
+                });
 
             _pythonRunnerMock.Setup(x => x.GetPythonPath()).Returns("python");
             _pythonRunnerMock.Setup(x => x.GetWorkingDirectory()).Returns("C:\\scripts");
             _pythonRunnerMock.Setup(x => x.RunModuleAsync(It.IsAny<PythonModuleOptions>()))
                 .ReturnsAsync(0)
-                .Callback(() => cts.Cancel());
+                .Callback<PythonModuleOptions>(options =>
+                {
+                    _capturedPythonArguments = options.Arguments;
+                    cts.Cancel();
+                });
 
             _blobClientMock.Setup(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Callback<string, CancellationToken>((path, _) => File.WriteAllText(path, "aoi"));
@@ -246,6 +272,8 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             Assert.AreEqual("COMPLETE", updatedRequest.Status);
             Assert.IsNotNull(updatedRequest.ProcessingStartedUtc);
             Assert.IsNotNull(updatedRequest.ProcessingCompletedUtc);
+            Assert.AreEqual(Path.Combine("logs", "config.json"), Path.Combine(Path.GetFileName(Path.GetDirectoryName(_capturedConfigPath) ?? string.Empty), Path.GetFileName(_capturedConfigPath)));
+            StringAssert.Contains(_capturedPythonArguments, $"--config \"{_capturedConfigPath}\"");
 
             _pythonRunnerMock.Verify(x => x.RunModuleAsync(It.Is<PythonModuleOptions>(o => o.Arguments.Contains("--config"))), Times.Once);
             _fileSystemMock.Verify(x => x.WriteAllText(It.IsAny<string>(), It.IsAny<string>()), Times.Once);

@@ -41,10 +41,12 @@ export type DueDiligenceProjectInfo = {
         </div>
         <app-input-text label="Drawn By" placeholder="AI" [formControl]="form.controls.drawnBy" />
         <app-input-text
-          label="Map Scale (0 = auto)"
+          label="Map Scale (1&quot; = X', 0 = auto)"
           type="number"
           placeholder="0"
-          [formControl]="form.controls.mapScale" />
+          [formControl]="form.controls.mapScale"
+          (focusout)="commitMapScale()"
+          (keydown.enter)="commitMapScale()" />
         <div class="flex items-center gap-3">
           <input type="checkbox" class="toggle" [formControl]="form.controls.includeReport" />
           <span class="text-sm">Include Report</span>
@@ -114,5 +116,15 @@ export class DueDiligenceProjectInfoCard {
 
   protected onCompanyNameChanged(companyName: string) {
     this.form.controls.companyName.setValue(companyName);
+  }
+
+  protected commitMapScale() {
+    const mapScale = this.normalizeMapScale(this.form.controls.mapScale.value);
+    this.form.controls.mapScale.setValue(mapScale);
+  }
+
+  private normalizeMapScale(value: string) {
+    const parsed = Number.parseInt(value.trim(), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed.toString() : '0';
   }
 }

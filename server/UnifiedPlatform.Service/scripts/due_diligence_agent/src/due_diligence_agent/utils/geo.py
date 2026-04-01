@@ -3,6 +3,7 @@ import zipfile
 from typing import Dict, Iterable, List, Optional, Tuple
 
 import geopandas as gpd
+import pandas as pd
 import requests
 from pyproj import Transformer
 from shapely.geometry import (
@@ -17,10 +18,16 @@ from shapely.geometry import (
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import polygonize, transform, unary_union
 
+try:
+    import pyogrio
+except ImportError:  # pragma: no cover - exercised via helper patching in tests
+    pyogrio = None
+
 _VALID_GEOMETRY_TYPES = {"Polygon", "MultiPolygon"}
 _SUPPORTED_AOI_GEOMETRY_TYPES = _VALID_GEOMETRY_TYPES | {"LineString", "MultiLineString"}
 _REQUIRED_SHP_COMPONENTS = {".shp", ".shx", ".dbf", ".prj"}
 _MAX_EXTRACT_BYTES = 500 * 1024 * 1024  # 500 MB limit
+_KML_READ_DRIVERS = ("LIBKML", "KML")
 
 _CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
 _TIGER_STATE_COUNTY_URL = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer"
@@ -122,7 +129,8 @@ def validate_aoi(aoi_path: str) -> gpd.GeoDataFrame:
 
 def normalize_aoi_path(aoi_path: str, output_dir: str) -> Tuple[str, gpd.GeoDataFrame, bool]:
     """
-    Normalize an AOI path to a polygon shapefile when linework conversion is needed.
+    Normalize an AOI path to a polygon shapefile when linework conversion is needed
+    or when KML input must be canonicalized for downstream readers.
 
     Args:
         aoi_path: Path to the input AOI file.
@@ -133,14 +141,75 @@ def normalize_aoi_path(aoi_path: str, output_dir: str) -> Tuple[str, gpd.GeoData
     """
     gdf, was_polygonized = _load_validated_aoi(aoi_path)
 
-    if not was_polygonized:
+    if not was_polygonized and not _is_kml_path(aoi_path):
         return aoi_path, gdf, False
 
     os.makedirs(output_dir, exist_ok=True)
     normalized_path = os.path.join(output_dir, "normalized_aoi.shp")
     _delete_shapefile_family(normalized_path)
-    gdf.to_file(normalized_path, driver="ESRI Shapefile")
-    return normalized_path, gdf, True
+    gdf.loc[:, ["geometry"]].to_file(normalized_path, driver="ESRI Shapefile")
+    return normalized_path, gdf, was_polygonized
+
+
+def _is_kml_path(aoi_path: str) -> bool:
+    """Return True when the AOI path points to a KML file."""
+    return os.path.splitext(aoi_path)[1].lower() == ".kml"
+
+
+def _get_kml_read_driver() -> str:
+    """Return the configured GDAL KML driver name for pyogrio-backed reads."""
+    if pyogrio is None:
+        raise ValueError(
+            "KML AOI support is unavailable because pyogrio is not installed in this environment."
+        )
+
+    available_drivers = pyogrio.list_drivers()
+    for driver_name in _KML_READ_DRIVERS:
+        driver_mode = available_drivers.get(driver_name)
+        if driver_mode and "r" in driver_mode:
+            return driver_name
+
+    raise ValueError(
+        "KML AOI support is unavailable because the GDAL KML driver is not enabled in this environment."
+    )
+
+
+def _read_kml_file(aoi_path: str) -> gpd.GeoDataFrame:
+    """Read a KML AOI through pyogrio and combine all non-empty layers."""
+    driver_name = _get_kml_read_driver()
+
+    try:
+        layer_frames: List[gpd.GeoDataFrame] = []
+        layer_infos = pyogrio.list_layers(aoi_path)
+        for layer_info in layer_infos:
+            layer_name = str(layer_info[0])
+            layer_gdf = gpd.read_file(
+                aoi_path,
+                engine="pyogrio",
+                driver=driver_name,
+                layer=layer_name,
+            )
+            if not layer_gdf.empty:
+                layer_frames.append(layer_gdf)
+
+        if not layer_frames:
+            layer_frames.append(gpd.read_file(aoi_path, engine="pyogrio", driver=driver_name))
+    except Exception as exc:
+        raise ValueError(f"Failed to read KML AOI '{aoi_path}': {exc}") from exc
+
+    if not layer_frames:
+        return gpd.GeoDataFrame({"geometry": []})
+
+    combined = pd.concat(layer_frames, ignore_index=True)
+    crs = next((frame.crs for frame in layer_frames if frame.crs is not None), None)
+    return gpd.GeoDataFrame(combined, geometry="geometry", crs=crs)
+
+
+def _read_aoi_file(aoi_path: str) -> gpd.GeoDataFrame:
+    """Read an AOI file with explicit handling for KML inputs."""
+    if _is_kml_path(aoi_path):
+        return _read_kml_file(aoi_path)
+    return gpd.read_file(aoi_path)
 
 
 def _get_state_from_point(point: Point):
@@ -373,7 +442,7 @@ def _normalize_aoi_geometries(gdf: gpd.GeoDataFrame) -> Tuple[gpd.GeoDataFrame, 
 
 def _load_validated_aoi(aoi_path: str) -> Tuple[gpd.GeoDataFrame, bool]:
     """Read, validate, and normalize an AOI file into WGS84 polygon geometry."""
-    gdf = gpd.read_file(aoi_path)
+    gdf = _read_aoi_file(aoi_path)
 
     if len(gdf) == 0:
         raise ValueError(f"AOI file is empty: {aoi_path}")

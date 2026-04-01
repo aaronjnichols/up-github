@@ -78,8 +78,9 @@ def test_run_pipeline_records_failure_and_writes_manifest(tmp_path, monkeypatch)
     )
 
     assert results == {"location": {"city": "Test", "source": "unit"}}
-    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    manifest_path = os.path.join(str(tmp_path), "logs", "manifest.json")
     assert os.path.exists(manifest_path)
+    assert os.path.exists(os.path.join(str(tmp_path), "logs", "analysis_results.json"))
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
@@ -134,6 +135,103 @@ def test_run_pipeline_uses_normalized_aoi_path_for_downstream_steps(tmp_path, mo
     assert captured["aoi_path"] == normalized_path
 
 
+def test_run_pipeline_normalizes_kml_aoi_for_downstream_steps(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+    normalized_path = os.path.join(str(tmp_path), "aoi", "normalized_aoi.shp")
+    captured = {}
+
+    monkeypatch.setattr(
+        orchestrator,
+        "normalize_aoi_path",
+        lambda aoi_path, *_: (normalized_path, aoi_gdf, False),
+    )
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+
+    def _capture_noaa(aoi_path, output_dir):
+        captured["aoi_path"] = aoi_path
+        captured["output_dir"] = output_dir
+        return {"excel_path": os.path.join(output_dir, "atlas14.xlsx")}
+
+    monkeypatch.setattr(orchestrator, "download_noaa_atlas14", _capture_noaa)
+
+    orchestrator.run_pipeline(
+        aoi_path="site.kml",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=True,
+        include_dem=False,
+        include_nwi=False,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=False,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    assert captured["aoi_path"] == normalized_path
+
+
+def test_run_pipeline_extracts_zip_aoi_before_normalization(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+    extracted_path = os.path.join(str(tmp_path), "aoi", "site.shp")
+    captured = {}
+
+    def _extract(zip_path, extract_dir):
+        captured["zip_path"] = zip_path
+        captured["extract_dir"] = extract_dir
+        return extracted_path
+
+    def _normalize(aoi_path, *_):
+        captured["normalized_input_path"] = aoi_path
+        return aoi_path, aoi_gdf, False
+
+    def _capture_noaa(aoi_path, output_dir):
+        captured["downstream_aoi_path"] = aoi_path
+        captured["output_dir"] = output_dir
+        return {"excel_path": os.path.join(output_dir, "atlas14.xlsx")}
+
+    monkeypatch.setattr(orchestrator, "_extract_aoi_zip", _extract)
+    monkeypatch.setattr(orchestrator, "normalize_aoi_path", _normalize)
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+    monkeypatch.setattr(orchestrator, "download_noaa_atlas14", _capture_noaa)
+
+    orchestrator.run_pipeline(
+        aoi_path="site.zip",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=True,
+        include_dem=False,
+        include_nwi=False,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=False,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    assert captured["zip_path"] == "site.zip"
+    assert captured["normalized_input_path"] == extracted_path
+    assert captured["downstream_aoi_path"] == extracted_path
+
+
 def test_main_returns_failure_on_config_error(monkeypatch):
     monkeypatch.setattr(orchestrator, "parse_config_file", lambda *_: (_ for _ in ()).throw(ValueError("bad")))
     monkeypatch.setattr(orchestrator, "run_pipeline", lambda *args, **kwargs: {})
@@ -185,7 +283,7 @@ def test_run_pipeline_records_ssurgo_no_data_in_manifest(tmp_path, monkeypatch):
         write_manifest=True,
     )
 
-    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    manifest_path = os.path.join(str(tmp_path), "logs", "manifest.json")
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
@@ -271,7 +369,7 @@ def test_run_pipeline_records_endangered_species_shapefile_in_manifest(tmp_path,
         write_manifest=True,
     )
 
-    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    manifest_path = os.path.join(str(tmp_path), "logs", "manifest.json")
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
@@ -321,7 +419,7 @@ def test_run_pipeline_records_endangered_species_no_data_as_shapefile_format(tmp
         write_manifest=True,
     )
 
-    manifest_path = os.path.join(str(tmp_path), "manifest.json")
+    manifest_path = os.path.join(str(tmp_path), "logs", "manifest.json")
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
