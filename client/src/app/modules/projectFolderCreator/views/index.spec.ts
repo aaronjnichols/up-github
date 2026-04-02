@@ -133,6 +133,27 @@ describe('ProjectFolderCreatorIndex', () => {
       expect(component['allStandards']().length).toBe(3);
       expect(component['allStandards']()[0].name).toBe('Standard 1');
     });
+
+    it('should show standard column instead of modified by column', () => {
+      fixture.detectChanges();
+      const headerNames = component['columnDefs']().map((column) => column.headerName);
+      expect(headerNames).toContain('Standard');
+      expect(headerNames).not.toContain('Modified By');
+    });
+
+    it('should resolve standard name from standardId in standard column', () => {
+      fixture.detectChanges();
+      const standardsColumn = component['columnDefs']().find(
+        (column) => column.headerName === 'Standard',
+      );
+      const valueGetter = standardsColumn?.valueGetter;
+      expect(typeof valueGetter).toBe('function');
+      if (typeof valueGetter !== 'function') {
+        return;
+      }
+      const value = valueGetter({ data: { standardId: 2 } } as never);
+      expect(value).toBe('Standard 2');
+    });
   });
 
   describe('onSuccess', () => {
