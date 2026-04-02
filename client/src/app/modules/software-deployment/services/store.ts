@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import type { DeployRequest, Deployment, PDQDevice, PDQPackage } from '../viewmodels/deployment';
 import { SoftwareDeploymentService } from './software-deployment.service';
 
@@ -7,6 +8,7 @@ import { SoftwareDeploymentService } from './software-deployment.service';
 })
 export class Store {
   private readonly deploymentService = inject(SoftwareDeploymentService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   readonly deployments = signal<Deployment[]>([]);
   readonly searchPackages = signal<PDQPackage[]>([]);
@@ -20,6 +22,7 @@ export class Store {
   readonly deploymentError = signal<string | null>(null);
 
   loadDeploymentHistory(): void {
+    this.telemetryContextService.recordAction('submit', 'Loaded Software Deployment History');
     this.isLoadingDeployments.set(true);
     this.deploymentError.set(null);
 
@@ -43,6 +46,7 @@ export class Store {
       this.searchPackages.set([]);
       return;
     }
+    this.telemetryContextService.recordAction('apply-filter', 'Searched Software Packages');
 
     this.isSearchingPackages.set(true);
     this.deploymentService.searchPackages(name).subscribe({
@@ -61,6 +65,7 @@ export class Store {
       this.searchComputers.set([]);
       return;
     }
+    this.telemetryContextService.recordAction('apply-filter', 'Searched Deployment Computers');
 
     this.isSearchingComputers.set(true);
     this.deploymentService.searchComputers(name).subscribe({
@@ -75,10 +80,18 @@ export class Store {
   }
 
   selectPackage(pkg: PDQPackage | null): void {
+    this.telemetryContextService.recordAction(
+      'click',
+      pkg ? 'Selected Software Package for Deployment' : 'Cleared Selected Software Package',
+    );
     this.selectedPackage.set(pkg);
   }
 
   selectComputer(device: PDQDevice | null): void {
+    this.telemetryContextService.recordAction(
+      'click',
+      device ? 'Selected Deployment Target Computer' : 'Cleared Selected Target Computer',
+    );
     this.selectedComputer.set(device);
   }
 
@@ -87,6 +100,7 @@ export class Store {
     const computer = this.selectedComputer();
 
     if (!pkg || !computer) return;
+    this.telemetryContextService.recordAction('submit', 'Submitted Software Deployment');
 
     this.isDeploying.set(true);
     this.deploymentError.set(null);
@@ -98,6 +112,7 @@ export class Store {
 
     this.deploymentService.deployPackage(request).subscribe({
       next: () => {
+        this.telemetryContextService.recordAction('save', 'Created Software Deployment');
         this.isDeploying.set(false);
         this.selectedPackage.set(null);
         this.selectedComputer.set(null);

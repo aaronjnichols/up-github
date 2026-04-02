@@ -8,6 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { ToastService } from 'app/components/toast/toast.service';
+import { ApplicationInsightsService } from 'app/services/application-insights/application-insights-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { catchError, finalize, map, of, retry, switchMap, tap, throwError } from 'rxjs';
 import {
   BoardCardConfig,
@@ -49,6 +51,7 @@ type TaskSyncMessage =
 
 @Injectable({ providedIn: 'root' })
 export class TaskTrackerStore {
+  private readonly applicationInsightsService = inject(ApplicationInsightsService);
   private readonly taskService = inject(TaskService);
   private readonly projectService = inject(ProjectService);
   private readonly tagService = inject(TagService);
@@ -58,6 +61,7 @@ export class TaskTrackerStore {
   private readonly userSettingsService = inject(UserSettingsService);
   private readonly templateService = inject(TemplateService);
   private readonly signalRService = inject(TaskTrackerSignalRService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
   private readonly visionService = inject(VisionService);
   private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -283,6 +287,11 @@ export class TaskTrackerStore {
   }
 
   loadMyTasks() {
+    this.telemetryContextService.setOperationContext(
+      'TaskTracker.Tasks.LoadMyTasks',
+      'task-tracker',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded My Tasks');
     this.loadingTasks.set(true);
     this.loadUserSettings();
     this.taskService
@@ -339,6 +348,11 @@ export class TaskTrackerStore {
   }
 
   loadMyTeamTasks() {
+    this.telemetryContextService.setOperationContext(
+      'TaskTracker.Tasks.LoadMyTeam',
+      'task-tracker',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded My Team Tasks');
     this.loadingTasks.set(true);
     this.taskService
       .getMyTeamTasks()
@@ -354,11 +368,39 @@ export class TaskTrackerStore {
   }
 
   loadHierarchy() {
+    this.telemetryContextService.setOperationContext('TaskTracker.Hierarchy.Load', 'task-tracker');
+    this.telemetryContextService.recordAction('submit', 'Loaded Team Hierarchy');
+    const startedAt = performance.now();
+    let retryCount = 0;
+
     this.visionService
       .getHierarchy()
       .pipe(
-        retry({ count: 2 }),
-        catchError(() => {
+        retry({
+          count: 2,
+          delay: (_error, currentRetryCount) => {
+            retryCount = currentRetryCount;
+            return of(0);
+          },
+        }),
+        tap(() => {
+          this.applicationInsightsService.trackOperationResult({
+            durationMs: Math.round(performance.now() - startedAt),
+            feature: 'task-tracker',
+            operationName: 'TaskTracker.Hierarchy.Load',
+            retryCount,
+            success: true,
+          });
+        }),
+        catchError((error: unknown) => {
+          this.applicationInsightsService.trackOperationResult({
+            durationMs: Math.round(performance.now() - startedAt),
+            errorCode: extractTaskTrackerErrorCode(error),
+            feature: 'task-tracker',
+            operationName: 'TaskTracker.Hierarchy.Load',
+            retryCount,
+            success: false,
+          });
           this.hierarchy.set([]);
           this.teamMembers.set([]);
           this.hierarchyLoadFailed.set(true);
@@ -431,6 +473,11 @@ export class TaskTrackerStore {
   loadMyProjects(force = false) {
     if (!force && this.projects().length > 0) return;
 
+    this.telemetryContextService.setOperationContext(
+      'TaskTracker.Project.LoadMyProjects',
+      'task-tracker',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded My Projects');
     this.loadingProjects.set(true);
     this.projectService
       .getMyProjects()
@@ -441,6 +488,11 @@ export class TaskTrackerStore {
   }
 
   reorderProjects(projectIds: number[]) {
+    this.telemetryContextService.setOperationContext(
+      'TaskTracker.Project.SaveOrder',
+      'task-tracker',
+    );
+    this.telemetryContextService.recordAction('save', 'Saved Project Order');
     const previousProjects = this.projects();
     const reordered = projectIds
       .map((id) => previousProjects.find((p) => p.id === id))
@@ -459,12 +511,16 @@ export class TaskTrackerStore {
   }
 
   loadProject(id: number) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Project.Load', 'task-tracker');
+    this.telemetryContextService.recordAction('submit', 'Loaded Project');
     this.projectService.getProject(id).subscribe((updatedProject) => {
       this.upsertLocalProject(updatedProject);
     });
   }
 
   loadProjectTasks(projectId: number) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Project.Load', 'task-tracker');
+    this.telemetryContextService.recordAction('submit', 'Loaded Project Tasks');
     this.loadingTasks.set(true);
     this.projectService
       .getProjectTasks(projectId)
@@ -479,6 +535,8 @@ export class TaskTrackerStore {
   }
 
   createTask(task: Partial<Task>) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Task.Save', 'task-tracker');
+    this.telemetryContextService.recordAction('save', 'Created Task');
     return this.taskService.createTask(task).pipe(
       tap((newTask) => {
         const selectedId = this.selectedProjectId();
@@ -503,6 +561,8 @@ export class TaskTrackerStore {
   }
 
   updateTask(id: number, task: Partial<Task>) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Task.Save', 'task-tracker');
+    this.telemetryContextService.recordAction('save', 'Updated Task');
     const oldTask =
       this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
 
@@ -570,6 +630,8 @@ export class TaskTrackerStore {
   }
 
   completeTask(id: number) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Task.Complete', 'task-tracker');
+    this.telemetryContextService.recordAction('save', 'Completed Task');
     const oldTask =
       this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
     if (oldTask) {
@@ -594,6 +656,8 @@ export class TaskTrackerStore {
   }
 
   uncompleteTask(id: number) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Task.Uncomplete', 'task-tracker');
+    this.telemetryContextService.recordAction('save', 'Reopened Task');
     const oldTask =
       this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
     if (oldTask) {
@@ -622,6 +686,8 @@ export class TaskTrackerStore {
   }
 
   deleteTask(id: number) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Task.Delete', 'task-tracker');
+    this.telemetryContextService.recordAction('submit', 'Deleted Task');
     const task = this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
     return this.taskService.deleteTask(id).pipe(
       tap(() => {
@@ -1222,6 +1288,8 @@ export class TaskTrackerStore {
   }
 
   createProject(project: Partial<Project>) {
+    this.telemetryContextService.setOperationContext('TaskTracker.Project.Create', 'task-tracker');
+    this.telemetryContextService.recordAction('save', 'Created Project');
     return this.projectService.createProject(project).pipe(
       tap((newProject) => {
         this.upsertLocalProject(newProject, true);
@@ -2042,4 +2110,17 @@ export class TaskTrackerStore {
       .removeMember(templateId, email)
       .pipe(switchMap(() => this.loadTemplate(templateId)));
   }
+}
+
+function extractTaskTrackerErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object' || !('status' in error)) {
+    return undefined;
+  }
+
+  const status = (error as { status?: unknown }).status;
+  if (typeof status !== 'number') {
+    return undefined;
+  }
+
+  return `HTTP_${status}`;
 }

@@ -1,5 +1,7 @@
-﻿using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.Services;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels;
 
@@ -30,7 +32,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
             if (httpContext?.User?.Identity?.IsAuthenticated != true ||
                 string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             var username = currentUserService.GetCurrentUser();
@@ -50,7 +52,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
             if (httpContext.User?.Identity?.IsAuthenticated != true ||
                 string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             return Results.Ok(new UserNavViewModel

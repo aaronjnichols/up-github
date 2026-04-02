@@ -128,9 +128,42 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         {
             Assert.IsNotNull(result);
             Assert.IsInstanceOfType(result, typeof(IResult));
+            var statusCodeResult = result as IStatusCodeHttpResult;
+            var expectedStatusCodes = expectedSubstrings
+                .Select(ToExpectedStatusCode)
+                .Where(code => code.HasValue)
+                .Select(code => code!.Value)
+                .Distinct()
+                .ToList();
+
+            if (statusCodeResult is not null && expectedStatusCodes.Count > 0)
+            {
+                var statusCode = statusCodeResult.StatusCode ?? 0;
+                Assert.IsTrue(
+                    expectedStatusCodes.Contains(statusCode),
+                    $"Expected status code to be one of [{string.Join(", ", expectedStatusCodes)}], got {statusCode} ({result.GetType().Name}).");
+                return;
+            }
+
             var resultString = result.GetType().Name;
-            var containsAny = expectedSubstrings.Any(s => resultString.Contains(s));
+            var containsAny = expectedSubstrings.Any(s => resultString.Contains(s, StringComparison.Ordinal));
             Assert.IsTrue(containsAny, $"Expected result type to contain one of [{string.Join(", ", expectedSubstrings)}], got {resultString}");
+        }
+
+        private static int? ToExpectedStatusCode(string keyword)
+        {
+            return keyword switch
+            {
+                "Ok" => StatusCodes.Status200OK,
+                "Created" => StatusCodes.Status201Created,
+                "NoContent" => StatusCodes.Status204NoContent,
+                "BadRequest" => StatusCodes.Status400BadRequest,
+                "Unauthorized" => StatusCodes.Status401Unauthorized,
+                "Forbid" => StatusCodes.Status403Forbidden,
+                "NotFound" => StatusCodes.Status404NotFound,
+                "Conflict" => StatusCodes.Status409Conflict,
+                _ => null
+            };
         }
 
         [TestMethod]

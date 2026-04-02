@@ -3,11 +3,16 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from 'app/app';
 import { RolesService } from 'app/modules/roles/services';
+import { ApplicationInsightsService } from 'app/services/application-insights/application-insights-service';
 import { BrowserService } from 'app/services/browser-service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { NavigationService } from 'app/services/navigation-service';
 import { NotificationSignalRService } from 'app/services/signalr/notification-signalr.service';
+import { LongTaskMonitorService } from 'app/services/telemetry/long-task-monitor-service';
+import { RouteTelemetryService } from 'app/services/telemetry/route-telemetry-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
+import { TelemetryDevHarnessService } from 'app/services/telemetry/telemetry-dev-harness-service';
 import { ThemeSwitcher } from 'app/services/theme-switcher/theme-switcher';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -40,6 +45,23 @@ describe('App', () => {
     connect: ReturnType<typeof vi.fn>;
     disconnect: ReturnType<typeof vi.fn>;
   };
+  let applicationInsightsServiceSpy: {
+    initialize: ReturnType<typeof vi.fn>;
+    setAuthenticatedUser: ReturnType<typeof vi.fn>;
+  };
+  let routeTelemetryServiceSpy: {
+    initialize: ReturnType<typeof vi.fn>;
+  };
+  let longTaskMonitorServiceSpy: {
+    initialize: ReturnType<typeof vi.fn>;
+  };
+  let telemetryDevHarnessServiceSpy: {
+    dispose: ReturnType<typeof vi.fn>;
+    initialize: ReturnType<typeof vi.fn>;
+  };
+  let telemetryContextServiceSpy: {
+    recordAction: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     navigationServiceSpy = {
@@ -69,6 +91,23 @@ describe('App', () => {
       connect: vi.fn().mockResolvedValue(undefined),
       disconnect: vi.fn(),
     };
+    applicationInsightsServiceSpy = {
+      initialize: vi.fn(),
+      setAuthenticatedUser: vi.fn(),
+    };
+    routeTelemetryServiceSpy = {
+      initialize: vi.fn(),
+    };
+    longTaskMonitorServiceSpy = {
+      initialize: vi.fn(),
+    };
+    telemetryDevHarnessServiceSpy = {
+      dispose: vi.fn(),
+      initialize: vi.fn(),
+    };
+    telemetryContextServiceSpy = {
+      recordAction: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -94,6 +133,26 @@ describe('App', () => {
           provide: NotificationSignalRService,
           useValue: notificationSignalRServiceSpy as unknown as NotificationSignalRService,
         },
+        {
+          provide: ApplicationInsightsService,
+          useValue: applicationInsightsServiceSpy as unknown as ApplicationInsightsService,
+        },
+        {
+          provide: RouteTelemetryService,
+          useValue: routeTelemetryServiceSpy as unknown as RouteTelemetryService,
+        },
+        {
+          provide: LongTaskMonitorService,
+          useValue: longTaskMonitorServiceSpy as unknown as LongTaskMonitorService,
+        },
+        {
+          provide: TelemetryDevHarnessService,
+          useValue: telemetryDevHarnessServiceSpy as unknown as TelemetryDevHarnessService,
+        },
+        {
+          provide: TelemetryContextService,
+          useValue: telemetryContextServiceSpy as unknown as TelemetryContextService,
+        },
       ],
     }).compileComponents();
   });
@@ -111,6 +170,14 @@ describe('App', () => {
     app.ngOnInit();
 
     expect(currentUserServiceSpy.getUser).toHaveBeenCalledTimes(1);
+    expect(applicationInsightsServiceSpy.initialize).toHaveBeenCalledTimes(1);
+    expect(routeTelemetryServiceSpy.initialize).toHaveBeenCalledTimes(1);
+    expect(longTaskMonitorServiceSpy.initialize).toHaveBeenCalledTimes(1);
+    expect(telemetryDevHarnessServiceSpy.initialize).toHaveBeenCalledTimes(1);
+    expect(applicationInsightsServiceSpy.setAuthenticatedUser).toHaveBeenCalledWith(
+      undefined,
+      'test.user',
+    );
     expect(inAppNotificationServiceSpy.startPolling).toHaveBeenCalledTimes(1);
     expect(notificationSignalRServiceSpy.connect).toHaveBeenCalledTimes(1);
   });
@@ -134,5 +201,6 @@ describe('App', () => {
 
     expect(inAppNotificationServiceSpy.stopPolling).toHaveBeenCalledTimes(1);
     expect(notificationSignalRServiceSpy.disconnect).toHaveBeenCalledTimes(1);
+    expect(telemetryDevHarnessServiceSpy.dispose).toHaveBeenCalledTimes(1);
   });
 });

@@ -9,6 +9,7 @@ import { Modal } from 'app/components/modal/modal';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { Observable } from 'rxjs';
 import { RolesService } from '../services/roles.service';
 import { RoleViewModel } from '../viewmodels';
@@ -72,12 +73,7 @@ import { RoleViewModel } from '../viewmodels';
         }
       </div>
 
-      <app-button
-        [fab]="true"
-        icon="add"
-        text="Add Role"
-        color="Primary"
-        (click)="showAddModal.set(true)" />
+      <app-button [fab]="true" icon="add" text="Add Role" color="Primary" (click)="addRole()" />
 
       <app-modal
         [(visible)]="showAddModal"
@@ -148,6 +144,7 @@ import { RoleViewModel } from '../viewmodels';
 export class RolesIndex implements OnInit {
   private readonly rolesService = inject(RolesService);
   private readonly fb = inject(FormBuilder);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   roles = signal<RoleViewModel[]>([]);
   navigationRoutes = signal<NavigationRouteViewModel[]>([]);
@@ -165,11 +162,13 @@ export class RolesIndex implements OnInit {
   });
 
   ngOnInit() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Roles Management View');
     this.loadRoles();
     this.loadNavigationRoutes();
   }
 
   loadRoles() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Roles');
     this.rolesService.getRoles().subscribe((roles) => {
       const sortedRoles = roles.sort((a, b) => a.name.localeCompare(b.name));
       sortedRoles.forEach((role) => {
@@ -180,6 +179,7 @@ export class RolesIndex implements OnInit {
   }
 
   loadNavigationRoutes() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Role Navigation Routes');
     this.rolesService.getNavigationRoutes().subscribe((routes) => {
       this.navigationRoutes.set(routes.sort((a, b) => a.name.localeCompare(b.name)));
     });
@@ -191,6 +191,7 @@ export class RolesIndex implements OnInit {
   }
 
   toggleRoute(id: number) {
+    this.telemetryContextService.recordAction('apply-filter', 'Updated Role Route Selection');
     const control = this.roleForm.get('navigationRouteIds');
     const currentIds = control?.value ?? [];
     if (currentIds.includes(id)) {
@@ -219,6 +220,14 @@ export class RolesIndex implements OnInit {
 
   onSubmit() {
     if (this.roleForm.valid) {
+      this.telemetryContextService.setOperationContext(
+        this.selectedRoleId() ? 'Roles.Role.Update' : 'Roles.Role.Create',
+        'roles',
+      );
+      this.telemetryContextService.recordAction(
+        'save',
+        this.selectedRoleId() ? 'Updated Role' : 'Created Role',
+      );
       this.isSubmitting.set(true);
       const formValue = this.roleForm.value;
       const submission = {
@@ -256,6 +265,8 @@ export class RolesIndex implements OnInit {
   deleteRole() {
     const role = this.roleToDelete();
     if (role) {
+      this.telemetryContextService.setOperationContext('Roles.Role.Delete', 'roles');
+      this.telemetryContextService.recordAction('submit', 'Deleted Role');
       this.isDeleting.set(true);
       this.rolesService.removeRole(role.id).subscribe({
         next: () => {

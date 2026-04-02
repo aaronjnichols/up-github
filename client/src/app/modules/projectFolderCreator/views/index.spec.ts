@@ -6,6 +6,7 @@ import { StandardService } from 'app/modules/projectFolderCreator/services/stand
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { ProjectFolderCreatorIndex } from 'app/modules/projectFolderCreator/views/index';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { of, throwError } from 'rxjs';
 import type { MockedObject } from 'vitest';
 
@@ -89,6 +90,10 @@ describe('ProjectFolderCreatorIndex', () => {
     const currentUserServiceSpy = {
       getUser: vi.fn(),
     };
+    const telemetryContextServiceSpy = {
+      recordAction: vi.fn(),
+      setOperationContext: vi.fn(),
+    };
     currentUserServiceSpy.getUser.mockReturnValue(of({ claims: [] }));
 
     await TestBed.configureTestingModule({
@@ -97,6 +102,7 @@ describe('ProjectFolderCreatorIndex', () => {
         { provide: StandardService, useValue: standardServiceSpy },
         { provide: ProjectFolderService, useValue: projectFolderServiceSpy },
         { provide: CurrentUserService, useValue: currentUserServiceSpy },
+        { provide: TelemetryContextService, useValue: telemetryContextServiceSpy },
         provideRouter([]),
       ],
     })

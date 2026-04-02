@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
@@ -26,7 +27,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
                 var existingServer = await GetServerByName(dbContext, serverName);
 
                 if (existingServer != null)
-                    return Results.BadRequest($"{serverName} already exists.");
+                    return Error.Validation($"{serverName} already exists.").ToProblemResult();
 
                 var newServer = new ProjectLocatorServer
                 {

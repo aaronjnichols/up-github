@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -552,9 +553,36 @@ export class SupportIndex implements OnInit {
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse) {
+      if (typeof error.error === 'string' && error.error.trim().length > 0) {
+        return error.error;
+      }
+      if (error.error && typeof error.error === 'object') {
+        const payload = error.error as {
+          description?: string;
+          detail?: string;
+          title?: string;
+          message?: string;
+        };
+        return (
+          payload.description ??
+          payload.detail ??
+          payload.title ??
+          payload.message ??
+          error.message ??
+          fallback
+        );
+      }
+      return error.message || fallback;
+    }
     if (typeof error === 'object' && error !== null) {
-      const errorWithPayload = error as { error?: { title?: string; description?: string } };
-      return errorWithPayload.error?.description || errorWithPayload.error?.title || fallback;
+      const payload = error as {
+        description?: string;
+        detail?: string;
+        title?: string;
+        message?: string;
+      };
+      return payload.description ?? payload.detail ?? payload.title ?? payload.message ?? fallback;
     }
 
     return fallback;

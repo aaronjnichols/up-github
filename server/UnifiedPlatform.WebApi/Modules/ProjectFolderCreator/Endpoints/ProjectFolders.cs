@@ -1,4 +1,6 @@
-﻿using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Security;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Security;
 using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services;
 using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels;
 
@@ -78,7 +80,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
                 var result = await projectFolderCreatorService.QueueCreateProjectFolder(request);
 
                 if (!result)
-                    return Results.BadRequest("Failed to queue project folder creation request.");
+                    return Error.Validation("Failed to queue project folder creation request.").ToProblemResult();
 
                 return Results.Ok();
             }

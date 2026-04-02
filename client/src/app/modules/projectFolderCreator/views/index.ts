@@ -24,6 +24,7 @@ import { StandardService } from 'app/modules/projectFolderCreator/services/stand
 import { ProjectFolderQueueEntryViewModel } from 'app/modules/projectFolderCreator/viewmodels/project-folder.view-model';
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { TourConfig } from 'app/services/tour-service/tour-service';
 
 @Component({
@@ -128,6 +129,7 @@ export class ProjectFolderCreatorIndex implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly projectFolderService = inject(ProjectFolderService);
   private readonly standardService = inject(StandardService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly allStandards = signal<StandardDetailViewModel[]>([]);
   protected readonly showSuccessModal = signal(false);
@@ -267,6 +269,7 @@ export class ProjectFolderCreatorIndex implements OnInit {
   }
 
   protected onSuccess() {
+    this.telemetryContextService.recordAction('save', 'Queued Project Folder Creation');
     this.showCreateModal.set(false);
     this.showSuccessModal.set(true);
     this.loadProjectFolders();
@@ -285,6 +288,10 @@ export class ProjectFolderCreatorIndex implements OnInit {
   }
 
   protected onViewLog(id: number) {
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Project.LoadLog',
+      'project-folder-creator',
+    );
     this.showLogModal.set(true);
     this.logLoading.set(true);
     this.logError.set('');

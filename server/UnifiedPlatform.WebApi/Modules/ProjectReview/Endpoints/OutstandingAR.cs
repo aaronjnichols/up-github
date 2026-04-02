@@ -37,7 +37,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             return result.Match(
                 onSuccess: items => Results.Ok(items),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetARCollections(IOutstandingARService outstandingARService,
@@ -52,9 +52,9 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
                 onSuccess: collections => Results.Ok(collections),
                 onFailure: error => error.Code switch
                 {
-                    "NotFound" => Results.NotFound(error.Description),
-                    "Forbidden" => Results.Forbid(),
-                    _ => Results.Problem(error.Description)
+                    "NotFound" => error.ToProblemResult(StatusCodes.Status404NotFound),
+                    "Forbidden" => error.ToProblemResult(StatusCodes.Status403Forbidden),
+                    _ => error.ToProblemResult()
                 });
         }
 
@@ -64,7 +64,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             return result.Match(
                 onSuccess: items => Results.Ok(items),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
     }
 }

@@ -101,7 +101,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var employeesResultList = await employeesService.GetEmployeesAsync();
             return employeesResultList.Match(
                 onSuccess: employees => Results.Ok(employees),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetEmployeeByIdOrUsername(IEmployeesService employeesService, string id)
@@ -111,8 +111,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return employeeResult.Match(
                 onSuccess: employee => Results.Ok(employee),
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.BadRequest(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> GetEmployeesById(IEmployeesService employeesService, [FromBody] List<string> ids)
@@ -121,7 +121,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return employeesResult.Match(
                 onSuccess: employees => Results.Ok(employees),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> EmployeeIsDirector(IEmployeesService employeesService, string id)
@@ -130,7 +130,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return isDirectorResult.Match(
                 onSuccess: isDirector => Results.Ok(isDirector),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> GetDirectlySupervisedEmployees(IEmployeesService employeesService, string id)
@@ -139,7 +139,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return employeesResult.Match(
                 onSuccess: employees => Results.Ok(employees),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> GetEmployeesUnderSupervisor(IEmployeesService employeesService, string id)
@@ -148,7 +148,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return employeesResult.Match(
                 onSuccess: employees => Results.Ok(employees),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> GetIndirectlySupervisedEmployees(IEmployeesService employeesService, string id)
@@ -168,7 +168,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return delegatesResult.Match(
                 onSuccess: delegates => Results.Ok(delegates),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetPTODelegatesById(IEmployeesService employeesService, int id)
@@ -177,7 +177,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return delegatesResult.Match(
                 onSuccess: delegates => Results.Ok(delegates),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> GetPTODelegatesByIdForCalendar(IEmployeesService employeesService, int id)
@@ -186,7 +186,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return delegatesResult.Match(
                 onSuccess: delegates => Results.Ok(delegates),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> AddPTODelegate(IEmployeesService employeesService, PTODelegate dg)
@@ -195,7 +195,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             return addResult.Match(
                 onSuccess: () => Results.Created($"/pto/delegate/{dg.Id}", dg),
-                onFailure: error => Results.BadRequest(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         public static async Task<IResult> DeletePTODelegate(IEmployeesService employeesService, int id)
@@ -205,8 +205,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             return deleteResult.Match(
                 onSuccess: () => Results.NoContent(),
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.BadRequest(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult(StatusCodes.Status400BadRequest));
         }
 
         #endregion PTO Delegates

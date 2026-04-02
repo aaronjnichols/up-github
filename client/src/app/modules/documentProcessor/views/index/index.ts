@@ -9,6 +9,7 @@ import { DocumentProcessorNavBar } from 'app/modules/documentProcessor/component
 import { DocumentProcessorService } from 'app/modules/documentProcessor/services/document-processor.service';
 import { DocumentGroupResponse } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-document-processor-index',
@@ -68,6 +69,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 export class DocumentProcessorIndex implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly documentProcessorService = inject(DocumentProcessorService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
   protected readonly router = inject(Router);
 
   protected readonly documentGroups = signal<DocumentGroupResponse[]>([]);
@@ -85,6 +87,7 @@ export class DocumentProcessorIndex implements OnInit {
   }
 
   protected loadGroups() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Accessible Document Groups');
     this.onProcessingChanged(true);
     this.documentProcessorService.getAccessibleDocumentGroups().subscribe({
       next: (groups) => {
@@ -99,6 +102,7 @@ export class DocumentProcessorIndex implements OnInit {
   }
 
   protected navigateToGroup(code: string) {
+    this.telemetryContextService.recordAction('click', 'Opened Document Group');
     this.router.navigate(['/document-processor/group', code]);
   }
 

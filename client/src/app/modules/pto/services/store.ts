@@ -8,6 +8,7 @@ import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { forkJoin } from 'rxjs';
 import { PTOCalendarData } from '../viewmodels/pto-calendar-data';
 
@@ -18,6 +19,7 @@ export class Store {
   private readonly employeesService = inject(EmployeesService);
   private readonly requestsService = inject(RequestsService);
   private readonly currentUserService = inject(CurrentUserService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   public username = signal<string>(''); //updates with impersonation
   public currentUserName = signal<string>('');
@@ -74,6 +76,8 @@ export class Store {
   private directorCalendarData = signal<PTOCalendarData | null>(null);
 
   loadCoreData() {
+    this.telemetryContextService.setOperationContext('PTO.Data.LoadCore', 'pto');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Core Data');
     this.loading.set(true);
     if (this.coreDataLoaded()) {
       this.loadCurrentUser();
@@ -129,6 +133,8 @@ export class Store {
   }
 
   loadDownstreamData(employeeNumber: string, type: string) {
+    this.telemetryContextService.setOperationContext('PTO.Data.LoadDownstream', 'pto');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Downstream Data');
     this.loading.set(true);
     if (type == 'self' && this.downstreamDataLoaded()) {
       this.loadCurrentUser();
@@ -198,6 +204,8 @@ export class Store {
   }
 
   impersonateCoreData(newId: string) {
+    this.telemetryContextService.setOperationContext('PTO.Data.LoadImpersonatedCore', 'pto');
+    this.telemetryContextService.recordAction('submit', 'Loaded Impersonated PTO Core Data');
     this.loading.set(true);
     if (this.impCoreDataLoaded()) {
       this.loadEmployeeById(newId);
@@ -256,6 +264,8 @@ export class Store {
   }
 
   loadCalendarData() {
+    this.telemetryContextService.setOperationContext('PTO.Calendar.Load', 'pto');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Calendar Data');
     this.loading.set(true);
     if (this.calendarDataLoaded()) {
       this.loadCurrentUser();
@@ -303,6 +313,8 @@ export class Store {
   }
 
   loadTeamCalendarData(managerEmployeeNumber: string) {
+    this.telemetryContextService.setOperationContext('PTO.Calendar.LoadTeam', 'pto');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Team Calendar Data');
     this.loading.set(true);
     void managerEmployeeNumber;
     if (this.impCalendarDataLoaded()) {
@@ -344,6 +356,8 @@ export class Store {
   }
 
   loadDownstreamDirectorData() {
+    this.telemetryContextService.setOperationContext('PTO.Calendar.LoadDirectorDownstream', 'pto');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Director Downstream Calendar');
     this.loading.set(true);
     if (this.directorCalendarDataLoaded()) {
       this.loadCurrentUser();
@@ -389,6 +403,14 @@ export class Store {
   }
 
   loadEmployeesToImpersonate() {
+    this.telemetryContextService.setOperationContext(
+      'PTO.Employee.LoadImpersonationOptions',
+      'pto',
+    );
+    this.telemetryContextService.recordAction(
+      'submit',
+      'Loaded PTO Employee Impersonation Options',
+    );
     if (this.isAdmin()) {
       this.employeesService.getEmployees().subscribe({
         next: (emps) => {
@@ -436,6 +458,7 @@ export class Store {
   }
 
   resetDataTracking() {
+    this.telemetryContextService.recordAction('system', 'Reset PTO Data Tracking');
     this.coreDataLoaded.set(false);
     this.downstreamDataLoaded.set(false);
     this.impCoreDataLoaded.set(false);
@@ -443,6 +466,7 @@ export class Store {
   }
 
   invalidateCache() {
+    this.telemetryContextService.recordAction('system', 'Invalidated PTO Data Cache');
     this.coreDataLoaded.set(false);
     this.downstreamDataLoaded.set(false);
     this.impCoreDataLoaded.set(false);
@@ -468,11 +492,13 @@ export class Store {
   }
 
   addNewRequest(request: PTORequest) {
+    this.telemetryContextService.recordAction('save', 'Created PTO Request');
     this.pendingRequests.update((x) => [...x, request]);
     this.invalidateCache();
   }
 
   updateRequest(request: PTORequest) {
+    this.telemetryContextService.recordAction('save', 'Updated PTO Request');
     this.pendingRequests.update((x) =>
       x.map((y) => (y.id === request.id ? { ...y, ...request } : y)),
     );
@@ -480,12 +506,14 @@ export class Store {
   }
 
   approveRequest(request: PTORequest) {
+    this.telemetryContextService.recordAction('submit', 'Approved PTO Request');
     this.pendingRequests.update((x) => x.filter((y) => y.id !== request.id));
     this.approvedRequests.update((x) => [...x, request]);
     this.invalidateCache();
   }
 
   removeRequest(id: number) {
+    this.telemetryContextService.recordAction('submit', 'Removed PTO Request');
     this.pendingRequests.update((x) => x.filter((y) => y.id !== id));
     this.approvedRequests.update((x) => x.filter((y) => y.id !== id));
     this.invalidateCache();

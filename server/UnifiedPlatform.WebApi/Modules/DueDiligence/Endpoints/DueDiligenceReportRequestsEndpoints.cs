@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Models.Services;
@@ -91,7 +92,7 @@ public static class DueDiligenceReportRequestsEndpoints
         }
         catch (ArgumentException ex)
         {
-            return Results.BadRequest(new { ex.Message });
+            return Error.Validation(ex.Message).ToProblemResult();
         }
     }
 

@@ -72,6 +72,13 @@ namespace UnifiedPlatform.Common.Services
         }
 
         /// <inheritdoc />
+        public Task TrackTelemetryHealthAsync(string eventName, IReadOnlyDictionary<string, string>? properties = null)
+        {
+            _telemetryClient.TrackEvent(eventName, properties == null ? null : new Dictionary<string, string>(properties));
+            return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
         public Task TrackUserActivityAsync(UserActivity activity)
         {
             var properties = new Dictionary<string, string>

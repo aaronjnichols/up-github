@@ -52,7 +52,8 @@ builder.Services.AddCors(options =>
          policy.WithOrigins(clientOrigins!)
                .AllowAnyHeader()
                .AllowAnyMethod()
-               .AllowCredentials();
+               .AllowCredentials()
+               .WithExposedHeaders("traceparent", "request-id", "server-timing", "retry-after");
      });
 });
 
@@ -155,6 +156,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<CorrelationHeadersMiddleware>();
 app.UseCors();
 app.UseAuthentication();
 app.UseClaimsMiddleware();

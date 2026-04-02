@@ -23,6 +23,7 @@ import { Store } from 'app/modules/pto/services/store';
 import { PTOEmployee } from 'app/modules/pto/viewmodels/pto-employee';
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-index',
@@ -191,6 +192,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 })
 export class Index implements OnInit {
   store = inject(Store);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   tourDriver = viewChild.required<PTOTourDriver>('tourDriver');
 
@@ -213,20 +215,31 @@ export class Index implements OnInit {
 
   ngOnInit(): void {
     this.currentDataSet.set('core');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Home View');
     this.store.loadCoreData();
   }
 
   loadDownstreamData(): void {
     if (this.currentDataSet() == 'core') {
+      this.telemetryContextService.recordAction('apply-filter', 'Enabled PTO Downstream View');
       this.store.loadDownstreamData(this.store.currentEmployee().employeeNumber, 'self');
       this.currentDataSet.set('downstream');
     } else if (this.currentDataSet() == 'downstream') {
+      this.telemetryContextService.recordAction('apply-filter', 'Disabled PTO Downstream View');
       this.store.loadCoreData();
       this.currentDataSet.set('core');
     } else if (this.currentDataSet() == 'impCore') {
+      this.telemetryContextService.recordAction(
+        'apply-filter',
+        'Enabled PTO Downstream View for Impersonated User',
+      );
       this.store.loadDownstreamData(this.store.currentEmployee().employeeNumber, 'impersonate');
       this.currentDataSet.set('impDownstream');
     } else if (this.currentDataSet() == 'impDownstream') {
+      this.telemetryContextService.recordAction(
+        'apply-filter',
+        'Disabled PTO Downstream View for Impersonated User',
+      );
       this.store.impersonateCoreData(this.store.currentEmployee().employeeNumber);
       this.currentDataSet.set('impCore');
     }
@@ -240,6 +253,7 @@ export class Index implements OnInit {
   }
 
   employeeSelected(employee: PTOEmployee) {
+    this.telemetryContextService.recordAction('click', 'Selected PTO Employee to Impersonate');
     this.selected.set(employee.employeeNumber);
     this.store.impersonateCoreData(employee.employeeNumber);
     this.currentDataSet.set('impCore');

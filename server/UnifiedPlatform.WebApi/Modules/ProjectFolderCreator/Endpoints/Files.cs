@@ -1,7 +1,9 @@
 using System.Text.Json;
 using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Security;
 using UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.ViewModels;
 
@@ -30,12 +32,12 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator
             var request = form["request"].FirstOrDefault();
 
             if (string.IsNullOrWhiteSpace(request))
-                return Results.BadRequest("Request data is missing.");
+                return Error.Validation("Request data is missing.").ToProblemResult();
 
             var createFileRequest = JsonSerializer.Deserialize<CreateFileRequest>(request, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
             if (createFileRequest == null)
-                return Results.BadRequest("Invalid request data.");
+                return Error.Validation("Invalid request data.").ToProblemResult();
 
             var uploadedFile = form.Files[0];
             var fileContent = new FileContent

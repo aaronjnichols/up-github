@@ -8,6 +8,7 @@ import {
   UpdateServerRequest,
   ValidateScriptRequest,
 } from 'app/modules/projectFolderCreator/viewmodels/server.view-model';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { environment } from 'environments/environment';
 
 @Injectable({
@@ -15,6 +16,7 @@ import { environment } from 'environments/environment';
 })
 export class ServerService {
   private readonly http = inject(HttpClient);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   getAll() {
     return this.http.get<ServerViewModel[]>(`${environment.apiUrl}/projectfoldercreator/servers`);
@@ -64,6 +66,10 @@ export class ServerService {
   }
 
   getDirectories(serverId: number) {
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Project.LoadParentFolders',
+      'project-folder-creator',
+    );
     return this.http.get<string[]>(
       `${environment.apiUrl}/projectfoldercreator/servers/${serverId}/directories`,
     );

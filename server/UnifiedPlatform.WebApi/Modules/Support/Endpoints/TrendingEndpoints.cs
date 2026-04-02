@@ -1,3 +1,4 @@
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.Support.Services;
@@ -70,7 +71,7 @@ public static class TrendingEndpoints
         var result = await service.AnalyzeTrendingIssuesAsync();
 
         if (result == null)
-            return Results.Problem("Trending analysis failed. Check logs for details.", statusCode: 500);
+            return Error.Internal("Trending analysis failed. Check logs for details.").ToProblemResult();
 
         return Results.Ok(result);
     }

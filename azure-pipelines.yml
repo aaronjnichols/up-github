@@ -132,6 +132,36 @@ stages:
               verbose: true
               customCommand: "run format:check"
 
+          - task: PowerShell@2
+            displayName: "Inject frontend App Insights connection string"
+            inputs:
+              targetType: "inline"
+              script: |
+                $connectionString = "$(clientApplicationInsightsConnectionString)"
+                if ([string]::IsNullOrWhiteSpace($connectionString)) {
+                  throw "Missing pipeline secret variable: clientApplicationInsightsConnectionString"
+                }
+
+                $environmentFile = "$(Build.SourcesDirectory)/client/src/environments/environment.ts"
+                if (-not (Test-Path -LiteralPath $environmentFile)) {
+                  throw "Environment file not found: $environmentFile"
+                }
+
+                $content = Get-Content -LiteralPath $environmentFile -Raw
+                $connectionStringLiteral = $connectionString | ConvertTo-Json -Compress
+                $updatedContent = [regex]::Replace(
+                  $content,
+                  "(?m)^\s*applicationInsightsConnectionString:\s*.*,\s*$",
+                  "  applicationInsightsConnectionString: $connectionStringLiteral,"
+                )
+
+                if ($updatedContent -eq $content) {
+                  throw "Could not locate applicationInsightsConnectionString in environment.ts"
+                }
+
+                $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($environmentFile, $updatedContent, $utf8NoBom)
+
           - task: Npm@1
             displayName: "npm run build"
             inputs:

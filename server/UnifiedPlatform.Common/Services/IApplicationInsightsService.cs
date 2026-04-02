@@ -28,5 +28,10 @@ namespace UnifiedPlatform.Common.Services
         /// Track errors and exceptions
         /// </summary>
         Task TrackErrorAsync(string username, string route, Exception ex);
+
+        /// <summary>
+        /// Track telemetry pipeline health events
+        /// </summary>
+        Task TrackTelemetryHealthAsync(string eventName, IReadOnlyDictionary<string, string>? properties = null);
     }
 }

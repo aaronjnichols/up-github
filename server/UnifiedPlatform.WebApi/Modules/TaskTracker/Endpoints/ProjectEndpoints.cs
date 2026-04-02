@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -29,7 +31,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 var result = await projectService.CreateProjectAsync(project);
                 if (result == null)
                 {
-                    return Results.BadRequest("Failed to create project.");
+                    return Error.Validation("Failed to create project.").ToProblemResult();
                 }
                 var username = currentUserService.GetCurrentUser();
                 await notificationService.NotifyProjectCreatedAsync(result, username);

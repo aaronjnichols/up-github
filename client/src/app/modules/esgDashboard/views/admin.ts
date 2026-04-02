@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { PageComponent } from 'app/components/page/page';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { EMPTY, forkJoin } from 'rxjs';
 import { catchError, finalize, tap } from 'rxjs/operators';
 import {
@@ -121,6 +122,7 @@ type AdminTab = 'dataPoints' | 'categories' | 'metrics' | 'valueTypes' | 'dashbo
 export class EsgDashboardAdminView implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly dataDashboardService = inject(DataDashboardService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly isAdmin = signal(false);
   protected readonly activeTab = signal<AdminTab>('dashboards');
@@ -134,6 +136,7 @@ export class EsgDashboardAdminView implements OnInit {
   protected readonly isLoading = signal(true);
 
   ngOnInit(): void {
+    this.telemetryContextService.recordAction('submit', 'Loaded ESG Dashboard Admin View');
     this.currentUserService.getUser().subscribe((user) => {
       this.isAdmin.set(user.claims.includes('ESGDASHBOARD_ADMIN'));
       if (this.isAdmin()) {
@@ -143,6 +146,8 @@ export class EsgDashboardAdminView implements OnInit {
   }
 
   protected loadData(): void {
+    this.telemetryContextService.setOperationContext('EsgDashboard.Admin.LoadData', 'esgDashboard');
+    this.telemetryContextService.recordAction('submit', 'Loaded ESG Dashboard Admin Data');
     this.isLoading.set(true);
     forkJoin([
       this.dataDashboardService.getCategories('ESG'),

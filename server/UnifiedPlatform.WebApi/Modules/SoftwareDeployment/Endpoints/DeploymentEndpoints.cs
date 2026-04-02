@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.SoftwareDeployment.Services;
 using UnifiedPlatform.WebApi.Modules.SoftwareDeployment.ViewModels;
 
@@ -40,7 +42,7 @@ public static class DeploymentEndpoints
         }
         catch (ArgumentException ex)
         {
-            return Results.BadRequest(ex.Message);
+            return Error.Validation(ex.Message).ToProblemResult();
         }
         catch (Exception)
         {

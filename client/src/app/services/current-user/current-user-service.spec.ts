@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from 'app/components/toast/toast.service';
+import { ApplicationInsightsService } from 'app/services/application-insights/application-insights-service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { NavigationRouteViewModel } from 'app/services/current-user/viewmodels/navigation-route-viewmodel';
 import { UserNavViewModel } from 'app/services/current-user/viewmodels/user-nav-viewmodel';
@@ -11,6 +12,9 @@ import { environment } from 'environments/environment';
 import { vi } from 'vitest';
 
 describe('CurrentUserService', () => {
+  let applicationInsightsServiceSpy: {
+    trackOperationResult: ReturnType<typeof vi.fn>;
+  };
   let service: CurrentUserService;
   let httpTestingController: HttpTestingController;
   let toastServiceSpy: { error: ReturnType<typeof vi.fn> };
@@ -44,6 +48,9 @@ describe('CurrentUserService', () => {
   };
 
   beforeEach(() => {
+    applicationInsightsServiceSpy = {
+      trackOperationResult: vi.fn(),
+    };
     toastServiceSpy = {
       error: vi.fn(),
     };
@@ -53,6 +60,10 @@ describe('CurrentUserService', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideZonelessChangeDetection(),
+        {
+          provide: ApplicationInsightsService,
+          useValue: applicationInsightsServiceSpy as unknown as ApplicationInsightsService,
+        },
         { provide: ToastService, useValue: toastServiceSpy as unknown as ToastService },
       ],
     });
@@ -95,6 +106,13 @@ describe('CurrentUserService', () => {
     secondRequest.flush(user);
 
     expect(response).toEqual(user);
+    expect(applicationInsightsServiceSpy.trackOperationResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operationName: 'CurrentUser.Load',
+        retryCount: 1,
+        success: true,
+      }),
+    );
     expect(toastServiceSpy.error).not.toHaveBeenCalled();
   });
 
@@ -119,6 +137,14 @@ describe('CurrentUserService', () => {
     thirdRequest.flush('Auth failed', { status: 401, statusText: 'Unauthorized' });
 
     expect(firstError).toBeTruthy();
+    expect(applicationInsightsServiceSpy.trackOperationResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        errorCode: 'HTTP_401',
+        operationName: 'CurrentUser.Load',
+        retryCount: 2,
+        success: false,
+      }),
+    );
     expect(toastServiceSpy.error).toHaveBeenCalledWith(
       'Authentication Failed',
       'Please refresh the page and try again.',
