@@ -297,21 +297,47 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 }
             }
 
+            var requestorEmployeeNumber = requestor.EmployeeNumber.Trim();
+            var candidateSupervisorNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             var delegatesResult = await _employeeService.GetDelegatesAsync();
-            if (delegatesResult.IsFailure)
+            if (delegatesResult.IsSuccess)
             {
-                return recipients.ToList();
+                foreach (var delegateSupervisorNumber in delegatesResult.Value
+                    .Where(x =>
+                        x.IsNotified &&
+                        string.Equals(x.EmployeeNumber.Trim(), requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => x.SupervisorNumber?.Trim()))
+                {
+                    if (!string.IsNullOrWhiteSpace(delegateSupervisorNumber))
+                    {
+                        candidateSupervisorNumbers.Add(delegateSupervisorNumber);
+                    }
+                }
             }
 
-            var requestorEmployeeNumber = requestor.EmployeeNumber.Trim();
-            var delegates = delegatesResult.Value.Where(x =>
-                x.IsNotified &&
-                string.Equals(x.EmployeeNumber.Trim(), requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase));
-
-            foreach (var delegateEntry in delegates)
+            var associationSupervisorsResult = await _employeeService.GetAssociationSupervisorNumbersAsync(requestorEmployeeNumber);
+            if (associationSupervisorsResult.IsSuccess)
             {
-                var delegatedSupervisorNumber = delegateEntry.SupervisorNumber?.Trim();
-                if (string.IsNullOrWhiteSpace(delegatedSupervisorNumber))
+                foreach (var supervisorNumber in associationSupervisorsResult.Value)
+                {
+                    if (!string.IsNullOrWhiteSpace(supervisorNumber))
+                    {
+                        candidateSupervisorNumbers.Add(supervisorNumber.Trim());
+                    }
+                }
+            }
+
+            foreach (var delegatedSupervisorNumber in candidateSupervisorNumbers) // combined Delegates + Associations
+            {
+                if (string.Equals(delegatedSupervisorNumber, requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var supervisionResult = await _employeeService.GetDirectlySupervisedEmployeesAsync(delegatedSupervisorNumber);
+                if (supervisionResult.IsFailure || !supervisionResult.Value.Any(x =>
+                        string.Equals(x.EmployeeNumber.Trim(), requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }

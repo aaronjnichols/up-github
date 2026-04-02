@@ -56,6 +56,10 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 .Returns(Task.CompletedTask);
             _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
                 .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(Enumerable.Empty<PTODelegate>()));
+            _mockEmployeesService.Setup(x => x.GetAssociationSupervisorNumbersAsync(It.IsAny<string>()))
+                .ReturnsAsync(Result<IEnumerable<string>>.Success(Enumerable.Empty<string>()));
+            _mockEmployeesService.Setup(x => x.GetDirectlySupervisedEmployeesAsync(It.IsAny<string>()))
+                .ReturnsAsync(Result<IEnumerable<PTOEmployee>>.Success(Enumerable.Empty<PTOEmployee>()));
             _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Development");
             _mockUserService.Setup(x => x.GetUserIdAsync(It.IsAny<string>())).ReturnsAsync((string?)null);
             _mockGraphServiceClientWrapper.Setup(x => x.GetMailboxSettingsAsync(It.IsAny<string>())).ReturnsAsync((MailboxSettings?)null);
@@ -96,7 +100,6 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 SupervisorFirstName = "Jane",
                 SupervisorLastName = "Smith",
                 Status = "Active",
-                Office = "Main",
                 PTOAccrualRate = 0.0f,
                 PTOBalance = 80.0f,
                 YTDPTOTaken = 20.0f,
@@ -998,6 +1001,11 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 ]));
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("24680"))
                 .ReturnsAsync(Result<PTOEmployee>.Success(delegatedSupervisor));
+            _mockEmployeesService.Setup(x => x.GetDirectlySupervisedEmployeesAsync("24680"))
+                .ReturnsAsync(Result<IEnumerable<PTOEmployee>>.Success(
+                [
+                    requestor
+                ]));
 
             var newRequest = new PtoRequest
             {
@@ -1071,6 +1079,11 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                         _ => Result<PTOEmployee>.Failure(Error.NotFound("Employee", id))
                     };
                 });
+            _mockEmployeesService.Setup(x => x.GetDirectlySupervisedEmployeesAsync("24680"))
+                .ReturnsAsync(Result<IEnumerable<PTOEmployee>>.Success(
+                [
+                    requestor
+                ]));
 
             await GetEmailService().SendApprovedRequestNotification("testuser", "portal-pto", approvedRequest, delegatedSupervisor);
 

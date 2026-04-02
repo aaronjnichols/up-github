@@ -10,7 +10,9 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesByIdAsync(List<string> employees);
         Task<Result<bool>> EmployeeIsDirectorAsync(string empNo);
         Task<Result<IEnumerable<PTOEmployee>>> GetDirectlySupervisedEmployeesAsync(string supNo);
+        Task<Result<IEnumerable<PTOEmployee>>> GetIndirectlySupervisedEmployeesAsync(string supNo);
         Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesUnderSupervisorAsync(string supNo);
+        Task<Result<IEnumerable<string>>> GetAssociationSupervisorNumbersAsync(string employeeNumber);
         Task<Result<IEnumerable<PTODelegate>>> GetDelegatesAsync();
         Task<Result<IEnumerable<PTOEmployee>>> GetDelegatesByIdAsync(int id);
         Task<Result<IEnumerable<PTOEmployee>>> GetDelegatesByIdForCalendarAsync(int id);

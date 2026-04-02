@@ -20,6 +20,7 @@ describe('Store', () => {
     getEmployeeByIdOrUsername: ReturnType<typeof vi.fn>;
     getEmployees: ReturnType<typeof vi.fn>;
     getEmployeesUnderSupervisor: ReturnType<typeof vi.fn>;
+    getIndirectlySupervisedEmployees: ReturnType<typeof vi.fn>;
     getPTODelegatesById: ReturnType<typeof vi.fn>;
     getPTODelegatesByIdForCalendar: ReturnType<typeof vi.fn>;
   };
@@ -42,7 +43,6 @@ describe('Store', () => {
     supervisorFirstName: 'Supervisor',
     supervisorLastName: 'User',
     status: 'Active',
-    office: 'HQ',
     ptoAccrualRate: 0,
     ptoBalance: 0,
     ytdptoTaken: 0,
@@ -94,6 +94,7 @@ describe('Store', () => {
       getEmployeeByIdOrUsername: vi.fn(),
       getEmployees: vi.fn(),
       getEmployeesUnderSupervisor: vi.fn(),
+      getIndirectlySupervisedEmployees: vi.fn(),
       getPTODelegatesById: vi.fn(),
       getPTODelegatesByIdForCalendar: vi.fn(),
     };
@@ -112,6 +113,7 @@ describe('Store', () => {
     employeesServiceSpy.employeeIsDirector.mockReturnValue(of(false));
     employeesServiceSpy.getDirectlySupervisedEmployees.mockReturnValue(of(directReports));
     employeesServiceSpy.getEmployeesUnderSupervisor.mockReturnValue(of(indirectReports));
+    employeesServiceSpy.getIndirectlySupervisedEmployees.mockReturnValue(of(indirectReports));
     employeesServiceSpy.getPTODelegatesById.mockReturnValue(of([]));
     employeesServiceSpy.getPTODelegatesByIdForCalendar.mockReturnValue(of([]));
     requestsServiceSpy.getPendingUpcomingEmployeesRequests.mockReturnValue(of([]));
@@ -144,6 +146,46 @@ describe('Store', () => {
     expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledTimes(2);
     expect(employeesServiceSpy.getDirectlySupervisedEmployees).toHaveBeenCalledWith('123');
     expect(service.isSupervisor()).toBe(true);
+  });
+
+  it('should deduplicate employee ids when delegate-style records overlap direct reports', () => {
+    const delegateLikeEmployees: PTOEmployee[] = [
+      {
+        ...currentEmployee,
+        employeeNumber: 'A',
+        firstName: 'Delegate',
+        lastName: 'Duplicate',
+      },
+      {
+        ...currentEmployee,
+        employeeNumber: 'E',
+        firstName: 'Associated',
+        lastName: 'Employee',
+      },
+    ];
+    employeesServiceSpy.getPTODelegatesById.mockReturnValue(of(delegateLikeEmployees));
+
+    service.loadCoreData();
+
+    const requestedIds = requestsServiceSpy.getPendingUpcomingEmployeesRequests.mock
+      .calls[0][0] as string[];
+    const summaryIds = service.employeeSummaries().map((x) => x.employeeNumber);
+
+    expect([...requestedIds].sort()).toEqual(['A', 'B', 'E']);
+    expect([...summaryIds].sort()).toEqual(['A', 'B', 'E']);
+  });
+
+  it('should use two-level downstream employees for index downstream data loading', () => {
+    service.loadDownstreamData('123', 'self');
+
+    expect(employeesServiceSpy.getIndirectlySupervisedEmployees).toHaveBeenCalledWith('123');
+    expect(employeesServiceSpy.getEmployeesUnderSupervisor).not.toHaveBeenCalled();
+    expect(requestsServiceSpy.getPendingUpcomingEmployeesRequests).toHaveBeenCalledWith(['C', 'D']);
+    expect(requestsServiceSpy.getApprovedUpcomingEmployeesRequests).toHaveBeenCalledWith([
+      'C',
+      'D',
+    ]);
+    expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['C', 'D']);
   });
 
   it('should not refetch current employee when loading cached core data', () => {

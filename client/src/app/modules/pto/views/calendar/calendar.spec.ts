@@ -39,7 +39,6 @@ describe('Calendar', () => {
     supervisorFirstName: 'Supervisor',
     supervisorLastName: 'User',
     status: 'Active',
-    office: 'HQ',
     ptoAccrualRate: 0,
     ptoBalance: 0,
     ytdptoTaken: 0,

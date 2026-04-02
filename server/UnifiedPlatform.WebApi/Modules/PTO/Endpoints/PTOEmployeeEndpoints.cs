@@ -52,6 +52,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 .Produces<string>(StatusCodes.Status401Unauthorized)
                 .Produces<string>(StatusCodes.Status403Forbidden);
 
+            app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/employee/indirect/two-level/{id}"), GetIndirectlySupervisedEmployees)
+                .WithName("GetPTOEmployeesUnderSupervisorTwoLevels")
+                .Produces<IEnumerable<PTOEmployee>>(StatusCodes.Status200OK)
+                .Produces<string>(StatusCodes.Status400BadRequest)
+                .Produces<string>(StatusCodes.Status401Unauthorized)
+                .Produces<string>(StatusCodes.Status403Forbidden);
+
             app.MapGet(UrlExtensions.CombineUrlPath(module.RootPath, "/delegate/all"), GetPTODelegates)
                .WithName("GetDelegates")
                .Produces<IEnumerable<PTODelegate>>(StatusCodes.Status200OK)
@@ -138,6 +145,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         public static async Task<IResult> GetEmployeesUnderSupervisor(IEmployeesService employeesService, string id)
         {
             var employeesResult = await employeesService.GetEmployeesUnderSupervisorAsync(id);
+
+            return employeesResult.Match(
+                onSuccess: employees => Results.Ok(employees),
+                onFailure: error => Results.BadRequest(error.Description));
+        }
+
+        public static async Task<IResult> GetIndirectlySupervisedEmployees(IEmployeesService employeesService, string id)
+        {
+            var employeesResult = await employeesService.GetIndirectlySupervisedEmployeesAsync(id);
 
             return employeesResult.Match(
                 onSuccess: employees => Results.Ok(employees),

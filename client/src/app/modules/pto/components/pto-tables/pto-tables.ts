@@ -228,7 +228,6 @@ export class PTOTables {
       headerName: 'Name',
       field: 'firstName',
       valueGetter: (params) => params.data?.firstName + ' ' + params.data?.lastName,
-      tooltipValueGetter: (params) => `Office: ${params.data?.office}`,
       headerTooltip:
         'Data shown in this table is refreshed nightly from Deltek Vision. There may be some differences from the bi-weekly Time Analysis report.',
     },

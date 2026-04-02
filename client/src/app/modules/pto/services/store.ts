@@ -30,7 +30,6 @@ export class Store {
     supervisorFirstName: '',
     supervisorLastName: '',
     status: '',
-    office: '',
     ptoAccrualRate: 0,
     ptoBalance: 0,
     ytdptoTaken: 0,
@@ -90,7 +89,7 @@ export class Store {
             this.isSupervisor.set(emps.length > 1);
             this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
               next: (dg) => {
-                const allEmps = dg.concat(emps);
+                const allEmps = this.mergeTeamEmployees(dg, emps);
                 forkJoin({
                   pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                     allEmps.map((x) => x.employeeNumber),
@@ -144,11 +143,11 @@ export class Store {
       this.approvedRequests.set(this.impDownstreamData()!.ptoApproved);
       this.historicalRequests.set(this.impDownstreamData()!.ptoHistory);
     } else {
-      this.employeesService.getEmployeesUnderSupervisor(employeeNumber).subscribe({
+      this.employeesService.getIndirectlySupervisedEmployees(employeeNumber).subscribe({
         next: (emps) => {
           this.employeesService.getPTODelegatesById(employeeNumber).subscribe({
             next: (dg) => {
-              const allEmps = dg.concat(emps);
+              const allEmps = this.mergeTeamEmployees(dg, emps);
               forkJoin({
                 pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                   allEmps.map((x) => x.employeeNumber),
@@ -216,7 +215,7 @@ export class Store {
               this.isSupervisor.set(emps.length > 1);
               this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
                 next: (dg) => {
-                  const allEmps = dg.concat(emps);
+                  const allEmps = this.mergeTeamEmployees(dg, emps);
                   forkJoin({
                     pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                       allEmps.map((x) => x.employeeNumber),
@@ -272,7 +271,7 @@ export class Store {
             this.isSupervisor.set(emps.length > 1);
             this.employeesService.getPTODelegatesByIdForCalendar(emp.employeeNumber).subscribe({
               next: (dg) => {
-                const allEmps = dg.concat(emps);
+                const allEmps = this.mergeTeamEmployees(dg, emps);
                 const calendarIds = [
                   ...new Set([emp.employeeNumber, ...allEmps.map((x) => x.employeeNumber)]),
                 ];
@@ -316,9 +315,7 @@ export class Store {
         next: (emps) => {
           this.employeesService.getPTODelegatesByIdForCalendar(managerEmployeeNumber).subscribe({
             next: (dg) => {
-              const allEmps = [
-                ...new Map(dg.concat(emps).map((x) => [x.employeeNumber, x])).values(),
-              ];
+              const allEmps = this.mergeTeamEmployees(dg, emps);
               const employeeNumbers = allEmps.map((x) => x.employeeNumber);
               forkJoin({
                 pending: this.requestsService.getPendingUpcomingEmployeesRequests(
@@ -360,7 +357,7 @@ export class Store {
           next: (indirectEmployees) => {
             this.employeesService.getPTODelegatesByIdForCalendar(emp.employeeNumber).subscribe({
               next: (dg) => {
-                const allEmployees = dg.concat(indirectEmployees);
+                const allEmployees = this.mergeTeamEmployees(dg, indirectEmployees);
                 forkJoin({
                   pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                     allEmployees.map((x) => x.employeeNumber),
@@ -412,7 +409,7 @@ export class Store {
               )
               .subscribe({
                 next: (dg) => {
-                  const allEmps = dg.concat(emps);
+                  const allEmps = this.mergeTeamEmployees(dg, emps);
                   this.employees.set(allEmps);
                   this.employeesLoaded.set(true);
                 },
@@ -554,6 +551,18 @@ export class Store {
 
   getCurrentUserEmployeeNumber(): string {
     return this.currentUserEmployee()?.employeeNumber ?? '';
+  }
+
+  private mergeTeamEmployees(...groups: PTOEmployee[][]): PTOEmployee[] {
+    const employeesById = new Map<string, PTOEmployee>();
+    for (const group of groups) {
+      for (const employee of group) {
+        if (!employeesById.has(employee.employeeNumber)) {
+          employeesById.set(employee.employeeNumber, employee);
+        }
+      }
+    }
+    return [...employeesById.values()];
   }
 
   private buildCalendarDataWithTimezoneAdjustment(result: {

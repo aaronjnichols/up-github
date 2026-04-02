@@ -39,6 +39,10 @@ export class EmployeesService {
     return this.http.get<PTOEmployee[]>(`${this.apiBaseUrl}/pto/employee/indirect/${id}`);
   }
 
+  getIndirectlySupervisedEmployees(id: string) {
+    return this.http.get<PTOEmployee[]>(`${this.apiBaseUrl}/pto/employee/indirect/two-level/${id}`);
+  }
+
   getPTODelegates() {
     return this.http.get<PTODelegate[]>(`${this.apiBaseUrl}/pto/delegate/all`);
   }
