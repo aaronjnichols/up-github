@@ -9,7 +9,7 @@ import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
 import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { PTOCalendarData } from '../viewmodels/pto-calendar-data';
 
 @Injectable({
@@ -74,6 +74,7 @@ export class Store {
   private calendarData = signal<PTOCalendarData | null>(null);
   private impCalendarData = signal<PTOCalendarData | null>(null);
   private directorCalendarData = signal<PTOCalendarData | null>(null);
+  private employeeSummaryRequestSequence = 0;
 
   loadCoreData() {
     this.telemetryContextService.setOperationContext('PTO.Data.LoadCore', 'pto');
@@ -81,7 +82,13 @@ export class Store {
     this.loading.set(true);
     if (this.coreDataLoaded()) {
       this.loadCurrentUser();
-      this.employeeSummaries.set(this.coreData()!.ptoEmployees);
+      const currentEmployee = this.currentEmployee();
+      this.setEmployeeSummaryRowsByIds(
+        this.mergeTeamEmployees([currentEmployee], this.coreData()!.ptoEmployees).map(
+          (x) => x.employeeNumber,
+        ),
+        currentEmployee.employeeNumber ? currentEmployee : null,
+      );
       this.pendingRequests.set(this.coreData()!.ptoPending);
       this.approvedRequests.set(this.coreData()!.ptoApproved);
       this.historicalRequests.set(this.coreData()!.ptoHistory);
@@ -94,6 +101,10 @@ export class Store {
             this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
               next: (dg) => {
                 const allEmps = this.mergeTeamEmployees(dg, emps);
+                this.setEmployeeSummaryRowsByIds(
+                  this.mergeTeamEmployees([emp], allEmps).map((x) => x.employeeNumber),
+                  emp,
+                );
                 forkJoin({
                   pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                     allEmps.map((x) => x.employeeNumber),
@@ -106,8 +117,6 @@ export class Store {
                   ),
                 }).subscribe({
                   next: (result) => {
-                    const updatedEmps = this.sumScheduledPTO(allEmps, result.approved);
-                    this.employeeSummaries.set(updatedEmps);
                     this.pendingRequests.set(result.pending);
                     this.approvedRequests.set(result.approved);
                     this.historicalRequests.set(result.historical);
@@ -138,13 +147,25 @@ export class Store {
     this.loading.set(true);
     if (type == 'self' && this.downstreamDataLoaded()) {
       this.loadCurrentUser();
-      this.employeeSummaries.set(this.coreDownstreamData()!.ptoEmployees);
+      const currentEmployee = this.currentEmployee();
+      this.setEmployeeSummaryRowsByIds(
+        this.mergeTeamEmployees([currentEmployee], this.coreDownstreamData()!.ptoEmployees).map(
+          (x) => x.employeeNumber,
+        ),
+        currentEmployee.employeeNumber ? currentEmployee : null,
+      );
       this.pendingRequests.set(this.coreDownstreamData()!.ptoPending);
       this.approvedRequests.set(this.coreDownstreamData()!.ptoApproved);
       this.historicalRequests.set(this.coreDownstreamData()!.ptoHistory);
     } else if (type == 'impersonate' && this.impDownstreamDataLoaded()) {
       this.loadEmployeeById(employeeNumber);
-      this.employeeSummaries.set(this.impDownstreamData()!.ptoEmployees);
+      const currentEmployee = this.currentEmployee();
+      this.setEmployeeSummaryRowsByIds(
+        this.mergeTeamEmployees([currentEmployee], this.impDownstreamData()!.ptoEmployees).map(
+          (x) => x.employeeNumber,
+        ),
+        currentEmployee.employeeNumber ? currentEmployee : null,
+      );
       this.pendingRequests.set(this.impDownstreamData()!.ptoPending);
       this.approvedRequests.set(this.impDownstreamData()!.ptoApproved);
       this.historicalRequests.set(this.impDownstreamData()!.ptoHistory);
@@ -154,6 +175,12 @@ export class Store {
           this.employeesService.getPTODelegatesById(employeeNumber).subscribe({
             next: (dg) => {
               const allEmps = this.mergeTeamEmployees(dg, emps);
+              this.setEmployeeSummaryRowsByIds(
+                this.mergeTeamEmployees([this.currentEmployee()], allEmps).map(
+                  (x) => x.employeeNumber,
+                ),
+                this.currentEmployee(),
+              );
               forkJoin({
                 pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                   allEmps.map((x) => x.employeeNumber),
@@ -167,8 +194,6 @@ export class Store {
                 holidays: this.requestsService.getPTOHolidays(),
               }).subscribe({
                 next: (result) => {
-                  const updatedEmps = this.sumScheduledPTO(allEmps, result.approved);
-                  this.employeeSummaries.set(updatedEmps);
                   this.pendingRequests.set(result.pending);
                   this.approvedRequests.set(result.approved);
                   this.historicalRequests.set(result.historical);
@@ -207,9 +232,15 @@ export class Store {
     this.telemetryContextService.setOperationContext('PTO.Data.LoadImpersonatedCore', 'pto');
     this.telemetryContextService.recordAction('submit', 'Loaded Impersonated PTO Core Data');
     this.loading.set(true);
-    if (this.impCoreDataLoaded()) {
+    if (this.impCoreDataLoaded() && this.currentEmployee().employeeNumber === newId) {
       this.loadEmployeeById(newId);
-      this.employeeSummaries.set(this.impCoreData()!.ptoEmployees);
+      const currentEmployee = this.currentEmployee();
+      this.setEmployeeSummaryRowsByIds(
+        this.mergeTeamEmployees([currentEmployee], this.impCoreData()!.ptoEmployees).map(
+          (x) => x.employeeNumber,
+        ),
+        currentEmployee.employeeNumber ? currentEmployee : null,
+      );
       this.pendingRequests.set(this.impCoreData()!.ptoPending);
       this.approvedRequests.set(this.impCoreData()!.ptoApproved);
       this.historicalRequests.set(this.impCoreData()!.ptoHistory);
@@ -224,6 +255,10 @@ export class Store {
               this.employeesService.getPTODelegatesById(emp.employeeNumber).subscribe({
                 next: (dg) => {
                   const allEmps = this.mergeTeamEmployees(dg, emps);
+                  this.setEmployeeSummaryRowsByIds(
+                    this.mergeTeamEmployees([emp], allEmps).map((x) => x.employeeNumber),
+                    emp,
+                  );
                   forkJoin({
                     pending: this.requestsService.getPendingUpcomingEmployeesRequests(
                       allEmps.map((x) => x.employeeNumber),
@@ -237,8 +272,6 @@ export class Store {
                     holidays: this.requestsService.getPTOHolidays(),
                   }).subscribe({
                     next: (result) => {
-                      const updatedEmps = this.sumScheduledPTO(allEmps, result.approved);
-                      this.employeeSummaries.set(updatedEmps);
                       this.pendingRequests.set(result.pending);
                       this.approvedRequests.set(result.approved);
                       this.historicalRequests.set(result.historical);
@@ -441,22 +474,6 @@ export class Store {
     }
   }
 
-  sumScheduledPTO(base: PTOEmployee[], updates: PTORequest[]): PTOEmployee[] {
-    const sums: Record<string, number> = updates.reduce(
-      (x, y) => {
-        x[y.employeeNumber] = (x[y.employeeNumber] ?? 0) + y.totalHours;
-        return x;
-      },
-      {} as Record<string, number>,
-    );
-
-    return base.map((item) =>
-      sums[item.employeeNumber] !== undefined
-        ? { ...item, ptoScheduled: item.ptoScheduled + sums[item.employeeNumber] }
-        : item,
-    );
-  }
-
   resetDataTracking() {
     this.telemetryContextService.recordAction('system', 'Reset PTO Data Tracking');
     this.coreDataLoaded.set(false);
@@ -591,6 +608,47 @@ export class Store {
       }
     }
     return [...employeesById.values()];
+  }
+
+  private setEmployeeSummaryRowsByIds(
+    employeeNumbers: string[],
+    fallbackEmployee: PTOEmployee | null = null,
+  ): void {
+    const requestSequence = ++this.employeeSummaryRequestSequence;
+    const uniqueNumbers = [...new Set(employeeNumbers.filter((x) => x?.trim().length > 0))];
+    if (uniqueNumbers.length === 0) {
+      if (fallbackEmployee) {
+        this.employeeSummaries.set([fallbackEmployee]);
+      }
+      return;
+    }
+
+    forkJoin(
+      uniqueNumbers.map((employeeNumber) =>
+        this.employeesService
+          .getEmployeeByIdOrUsername(employeeNumber)
+          .pipe(catchError(() => of(null))),
+      ),
+    ).subscribe({
+      next: (employees) => {
+        if (requestSequence !== this.employeeSummaryRequestSequence) {
+          return;
+        }
+        const resolvedEmployees = employees.filter((x): x is PTOEmployee => x !== null);
+        const mergedEmployees = fallbackEmployee
+          ? this.mergeTeamEmployees([fallbackEmployee], resolvedEmployees)
+          : this.mergeTeamEmployees(resolvedEmployees);
+        this.employeeSummaries.set(this.sortEmployeeSummaries(mergedEmployees));
+      },
+    });
+  }
+
+  private sortEmployeeSummaries(employees: PTOEmployee[]): PTOEmployee[] {
+    return [...employees].sort(
+      (x, y) =>
+        x.lastName.localeCompare(y.lastName, undefined, { sensitivity: 'base' }) ||
+        x.firstName.localeCompare(y.firstName, undefined, { sensitivity: 'base' }),
+    );
   }
 
   private buildCalendarDataWithTimezoneAdjustment(result: {

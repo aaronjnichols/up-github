@@ -29,6 +29,16 @@ describe('PTOTables', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should configure default sort order for pending, approved, and historical tables', () => {
+    const pendingStartDateCol = component.pendingColDef.find((x) => x.field === 'startDate');
+    const approvedStartDateCol = component.approvedColDef.find((x) => x.field === 'startDate');
+    const historicalDateCol = component.historicalColDef.find((x) => x.field === 'transactionDate');
+
+    expect(pendingStartDateCol?.sort).toBe('asc');
+    expect(approvedStartDateCol?.sort).toBe('asc');
+    expect(historicalDateCol?.sort).toBe('desc');
+  });
+
   it('should format UTC-midnight request dates without shifting to the prior day', () => {
     const requestDateCol = component.pendingColDef.find((x) => x.field === 'requestDate');
     const utcMidnight = Date.UTC(2025, 0, 1, 0, 0, 0);

@@ -9,7 +9,7 @@ import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 describe('Store', () => {
@@ -87,6 +87,19 @@ describe('Store', () => {
     },
   ];
 
+  const getEmployeeById = (id: string): PTOEmployee => {
+    if (id === 'AHI\\test.user' || id === currentEmployee.employeeNumber) {
+      return currentEmployee;
+    }
+    return {
+      ...currentEmployee,
+      employeeNumber: id,
+      firstName: `Emp${id}`,
+      lastName: 'User',
+      email: `emp${id.toLowerCase()}@atwell.com`,
+    };
+  };
+
   beforeEach(() => {
     employeesServiceSpy = {
       employeeIsDirector: vi.fn(),
@@ -109,7 +122,9 @@ describe('Store', () => {
     };
 
     currentUserServiceSpy.getUser.mockReturnValue(of({ name: 'AHI\\test.user', claims: [] }));
-    employeesServiceSpy.getEmployeeByIdOrUsername.mockReturnValue(of(currentEmployee));
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockImplementation((id: string) =>
+      of(getEmployeeById(id)),
+    );
     employeesServiceSpy.employeeIsDirector.mockReturnValue(of(false));
     employeesServiceSpy.getDirectlySupervisedEmployees.mockReturnValue(of(directReports));
     employeesServiceSpy.getEmployeesUnderSupervisor.mockReturnValue(of(indirectReports));
@@ -148,7 +163,7 @@ describe('Store', () => {
     expect(service.isSupervisor()).toBe(true);
   });
 
-  it('should deduplicate employee ids when delegate-style records overlap direct reports', () => {
+  it('should keep employee summary from employee payload while deduplicating team ids', () => {
     const delegateLikeEmployees: PTOEmployee[] = [
       {
         ...currentEmployee,
@@ -172,7 +187,7 @@ describe('Store', () => {
     const summaryIds = service.employeeSummaries().map((x) => x.employeeNumber);
 
     expect([...requestedIds].sort()).toEqual(['A', 'B', 'E']);
-    expect([...summaryIds].sort()).toEqual(['A', 'B', 'E']);
+    expect([...summaryIds].sort()).toEqual(['123', 'A', 'B', 'E']);
   });
 
   it('should use two-level downstream employees for index downstream data loading', () => {
@@ -188,13 +203,221 @@ describe('Store', () => {
     expect(requestsServiceSpy.getPTOUsedYTDs).toHaveBeenCalledWith(['C', 'D']);
   });
 
-  it('should not refetch current employee when loading cached core data', () => {
+  it('should set summary row from impersonated employee payload', () => {
+    const impersonatedEmployee: PTOEmployee = {
+      ...currentEmployee,
+      employeeNumber: '777',
+      firstName: 'Impersonated',
+      lastName: 'Employee',
+      utilizationTarget: 0.7,
+      utilizationActual: 0.65,
+      utilizationDelta: -0.05,
+    };
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockReturnValue(of(impersonatedEmployee));
+
+    service.impersonateCoreData('777');
+
+    expect(service.employeeSummaries()).toEqual([impersonatedEmployee]);
+  });
+
+  it('should include delegates and associates in impersonated summary rows', () => {
+    const impersonatedEmployee: PTOEmployee = {
+      ...currentEmployee,
+      employeeNumber: '777',
+      firstName: 'Impersonated',
+      lastName: 'Employee',
+    };
+    const impersonatedDirect: PTOEmployee[] = [{ ...currentEmployee, employeeNumber: 'I1' }];
+    const impersonatedDelegates: PTOEmployee[] = [{ ...currentEmployee, employeeNumber: 'I2' }];
+
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockImplementation((id: string) =>
+      of(id === '777' ? impersonatedEmployee : getEmployeeById(id)),
+    );
+    employeesServiceSpy.getDirectlySupervisedEmployees.mockImplementation((id: string) =>
+      of(id === '777' ? impersonatedDirect : directReports),
+    );
+    employeesServiceSpy.getPTODelegatesById.mockImplementation((id: string) =>
+      of(id === '777' ? impersonatedDelegates : []),
+    );
+
+    service.impersonateCoreData('777');
+
+    const summaryIds = service.employeeSummaries().map((x) => x.employeeNumber);
+    expect([...summaryIds].sort()).toEqual(['777', 'I1', 'I2']);
+  });
+
+  it('should order summary rows by ascending last name', () => {
+    const employeeById: Record<string, PTOEmployee> = {
+      '123': { ...currentEmployee, employeeNumber: '123', firstName: 'Core', lastName: 'User' },
+      A: { ...currentEmployee, employeeNumber: 'A', firstName: 'Ann', lastName: 'Anderson' },
+      B: { ...currentEmployee, employeeNumber: 'B', firstName: 'Mia', lastName: 'Miller' },
+      E: { ...currentEmployee, employeeNumber: 'E', firstName: 'Zoe', lastName: 'Zulu' },
+    };
+    const directTeam = [employeeById['A'], employeeById['B']];
+    const delegateTeam = [employeeById['E']];
+
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockImplementation((id: string) =>
+      of(employeeById[id] ?? getEmployeeById(id)),
+    );
+    employeesServiceSpy.getDirectlySupervisedEmployees.mockReturnValue(of(directTeam));
+    employeesServiceSpy.getPTODelegatesById.mockReturnValue(of(delegateTeam));
+
+    service.loadCoreData();
+
+    expect(service.employeeSummaries().map((x) => x.employeeNumber)).toEqual([
+      'A',
+      'B',
+      '123',
+      'E',
+    ]);
+  });
+
+  it('should refresh impersonated dataset when switching to a different employee', () => {
+    const firstEmployee: PTOEmployee = {
+      ...currentEmployee,
+      employeeNumber: '111',
+      firstName: 'First',
+      lastName: 'User',
+    };
+    const secondEmployee: PTOEmployee = {
+      ...currentEmployee,
+      employeeNumber: '222',
+      firstName: 'Second',
+      lastName: 'User',
+    };
+    const firstTeam: PTOEmployee[] = [{ ...currentEmployee, employeeNumber: 'A1' }];
+    const secondTeam: PTOEmployee[] = [{ ...currentEmployee, employeeNumber: 'B1' }];
+    const firstPending: PTORequest[] = [
+      {
+        id: 11,
+        employeeNumber: 'A1',
+        firstName: 'First',
+        lastName: 'Pending',
+        email: 'first.pending@atwell.com',
+        supervisorNumber: '999',
+        supervisorFirstName: 'Supervisor',
+        supervisorLastName: 'User',
+        requestDate: 1735689600000,
+        startDate: 1735776000000,
+        endDate: 1735862400000,
+        totalHours: 8,
+        employeeNotes: null,
+        isApproved: false,
+        approvedBy: null,
+        approvedDate: null,
+        approvedNotes: null,
+        isDeleted: false,
+        deletedBy: null,
+        deletedDate: null,
+        deletedNotes: null,
+      },
+    ];
+    const secondPending: PTORequest[] = [
+      {
+        id: 22,
+        employeeNumber: 'B1',
+        firstName: 'Second',
+        lastName: 'Pending',
+        email: 'second.pending@atwell.com',
+        supervisorNumber: '999',
+        supervisorFirstName: 'Supervisor',
+        supervisorLastName: 'User',
+        requestDate: 1735689600000,
+        startDate: 1735776000000,
+        endDate: 1735862400000,
+        totalHours: 16,
+        employeeNotes: null,
+        isApproved: false,
+        approvedBy: null,
+        approvedDate: null,
+        approvedNotes: null,
+        isDeleted: false,
+        deletedBy: null,
+        deletedDate: null,
+        deletedNotes: null,
+      },
+    ];
+
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockImplementation((id: string) =>
+      of(id === '111' ? firstEmployee : secondEmployee),
+    );
+    employeesServiceSpy.getDirectlySupervisedEmployees.mockImplementation((id: string) =>
+      of(id === '111' ? firstTeam : secondTeam),
+    );
+    requestsServiceSpy.getPendingUpcomingEmployeesRequests.mockImplementation((ids: string[]) =>
+      of(ids.includes('A1') ? firstPending : secondPending),
+    );
+    requestsServiceSpy.getApprovedUpcomingEmployeesRequests.mockReturnValue(of([]));
+    requestsServiceSpy.getPTOUsedYTDs.mockReturnValue(of([]));
+
+    service.impersonateCoreData('111');
+    expect(service.pendingRequests()).toEqual(firstPending);
+
+    service.impersonateCoreData('222');
+
+    expect(service.employeeSummaries()).toEqual([secondEmployee]);
+    expect(service.pendingRequests()).toEqual(secondPending);
+  });
+
+  it('should keep current employee in summary rows when loading cached core data', () => {
+    service.loadCoreData();
+
+    service.loadCoreData();
+
+    expect(service.employeeSummaries().map((x) => x.employeeNumber)).toEqual(['A', 'B', '123']);
+  });
+
+  it('should not refetch current user identity when loading cached core data', () => {
     service.loadCoreData();
     employeesServiceSpy.getEmployeeByIdOrUsername.mockClear();
 
     service.loadCoreData();
 
-    expect(employeesServiceSpy.getEmployeeByIdOrUsername).not.toHaveBeenCalled();
+    expect(employeesServiceSpy.getEmployeeByIdOrUsername).not.toHaveBeenCalledWith(
+      'AHI\\test.user',
+    );
+  });
+
+  it('should ignore stale summary responses when a newer summary request finishes first', () => {
+    const firstSummaryEmployee = new Subject<PTOEmployee>();
+    const secondSummaryEmployee = new Subject<PTOEmployee>();
+    employeesServiceSpy.getEmployeeByIdOrUsername.mockImplementation((id: string) => {
+      if (id === 'A') {
+        return firstSummaryEmployee.asObservable();
+      }
+      if (id === 'B') {
+        return secondSummaryEmployee.asObservable();
+      }
+      return of(getEmployeeById(id));
+    });
+    const storeWithPrivateMethod = service as unknown as {
+      setEmployeeSummaryRowsByIds: (
+        employeeNumbers: string[],
+        fallbackEmployee?: PTOEmployee | null,
+      ) => void;
+    };
+
+    storeWithPrivateMethod.setEmployeeSummaryRowsByIds(['A']);
+    storeWithPrivateMethod.setEmployeeSummaryRowsByIds(['B']);
+
+    secondSummaryEmployee.next({
+      ...currentEmployee,
+      employeeNumber: 'B',
+      firstName: 'Second',
+      lastName: 'User',
+    });
+    secondSummaryEmployee.complete();
+    expect(service.employeeSummaries().map((x) => x.employeeNumber)).toEqual(['B']);
+
+    firstSummaryEmployee.next({
+      ...currentEmployee,
+      employeeNumber: 'A',
+      firstName: 'First',
+      lastName: 'User',
+    });
+    firstSummaryEmployee.complete();
+
+    expect(service.employeeSummaries().map((x) => x.employeeNumber)).toEqual(['B']);
   });
 
   it('should call direct reports once and set supervisor in loadCalendarData', () => {

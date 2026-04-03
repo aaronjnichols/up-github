@@ -316,6 +316,7 @@ export class PTOTables {
     {
       headerName: 'Start Date',
       field: 'startDate',
+      sort: 'asc',
       valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
       tooltipValueGetter: (params) => `Starts at: ${formatPtoTime(params.data?.startDate)}`,
       headerTooltip:
@@ -381,6 +382,7 @@ export class PTOTables {
     {
       headerName: 'Start Date',
       field: 'startDate',
+      sort: 'asc',
       valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
       tooltipValueGetter: (params) => `Starts at: ${formatPtoTime(params.data?.startDate)}`,
       headerTooltip:
@@ -446,6 +448,7 @@ export class PTOTables {
     {
       headerName: 'Date',
       field: 'transactionDate',
+      sort: 'desc',
       valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
     },
     {

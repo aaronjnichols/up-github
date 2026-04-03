@@ -255,9 +255,9 @@ export class Index implements OnInit {
   employeeSelected(employee: PTOEmployee) {
     this.telemetryContextService.recordAction('click', 'Selected PTO Employee to Impersonate');
     this.selected.set(employee.employeeNumber);
+    this.store.resetDataTracking();
     this.store.impersonateCoreData(employee.employeeNumber);
     this.currentDataSet.set('impCore');
-    this.store.resetDataTracking();
   }
 
   startTour(): void {
