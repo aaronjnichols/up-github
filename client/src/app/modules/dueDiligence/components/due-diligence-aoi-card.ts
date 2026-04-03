@@ -34,7 +34,7 @@ import {
             text="Draw Polygon"
             icon="shape_line"
             color="Primary"
-            classes="btn-sm"
+            classes="btn-sm btn-outline"
             (click)="startPolygonDrawing()" />
           <app-button
             text="Draw Rectangle"
