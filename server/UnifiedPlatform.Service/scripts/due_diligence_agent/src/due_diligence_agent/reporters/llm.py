@@ -203,6 +203,17 @@ def _normalize_azure_base_url(endpoint: str) -> str:
     if marker_index >= 0:
         cleaned = cleaned[:marker_index]
         lower = cleaned.lower()
+    trailing_operation_suffixes = (
+        "/responses",
+        "/chat/completions",
+        "/completions",
+        "/embeddings",
+    )
+    for suffix in trailing_operation_suffixes:
+        if lower.endswith(suffix):
+            cleaned = cleaned[:-len(suffix)].rstrip("/")
+            lower = cleaned.lower()
+            break
     if lower.endswith("/openai/v1"):
         return f"{cleaned}/"
     if lower.endswith("/openai"):

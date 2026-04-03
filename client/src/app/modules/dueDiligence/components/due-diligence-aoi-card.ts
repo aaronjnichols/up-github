@@ -53,7 +53,7 @@ import {
           <div class="mx-1 hidden h-6 w-px bg-base-300 sm:block"></div>
 
           <app-file-input
-            accept=".zip,.kml"
+            accept=".zip,.kml,.kmz"
             [multiple]="false"
             (fileSelected)="onUploadFilesSelected($event)" />
 

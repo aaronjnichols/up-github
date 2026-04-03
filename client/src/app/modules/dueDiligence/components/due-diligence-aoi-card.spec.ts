@@ -112,6 +112,21 @@ describe('DueDiligenceAoiCard', () => {
     expect(emittedFiles.at(-1)).toEqual([submissionFile]);
   });
 
+  it('emits a normalized geojson file when a kmz AOI is imported', async () => {
+    const emittedFiles: File[][] = [];
+    const uploadFile = new File(['kmz'], 'site.kmz', {
+      type: 'application/vnd.google-earth.kmz',
+    });
+    const submissionFile = new File(['{}'], 'site.geojson', { type: 'application/geo+json' });
+
+    component.aoiFilesSelected.subscribe((files) => emittedFiles.push(files));
+    aoiImportService.importFile.mockResolvedValue(createImportedAoi(uploadFile, submissionFile));
+
+    await component['onUploadFilesSelected']([uploadFile]);
+
+    expect(emittedFiles.at(-1)).toEqual([submissionFile]);
+  });
+
   it('clears the imported preview when drawing a new AOI', () => {
     const emittedFiles: File[][] = [];
     const uploadFile = new File(['zip'], 'site.zip', { type: 'application/zip' });
@@ -157,7 +172,7 @@ describe('DueDiligenceAoiCard', () => {
 
   it('shows a validation message when an unsupported upload is selected', async () => {
     aoiImportService.importFile.mockRejectedValue(
-      new Error('Only ZIP shapefile bundles and KML files are supported.'),
+      new Error('Only ZIP shapefile bundles, KML files, and KMZ files are supported.'),
     );
 
     await component['onUploadFilesSelected']([
@@ -165,7 +180,7 @@ describe('DueDiligenceAoiCard', () => {
     ]);
 
     expect(component['uploadErrorMessage']()).toBe(
-      'Only ZIP shapefile bundles and KML files are supported.',
+      'Only ZIP shapefile bundles, KML files, and KMZ files are supported.',
     );
     expect(component['uploadedAoi']()).toBeNull();
   });

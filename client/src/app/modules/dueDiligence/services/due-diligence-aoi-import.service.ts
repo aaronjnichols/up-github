@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { createAoiGeoJsonFile } from 'app/modules/dueDiligence/components/due-diligence-aoi-geojson';
+import { strFromU8, unzipSync } from 'fflate';
 import type { Extent } from 'ol/extent';
 import { createEmpty, extend, isEmpty } from 'ol/extent';
 import Feature from 'ol/Feature';
@@ -14,6 +15,7 @@ type ShpJsGeoJson = {
   features?: unknown[];
   type?: string;
 };
+type KmzArchiveEntries = Record<string, Uint8Array>;
 
 export type DueDiligenceAoiImportResult = {
   sourceFile: File;
@@ -38,11 +40,15 @@ export class DueDiligenceAoiImportService {
       return this.importZipFile(file);
     }
 
+    if (extension === '.kmz') {
+      return this.importKmzFile(file);
+    }
+
     if (extension === '.kml') {
       return this.importKmlFile(file);
     }
 
-    throw new Error('Only ZIP shapefile bundles and KML files are supported.');
+    throw new Error('Only ZIP shapefile bundles, KML files, and KMZ files are supported.');
   }
 
   private async importZipFile(file: File): Promise<DueDiligenceAoiImportResult> {
@@ -62,12 +68,26 @@ export class DueDiligenceAoiImportService {
   }
 
   private async importKmlFile(file: File): Promise<DueDiligenceAoiImportResult> {
-    const features = this.kmlFormat.readFeatures(await this.readFileAsText(file), {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    });
+    return this.importKmlText(
+      file,
+      this.getDisplayLabel(file.name),
+      await this.readFileAsText(file),
+    );
+  }
 
-    return this.buildImportResult(file, this.getDisplayLabel(file.name), features, true);
+  private async importKmzFile(file: File): Promise<DueDiligenceAoiImportResult> {
+    const archiveEntries = this.readKmzArchive(await this.readFileAsArrayBuffer(file));
+    const kmlEntryPath = this.getKmzKmlEntryPath(archiveEntries);
+
+    if (!kmlEntryPath) {
+      throw new Error('KMZ files must contain a KML document.');
+    }
+
+    return this.importKmlText(
+      file,
+      this.getDisplayLabel(file.name),
+      strFromU8(archiveEntries[kmlEntryPath]),
+    );
   }
 
   private createImportResult(
@@ -119,6 +139,19 @@ export class DueDiligenceAoiImportService {
     };
   }
 
+  private importKmlText(
+    file: File,
+    displayLabel: string,
+    kmlText: string,
+  ): DueDiligenceAoiImportResult {
+    const features = this.kmlFormat.readFeatures(kmlText, {
+      dataProjection: 'EPSG:4326',
+      featureProjection: 'EPSG:3857',
+    });
+
+    return this.buildImportResult(file, displayLabel, features, true);
+  }
+
   private getSupportedAoiFeatures(feature: Feature<Geometry>): Feature<Geometry>[] {
     const geometry = feature.getGeometry();
 
@@ -161,6 +194,31 @@ export class DueDiligenceAoiImportService {
   private getDisplayLabel(fileName: string): string {
     const extensionIndex = fileName.lastIndexOf('.');
     return extensionIndex >= 0 ? fileName.slice(0, extensionIndex) : fileName;
+  }
+
+  private readKmzArchive(fileBuffer: ArrayBuffer): KmzArchiveEntries {
+    try {
+      return unzipSync(new Uint8Array(fileBuffer)) as KmzArchiveEntries;
+    } catch {
+      throw new Error('The uploaded KMZ file is not a valid ZIP archive.');
+    }
+  }
+
+  private getKmzKmlEntryPath(archiveEntries: KmzArchiveEntries): string | null {
+    const kmlEntryPaths = Object.keys(archiveEntries).filter((entryPath) =>
+      entryPath.toLowerCase().endsWith('.kml'),
+    );
+
+    if (!kmlEntryPaths.length) {
+      return null;
+    }
+
+    return (
+      kmlEntryPaths.find((entryPath) => {
+        const normalizedPath = entryPath.replaceAll('\\', '/').toLowerCase();
+        return normalizedPath === 'doc.kml' || normalizedPath.endsWith('/doc.kml');
+      }) ?? kmlEntryPaths[0]
+    );
   }
 
   private async readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
