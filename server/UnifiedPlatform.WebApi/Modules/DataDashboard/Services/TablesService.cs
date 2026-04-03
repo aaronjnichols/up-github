@@ -2,26 +2,22 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.Services;
-using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 {
     public class TablesService : ITablesService
     {
-        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly ICurrentUserService _currentUserService;
-        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public TablesService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService, IHttpContextAccessor httpContextAccessor)
+        public TablesService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService)
         {
             _dbContext = dbContext;
             _currentUserService = currentUserService;
-            _httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<List<DataDashboardTable>> GetAllTables()
+        public async Task<List<DataDashboardTable>> GetAllTables(bool includeInactive = false)
         {
             var tables = await _dbContext.DataDashboardTables
                 .Where(t => !t.IsDeleted)
@@ -30,7 +26,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .Include(t => t.DataDashboardTableColumns.OrderBy(c => c.DisplayOrder))
                 .ToListAsync();
 
-            if (IsAdmin())
+            if (includeInactive)
             {
                 return tables;
             }
@@ -52,7 +48,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .ToList();
         }
 
-        public async Task<DataDashboardTable?> GetTableById(int id)
+        public async Task<DataDashboardTable?> GetTableById(int id, bool includeInactive = false)
         {
             var table = await _dbContext.DataDashboardTables
                 .Include(t => t.Dashboard)
@@ -60,7 +56,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .Include(t => t.DataDashboardTableColumns.OrderBy(c => c.DisplayOrder))
                 .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
 
-            if (table == null || IsAdmin())
+            if (table == null || includeInactive)
             {
                 return table;
             }
@@ -70,10 +66,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 return null;
             }
 
-            var isPublicDashboard = await _dbContext.DataDashboardDashboards
-                .AnyAsync(d => d.Id == table.DashboardId && !d.IsDeleted && d.IsPublic);
-
-            if (!isPublicDashboard)
+            if (table.Dashboard == null || table.Dashboard.IsDeleted || !table.Dashboard.IsPublic)
             {
                 return null;
             }
@@ -95,9 +88,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             return table;
         }
 
-        public async Task<List<DataDashboardTable>> GetTablesByDashboard(int dashboardId)
+        public async Task<List<DataDashboardTable>> GetTablesByDashboard(int dashboardId, bool includeInactive = false)
         {
-            if (!IsAdmin())
+            if (!includeInactive)
             {
                 var isPublicDashboard = await _dbContext.DataDashboardDashboards
                     .AnyAsync(d => d.Id == dashboardId && !d.IsDeleted && d.IsPublic);
@@ -114,7 +107,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .OrderBy(t => t.DisplayOrder)
                 .ToListAsync();
 
-            if (IsAdmin())
+            if (includeInactive)
             {
                 return tables;
             }
@@ -130,9 +123,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .ToList();
         }
 
-        public async Task<List<DataDashboardTable>> GetTablesBySection(int sectionId)
+        public async Task<List<DataDashboardTable>> GetTablesBySection(int sectionId, bool includeInactive = false)
         {
-            if (!IsAdmin())
+            if (!includeInactive)
             {
                 var visibleSection = await _dbContext.DataDashboardSections
                     .Join(
@@ -160,7 +153,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .OrderBy(t => t.DisplayOrder)
                 .ToListAsync();
 
-            if (IsAdmin())
+            if (includeInactive)
             {
                 return tables;
             }
@@ -346,17 +339,6 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             await _dbContext.SaveChangesAsync();
 
             return duplicateTable;
-        }
-
-        private bool IsAdmin()
-        {
-            var claimsValue = _httpContextAccessor.HttpContext?.Items[ClaimsMiddleware.HttpContextClaimsKey];
-            if (claimsValue is not IEnumerable<string> claims)
-            {
-                return false;
-            }
-
-            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

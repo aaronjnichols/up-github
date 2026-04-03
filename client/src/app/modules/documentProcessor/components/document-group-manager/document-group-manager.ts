@@ -23,6 +23,7 @@ import {
   DocumentGroupResponse,
   DocumentResponse,
 } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import {
   DocumentGroupSecurityGroupResponse,
   DocumentGroupSecurityGroupSubmission,
@@ -202,6 +203,7 @@ import { DocumentGroupSecurityModalComponent } from '../document-group-security-
 })
 export class DocumentGroupManager implements OnInit {
   private readonly documentProcessorService = inject(DocumentProcessorService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   /** The document group to manage */
   readonly group = input.required<DocumentGroupResponse>();
@@ -401,6 +403,7 @@ export class DocumentGroupManager implements OnInit {
   }
 
   protected loadDocuments() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Document Group Files');
     this.setProcessing(true);
     this.documentProcessorService.getDocuments(this.group().code).subscribe({
       next: (docs) => {
@@ -415,6 +418,7 @@ export class DocumentGroupManager implements OnInit {
   }
 
   protected loadSecurityGroups() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Document Group Security');
     this.setProcessing(true);
     this.documentProcessorService.getDocumentGroupSecurityGroups(this.group().id).subscribe({
       next: (groups) => {
@@ -434,6 +438,7 @@ export class DocumentGroupManager implements OnInit {
   }
 
   protected onSecurityGroupSave(submission: DocumentGroupSecurityGroupSubmission) {
+    this.telemetryContextService.recordAction('save', 'Saved Document Security Group');
     this.setProcessing(true);
     const selected = this.selectedSecurityGroup();
 
@@ -471,6 +476,7 @@ export class DocumentGroupManager implements OnInit {
   protected deleteSecurityGroup(group: DocumentGroupSecurityGroupResponse) {
     if (!confirm(`Are you sure you want to remove access for "${group.securityGroup}"?`)) return;
 
+    this.telemetryContextService.recordAction('submit', 'Deleted Document Security Group');
     this.setProcessing(true);
     this.documentProcessorService
       .deleteDocumentGroupSecurityGroup(this.group().id, group.id)
@@ -487,10 +493,14 @@ export class DocumentGroupManager implements OnInit {
   }
 
   protected onFilesSelected(files: File[]) {
+    if (files.length > 0) {
+      this.telemetryContextService.recordAction('start-upload', 'Selected Document Upload Files');
+    }
     this.selectedFiles.set(files);
   }
 
   protected uploadFiles() {
+    this.telemetryContextService.recordAction('start-upload', 'Started Document Upload');
     this.setProcessing(true);
     this.documentProcessorService.uploadFiles(this.group().code, this.selectedFiles()).subscribe({
       next: () => {
@@ -507,6 +517,7 @@ export class DocumentGroupManager implements OnInit {
   }
 
   protected finalize() {
+    this.telemetryContextService.recordAction('submit', 'Queued Document Group Processing');
     this.setProcessing(true);
     this.documentProcessorService.finalizeDocumentGroup(this.group().code).subscribe({
       next: () => {
@@ -522,6 +533,7 @@ export class DocumentGroupManager implements OnInit {
 
   protected deleteGroup() {
     if (!confirm(`Are you sure you want to delete group "${this.group().name}"?`)) return;
+    this.telemetryContextService.recordAction('submit', 'Deleted Document Group');
     this.setProcessing(true);
     this.documentProcessorService.deleteDocumentGroup(this.group().code).subscribe({
       next: () => {
@@ -542,6 +554,7 @@ export class DocumentGroupManager implements OnInit {
       )
     )
       return;
+    this.telemetryContextService.recordAction('submit', 'Deleted Document File');
     this.setProcessing(true);
     this.documentProcessorService.deleteDocument(this.group().code, document.id).subscribe({
       next: () => {

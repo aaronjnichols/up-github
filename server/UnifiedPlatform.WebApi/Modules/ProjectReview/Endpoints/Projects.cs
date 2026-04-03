@@ -23,7 +23,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             return projectsResult.Match(
                 onSuccess: projects => Results.Ok(projects),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
     }
 }

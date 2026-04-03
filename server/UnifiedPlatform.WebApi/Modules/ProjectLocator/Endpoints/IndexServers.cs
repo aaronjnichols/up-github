@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OpenSearch.Client;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
@@ -31,7 +32,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
                 var existingIndexServer = await GetIndexServerByName(dbContext, serverName);
 
                 if (existingIndexServer != null)
-                    return Results.BadRequest($"Index Server {serverName} already exists.");
+                    return Error.Validation($"Index Server {serverName} already exists.").ToProblemResult();
 
                 var newIndexServer = new ProjectLocatorIndexServer
                 {
@@ -46,7 +47,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
             }
             catch
             {
-                return Results.Problem("An error occurred while adding the index server.");
+                return Error.Internal("An error occurred while adding the index server.").ToProblemResult();
             }
         }
 
@@ -75,13 +76,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
             var currentUsername = httpContext.User.Identity?.Name ?? "Unknown";
 
             if (!indexServer.Id.HasValue)
-                return Results.BadRequest("Invalid index server ID.");
+                return Error.Validation("Invalid index server ID.").ToProblemResult();
 
             string serverName = indexServer.Name.Trim().ToUpper();
             var existingIndexServer = await GetIndexServerByName(dbContext, serverName);
 
             if (existingIndexServer != null && existingIndexServer.Id != indexServer.Id)
-                return Results.BadRequest($"Index Server {serverName} already exists.");
+                return Error.Validation($"Index Server {serverName} already exists.").ToProblemResult();
 
             await dbContext.ProjectLocatorIndexServers
                 .Where(x => x.Id == indexServer.Id.Value)

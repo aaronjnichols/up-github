@@ -10,11 +10,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
     public class EmployeesService : IEmployeesService
     {
         private readonly string biConnectionString;
+        private readonly string visionConnectionString;
         private readonly IMemoryCache _memoryCache;
 
         public EmployeesService(IConfigurationService configurationService, IMemoryCache memoryCache)
         {
             biConnectionString = configurationService.BIConnectionString;
+            visionConnectionString = configurationService.VisionConnectionString;
             _memoryCache = memoryCache;
         }
 
@@ -119,49 +121,162 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         }
 
         /// <summary>
-        /// Retrieves list of all downstream supervised employees as defined by Vision org structure. Filters by Supervisor Number.
+        /// Retrieves downstream supervised employees up to two org levels from the base supervisor.
         /// </summary>
         /// <param name="supNo"></param>
+        public async Task<Result<IEnumerable<PTOEmployee>>> GetIndirectlySupervisedEmployeesAsync(string supNo)
+        {
+            string cacheKey = $"PTO_EMPLOYEES_UNDER_SUPERVISOR_TWO_LEVELS_{supNo}";
+            return await GetSupervisedEmployeesAsync(supNo, cacheKey, maxLevelsFromSeed: 1);
+        }
+
         public async Task<Result<IEnumerable<PTOEmployee>>> GetEmployeesUnderSupervisorAsync(string supNo)
+        {
+            string cacheKey = $"PTO_EMPLOYEES_UNDER_SUPERVISOR_{supNo}";
+            return await GetSupervisedEmployeesAsync(supNo, cacheKey, maxLevelsFromSeed: null);
+        }
+
+        /// <summary>
+        /// Retrieves supervised employees from Vision and expands by hierarchy depth.
+        /// </summary>
+        /// <param name="supNo"></param>
+        /// <param name="cacheKey"></param>
+        /// <param name="maxLevelsFromSeed">Null = unbounded downstream (Directors), 1 = one org level beyond seed.</param>
+        private async Task<Result<IEnumerable<PTOEmployee>>> GetSupervisedEmployeesAsync(string supNo, string cacheKey, int? maxLevelsFromSeed)
         {
             if (string.IsNullOrWhiteSpace(supNo))
                 return Error.Validation("Supervisor number is required.");
-
-            string cacheKey = $"PTO_EMPLOYEES_UNDER_SUPERVISOR_{supNo}";
 
             if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<PTOEmployee>? cachedEmployees) && cachedEmployees is not null)
             {
                 return cachedEmployees.ToList();
             }
 
-            using var connection = new SqlConnection(biConnectionString);
+            using var connection = new SqlConnection(visionConnectionString);
             await connection.OpenAsync();
             string sql = """
-                         SELECT DISTINCT
-                            PTOEmployees.EmployeeNumber,
-                            PTOEmployees.FirstName,
-                            PTOEmployees.LastName,
-                            PTOEmployees.Email,
-                            PTOEmployees.SupervisorNumber,
-                            PTOEmployees.SupervisorFirstName,
-                            PTOEmployees.SupervisorLastName,
-                            PTOEmployees.Status,
-                            PTOEmployees.Office,
-                            PTOEmployees.PTOAccrualRate,
-                            PTOEmployees.PTOBalance,
-                            PTOEmployees.YTDPTOTaken,
-                            PTOEmployees.YTDPTOStandard,
-                            PTOEmployees.YTDPTOOther,
-                            PTOEmployees.UtilizationActual,
-                            PTOEmployees.UtilizationTarget,
-                            PTOEmployees.UtilizationDelta,
-                            PTOEmployees.PTOPercentOfStandard
-                         FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
-                         JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
-                         ORDER BY PTOEmployees.LastName, PTOEmployees.FirstName
+                         DROP TABLE IF EXISTS #Visited;
+                         DROP TABLE IF EXISTS #Frontier;
+                         DROP TABLE IF EXISTS #Next;
+
+                         CREATE TABLE #Visited
+                         (
+                             EmployeeNumber varchar(20) NOT NULL PRIMARY KEY
+                         );
+
+                         CREATE TABLE #Frontier
+                         (
+                             EmployeeNumber varchar(20) NOT NULL PRIMARY KEY
+                         );
+
+                         CREATE TABLE #Next
+                         (
+                             EmployeeNumber varchar(20) NOT NULL PRIMARY KEY
+                         );
+
+                         DECLARE @BaseEmployee varchar(20) = @Employee;
+                         DECLARE @Role varchar(255) = 'PMPR Review';
+                         DECLARE @CurrentDepth int = 0;
+
+                         ;WITH SeedEmployees AS (
+                             SELECT DISTINCT X.EmployeeNumber
+                             FROM
+                             (
+                                 SELECT ProjectManager.Employee AS EmployeeNumber
+                                 FROM dbo.GetEmployeeHierarchy(@BaseEmployee) AS ProjectManager
+                                 WHERE ProjectManager.SupervisorEmployee = @BaseEmployee
+
+                                 UNION ALL
+
+                                 SELECT ProjectManager.Employee AS EmployeeNumber
+                                 FROM dbo.GetEmployeeHierarchy(@BaseEmployee) AS ProjectManager
+                                 JOIN PR ON PR.ProjMgr = ProjectManager.Employee
+                                 WHERE PR.Status IN ('A', 'I')
+
+                                 UNION ALL
+
+                                 SELECT EM.Employee AS EmployeeNumber
+                                 FROM Employees_Internal EI
+                                 JOIN EM ON EI.custEmployee = EM.Employee
+                                 WHERE EI.Employee = @BaseEmployee
+                                   AND EI.custRole = @Role
+
+                                 UNION ALL
+
+                                 SELECT @BaseEmployee AS EmployeeNumber
+                             ) X
+                             WHERE NULLIF(X.EmployeeNumber, '') IS NOT NULL
+                         )
+                         INSERT INTO #Visited (EmployeeNumber)
+                         SELECT EmployeeNumber
+                         FROM SeedEmployees;
+
+                         INSERT INTO #Frontier (EmployeeNumber)
+                         SELECT EmployeeNumber FROM #Visited;
+
+                         WHILE 1 = 1
+                         BEGIN
+                             IF @MaxLevelsFromSeed IS NOT NULL AND @CurrentDepth >= @MaxLevelsFromSeed
+                                 BREAK;
+
+                             TRUNCATE TABLE #Next;
+
+                             INSERT INTO #Next (EmployeeNumber)
+                             SELECT DISTINCT Y.EmployeeNumber
+                             FROM
+                             (
+                                 SELECT ProjectManager.Employee AS EmployeeNumber
+                                 FROM #Frontier F
+                                 CROSS APPLY dbo.GetEmployeeHierarchy(F.EmployeeNumber) AS ProjectManager
+                                 WHERE ProjectManager.SupervisorEmployee = F.EmployeeNumber
+
+                                 UNION ALL
+
+                                 SELECT EM.Employee AS EmployeeNumber
+                                 FROM #Frontier F
+                                 JOIN Employees_Internal EI
+                                     ON EI.Employee = F.EmployeeNumber
+                                    AND EI.custRole = @Role
+                                 JOIN EM
+                                     ON EM.Employee = EI.custEmployee
+                             ) Y
+                             WHERE NULLIF(Y.EmployeeNumber, '') IS NOT NULL
+                               AND NOT EXISTS
+                               (
+                                   SELECT 1
+                                   FROM #Visited V
+                                   WHERE V.EmployeeNumber = Y.EmployeeNumber
+                               );
+
+                             IF @@ROWCOUNT = 0
+                                 BREAK;
+
+                             INSERT INTO #Visited (EmployeeNumber)
+                             SELECT EmployeeNumber FROM #Next;
+
+                             TRUNCATE TABLE #Frontier;
+                             INSERT INTO #Frontier (EmployeeNumber)
+                             SELECT EmployeeNumber FROM #Next;
+
+                             SET @CurrentDepth = @CurrentDepth + 1;
+                         END
+
+                         SELECT
+                             EM.Employee AS EmployeeNumber,
+                             ISNULL(EM.PreferredName, EM.FirstName) AS FirstName,
+                             EM.LastName,
+                             EM.EMail AS Email,
+                             EM.Supervisor AS SupervisorNumber,
+                             ISNULL(Supervisor.PreferredName, Supervisor.FirstName) AS SupervisorFirstName,
+                             Supervisor.LastName AS SupervisorLastName,
+                             EM.Status AS Status
+                         FROM #Visited V
+                         JOIN EM ON EM.Employee = V.EmployeeNumber
+                         LEFT JOIN EM AS Supervisor ON Supervisor.Employee = EM.Supervisor
+                         ORDER BY EM.LastName, ISNULL(EM.PreferredName, EM.FirstName);
                          """;
 
-            var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
+            var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo, MaxLevelsFromSeed = maxLevelsFromSeed });
             var empListResult = empList.ToList();
 
             _memoryCache.Set(cacheKey, empListResult, TimeSpan.FromMinutes(30));
@@ -185,33 +300,54 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                 return cachedEmployees.ToList();
             }
 
-            using var connection = new SqlConnection(biConnectionString);
+            using var connection = new SqlConnection(visionConnectionString);
             await connection.OpenAsync();
             string sql = """
-                         SELECT DISTINCT
-                               PTOEmployees.EmployeeNumber,
-                               PTOEmployees.FirstName,
-                               PTOEmployees.LastName,
-                               PTOEmployees.Email,
-                               PTOEmployees.SupervisorNumber,
-                               PTOEmployees.SupervisorFirstName,
-                               PTOEmployees.SupervisorLastName,
-                               PTOEmployees.Status,
-                               PTOEmployees.Office,
-                               PTOEmployees.PTOAccrualRate,
-                               PTOEmployees.PTOBalance,
-                               PTOEmployees.YTDPTOTaken,
-                               PTOEmployees.YTDPTOStandard,
-                               PTOEmployees.YTDPTOOther,
-                               PTOEmployees.UtilizationActual,
-                               PTOEmployees.UtilizationTarget,
-                               PTOEmployees.UtilizationDelta,
-                               PTOEmployees.PTOPercentOfStandard
-                         FROM [dbo].[GetEmployeeHierarchy] (@Employee) as ProjectManager
-                         JOIN PTOEmployees on PTOEmployees.EmployeeNumber = ProjectManager.Employee
-                         WHERE ProjectManager.SupervisorEmployee = @Employee
-                            OR ProjectManager.Employee = @Employee
-                         ORDER BY PTOEmployees.LastName, PTOEmployees.FirstName
+                         ;WITH DirectEmployees AS (
+                             SELECT DISTINCT
+                                 ProjectManager.Employee AS EmployeeNumber
+                             FROM dbo.GetEmployeeHierarchy(@Employee) AS ProjectManager
+                             WHERE ProjectManager.SupervisorEmployee = @Employee
+
+                             UNION ALL
+
+                             SELECT DISTINCT
+                                 ProjectManager.Employee AS EmployeeNumber
+                             FROM dbo.GetEmployeeHierarchy(@Employee) AS ProjectManager
+                             JOIN PR ON PR.ProjMgr = ProjectManager.Employee
+                             WHERE PR.Status IN ('A', 'I')
+
+                             UNION ALL
+
+                             SELECT DISTINCT
+                                 EM.Employee AS EmployeeNumber
+                             FROM Employees_Internal
+                             JOIN EM ON Employees_Internal.custEmployee = EM.Employee
+                             WHERE Employees_Internal.Employee = @Employee
+                               AND Employees_Internal.custRole = 'PMPR Review'
+
+                             UNION ALL
+
+                             SELECT @Employee AS EmployeeNumber
+                         ),
+                         DistinctDirectEmployees AS (
+                             SELECT DISTINCT EmployeeNumber
+                             FROM DirectEmployees
+                             WHERE NULLIF(EmployeeNumber, '') IS NOT NULL
+                         )
+                         SELECT
+                             EM.Employee AS EmployeeNumber,
+                             ISNULL(EM.PreferredName, EM.FirstName) AS FirstName,
+                             EM.LastName,
+                             EM.EMail AS Email,
+                             EM.Supervisor AS SupervisorNumber,
+                             ISNULL(Supervisor.PreferredName, Supervisor.FirstName) AS SupervisorFirstName,
+                             Supervisor.LastName AS SupervisorLastName,
+                             EM.Status AS Status
+                         FROM DistinctDirectEmployees
+                         JOIN EM ON EM.Employee = DistinctDirectEmployees.EmployeeNumber
+                         LEFT JOIN EM AS Supervisor ON Supervisor.Employee = EM.Supervisor
+                         ORDER BY EM.LastName, ISNULL(EM.PreferredName, EM.FirstName)
                          """;
 
             var empList = await connection.QueryAsync<PTOEmployee>(sql, new { Employee = supNo });
@@ -220,6 +356,41 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             _memoryCache.Set(cacheKey, empListResult, TimeSpan.FromMinutes(30));
 
             return empListResult;
+        }
+
+        public async Task<Result<IEnumerable<string>>> GetAssociationSupervisorNumbersAsync(string employeeNumber)
+        {
+            if (string.IsNullOrWhiteSpace(employeeNumber))
+                return Error.Validation("Employee number is required.");
+
+            string cacheKey = $"PTO_ASSOCIATION_SUPERVISORS_{employeeNumber}";
+
+            if (_memoryCache.TryGetValue(cacheKey, out IEnumerable<string>? cachedSupervisors) && cachedSupervisors is not null)
+            {
+                return cachedSupervisors.ToList();
+            }
+
+            using var connection = new SqlConnection(visionConnectionString);
+            await connection.OpenAsync();
+            string sql = """
+                         SELECT DISTINCT
+                             Employees_Internal.custEmployee AS SupervisorNumber
+                         FROM Employees_Internal
+                         WHERE Employees_Internal.Employee = @Employee
+                           AND Employees_Internal.custRole = 'PMPR Review'
+                           AND NULLIF(Employees_Internal.custEmployee, '') IS NOT NULL
+                         """;
+
+            var supervisors = await connection.QueryAsync<string>(sql, new { Employee = employeeNumber });
+            var supervisorsResult = supervisors
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            _memoryCache.Set(cacheKey, supervisorsResult, TimeSpan.FromMinutes(30));
+
+            return supervisorsResult;
         }
 
         public async Task<Result<IEnumerable<PTODelegate>>> GetDelegatesAsync()
@@ -234,19 +405,20 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
             string sql = """
-                         SELECT [Id]
-                               ,[EmployeeNumber]
-                               ,[SupervisorNumber]
-                               ,[CreatedDate]
-                               ,[CreatedDateMs]
-                               ,[CreatedBy]
-                               ,[IsCalendar]
-                               ,[IsNotified]
-                               ,CONCAT(Employee.Name_First, ' ',Employee.Name_Last) AS [EmployeeName]
-                               ,CONCAT(Supervisor.Name_First, ' ', Supervisor.Name_Last) AS [SupervisorName]
+                         SELECT
+                             PTODelegate.[Id],
+                             PTODelegate.[EmployeeNumber],
+                             PTODelegate.[SupervisorNumber],
+                             PTODelegate.[CreatedDate],
+                             PTODelegate.[CreatedDateMs],
+                             PTODelegate.[CreatedBy],
+                             PTODelegate.[IsCalendar],
+                             PTODelegate.[IsNotified],
+                             CONCAT(Employee.Name_First, ' ', Employee.Name_Last) AS [EmployeeName],
+                             CONCAT(Supervisor.Name_First, ' ', Supervisor.Name_Last) AS [SupervisorName]
                          FROM PTODelegate
-                         JOIN _Atwell_BI_DIM_EM AS Employee ON EmployeeNumber = Employee._Pkey_EmployeeID
-                         JOIN _Atwell_BI_DIM_EM AS Supervisor ON SupervisorNumber = Supervisor._PKey_EmployeeID
+                         JOIN _Atwell_BI_DIM_EM AS Employee ON PTODelegate.EmployeeNumber = Employee._Pkey_EmployeeID
+                         JOIN _Atwell_BI_DIM_EM AS Supervisor ON PTODelegate.SupervisorNumber = Supervisor._PKey_EmployeeID
                          """;
             var delegates = await connection.QueryAsync<PTODelegate>(sql);
             var delegatesList = delegates.ToList();
@@ -272,6 +444,44 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
             string sql = """
+                         WITH BaseSupervisorChain AS (
+                             SELECT
+                                 PTOEmployees.SupervisorNumber AS EmployeeNumber,
+                                 CAST(CONCAT('>', PTOEmployees.EmployeeNumber, '>', PTOEmployees.SupervisorNumber, '>') AS NVARCHAR(MAX)) AS ChainPath
+                             FROM PTOEmployees
+                             WHERE PTOEmployees.EmployeeNumber = @Id
+                                 AND NULLIF(PTOEmployees.SupervisorNumber, '') IS NOT NULL
+                             UNION ALL
+                             SELECT
+                                 Parent.SupervisorNumber AS EmployeeNumber,
+                                 CAST(CONCAT(Chain.ChainPath, Parent.SupervisorNumber, '>') AS NVARCHAR(MAX)) AS ChainPath
+                             FROM PTOEmployees AS Parent
+                             JOIN BaseSupervisorChain AS Chain ON Parent.EmployeeNumber = Chain.EmployeeNumber
+                             WHERE NULLIF(Parent.SupervisorNumber, '') IS NOT NULL
+                                 AND CHARINDEX(CONCAT('>', Parent.SupervisorNumber, '>'), Chain.ChainPath) = 0
+                         ),
+                         BaseSupervisorSet AS (
+                             SELECT DISTINCT BaseSupervisorChain.EmployeeNumber
+                             FROM BaseSupervisorChain
+                         ),
+                         FilteredAssociationEmployees AS (
+                             SELECT Associated.EmployeeNumber
+                             FROM Vision.dbo.Employees_Internal AS Employees_Internal
+                             JOIN PTOEmployees AS Associated ON Associated.EmployeeNumber = Employees_Internal.custEmployee
+                             LEFT JOIN BaseSupervisorSet AS Chain ON Chain.EmployeeNumber = Associated.SupervisorNumber
+                             WHERE Employees_Internal.Employee = @Id
+                                 AND NULLIF(Employees_Internal.custEmployee, '') IS NOT NULL
+                                 AND Chain.EmployeeNumber IS NULL
+                         ),
+                         TeamAssociations AS (
+                             SELECT PTODelegate.EmployeeNumber
+                             FROM PTODelegate
+                             WHERE PTODelegate.SupervisorNumber = @Id
+                                 AND PTODelegate.IsNotified = 1
+                             UNION
+                             SELECT EmployeeNumber
+                             FROM FilteredAssociationEmployees
+                         )
                          SELECT
                              [PTOEmployees].[EmployeeNumber]
                             ,[FirstName]
@@ -279,7 +489,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                             ,[Email]
                             ,[PTOEmployees].[SupervisorNumber]
                             ,[Status]
-                            ,[Office]
                             ,[SupervisorFirstName]
                             ,[SupervisorLastName]
                             ,[PTOAccrualRate]
@@ -294,9 +503,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                             ,[UtilizationDelta]
                             ,[PTOPercentOfStandard]
                          FROM [PTOEmployees]
-                         JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
-                         WHERE PTODelegate.SupervisorNumber = @Id
-                         AND IsNotified = 1
+                         JOIN TeamAssociations ON TeamAssociations.EmployeeNumber = PTOEmployees.EmployeeNumber
                          """;
             var dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
             var dgResult = dg.ToList();
@@ -322,6 +529,44 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             using var connection = new SqlConnection(biConnectionString);
             await connection.OpenAsync();
             string sql = """
+                         WITH BaseSupervisorChain AS (
+                             SELECT
+                                 PTOEmployees.SupervisorNumber AS EmployeeNumber,
+                                 CAST(CONCAT('>', PTOEmployees.EmployeeNumber, '>', PTOEmployees.SupervisorNumber, '>') AS NVARCHAR(MAX)) AS ChainPath
+                             FROM PTOEmployees
+                             WHERE PTOEmployees.EmployeeNumber = @Id
+                                 AND NULLIF(PTOEmployees.SupervisorNumber, '') IS NOT NULL
+                             UNION ALL
+                             SELECT
+                                 Parent.SupervisorNumber AS EmployeeNumber,
+                                 CAST(CONCAT(Chain.ChainPath, Parent.SupervisorNumber, '>') AS NVARCHAR(MAX)) AS ChainPath
+                             FROM PTOEmployees AS Parent
+                             JOIN BaseSupervisorChain AS Chain ON Parent.EmployeeNumber = Chain.EmployeeNumber
+                             WHERE NULLIF(Parent.SupervisorNumber, '') IS NOT NULL
+                                 AND CHARINDEX(CONCAT('>', Parent.SupervisorNumber, '>'), Chain.ChainPath) = 0
+                         ),
+                         BaseSupervisorSet AS (
+                             SELECT DISTINCT BaseSupervisorChain.EmployeeNumber
+                             FROM BaseSupervisorChain
+                         ),
+                         FilteredAssociationEmployees AS (
+                             SELECT Associated.EmployeeNumber
+                             FROM Vision.dbo.Employees_Internal AS Employees_Internal
+                             JOIN PTOEmployees AS Associated ON Associated.EmployeeNumber = Employees_Internal.custEmployee
+                             LEFT JOIN BaseSupervisorSet AS Chain ON Chain.EmployeeNumber = Associated.SupervisorNumber
+                             WHERE Employees_Internal.Employee = @Id
+                                 AND NULLIF(Employees_Internal.custEmployee, '') IS NOT NULL
+                                 AND Chain.EmployeeNumber IS NULL
+                         ),
+                         TeamAssociations AS (
+                             SELECT PTODelegate.EmployeeNumber
+                             FROM PTODelegate
+                             WHERE PTODelegate.SupervisorNumber = @Id
+                                 AND PTODelegate.IsCalendar = 1
+                             UNION
+                             SELECT EmployeeNumber
+                             FROM FilteredAssociationEmployees
+                         )
                          SELECT
                              [PTOEmployees].[EmployeeNumber]
                             ,[FirstName]
@@ -329,7 +574,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                             ,[Email]
                             ,[PTOEmployees].[SupervisorNumber]
                             ,[Status]
-                            ,[Office]
                             ,[SupervisorFirstName]
                             ,[SupervisorLastName]
                             ,[PTOAccrualRate]
@@ -344,9 +588,8 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                             ,[UtilizationDelta]
                             ,[PTOPercentOfStandard]
                         FROM PTOEmployees
-                        JOIN PTODelegate on PTODelegate.EmployeeNumber = PTOEmployees.EmployeeNumber
-                        WHERE PTODelegate.SupervisorNumber = @Id
-                        AND IsCalendar = 1
+                        JOIN TeamAssociations ON TeamAssociations.EmployeeNumber = PTOEmployees.EmployeeNumber
+                        OPTION (MAXRECURSION 0)
                         """;
             var dg = await connection.QueryAsync<PTOEmployee>(sql, new { Id = id });
             var dgResult = dg.ToList();

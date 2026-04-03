@@ -11,6 +11,7 @@ import {
 import { Button } from 'app/components/button/button';
 import { Modal } from 'app/components/modal/modal';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { catchError, forkJoin, lastValueFrom, of } from 'rxjs';
 import {
   CardBindingModel,
@@ -193,6 +194,7 @@ import { TableFormComponent, type TableFormValue } from './table-form';
 })
 export class EsgDashboardManagementComponent {
   private readonly dataDashboardService = inject(DataDashboardService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   readonly dashboards = input.required<DashboardViewModel[]>();
   /** Metric definitions available for chart and card configuration. */
@@ -274,6 +276,14 @@ export class EsgDashboardManagementComponent {
   }
 
   protected saveDashboard(formValue: DashboardFormValue): void {
+    this.telemetryContextService.setOperationContext(
+      this.isEditingDashboard() ? 'EsgDashboard.Dashboard.Update' : 'EsgDashboard.Dashboard.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.isEditingDashboard() ? 'Updated ESG Dashboard' : 'Created ESG Dashboard',
+    );
     const current = this.currentDashboard();
     const displayOrder = current
       ? current.displayOrder
@@ -312,6 +322,11 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this dashboard?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.Dashboard.Delete',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Dashboard');
 
     this.dataDashboardService.removeDashboard(id).subscribe({
       next: () => this.refresh.emit(),
@@ -324,9 +339,9 @@ export class EsgDashboardManagementComponent {
 
     forkJoin({
       cardTypes: this.dataDashboardService.getCardTypes(),
-      cards: this.dataDashboardService.getCardsByDashboard(dashboard.id),
-      charts: this.dataDashboardService.getChartsByDashboard(dashboard.id),
-      tables: this.dataDashboardService.getTablesByDashboard(dashboard.id),
+      cards: this.dataDashboardService.getCardsByDashboard(dashboard.id, true),
+      charts: this.dataDashboardService.getChartsByDashboard(dashboard.id, true),
+      tables: this.dataDashboardService.getTablesByDashboard(dashboard.id, true),
       sections: this.dataDashboardService.getSectionsByDashboard(dashboard.id, true),
       dateOptions: this.dataDashboardService.getDateOptionsByDashboard(dashboard.id),
     }).subscribe({
@@ -369,7 +384,7 @@ export class EsgDashboardManagementComponent {
   protected openEditCardDialog(card: CardViewModel): void {
     this.isEditingCard.set(true);
     forkJoin({
-      card: this.dataDashboardService.getCardById(card.id).pipe(catchError(() => of(card))),
+      card: this.dataDashboardService.getCardById(card.id, true).pipe(catchError(() => of(card))),
       aggregation: this.dataDashboardService
         .getCardAggregation(card.id)
         .pipe(catchError(() => of(null))),
@@ -395,6 +410,14 @@ export class EsgDashboardManagementComponent {
   }
 
   protected saveCard(formValue: CardFormValue): void {
+    this.telemetryContextService.setOperationContext(
+      this.isEditingCard() ? 'EsgDashboard.Card.Update' : 'EsgDashboard.Card.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.isEditingCard() ? 'Updated ESG Card' : 'Created ESG Card',
+    );
     const dashboard = this.currentDashboard();
     if (!dashboard) return;
 
@@ -457,7 +480,7 @@ export class EsgDashboardManagementComponent {
     this.isEditingTable.set(true);
     this.availableMetrics.set(this.metrics());
     this.dataDashboardService
-      .getTableById(table.id)
+      .getTableById(table.id, true)
       .pipe(catchError(() => of(table)))
       .subscribe({
         next: (detailedTable) => {
@@ -478,6 +501,14 @@ export class EsgDashboardManagementComponent {
   }
 
   protected saveTable(formValue: TableFormValue): void {
+    this.telemetryContextService.setOperationContext(
+      this.isEditingTable() ? 'EsgDashboard.Table.Update' : 'EsgDashboard.Table.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.isEditingTable() ? 'Updated ESG Table' : 'Created ESG Table',
+    );
     const dashboard = this.currentDashboard();
     if (!dashboard) return;
 
@@ -527,6 +558,8 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this table?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext('EsgDashboard.Table.Delete', 'esgDashboard');
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Table');
 
     this.dataDashboardService.removeTable(id).subscribe({
       next: () => this.loadTablesForCurrentDashboard(),
@@ -537,7 +570,7 @@ export class EsgDashboardManagementComponent {
   private loadTablesForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getTablesByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getTablesByDashboard(dashboard.id, true).subscribe({
         next: (tables) => this.dashboardTables.set(tables || []),
         error: (error) => console.error('Failed to load tables', error),
       });
@@ -690,6 +723,14 @@ export class EsgDashboardManagementComponent {
   }
 
   protected saveChart(formValue: ChartFormValue): void {
+    this.telemetryContextService.setOperationContext(
+      this.isEditingChart() ? 'EsgDashboard.Chart.Update' : 'EsgDashboard.Chart.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.isEditingChart() ? 'Updated ESG Chart' : 'Created ESG Chart',
+    );
     const dashboard = this.currentDashboard();
     if (!dashboard) return;
 
@@ -736,6 +777,8 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this chart?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext('EsgDashboard.Chart.Delete', 'esgDashboard');
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Chart');
 
     this.dataDashboardService.removeChart(id).subscribe({
       next: () => this.loadChartsForCurrentDashboard(),
@@ -746,7 +789,7 @@ export class EsgDashboardManagementComponent {
   private loadChartsForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getChartsByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getChartsByDashboard(dashboard.id, true).subscribe({
         next: (charts) => this.dashboardCharts.set(charts || []),
         error: (error) => console.error('Failed to load charts', error),
       });
@@ -756,7 +799,7 @@ export class EsgDashboardManagementComponent {
   private loadCardsForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getCardsByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getCardsByDashboard(dashboard.id, true).subscribe({
         next: (cards) => this.dashboardCards.set(cards || []),
         error: (error) => console.error('Failed to load cards', error),
       });
@@ -782,6 +825,11 @@ export class EsgDashboardManagementComponent {
   }
 
   protected addChartMetric(metricData: ChartMetricFormValue): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.ChartMetric.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('save', 'Created ESG Chart Metric');
     const chart = this.currentChart();
     if (!chart) return;
 
@@ -804,6 +852,11 @@ export class EsgDashboardManagementComponent {
   }
 
   protected updateChartMetric(event: { id: number; value: ChartMetricFormValue }): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.ChartMetric.Update',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('save', 'Updated ESG Chart Metric');
     const chart = this.currentChart();
     if (!chart) return;
 
@@ -830,6 +883,11 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this chart metric?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.ChartMetric.Delete',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Chart Metric');
 
     this.dataDashboardService.removeChartMetric(id).subscribe({
       next: () => this.loadMetricsForCurrentChart(),
@@ -855,6 +913,16 @@ export class EsgDashboardManagementComponent {
   }
 
   protected saveDateOption(value: DateOptionFormValue | DateOptionFormValue[]): void {
+    this.telemetryContextService.setOperationContext(
+      this.isEditingDateOption()
+        ? 'EsgDashboard.DateOption.Update'
+        : 'EsgDashboard.DateOption.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.isEditingDateOption() ? 'Updated ESG Date Option' : 'Created ESG Date Option',
+    );
     const dashboard = this.currentDashboard();
     if (!dashboard) return;
 
@@ -920,6 +988,11 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this date option?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.DateOption.Delete',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Date Option');
 
     this.dataDashboardService.removeDateOption(id).subscribe({
       next: () => this.loadDateOptionsForCurrentDashboard(),
@@ -966,6 +1039,8 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this card?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext('EsgDashboard.Card.Delete', 'esgDashboard');
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Card');
 
     this.dataDashboardService.removeCard(id).subscribe({
       next: () => this.loadCardsForCurrentDashboard(),
@@ -982,6 +1057,11 @@ export class EsgDashboardManagementComponent {
   }
 
   protected duplicateTable(id: number): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.Table.Duplicate',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('save', 'Duplicated ESG Table');
     this.dataDashboardService.duplicateTable(id).subscribe({
       next: () => {
         this.loadTablesForCurrentDashboard();
@@ -991,6 +1071,8 @@ export class EsgDashboardManagementComponent {
   }
 
   protected duplicateCard(id: number): void {
+    this.telemetryContextService.setOperationContext('EsgDashboard.Card.Duplicate', 'esgDashboard');
+    this.telemetryContextService.recordAction('save', 'Duplicated ESG Card');
     this.dataDashboardService.duplicateCard(id).subscribe({
       next: () => {
         this.loadCardsForCurrentDashboard();
@@ -1000,6 +1082,8 @@ export class EsgDashboardManagementComponent {
   }
 
   protected reorderItems(event: { items: DashboardItem[] }): void {
+    this.telemetryContextService.setOperationContext('EsgDashboard.Item.Reorder', 'esgDashboard');
+    this.telemetryContextService.recordAction('save', 'Reordered ESG Dashboard Items');
     const updateRequests = event.items.map((item) => {
       if ('chartTypeId' in item) {
         const chart = item as ChartViewModel;
@@ -1124,6 +1208,11 @@ export class EsgDashboardManagementComponent {
   }
 
   protected reorderDashboards(event: { dashboards: DashboardViewModel[] }): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.Dashboard.Reorder',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('save', 'Reordered ESG Dashboards');
     const updateRequests = event.dashboards.map((dashboard) => {
       const dashboardData: DashboardBindingModel = {
         applicationCode: 'ESG',
@@ -1144,6 +1233,11 @@ export class EsgDashboardManagementComponent {
   }
 
   protected reorderChartMetrics(event: { metrics: ChartMetricViewModel[] }): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.ChartMetric.Reorder',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('save', 'Reordered ESG Chart Metrics');
     const chart = this.currentChart();
     if (!chart) return;
 
@@ -1167,6 +1261,11 @@ export class EsgDashboardManagementComponent {
   }
 
   protected reorderDateOptions(options: DateOptionViewModel[]): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.DateOption.Reorder',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('save', 'Reordered ESG Date Options');
     const dashboard = this.currentDashboard();
     if (!dashboard) return;
 
@@ -1214,6 +1313,14 @@ export class EsgDashboardManagementComponent {
   }
 
   protected saveSection(formValue: SectionFormValue): void {
+    this.telemetryContextService.setOperationContext(
+      this.isEditingSection() ? 'EsgDashboard.Section.Update' : 'EsgDashboard.Section.Create',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.isEditingSection() ? 'Updated ESG Section' : 'Created ESG Section',
+    );
     const dashboard = this.currentDashboard();
     if (!dashboard) return;
 
@@ -1247,6 +1354,8 @@ export class EsgDashboardManagementComponent {
     if (!confirm('Are you sure you want to delete this section?')) {
       return;
     }
+    this.telemetryContextService.setOperationContext('EsgDashboard.Section.Delete', 'esgDashboard');
+    this.telemetryContextService.recordAction('submit', 'Deleted ESG Section');
 
     this.dataDashboardService.removeSection(id).subscribe({
       next: () => this.loadSectionsForCurrentDashboard(),

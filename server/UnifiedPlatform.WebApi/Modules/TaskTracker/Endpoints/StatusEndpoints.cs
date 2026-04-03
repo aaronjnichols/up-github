@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -51,7 +53,7 @@ public static class StatusEndpoints
                 }
                 catch (InvalidOperationException ex)
                 {
-                    return Results.BadRequest(new { error = ex.Message });
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             });
 

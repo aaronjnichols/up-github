@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { WhiteboardApiService } from '../../services/whiteboard-api.service';
 import { WhiteboardBoard } from '../../viewmodels/whiteboard-board';
 
@@ -205,6 +206,7 @@ import { WhiteboardBoard } from '../../viewmodels/whiteboard-board';
 export class BoardList implements OnInit {
   private readonly apiService = inject(WhiteboardApiService);
   private readonly router = inject(Router);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly boards = signal<WhiteboardBoard[]>([]);
   protected readonly loading = signal<boolean>(true);
@@ -222,6 +224,8 @@ export class BoardList implements OnInit {
   }
 
   loadBoards(): void {
+    this.telemetryContextService.setOperationContext('Whiteboard.Board.LoadList', 'whiteboard');
+    this.telemetryContextService.recordAction('submit', 'Loaded Whiteboard Board List');
     this.loading.set(true);
     this.apiService.getBoards().subscribe({
       next: (boards) => {
@@ -233,6 +237,8 @@ export class BoardList implements OnInit {
   }
 
   createBoard(): void {
+    this.telemetryContextService.setOperationContext('Whiteboard.Board.Create', 'whiteboard');
+    this.telemetryContextService.recordAction('save', 'Created Whiteboard Board');
     const name = `New Board ${new Date().toLocaleDateString()}`;
     this.apiService
       .createBoard({ name, elementsJson: '[]', viewportJson: '{}' })
@@ -242,6 +248,7 @@ export class BoardList implements OnInit {
   }
 
   openBoard(id: number): void {
+    this.telemetryContextService.recordAction('click', 'Opened Whiteboard Board');
     this.router.navigate(['/whiteboard', id]);
   }
 
@@ -252,6 +259,8 @@ export class BoardList implements OnInit {
   confirmDelete(): void {
     const board = this.boardToDelete();
     if (board) {
+      this.telemetryContextService.setOperationContext('Whiteboard.Board.Delete', 'whiteboard');
+      this.telemetryContextService.recordAction('submit', 'Deleted Whiteboard Board');
       this.apiService.deleteBoard(board.id).subscribe(() => {
         this.loadBoards();
         this.boardToDelete.set(null);

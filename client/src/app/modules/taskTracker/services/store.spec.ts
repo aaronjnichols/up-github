@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from 'app/components/toast/toast.service';
+import { ApplicationInsightsService } from 'app/services/application-insights/application-insights-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { Task } from '../viewmodels/task';
@@ -76,6 +78,16 @@ describe('TaskTrackerStore', () => {
     getSettings: vi.fn(),
     updateSettings: vi.fn(),
   };
+  const visionServiceMock = {
+    getHierarchy: vi.fn(),
+  };
+  const applicationInsightsServiceMock = {
+    trackOperationResult: vi.fn(),
+  };
+  const telemetryContextServiceMock = {
+    recordAction: vi.fn(),
+    setOperationContext: vi.fn(),
+  };
 
   beforeEach(() => {
     MockBroadcastChannel.channels = [];
@@ -96,12 +108,17 @@ describe('TaskTrackerStore', () => {
     statusServiceMock.getPersonalStatuses.mockReturnValue(of([]));
     userSettingsServiceMock.getSettings.mockReset();
     userSettingsServiceMock.updateSettings.mockReset();
+    visionServiceMock.getHierarchy.mockReset();
+    applicationInsightsServiceMock.trackOperationResult.mockReset();
+    telemetryContextServiceMock.recordAction.mockReset();
+    telemetryContextServiceMock.setOperationContext.mockReset();
     userSettingsServiceMock.getSettings.mockReturnValue(
       of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
     );
     userSettingsServiceMock.updateSettings.mockReturnValue(
       of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
     );
+    visionServiceMock.getHierarchy.mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
         TaskTrackerStore,
@@ -114,8 +131,10 @@ describe('TaskTrackerStore', () => {
         { provide: TemplateService, useValue: {} },
         { provide: UserSettingsService, useValue: userSettingsServiceMock },
         { provide: TaskTrackerSignalRService, useValue: {} },
-        { provide: VisionService, useValue: {} },
+        { provide: VisionService, useValue: visionServiceMock },
         { provide: ToastService, useValue: {} },
+        { provide: ApplicationInsightsService, useValue: applicationInsightsServiceMock },
+        { provide: TelemetryContextService, useValue: telemetryContextServiceMock },
       ],
     });
 
@@ -227,6 +246,21 @@ describe('TaskTrackerStore', () => {
     expect(loadTeamColumnsSpy).toHaveBeenCalledOnce();
     expect(loadUserSettingsSpy).toHaveBeenCalledOnce();
     expect(loadMyTeamTasksSpy).toHaveBeenCalledOnce();
+  });
+
+  it('should track hierarchy load operation success telemetry', () => {
+    visionServiceMock.getHierarchy.mockReturnValue(of([]));
+
+    store.loadHierarchy();
+
+    expect(applicationInsightsServiceMock.trackOperationResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        feature: 'task-tracker',
+        operationName: 'TaskTracker.Hierarchy.Load',
+        retryCount: 0,
+        success: true,
+      }),
+    );
   });
 });
 

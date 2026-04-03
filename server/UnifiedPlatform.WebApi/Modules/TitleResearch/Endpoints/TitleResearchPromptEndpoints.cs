@@ -45,7 +45,7 @@ public static class TitleResearchPromptEndpoints
     private static IResult ToErrorResult(Error error)
         => error.Code switch
         {
-            "Validation" => Results.BadRequest(error.Description),
-            _ => Results.Problem(error.Description)
+            "Validation" => error.ToProblemResult(StatusCodes.Status400BadRequest),
+            _ => error.ToProblemResult()
         };
 }

@@ -45,6 +45,7 @@ import { FlattenedOrgCode } from 'app/modules/newProjects/viewmodels/org-code-fl
 import { OrgCodeNode } from 'app/modules/newProjects/viewmodels/org-code-node';
 import { CacheKeys, CacheService } from 'app/services/cache/cache-service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { endOfWeek, format, parse, startOfWeek, subMonths } from 'date-fns';
 
 type ViewState = 'Projects' | 'Proposals';
@@ -285,6 +286,7 @@ export default class NewProjectsIndexComponent implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly emailSubscriptionService = inject(EmailSubscriptionService);
   private readonly newProjectsService = inject(NewProjectsService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected canManageSubscriptions = signal(false);
   protected selectedDate = signal<string>(new Date().toISOString());
@@ -597,6 +599,7 @@ export default class NewProjectsIndexComponent implements OnInit {
         this.subscriptions.set([]);
       },
     });
+    this.telemetryContextService.recordAction('submit', 'Loaded New Projects View');
     this.newProjectsService.getFlattenedOrgCodes().subscribe({
       next: (flattenedOrgCodes) => {
         const uniqueLevels = new Map<OrgLevelNumber, string>();
@@ -686,6 +689,11 @@ export default class NewProjectsIndexComponent implements OnInit {
   }
 
   loadProjects() {
+    this.telemetryContextService.setOperationContext(
+      'NewProjects.Project.LoadByDateRange',
+      'newProjects',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded New Projects Dataset');
     this.newProjectsService
       .getProjectSummariesForDateRange(this.startDate(), this.endDate())
       .subscribe({
@@ -700,6 +708,7 @@ export default class NewProjectsIndexComponent implements OnInit {
   protected resetSettings() {
     const view = this.viewState();
     const cacheKeys = this.getViewCacheKeys(view);
+    this.telemetryContextService.recordAction('click', 'Reset New Projects Settings');
     this.isInitialLoad = true;
     this.cacheService.store(cacheKeys.profitCenters, []);
     this.selectedOrgCodesByView[view].set([]);
@@ -726,6 +735,7 @@ export default class NewProjectsIndexComponent implements OnInit {
     const view = this.viewState();
     this.cacheService.store(this.getViewCacheKeys(view).profitCenters, []);
     this.updateSelectedOrgCodes(view, this.flattenedOrgCodes(), []);
+    this.telemetryContextService.recordAction('apply-filter', 'Cleared Profit Center Filter');
     this.filteringByProfitCenter.set(false);
   }
 
@@ -733,10 +743,12 @@ export default class NewProjectsIndexComponent implements OnInit {
     const view = this.viewState();
     this.cacheService.store(this.getViewCacheKeys(view).profitCenters, selectedOrgCodeIds);
     this.updateSelectedOrgCodes(view, this.flattenedOrgCodes(), selectedOrgCodeIds);
+    this.telemetryContextService.recordAction('apply-filter', 'Saved Profit Center Filter');
     this.filteringByProfitCenter.set(false);
   }
 
   dateRangeSelected(range: { startDate: Date; endDate: Date }) {
+    this.telemetryContextService.recordAction('apply-filter', 'Updated New Projects Date Range');
     this.startDate.set(range.startDate);
     this.endDate.set(range.endDate);
     this.loadProjects();
@@ -748,6 +760,7 @@ export default class NewProjectsIndexComponent implements OnInit {
     }
 
     this.persistGridState();
+    this.telemetryContextService.recordAction('click', `Changed New Projects View to ${state}`);
     this.viewState.set(state);
     this.subscriptionDialogView.set(state);
     setTimeout(() => this.restoreGridState(state), 0);
@@ -772,6 +785,10 @@ export default class NewProjectsIndexComponent implements OnInit {
     const state = this.orgLevelStates.find((s) => s.level === level);
     if (state) {
       const view = this.viewState();
+      this.telemetryContextService.recordAction(
+        'apply-filter',
+        `Cleared New Projects Org Level ${level} Filter`,
+      );
       state.filtering.set(false);
       this.cacheService.store(this.getViewCacheKeys(view).levelCodes[level], []);
       state.selectedCodesByView[view].set([]);
@@ -782,6 +799,10 @@ export default class NewProjectsIndexComponent implements OnInit {
     const state = this.orgLevelStates.find((s) => s.level === level);
     if (state) {
       const view = this.viewState();
+      this.telemetryContextService.recordAction(
+        'apply-filter',
+        `Saved New Projects Org Level ${level} Filter`,
+      );
       state.filtering.set(false);
       this.cacheService.store(this.getViewCacheKeys(view).levelCodes[level], selectedOrgLevelCodes);
       state.selectedCodesByView[view].set(selectedOrgLevelCodes);
@@ -789,6 +810,8 @@ export default class NewProjectsIndexComponent implements OnInit {
   }
 
   exportAsExcel() {
+    this.telemetryContextService.setOperationContext('NewProjects.Project.Export', 'newProjects');
+    this.telemetryContextService.recordAction('submit', 'Exported New Projects Grid to Excel');
     const dateRange = `${format(this.startDate(), 'MM-dd-yyyy')}_to_${format(this.endDate(), 'MM-dd-yyyy')}`;
     const fileName =
       this.viewState() === 'Projects'

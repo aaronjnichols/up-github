@@ -8,6 +8,7 @@ import { DocumentSearch } from 'app/modules/documentProcessor/components/documen
 import { DocumentProcessorService } from 'app/modules/documentProcessor/services/document-processor.service';
 import { DocumentGroupResponse } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-document-processor-group-detail',
@@ -55,6 +56,7 @@ export class DocumentProcessorGroupDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly documentProcessorService = inject(DocumentProcessorService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly group = signal<DocumentGroupResponse | null>(null);
   protected readonly isProcessing = signal(false);
@@ -77,6 +79,7 @@ export class DocumentProcessorGroupDetail implements OnInit {
   }
 
   protected loadGroup(code: string) {
+    this.telemetryContextService.recordAction('submit', 'Loaded Document Group Details');
     this.isProcessing.set(true);
     this.documentProcessorService.getDocumentGroup(code).subscribe({
       next: (group) => {

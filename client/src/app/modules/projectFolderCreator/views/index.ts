@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { ColDef } from 'ag-grid-enterprise';
 import { Button } from 'app/components/button/button';
 import {
@@ -17,6 +24,7 @@ import { StandardService } from 'app/modules/projectFolderCreator/services/stand
 import { ProjectFolderQueueEntryViewModel } from 'app/modules/projectFolderCreator/viewmodels/project-folder.view-model';
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { TourConfig } from 'app/services/tour-service/tour-service';
 
 @Component({
@@ -121,6 +129,7 @@ export class ProjectFolderCreatorIndex implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly projectFolderService = inject(ProjectFolderService);
   private readonly standardService = inject(StandardService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly allStandards = signal<StandardDetailViewModel[]>([]);
   protected readonly showSuccessModal = signal(false);
@@ -133,81 +142,95 @@ export class ProjectFolderCreatorIndex implements OnInit {
   protected readonly isShowingTour = signal(false);
   protected readonly isAdmin = signal(false);
 
-  protected readonly columnDefs = signal<ColDef<ProjectFolderQueueEntryViewModel>[]>([
-    {
-      field: 'projectNumber',
-      headerName: 'Project Number',
-      filter: true,
-      minWidth: 150,
-    },
-    {
-      headerName: 'Office',
-      valueGetter: (p) => {
-        return p.data?.officeName || 'Processing...';
+  protected readonly columnDefs = computed<ColDef<ProjectFolderQueueEntryViewModel>[]>(() => {
+    const standardNameById = new Map(
+      this.allStandards().map((standard) => [standard.id, standard.name]),
+    );
+    return [
+      {
+        field: 'projectNumber',
+        headerName: 'Project Number',
+        filter: true,
+        minWidth: 150,
       },
-      filter: true,
-      minWidth: 150,
-    },
-    {
-      headerName: 'Folder Path',
-      valueGetter: (p) => {
-        const data = p.data;
-        if (!data) return '';
-        let path = `\\\\${data.serverName}\\${data.baseDirectory}`;
-        if (data.parentFolderName) {
-          path += `\\${data.parentFolderName}`;
-        }
-        path += `\\${data.projectNumber} ${data.projectName}`;
-        return path;
+      {
+        headerName: 'Office',
+        valueGetter: (p) => {
+          return p.data?.officeName || 'Processing...';
+        },
+        filter: true,
+        minWidth: 150,
       },
-      filter: true,
-      minWidth: 300,
-    },
-    {
-      headerName: 'Status',
-      valueGetter: (p) =>
-        p.data?.isErrored ? 'Error' : p.data?.isCompleted ? 'Completed' : 'Pending',
-      filter: true,
-      minWidth: 100,
-    },
-    {
-      field: 'createdUtc',
-      headerName: 'Queued',
-      valueFormatter: (p) => (p.value ? new Date(p.value).toLocaleString() : ''),
-      sortable: true,
-      minWidth: 100,
-      filter: false,
-    },
-    { field: 'createdBy', headerName: 'Queued By', filter: true, minWidth: 100 },
-    {
-      field: 'modifiedUtc',
-      headerName: 'Modified',
-      valueFormatter: (p) => (p.value ? new Date(p.value).toLocaleString() : ''),
-      sortable: true,
-      minWidth: 100,
-      filter: false,
-    },
-    { field: 'modifiedBy', headerName: 'Modified By', filter: true, minWidth: 100 },
-    {
-      headerName: '',
-      filter: false,
-      width: 100,
-      resizable: false,
-      pinned: 'right',
-      cellRenderer: ButtonCellRenderer,
-      cellRendererParams: {
-        text: 'View Log',
-        classes: 'btn-sm',
-        color: 'Ghost',
-        onClick: (data) => this.onViewLog(data.id),
-      } as ButtonCellRendererParams<ProjectFolderQueueEntryViewModel>,
-      cellStyle: {
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
+      {
+        headerName: 'Standard',
+        valueGetter: (p) => {
+          const standardId = p.data?.standardId;
+          if (!standardId) return '';
+          return standardNameById.get(standardId);
+        },
+        filter: true,
+        minWidth: 140,
       },
-    },
-  ]);
+      {
+        headerName: 'Folder Path',
+        valueGetter: (p) => {
+          const data = p.data;
+          if (!data) return '';
+          let path = `\\\\${data.serverName}\\${data.baseDirectory}`;
+          if (data.parentFolderName) {
+            path += `\\${data.parentFolderName}`;
+          }
+          path += `\\${data.projectNumber} ${data.projectName}`;
+          return path;
+        },
+        filter: true,
+        minWidth: 300,
+      },
+      {
+        headerName: 'Status',
+        valueGetter: (p) =>
+          p.data?.isErrored ? 'Error' : p.data?.isCompleted ? 'Completed' : 'Pending',
+        filter: true,
+        minWidth: 100,
+      },
+      {
+        field: 'createdUtc',
+        headerName: 'Queued',
+        valueFormatter: (p) => (p.value ? new Date(p.value).toLocaleString() : ''),
+        sortable: true,
+        minWidth: 100,
+        filter: false,
+      },
+      { field: 'createdBy', headerName: 'Queued By', filter: true, minWidth: 100 },
+      {
+        field: 'modifiedUtc',
+        headerName: 'Modified',
+        valueFormatter: (p) => (p.value ? new Date(p.value).toLocaleString() : ''),
+        sortable: true,
+        minWidth: 100,
+        filter: false,
+      },
+      {
+        headerName: '',
+        filter: false,
+        width: 100,
+        resizable: false,
+        pinned: 'right',
+        cellRenderer: ButtonCellRenderer,
+        cellRendererParams: {
+          text: 'View Log',
+          classes: 'btn-sm',
+          color: 'Ghost',
+          onClick: (data) => this.onViewLog(data.id),
+        } as ButtonCellRendererParams<ProjectFolderQueueEntryViewModel>,
+        cellStyle: {
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
+      },
+    ];
+  });
 
   protected readonly tourConfig: TourConfig = {
     steps: [
@@ -246,6 +269,7 @@ export class ProjectFolderCreatorIndex implements OnInit {
   }
 
   protected onSuccess() {
+    this.telemetryContextService.recordAction('save', 'Queued Project Folder Creation');
     this.showCreateModal.set(false);
     this.showSuccessModal.set(true);
     this.loadProjectFolders();
@@ -264,6 +288,10 @@ export class ProjectFolderCreatorIndex implements OnInit {
   }
 
   protected onViewLog(id: number) {
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Project.LoadLog',
+      'project-folder-creator',
+    );
     this.showLogModal.set(true);
     this.logLoading.set(true);
     this.logError.set('');

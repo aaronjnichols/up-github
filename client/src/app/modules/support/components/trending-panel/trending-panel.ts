@@ -15,6 +15,7 @@ import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import {
   ErrorCodeMappingCreateRequest,
   ErrorCodeMappingUpdateRequest,
@@ -431,6 +432,7 @@ type ExistingArticleOption = {
 export class TrendingPanel implements OnInit {
   private readonly errorCodeLookupService = inject(ErrorCodeLookupService);
   private readonly supportArticleService = inject(SupportArticleService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
   private readonly trendingErrorsService = inject(TrendingErrorsService);
 
   readonly showViewAll = input(true);
@@ -514,6 +516,8 @@ export class TrendingPanel implements OnInit {
   }
 
   protected refreshTrendingAnalysis(): void {
+    this.telemetryContextService.setOperationContext('Support.Trending.Analyze', 'support');
+    this.telemetryContextService.recordAction('submit', 'Analyzed Support Trending Issues');
     this.analyzingTrending.set(true);
     this.analysisError.set(null);
     this.analysisResult.set(null);
@@ -534,6 +538,7 @@ export class TrendingPanel implements OnInit {
   }
 
   private loadTrendingIssues(): void {
+    this.telemetryContextService.setOperationContext('Support.Trending.Load', 'support');
     this.loading.set(true);
     this.error.set(null);
 
@@ -592,6 +597,8 @@ export class TrendingPanel implements OnInit {
       return;
     }
 
+    this.telemetryContextService.setOperationContext('Support.Article.Create', 'support');
+    this.telemetryContextService.recordAction('save', 'Created Support Article');
     const createRequest: SupportArticleCreateRequest = {
       title: request.title,
       summary: request.summary,
@@ -650,6 +657,8 @@ export class TrendingPanel implements OnInit {
       return;
     }
 
+    this.telemetryContextService.setOperationContext('Support.Article.Link', 'support');
+    this.telemetryContextService.recordAction('submit', 'Linked Support Article');
     const selectedIssue = this.selectedIssueForArticleAction();
     const selectedArticle = this.selectedExistingArticleOption();
     if (!selectedIssue || !selectedArticle) {

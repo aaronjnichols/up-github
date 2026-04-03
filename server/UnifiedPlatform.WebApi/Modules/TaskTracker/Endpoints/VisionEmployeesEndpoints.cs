@@ -1,4 +1,5 @@
-﻿using UnifiedPlatform.Common.Services;
+﻿using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 
@@ -15,17 +16,17 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 var currentUsername = currentUserService.GetCurrentUser();
 
                 if (string.IsNullOrWhiteSpace(currentUsername))
-                    return Results.BadRequest("Unable to determine current user");
+                    return Error.Validation("Unable to determine current user").ToProblemResult();
 
                 var visionUser = await visionService.GetVisionUserFromUsername(currentUsername);
 
                 if (visionUser.IsFailure)
-                    return Results.BadRequest("Unable to find Vision user");
+                    return Error.Validation("Unable to find Vision user").ToProblemResult();
 
                 var hierarchy = await visionService.GetHierarchyForEmployeeNumber(visionUser.Value.EmployeeNumber);
 
                 if (hierarchy.IsFailure)
-                    return Results.BadRequest("Unable to load hierarchy");
+                    return Error.Validation("Unable to load hierarchy").ToProblemResult();
 
                 return Results.Ok(hierarchy.Value);
             }).WithName("GetAllVisionEmployees");

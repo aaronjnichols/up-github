@@ -28,5 +28,10 @@ namespace UnifiedPlatform.Common.Services
         {
             return Task.CompletedTask;
         }
+
+        public Task TrackTelemetryHealthAsync(string eventName, IReadOnlyDictionary<string, string>? properties = null)
+        {
+            return Task.CompletedTask;
+        }
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.Security;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.Services;
 using UnifiedPlatform.WebApi.Modules.NavigationRoutes.ViewModels;
@@ -58,7 +59,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
 
             return result.Match(
                 onSuccess: routes => Results.Ok(routes),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         private static async Task<IResult> GetNavigationRoute(int id, INavigationRoutesService navigationRoutesService)
@@ -68,8 +69,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
             return result.Match(
                 onSuccess: route => Results.Ok(route),
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.Problem(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult());
         }
 
         private static async Task<IResult> CreateNavigationRoute(
@@ -80,7 +81,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
 
             return result.Match(
                 onSuccess: createdRoute => Results.Created($"/navigation-routes/{createdRoute.Id}", createdRoute),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         private static async Task<IResult> UpdateNavigationRoute(
@@ -93,8 +94,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
             return result.Match(
                 onSuccess: () => Results.NoContent(),
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.Problem(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult());
         }
 
         private static async Task<IResult> DeleteNavigationRoute(
@@ -106,8 +107,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes
             return result.Match(
                 onSuccess: () => Results.NoContent(),
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.Problem(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult());
         }
     }
 }

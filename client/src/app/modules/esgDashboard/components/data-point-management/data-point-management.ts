@@ -458,34 +458,52 @@ export class EsgDataPointManagementComponent {
     const metricMap = new Map(this.metrics().map((m) => [m.id, m.name]));
     const valueTypeMap = new Map(this.valueTypes().map((vt) => [vt.id, vt.typeName]));
     const categoryMap = new Map(this.categories().map((c) => [c.id, c.name]));
+    const getCategoryLabel = (value: number | string | null | undefined) =>
+      this.formatCategoryLabel(value, metricMap, categoryMap);
+    const getMetricLabel = (value: number | string | null | undefined) =>
+      this.formatLookupLabel(value, metricMap);
+    const getValueTypeLabel = (value: number | string | null | undefined) =>
+      this.formatLookupLabel(value, valueTypeMap);
 
     return [
       {
         field: 'metricId',
         headerName: 'Category',
-        valueFormatter: (params: { value: number }) => {
-          const metric = this.metrics().find((m) => m.id === params.value);
-          return metric ? categoryMap.get(metric.categoryId) || 'Unknown' : 'Unknown';
-        },
+        valueFormatter: (params: { value: number | string | null | undefined }) =>
+          getCategoryLabel(params.value),
         filterValueGetter: (params: { data: DataPointViewModel | undefined }) => {
           if (!params.data) return 'Unknown';
           const metric = this.metrics().find((m) => m.id === params.data?.metricId);
           return metric ? categoryMap.get(metric.categoryId) || 'Unknown' : 'Unknown';
         },
+        filterParams: {
+          valueFormatter: (params: { value: number | string | null | undefined }) =>
+            getCategoryLabel(params.value),
+        },
       },
       {
         field: 'metricId',
         headerName: 'Metric',
-        valueFormatter: (params: { value: number }) => metricMap.get(params.value) || 'Unknown',
+        valueFormatter: (params: { value: number | string | null | undefined }) =>
+          getMetricLabel(params.value),
         filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
           (params.data ? metricMap.get(params.data.metricId) : undefined) || 'Unknown',
+        filterParams: {
+          valueFormatter: (params: { value: number | string | null | undefined }) =>
+            getMetricLabel(params.value),
+        },
       },
       {
         field: 'valueTypeId',
         headerName: 'Value Type',
-        valueFormatter: (params: { value: number }) => valueTypeMap.get(params.value) || 'Unknown',
+        valueFormatter: (params: { value: number | string | null | undefined }) =>
+          getValueTypeLabel(params.value),
         filterValueGetter: (params: { data: DataPointViewModel | undefined }) =>
           (params.data ? valueTypeMap.get(params.data.valueTypeId) : undefined) || 'Unknown',
+        filterParams: {
+          valueFormatter: (params: { value: number | string | null | undefined }) =>
+            getValueTypeLabel(params.value),
+        },
         width: 110,
       },
       {
@@ -822,6 +840,37 @@ export class EsgDataPointManagementComponent {
       type: 'doc',
       content: [{ type: 'paragraph', content: [] }],
     };
+  }
+
+  private formatCategoryLabel(
+    value: number | string | null | undefined,
+    metricMap: ReadonlyMap<number, string>,
+    categoryMap: ReadonlyMap<number, string>,
+  ): string {
+    if (typeof value === 'string') {
+      return value.trim() ? value : 'Unknown';
+    }
+    if (typeof value !== 'number') {
+      return 'Unknown';
+    }
+    const metric = this.metrics().find((m) => m.id === value);
+    if (!metric) {
+      return metricMap.get(value) || 'Unknown';
+    }
+    return categoryMap.get(metric.categoryId) || 'Unknown';
+  }
+
+  private formatLookupLabel(
+    value: number | string | null | undefined,
+    lookupMap: ReadonlyMap<number, string>,
+  ): string {
+    if (typeof value === 'string') {
+      return value.trim() ? value : 'Unknown';
+    }
+    if (typeof value !== 'number') {
+      return 'Unknown';
+    }
+    return lookupMap.get(value) || 'Unknown';
   }
 
   private serializeRichTextValue(value: string | null | undefined): string | null {

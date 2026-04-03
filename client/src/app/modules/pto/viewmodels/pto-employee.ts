@@ -9,7 +9,6 @@ export type PTOEmployee = {
   supervisorFirstName: string;
   supervisorLastName: string;
   status: string;
-  office: string;
   ptoAccrualRate: number;
   ptoBalance: number;
   ytdptoTaken: number;

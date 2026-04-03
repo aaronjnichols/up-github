@@ -6,6 +6,7 @@ import {
   StandardViewModel,
   UpdateStandardRequest,
 } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { environment } from 'environments/environment';
 
 @Injectable({
@@ -13,8 +14,13 @@ import { environment } from 'environments/environment';
 })
 export class StandardService {
   private readonly http = inject(HttpClient);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   getAll() {
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Standard.Load',
+      'project-folder-creator',
+    );
     return this.http.get<StandardDetailViewModel[]>(
       `${environment.apiUrl}/projectfoldercreator/standards`,
     );

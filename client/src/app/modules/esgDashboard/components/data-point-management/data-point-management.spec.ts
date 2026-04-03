@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder, NonNullableFormBuilder } from '@angular/forms';
+import { ColDef } from 'ag-grid-community';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import { of } from 'rxjs';
 import {
@@ -18,6 +19,7 @@ type DataPointManagementTestAccess = EsgDataPointManagementComponent & {
   valueTypes: () => ValueTypeViewModel[];
   unitOfMeasures: () => UnitOfMeasureViewModel[];
   dataPoints: () => DataPointViewModel[];
+  columnDefs: () => ColDef<DataPointViewModel>[];
   textValueContent: () => { content?: { content?: { text?: string }[] }[] };
 };
 
@@ -158,5 +160,55 @@ describe('EsgDataPointManagementComponent', () => {
     component.openModal(plainTextDataPoint);
 
     expect(component.textValueContent().content?.[0]?.content?.[0]?.text).toBe('plain text value');
+  });
+
+  it('should format lookup-backed columns for cells and set filters', () => {
+    const dataPoint = createDataPoint(4, 101, 'value');
+    const columnDefs = component.columnDefs();
+    const categoryColumn = columnDefs.find((column) => column.headerName === 'Category');
+    const metricColumn = columnDefs.find((column) => column.headerName === 'Metric');
+    const valueTypeColumn = columnDefs.find((column) => column.headerName === 'Value Type');
+    const categoryValueFormatter = categoryColumn?.valueFormatter as
+      | ((params: { value: number | string | null | undefined }) => string)
+      | undefined;
+    const metricValueFormatter = metricColumn?.valueFormatter as
+      | ((params: { value: number | string | null | undefined }) => string)
+      | undefined;
+    const valueTypeValueFormatter = valueTypeColumn?.valueFormatter as
+      | ((params: { value: number | string | null | undefined }) => string)
+      | undefined;
+    const categoryFilterValueGetter = categoryColumn?.filterValueGetter as
+      | ((params: { data: DataPointViewModel | undefined }) => string)
+      | undefined;
+    const metricFilterValueGetter = metricColumn?.filterValueGetter as
+      | ((params: { data: DataPointViewModel | undefined }) => string)
+      | undefined;
+    const valueTypeFilterValueGetter = valueTypeColumn?.filterValueGetter as
+      | ((params: { data: DataPointViewModel | undefined }) => string)
+      | undefined;
+
+    expect(categoryValueFormatter?.({ value: 101 })).toBe('Energy');
+    expect(metricValueFormatter?.({ value: 101 })).toBe('kWh Use Equivalency (Scope 2)');
+    expect(valueTypeValueFormatter?.({ value: 1 })).toBe('Actual');
+
+    const categoryFilterParams = categoryColumn?.filterParams as {
+      valueFormatter?: (params: { value: number | string | null | undefined }) => string;
+    };
+    const metricFilterParams = metricColumn?.filterParams as {
+      valueFormatter?: (params: { value: number | string | null | undefined }) => string;
+    };
+    const valueTypeFilterParams = valueTypeColumn?.filterParams as {
+      valueFormatter?: (params: { value: number | string | null | undefined }) => string;
+    };
+
+    expect(categoryFilterParams.valueFormatter?.({ value: 'Energy' })).toBe('Energy');
+    expect(metricFilterParams.valueFormatter?.({ value: 'kWh Use Equivalency (Scope 2)' })).toBe(
+      'kWh Use Equivalency (Scope 2)',
+    );
+    expect(valueTypeFilterParams.valueFormatter?.({ value: 'Actual' })).toBe('Actual');
+
+    expect(categoryFilterValueGetter?.({ data: dataPoint })).toBe('Energy');
+    expect(metricFilterValueGetter?.({ data: dataPoint })).toBe('kWh Use Equivalency (Scope 2)');
+    expect(valueTypeFilterValueGetter?.({ data: dataPoint })).toBe('Actual');
   });
 });

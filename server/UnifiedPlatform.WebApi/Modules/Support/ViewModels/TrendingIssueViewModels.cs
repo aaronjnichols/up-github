@@ -18,9 +18,13 @@ public record RecentApplicationInsightsErrorDto(
     string Source,
     string? ErrorCode,
     string? OperationName,
+    string? NormalizedRoute,
+    string? Feature,
+    string? TraceId,
+    string? RequestId,
     string? ExceptionType,
     string? Message,
-    string? Username
+    string? UserDisplay
 );
 
 public record RecentBreakingClientLogDto(
@@ -28,14 +32,23 @@ public record RecentBreakingClientLogDto(
     long TimestampUtc,
     string LogLevel,
     string LogMessage,
-    string? UserName,
-    string? Source
+    string? Source,
+    string? Category,
+    string? NormalizedRoute,
+    string? OperationName,
+    string? Feature,
+    string? TraceId,
+    string? RequestId,
+    string? RequestIdSource,
+    string? ErrorCode,
+    string? UserId,
+    string? UserName
 );
 
 public record RecentPageUsageEventDto(
     DateTimeOffset Timestamp,
     string EventName,
-    string? Username,
+    string? UserDisplay,
     string? Page,
     string? OperationId,
     string? SessionId
@@ -43,7 +56,8 @@ public record RecentPageUsageEventDto(
 
 public record RecentDiagnosticsDto(
     IReadOnlyList<RecentApplicationInsightsErrorDto> ApplicationInsightsErrors,
-    IReadOnlyList<RecentPageUsageEventDto> PageUsageEvents
+    IReadOnlyList<RecentPageUsageEventDto> PageUsageEvents,
+    IReadOnlyList<RecentBreakingClientLogDto> BreakingClientLogs
 );
 
 public record TrendingIssueDto(

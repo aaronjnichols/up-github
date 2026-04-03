@@ -40,7 +40,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
             var username = currentUserService.GetCurrentUser();
             var currentEmployeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
             if (currentEmployeeResult.IsFailure)
-                return Results.BadRequest(currentEmployeeResult.Error.Description);
+                return currentEmployeeResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             var currentEmployee = currentEmployeeResult.Value;
             string projectManagerEmployeeNumber = currentEmployee.EmployeeNumber;
@@ -51,7 +51,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
                 if (isAdminResult.IsFailure || !isAdminResult.Value)
                 {
-                    return Results.BadRequest("Current employee is not an admin.");
+                    return Error.Validation("Current employee is not an admin.").ToProblemResult();
                 }
 
                 projectManagerEmployeeNumber = projectManager;
@@ -59,13 +59,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             var employeesResult = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
             if (employeesResult.IsFailure)
-                return Results.Problem(employeesResult.Error.Description);
+                return employeesResult.Error.ToProblemResult();
 
             var chargeabilityResult = await chargeabilityService.GetChargeabilityResultsAsync(projectManager, currentEmployee.EmployeeNumber, employeesResult.Value);
 
             return chargeabilityResult.Match(
                 onSuccess: results => Results.Ok(results),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetWeekSummaries(IChargeabilityService chargeabilityService,
@@ -76,7 +76,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
             var username = currentUserService.GetCurrentUser();
             var currentEmployeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
             if (currentEmployeeResult.IsFailure)
-                return Results.BadRequest(currentEmployeeResult.Error.Description);
+                return currentEmployeeResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             var currentEmployee = currentEmployeeResult.Value;
             string projectManagerEmployeeNumber = currentEmployee.EmployeeNumber;
@@ -87,7 +87,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
                 if (isAdminResult.IsFailure || !isAdminResult.Value)
                 {
-                    return Results.BadRequest("Current employee is not an admin.");
+                    return Error.Validation("Current employee is not an admin.").ToProblemResult();
                 }
 
                 projectManagerEmployeeNumber = projectManager;
@@ -95,13 +95,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             var employeesResult = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
             if (employeesResult.IsFailure)
-                return Results.Problem(employeesResult.Error.Description);
+                return employeesResult.Error.ToProblemResult();
 
             var summaryResult = await chargeabilityService.GetChargeabilityWeekSummaryGroupedAsync(employeesResult.Value, currentEmployee);
 
             return summaryResult.Match(
                 onSuccess: summary => Results.Ok(summary),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetWeeklyChargeabilityReport(IEmployeesService employeesService,
@@ -112,13 +112,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
         {
             if (monday.DayOfWeek != DayOfWeek.Monday)
             {
-                return Results.BadRequest("Date must be a Monday");
+                return Error.Validation("Date must be a Monday").ToProblemResult();
             }
 
             var username = currentUserService.GetCurrentUser();
             var currentEmployeeResult = await employeesService.GetEmployeeFromUsernameOrEmployeeNumber(username);
             if (currentEmployeeResult.IsFailure)
-                return Results.BadRequest(currentEmployeeResult.Error.Description);
+                return currentEmployeeResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             var currentEmployee = currentEmployeeResult.Value;
             string projectManagerEmployeeNumber = currentEmployee.EmployeeNumber;
@@ -129,7 +129,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
                 if (isAdminResult.IsFailure || !isAdminResult.Value)
                 {
-                    return Results.BadRequest("Current employee is not an admin.");
+                    return Error.Validation("Current employee is not an admin.").ToProblemResult();
                 }
 
                 projectManagerEmployeeNumber = projectManager;
@@ -137,13 +137,13 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             var employeesResult = await employeesService.GetEmployeesUnderProjectManager(projectManagerEmployeeNumber);
             if (employeesResult.IsFailure)
-                return Results.Problem(employeesResult.Error.Description);
+                return employeesResult.Error.ToProblemResult();
 
             var reportResult = await chargeabilityService.GetWeeklyChargeabilityReport(projectManagerEmployeeNumber, monday, employeesResult.Value);
 
             return reportResult.Match(
                 onSuccess: report => Results.Ok(report),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
     }
 }

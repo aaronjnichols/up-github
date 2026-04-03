@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -27,7 +28,7 @@ public static class TaskListColumnEndpoints
                 return Results.Ok(new TaskListColumnsResponse { Columns = result.Value! });
             }
 
-            return Results.BadRequest(new { error = result.Error.Description });
+            return result.Error.ToProblemResult();
         });
 
         group.MapPost("/projects/{projectId:int}/task-list-columns/reset", async (int projectId, ITaskListColumnService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
@@ -54,7 +55,7 @@ public static class TaskListColumnEndpoints
                 return Results.Ok(new TaskListColumnsResponse { Columns = result.Value! });
             }
 
-            return Results.BadRequest(new { error = result.Error.Description });
+            return result.Error.ToProblemResult();
         });
 
         group.MapPost("/personal/task-list-columns/reset", async (ITaskListColumnService service) =>
@@ -77,7 +78,7 @@ public static class TaskListColumnEndpoints
                 return Results.Ok(new TaskListColumnsResponse { Columns = result.Value! });
             }
 
-            return Results.BadRequest(new { error = result.Error.Description });
+            return result.Error.ToProblemResult();
         });
 
         group.MapPost("/team/task-list-columns/reset", async (ITaskListColumnService service) =>

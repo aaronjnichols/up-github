@@ -3,6 +3,7 @@ import { Button } from 'app/components/button/button';
 import { Modal } from 'app/components/modal/modal';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { Observable } from 'rxjs';
 import { NavigationRouteListComponent } from '../components/route-list/route-list';
 import { NavigationRouteModalComponent } from '../components/route-modal/route-modal';
@@ -129,6 +130,7 @@ import { NavigationRouteManagementViewModel, NavigationRouteSubmission } from '.
 export class NavigationRoutesIndex implements OnInit {
   private readonly navigationRoutesService = inject(NavigationRoutesService);
   private readonly moduleSecurityService = inject(ModuleSecurityService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   readonly filterText = signal('');
 
@@ -153,24 +155,28 @@ export class NavigationRoutesIndex implements OnInit {
   readonly moduleNameMap = new Map<string, string>();
 
   ngOnInit() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Navigation Routes Management View');
     this.loadRoutes();
     this.loadSecurityGroups();
     this.loadModules();
   }
 
   loadRoutes() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Navigation Routes');
     this.navigationRoutesService.getNavigationRoutes().subscribe((routes) => {
       this.routes.set(routes.sort((a, b) => a.name.localeCompare(b.name)));
     });
   }
 
   loadSecurityGroups() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Module Security Groups');
     this.moduleSecurityService.getModuleSecurityGroups().subscribe((groups) => {
       this.securityGroups.set(groups.sort((a, b) => a.moduleCode.localeCompare(b.moduleCode)));
     });
   }
 
   loadModules() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Available Navigation Modules');
     this.moduleSecurityService.getAvailableModules().subscribe((modules) => {
       this.availableModules.set(modules);
       modules.forEach((m) => this.moduleNameMap.set(m.moduleCode, m.name));
@@ -188,6 +194,14 @@ export class NavigationRoutesIndex implements OnInit {
   }
 
   onRouteSubmit(submission: NavigationRouteSubmission) {
+    this.telemetryContextService.setOperationContext(
+      this.selectedRoute() ? 'NavigationRoutes.Route.Update' : 'NavigationRoutes.Route.Create',
+      'navigation-routes',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.selectedRoute() ? 'Updated Navigation Route' : 'Created Navigation Route',
+    );
     this.isSubmitting.set(true);
     const request = (
       this.selectedRoute()
@@ -227,6 +241,16 @@ export class NavigationRoutesIndex implements OnInit {
   }
 
   onGroupSubmit(submission: ModuleSecurityGroupSubmission) {
+    this.telemetryContextService.setOperationContext(
+      this.selectedGroup()
+        ? 'NavigationRoutes.SecurityGroup.Update'
+        : 'NavigationRoutes.SecurityGroup.Create',
+      'navigation-routes',
+    );
+    this.telemetryContextService.recordAction(
+      'save',
+      this.selectedGroup() ? 'Updated Module Security Group' : 'Created Module Security Group',
+    );
     this.isSubmitting.set(true);
     const request = (
       this.selectedGroup()
@@ -262,6 +286,11 @@ export class NavigationRoutesIndex implements OnInit {
   deleteItem() {
     this.isDeleting.set(true);
     if (this.itemToDeleteType() === 'route') {
+      this.telemetryContextService.setOperationContext(
+        'NavigationRoutes.Route.Delete',
+        'navigation-routes',
+      );
+      this.telemetryContextService.recordAction('submit', 'Deleted Navigation Route');
       const route = this.routeToDelete();
       if (route) {
         this.navigationRoutesService.removeNavigationRoute(route.id).subscribe({
@@ -277,6 +306,11 @@ export class NavigationRoutesIndex implements OnInit {
         });
       }
     } else {
+      this.telemetryContextService.setOperationContext(
+        'NavigationRoutes.SecurityGroup.Delete',
+        'navigation-routes',
+      );
+      this.telemetryContextService.recordAction('submit', 'Deleted Module Security Group');
       const group = this.groupToDelete();
       if (group) {
         this.moduleSecurityService.deleteModuleSecurityGroup(group.id).subscribe({

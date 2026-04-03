@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -26,20 +27,23 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("CreateDataPoint")
                 .WithSummary("Create a new data point")
                 .Produces<DataPointViewModel>(StatusCodes.Status201Created)
-                .Accepts<DataPointViewModel>("application/json");
+                .Accepts<DataPointViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(dataPointsPath, "{id}"), UpdateDataPointAsync)
                 .WithName("UpdateDataPoint")
                 .WithSummary("Update an existing data point")
                 .Produces<DataPointViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<DataPointViewModel>("application/json");
+                .Accepts<DataPointViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(dataPointsPath, "{id}"), DeleteDataPointAsync)
                 .WithName("DeleteDataPoint")
                 .WithSummary("Delete a data point")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllDataPointsAsync(

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.Security;
@@ -74,7 +75,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             }
             catch (ArgumentException ex)
             {
-                return Results.BadRequest(new { ex.Message });
+                return Error.Validation(ex.Message).ToProblemResult();
             }
         }
 
@@ -98,7 +99,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             }
             catch (ArgumentException ex)
             {
-                return Results.BadRequest(new { ex.Message });
+                return Error.Validation(ex.Message).ToProblemResult();
             }
         }
 

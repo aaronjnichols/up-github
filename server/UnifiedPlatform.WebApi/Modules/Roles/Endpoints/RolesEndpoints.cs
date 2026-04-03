@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels;
 using UnifiedPlatform.WebApi.Modules.Roles.Security;
 using UnifiedPlatform.WebApi.Modules.Roles.Services;
@@ -89,7 +91,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles
             }
             catch (Exception ex)
             {
-                return Results.Problem(ex.Message);
+                return Error.Internal(ex.Message).ToProblemResult();
             }
         }
 
@@ -111,7 +113,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles
             }
             catch (Exception ex)
             {
-                return Results.Problem(ex.Message);
+                return Error.Internal(ex.Message).ToProblemResult();
             }
         }
 
@@ -132,7 +134,7 @@ namespace UnifiedPlatform.WebApi.Modules.Roles
             }
             catch (Exception ex)
             {
-                return Results.Problem(ex.Message);
+                return Error.Internal(ex.Message).ToProblemResult();
             }
         }
     }

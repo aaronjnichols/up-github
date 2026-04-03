@@ -18,6 +18,7 @@ import { ProjectFolderService } from 'app/modules/projectFolderCreator/services/
 import { ServerService } from 'app/modules/projectFolderCreator/services/server.service';
 import { CreateProjectFolderRequest } from 'app/modules/projectFolderCreator/viewmodels/project-folder.view-model';
 import { StandardDetailViewModel } from 'app/modules/projectFolderCreator/viewmodels/standard.view-model';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-project-folder-create-form',
@@ -194,6 +195,7 @@ export class ProjectFolderCreateForm {
   private readonly fb = inject(FormBuilder);
   private readonly projectFolderService = inject(ProjectFolderService);
   private readonly serverService = inject(ServerService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   standards = input.required<StandardDetailViewModel[]>();
   canceled = output<void>();
@@ -308,6 +310,10 @@ export class ProjectFolderCreateForm {
   });
 
   protected onOfficeSelected(office: { id: number; name: string } | null) {
+    this.telemetryContextService.recordAction(
+      'apply-filter',
+      'Applied Project Folder Office Filter',
+    );
     this.selectedOfficeId.set(office?.id ?? null);
     this.form.controls.office.setValue(office);
     if (this.selectedStandard()) {
@@ -322,6 +328,14 @@ export class ProjectFolderCreateForm {
   }
 
   protected onStandardSelected(standard: StandardDetailViewModel | null) {
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Project.PrepareCreate',
+      'project-folder-creator',
+    );
+    this.telemetryContextService.recordAction(
+      'apply-filter',
+      'Applied Project Folder Standard Filter',
+    );
     this.selectedStandard.set(standard);
     this.form.controls.standard.setValue(standard);
     this.form.controls.parentFolder.setValue(null);
@@ -347,6 +361,7 @@ export class ProjectFolderCreateForm {
   }
 
   protected onParentFolderSelected(folder: string | null) {
+    this.telemetryContextService.recordAction('apply-filter', 'Applied Parent Folder Filter');
     this.form.controls.parentFolder.setValue(folder);
   }
 
@@ -364,6 +379,7 @@ export class ProjectFolderCreateForm {
   protected setParentFolderFromModal() {
     const folderName = this.newFolderForm.controls.folderName.value?.trim();
     if (!folderName) return;
+    this.telemetryContextService.recordAction('submit', 'Selected New Parent Folder');
     this.form.controls.parentFolder.setValue(folderName);
     const folders = this.parentFolders();
     if (!folders.some((folder) => folder.toLowerCase() === folderName.toLowerCase())) {
@@ -373,6 +389,10 @@ export class ProjectFolderCreateForm {
   }
 
   private loadParentFolders(serverId: number) {
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Project.LoadParentFolders',
+      'project-folder-creator',
+    );
     this.isLoadingFolders.set(true);
     this.serverService.getDirectories(serverId).subscribe({
       next: (folders) => {
@@ -388,6 +408,11 @@ export class ProjectFolderCreateForm {
 
   protected onSubmit() {
     if (this.form.invalid || !this.selectedStandard() || !this.selectedOfficeId()) return;
+    this.telemetryContextService.setOperationContext(
+      'ProjectFolderCreator.Project.Create',
+      'project-folder-creator',
+    );
+    this.telemetryContextService.recordAction('submit', 'Submitted Project Folder Create Request');
     const standard = this.selectedStandard()!;
     const server = this.selectedServer();
     const serverId = server?.id;
@@ -407,6 +432,7 @@ export class ProjectFolderCreateForm {
     };
     this.projectFolderService.createProjectFolders(request).subscribe({
       next: () => {
+        this.telemetryContextService.recordAction('save', 'Created Project Folder');
         this.isSubmitting.set(false);
         this.form.enable();
         this.form.reset();

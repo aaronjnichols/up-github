@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
 using UnifiedPlatform.ProjectLocator.Common.ViewModels;
@@ -27,7 +28,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectLocator
                 var existingIndexName = dbContext.ProjectLocatorServerFolders.Any(x => x.IsDeleted == false && x.IndexServerId == serverFolder.IndexServerId && x.IndexName == serverFolder.IndexName);
 
                 if (existingIndexName)
-                    return Results.BadRequest($"{serverFolder.IndexName} already in use.");
+                    return Error.Validation($"{serverFolder.IndexName} already in use.").ToProblemResult();
 
                 var existingServerFolder = (await ToViewModel(dbContext.ProjectLocatorServerFolders
                     .Where(x => x.IsDeleted == false && x.ServerId == serverFolder.ServerId && x.AbsolutePath == absolutePath))).FirstOrDefault();

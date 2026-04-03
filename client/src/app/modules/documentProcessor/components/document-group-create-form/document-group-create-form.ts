@@ -6,6 +6,7 @@ import { InputText } from 'app/components/input-text/input-text';
 import { TextArea } from 'app/components/textarea/textarea';
 import { DocumentProcessorService } from 'app/modules/documentProcessor/services/document-processor.service';
 import { DocumentGroupResponse } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-document-group-create-form',
@@ -38,6 +39,7 @@ import { DocumentGroupResponse } from 'app/modules/documentProcessor/viewmodels/
 })
 export class DocumentGroupCreateForm {
   private readonly documentProcessorService = inject(DocumentProcessorService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   /** Emitted when a document group is successfully created */
   readonly groupCreated = output<DocumentGroupResponse>();
@@ -61,6 +63,7 @@ export class DocumentGroupCreateForm {
 
   protected createGroup() {
     if (this.nameControl.invalid || this.descriptionControl.invalid) return;
+    this.telemetryContextService.recordAction('save', 'Created Document Group');
     this.isProcessing.set(true);
     this.processingChanged.emit(true);
     this.documentProcessorService

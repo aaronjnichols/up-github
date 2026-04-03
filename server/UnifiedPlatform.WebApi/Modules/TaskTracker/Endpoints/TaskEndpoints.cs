@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -24,7 +26,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 }
                 catch (InvalidOperationException ex)
                 {
-                    return Results.BadRequest(ex.Message);
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("GetMyTeamTasks");
 
@@ -46,7 +48,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 }
                 catch (ArgumentException ex)
                 {
-                    return Results.BadRequest(new { error = ex.Message });
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("CreateTask");
 
@@ -67,7 +69,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 }
                 catch (ArgumentException ex)
                 {
-                    return Results.BadRequest(new { error = ex.Message });
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("UpdateTask");
 

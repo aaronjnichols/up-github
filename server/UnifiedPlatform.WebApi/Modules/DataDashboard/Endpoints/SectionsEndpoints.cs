@@ -1,6 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Middleware;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -8,8 +8,6 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
 {
     public static class SectionsEndpoints
     {
-        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
-
         public static void AddSectionsEndpoints(this WebApplication app, string rootPath = "/")
         {
             var path = UrlExtensions.CombineUrlPath(rootPath, "sections");
@@ -30,24 +28,27 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             app.MapPost(path, CreateAsync)
                 .WithName("CreateSection")
                 .Produces<SectionViewModel>(StatusCodes.Status201Created)
-                .Accepts<SectionViewModel>("application/json");
+                .Accepts<SectionViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
                 .WithName("UpdateSection")
                 .Produces<SectionViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<SectionViewModel>("application/json");
+                .Accepts<SectionViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
                 .WithName("DeleteSection")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllAsync(bool? includeInactive, ISectionsService service, IDashboardsService dashboardsService, HttpContext context)
         {
             var includeInactiveValue = includeInactive ?? false;
-            var isAdmin = IsAdmin(context);
+            var isAdmin = DataDashboardSecurity.IsAdmin(context);
 
             if (includeInactiveValue && !isAdmin)
             {
@@ -79,7 +80,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
         private static async Task<IResult> GetByIdAsync(int id, bool? includeInactive, ISectionsService service, HttpContext context)
         {
             var includeInactiveValue = includeInactive ?? false;
-            var isAdmin = IsAdmin(context);
+            var isAdmin = DataDashboardSecurity.IsAdmin(context);
 
             if (includeInactiveValue && !isAdmin)
             {
@@ -101,7 +102,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
         private static async Task<IResult> GetSectionsByDashboardAsync(int dashboardId, bool? includeInactive, ISectionsService service, IDashboardsService dashboardsService, HttpContext context)
         {
             var includeInactiveValue = includeInactive ?? false;
-            var isAdmin = IsAdmin(context);
+            var isAdmin = DataDashboardSecurity.IsAdmin(context);
 
             if (includeInactiveValue && !isAdmin)
             {
@@ -175,19 +176,5 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 ModifiedBy = item.ModifiedBy
             };
 
-        private static bool IsAdmin(HttpContext context)
-        {
-            if (!context.Items.TryGetValue(ClaimsMiddleware.HttpContextClaimsKey, out var claimsValue))
-            {
-                return false;
-            }
-
-            if (claimsValue is not IEnumerable<string> claims)
-            {
-                return false;
-            }
-
-            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
-        }
     }
 }

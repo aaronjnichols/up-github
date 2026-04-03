@@ -83,7 +83,7 @@ public static class TitleResearchRequestEndpoints
     {
         if (!request.HasFormContentType)
         {
-            return Results.BadRequest("Content type must be multipart/form-data.");
+            return Error.Validation("Content type must be multipart/form-data.").ToProblemResult();
         }
 
         var form = await request.ReadFormAsync();
@@ -91,7 +91,7 @@ public static class TitleResearchRequestEndpoints
 
         if (string.IsNullOrWhiteSpace(requestJson))
         {
-            return Results.BadRequest("Request metadata was not provided.");
+            return Error.Validation("Request metadata was not provided.").ToProblemResult();
         }
 
         TitleResearchRequestSubmission? submission;
@@ -103,12 +103,12 @@ public static class TitleResearchRequestEndpoints
         }
         catch (JsonException)
         {
-            return Results.BadRequest("Request metadata is not valid JSON.");
+            return Error.Validation("Request metadata is not valid JSON.").ToProblemResult();
         }
 
         if (submission is null)
         {
-            return Results.BadRequest("Request metadata is required.");
+            return Error.Validation("Request metadata is required.").ToProblemResult();
         }
 
         var uploadedFileGroups = form.Files
@@ -123,7 +123,7 @@ public static class TitleResearchRequestEndpoints
 
         if (duplicateFileKeys.Count > 0)
         {
-            return Results.BadRequest($"Duplicate multipart file keys were provided: {string.Join(", ", duplicateFileKeys)}.");
+            return Error.Validation($"Duplicate multipart file keys were provided: {string.Join(", ", duplicateFileKeys)}.").ToProblemResult();
         }
 
         var uploadedFiles = uploadedFileGroups
@@ -331,11 +331,11 @@ public static class TitleResearchRequestEndpoints
     private static IResult ToErrorResult(Error error)
         => error.Code switch
         {
-            "NotFound" => Results.NotFound(error.Description),
-            "Validation" => Results.BadRequest(error.Description),
-            "Conflict" => Results.Conflict(error.Description),
-            "Unauthorized" => Results.Unauthorized(),
-            "Forbidden" => Results.Forbid(),
-            _ => Results.Problem(error.Description)
+            "NotFound" => error.ToProblemResult(StatusCodes.Status404NotFound),
+            "Validation" => error.ToProblemResult(StatusCodes.Status400BadRequest),
+            "Conflict" => error.ToProblemResult(StatusCodes.Status409Conflict),
+            "Unauthorized" => error.ToProblemResult(StatusCodes.Status401Unauthorized),
+            "Forbidden" => error.ToProblemResult(StatusCodes.Status403Forbidden),
+            _ => error.ToProblemResult()
         };
 }

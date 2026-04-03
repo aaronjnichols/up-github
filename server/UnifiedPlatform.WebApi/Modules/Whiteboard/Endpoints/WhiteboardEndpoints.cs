@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.Whiteboard.Services;
 using UnifiedPlatform.WebApi.Modules.Whiteboard.ViewModels;
 
@@ -145,7 +147,7 @@ public static class WhiteboardEndpoints
         }
         catch (Exception ex)
         {
-            return Results.BadRequest(ex.Message);
+            return Error.Validation(ex.Message).ToProblemResult();
         }
     }
 
@@ -170,7 +172,7 @@ public static class WhiteboardEndpoints
         }
         catch (Exception ex)
         {
-            return Results.BadRequest(ex.Message);
+            return Error.Validation(ex.Message).ToProblemResult();
         }
     }
 
@@ -194,7 +196,7 @@ public static class WhiteboardEndpoints
         }
         catch (Exception ex)
         {
-            return Results.BadRequest(ex.Message);
+            return Error.Validation(ex.Message).ToProblemResult();
         }
     }
 
@@ -202,7 +204,7 @@ public static class WhiteboardEndpoints
         [FromQuery] string query,
         [FromServices] IUserSearchService userSearchService)
     {
-        if (string.IsNullOrWhiteSpace(query)) return Results.BadRequest("Query is required.");
+        if (string.IsNullOrWhiteSpace(query)) return Error.Validation("Query is required.").ToProblemResult();
         var results = await userSearchService.SearchUsersAsync(query);
         return Results.Ok(results);
     }
