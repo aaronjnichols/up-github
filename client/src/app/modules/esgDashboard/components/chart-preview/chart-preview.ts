@@ -431,6 +431,12 @@ export class ChartPreviewComponent {
       const unitOfMeasure = unitOfMeasures.get(m.metricId);
       return this.getMetricLabel(metricName, unitOfMeasure);
     });
+    const legendSelected = Object.fromEntries(
+      effectiveMetrics.map((metric, index) => [
+        metricLabels[index],
+        metric.isVisibleByDefault !== false,
+      ]),
+    );
     const colors = ['#3B82F6', '#FBBF24', '#34D399', '#F87171', '#A78BFA', '#FB7185'];
 
     const effectiveDataPoints =
@@ -630,6 +636,7 @@ export class ChartPreviewComponent {
       legend: {
         top: 8,
         data: metricLabels,
+        selected: legendSelected,
         textStyle: {
           color: darkMode.textColor,
         },

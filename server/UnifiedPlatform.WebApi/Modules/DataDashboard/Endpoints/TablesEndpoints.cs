@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -31,46 +32,78 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             app.MapPost(path, CreateAsync)
                 .WithName("CreateTable")
                 .Produces<TableViewModel>(StatusCodes.Status201Created)
-                .Accepts<TableBindingModel>("application/json");
+                .Accepts<TableBindingModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
                 .WithName("UpdateTable")
                 .Produces<TableViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<TableBindingModel>("application/json");
+                .Accepts<TableBindingModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
                 .WithName("DeleteTable")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
 
             app.MapPost(UrlExtensions.CombineUrlPath(path, "{id}/duplicate"), DuplicateAsync)
                 .WithName("DuplicateTable")
                 .Produces<TableViewModel>(StatusCodes.Status201Created)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
-        private static async Task<IResult> GetAllAsync(ITablesService service)
+        private static async Task<IResult> GetAllAsync(bool? includeInactive, ITablesService service, HttpContext context)
         {
-            var tables = await service.GetAllTables();
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var tables = await service.GetAllTables(includeInactiveValue);
             return Results.Ok(tables.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetByIdAsync(int id, ITablesService service)
+        private static async Task<IResult> GetByIdAsync(int id, bool? includeInactive, ITablesService service, HttpContext context)
         {
-            var item = await service.GetTableById(id);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var item = await service.GetTableById(id, includeInactiveValue);
             return item == null ? Results.NotFound() : Results.Ok(ToViewModel(item));
         }
 
-        private static async Task<IResult> GetTablesByDashboardAsync(int dashboardId, ITablesService service)
+        private static async Task<IResult> GetTablesByDashboardAsync(int dashboardId, bool? includeInactive, ITablesService service, HttpContext context)
         {
-            var tables = await service.GetTablesByDashboard(dashboardId);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var tables = await service.GetTablesByDashboard(dashboardId, includeInactiveValue);
             return Results.Ok(tables.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetTablesBySectionAsync(int sectionId, ITablesService service)
+        private static async Task<IResult> GetTablesBySectionAsync(int sectionId, bool? includeInactive, ITablesService service, HttpContext context)
         {
-            var tables = await service.GetTablesBySection(sectionId);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var tables = await service.GetTablesBySection(sectionId, includeInactiveValue);
             return Results.Ok(tables.Select(ToViewModel));
         }
 

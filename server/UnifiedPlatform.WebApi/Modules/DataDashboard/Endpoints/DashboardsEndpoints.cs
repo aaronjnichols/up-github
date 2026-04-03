@@ -1,6 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Middleware;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -8,8 +8,6 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
 {
     public static class DashboardsEndpoints
     {
-        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
-
         public static void AddDashboardsEndpoints(this WebApplication app, string rootPath = "/")
         {
             var path = UrlExtensions.CombineUrlPath(rootPath, "dashboards");
@@ -22,22 +20,25 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .Produces(StatusCodes.Status404NotFound);
 
             app.MapPost(path, CreateAsync).WithName("CreateDashboard").WithSummary("Create a new dashboard")
-                .Produces<DashboardViewModel>(StatusCodes.Status201Created).Accepts<DashboardViewModel>("application/json");
+                .Produces<DashboardViewModel>(StatusCodes.Status201Created).Accepts<DashboardViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync).WithName("UpdateDashboard")
                 .WithSummary("Update an existing dashboard").Produces<DashboardViewModel>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status404NotFound).Accepts<DashboardViewModel>("application/json");
+                .Produces(StatusCodes.Status404NotFound).Accepts<DashboardViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync).WithName("DeleteDashboard")
                 .WithSummary("Delete a dashboard").Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllAsync(string? applicationCode, bool? includePrivate, IDashboardsService service, HttpContext context)
         {
             var includePrivateValue = includePrivate ?? false;
 
-            if (includePrivateValue && !IsAdmin(context))
+            if (includePrivateValue && !DataDashboardSecurity.IsAdmin(context))
             {
                 return Results.Forbid();
             }
@@ -54,7 +55,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
         {
             var includePrivateValue = includePrivate ?? false;
 
-            if (includePrivateValue && !IsAdmin(context))
+            if (includePrivateValue && !DataDashboardSecurity.IsAdmin(context))
             {
                 return Results.Forbid();
             }
@@ -104,19 +105,5 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 ModifiedBy = item.ModifiedBy
             };
 
-        private static bool IsAdmin(HttpContext context)
-        {
-            if (!context.Items.TryGetValue(ClaimsMiddleware.HttpContextClaimsKey, out var claimsValue))
-            {
-                return false;
-            }
-
-            if (claimsValue is not IEnumerable<string> claims)
-            {
-                return false;
-            }
-
-            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
-        }
     }
 }

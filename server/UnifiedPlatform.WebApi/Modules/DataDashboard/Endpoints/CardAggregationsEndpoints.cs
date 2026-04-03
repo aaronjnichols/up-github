@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -28,18 +29,21 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             app.MapPost(path, CreateAsync)
                 .WithName("CreateCardAggregation")
                 .Produces<CardAggregationViewModel>(StatusCodes.Status201Created)
-                .Accepts<CardAggregationViewModel>("application/json");
+                .Accepts<CardAggregationViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
                 .WithName("UpdateCardAggregation")
                 .Produces<CardAggregationViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<CardAggregationViewModel>("application/json");
+                .Accepts<CardAggregationViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
                 .WithName("DeleteCardAggregation")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllAsync(string? applicationCode, ICardAggregationsService service)

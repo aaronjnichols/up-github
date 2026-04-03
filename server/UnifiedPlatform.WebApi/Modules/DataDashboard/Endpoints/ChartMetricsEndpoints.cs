@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -27,18 +28,21 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             app.MapPost(path, CreateAsync)
                 .WithName("CreateChartMetric")
                 .Produces<ChartMetricViewModel>(StatusCodes.Status201Created)
-                .Accepts<ChartMetricViewModel>("application/json");
+                .Accepts<ChartMetricViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
                 .WithName("UpdateChartMetric")
                 .Produces<ChartMetricViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<ChartMetricViewModel>("application/json");
+                .Accepts<ChartMetricViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
                 .WithName("DeleteChartMetric")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllAsync(IChartMetricsService service)

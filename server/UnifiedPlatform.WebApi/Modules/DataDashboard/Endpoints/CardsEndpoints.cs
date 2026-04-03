@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -31,46 +32,78 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             app.MapPost(path, CreateAsync)
                 .WithName("CreateCard")
                 .Produces<CardViewModel>(StatusCodes.Status201Created)
-                .Accepts<CardViewModel>("application/json");
+                .Accepts<CardViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
                 .WithName("UpdateCard")
                 .Produces<CardViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<CardViewModel>("application/json");
+                .Accepts<CardViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
                 .WithName("DeleteCard")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
 
             app.MapPost(UrlExtensions.CombineUrlPath(path, "{id}/duplicate"), DuplicateAsync)
                 .WithName("DuplicateCard")
                 .Produces<CardViewModel>(StatusCodes.Status201Created)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
-        private static async Task<IResult> GetAllAsync(ICardsService service)
+        private static async Task<IResult> GetAllAsync(bool? includeInactive, ICardsService service, HttpContext context)
         {
-            var cards = await service.GetAllCards();
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var cards = await service.GetAllCards(includeInactiveValue);
             return Results.Ok(cards.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetByIdAsync(int id, ICardsService service)
+        private static async Task<IResult> GetByIdAsync(int id, bool? includeInactive, ICardsService service, HttpContext context)
         {
-            var item = await service.GetCardById(id);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var item = await service.GetCardById(id, includeInactiveValue);
             return item == null ? Results.NotFound() : Results.Ok(ToViewModel(item));
         }
 
-        private static async Task<IResult> GetCardsByDashboardAsync(int dashboardId, ICardsService service)
+        private static async Task<IResult> GetCardsByDashboardAsync(int dashboardId, bool? includeInactive, ICardsService service, HttpContext context)
         {
-            var cards = await service.GetCardsByDashboard(dashboardId);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var cards = await service.GetCardsByDashboard(dashboardId, includeInactiveValue);
             return Results.Ok(cards.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetCardsBySectionAsync(int sectionId, ICardsService service)
+        private static async Task<IResult> GetCardsBySectionAsync(int sectionId, bool? includeInactive, ICardsService service, HttpContext context)
         {
-            var cards = await service.GetCardsBySection(sectionId);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var cards = await service.GetCardsBySection(sectionId, includeInactiveValue);
             return Results.Ok(cards.Select(ToViewModel));
         }
 

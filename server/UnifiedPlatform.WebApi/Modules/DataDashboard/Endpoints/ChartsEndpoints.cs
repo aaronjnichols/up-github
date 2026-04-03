@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -31,41 +32,72 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
             app.MapPost(path, CreateAsync)
                 .WithName("CreateChart")
                 .Produces<ChartViewModel>(StatusCodes.Status201Created)
-                .Accepts<ChartViewModel>("application/json");
+                .Accepts<ChartViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync)
                 .WithName("UpdateChart")
                 .Produces<ChartViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<ChartViewModel>("application/json");
+                .Accepts<ChartViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync)
                 .WithName("DeleteChart")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
-        private static async Task<IResult> GetAllAsync(IChartsService service)
+        private static async Task<IResult> GetAllAsync(bool? includeInactive, IChartsService service, HttpContext context)
         {
-            var charts = await service.GetAllCharts();
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var charts = await service.GetAllCharts(includeInactiveValue);
             return Results.Ok(charts.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetByIdAsync(int id, IChartsService service)
+        private static async Task<IResult> GetByIdAsync(int id, bool? includeInactive, IChartsService service, HttpContext context)
         {
-            var item = await service.GetChartById(id);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var item = await service.GetChartById(id, includeInactiveValue);
             return item == null ? Results.NotFound() : Results.Ok(ToViewModel(item));
         }
 
-        private static async Task<IResult> GetChartsByDashboardAsync(int dashboardId, IChartsService service)
+        private static async Task<IResult> GetChartsByDashboardAsync(int dashboardId, bool? includeInactive, IChartsService service, HttpContext context)
         {
-            var charts = await service.GetChartsByDashboard(dashboardId);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var charts = await service.GetChartsByDashboard(dashboardId, includeInactiveValue);
             return Results.Ok(charts.Select(ToViewModel));
         }
 
-        private static async Task<IResult> GetChartsBySectionAsync(int sectionId, IChartsService service)
+        private static async Task<IResult> GetChartsBySectionAsync(int sectionId, bool? includeInactive, IChartsService service, HttpContext context)
         {
-            var charts = await service.GetChartsBySection(sectionId);
+            var includeInactiveValue = includeInactive ?? false;
+
+            if (includeInactiveValue && !DataDashboardSecurity.IsAdmin(context))
+            {
+                return Results.Forbid();
+            }
+
+            var charts = await service.GetChartsBySection(sectionId, includeInactiveValue);
             return Results.Ok(charts.Select(ToViewModel));
         }
 

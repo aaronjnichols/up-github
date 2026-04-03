@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -26,20 +27,23 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("CreateUnitsOfMeasure")
                 .WithSummary("Create a new units of measure")
                 .Produces<UnitsOfMeasureViewModel>(StatusCodes.Status201Created)
-                .Accepts<UnitsOfMeasureViewModel>("application/json");
+                .Accepts<UnitsOfMeasureViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(unitsOfMeasurePath, "{id}"), UpdateUnitsOfMeasureAsync)
                 .WithName("UpdateUnitsOfMeasure")
                 .WithSummary("Update an existing units of measure")
                 .Produces<UnitsOfMeasureViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<UnitsOfMeasureViewModel>("application/json");
+                .Accepts<UnitsOfMeasureViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(unitsOfMeasurePath, "{id}"), DeleteUnitsOfMeasureAsync)
                 .WithName("DeleteUnitsOfMeasure")
                 .WithSummary("Delete a units of measure")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllUnitsOfMeasureAsync(IUnitsOfMeasureService unitsOfMeasureService)

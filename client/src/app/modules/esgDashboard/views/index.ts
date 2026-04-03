@@ -421,8 +421,7 @@ export class EsgDashboardIndex implements OnInit {
         finalize(() => this.isLoading.set(false)),
       )
       .subscribe(([dashboards, chartTypes, cardTypes, metrics, unitOfMeasures, dataPoints]) => {
-        const publicDashboards = dashboards.filter((d) => d.isPublic);
-        this.dashboards.set(publicDashboards.sort((a, b) => a.displayOrder - b.displayOrder));
+        this.dashboards.set([...dashboards].sort((a, b) => a.displayOrder - b.displayOrder));
         this.chartTypes.set(chartTypes);
         this.cardTypes.set(cardTypes);
         this.metrics.set(metrics);
@@ -462,30 +461,28 @@ export class EsgDashboardIndex implements OnInit {
     })
       .pipe(
         switchMap(({ charts, cards, tables, sections, dateOptions }) => {
-          const activeCharts = (charts || [])
-            .filter((c) => c.isActive)
-            .sort((a, b) => a.displayOrder - b.displayOrder);
-          const activeSections = (sections || [])
-            .filter((s) => s.isActive)
-            .sort((a, b) => a.displayOrder - b.displayOrder);
-          this.charts.set(activeCharts);
-          this.cards.set(cards || []);
-          this.tables.set(tables || []);
-          this.sections.set(activeSections);
+          const sortedCharts = (charts || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          const sortedCards = (cards || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          const sortedTables = (tables || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          const sortedSections = (sections || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          this.charts.set(sortedCharts);
+          this.cards.set(sortedCards);
+          this.tables.set(sortedTables);
+          this.sections.set(sortedSections);
           this.dashboardDateOptions.set(dateOptions || []);
 
           const requests: Observable<ChartMetricViewModel[] | CardAggregationViewModel | null>[] =
             [];
 
-          if (activeCharts.length > 0) {
-            const metricRequests = activeCharts.map((chart) =>
+          if (sortedCharts.length > 0) {
+            const metricRequests = sortedCharts.map((chart) =>
               this.dataDashboardService.getChartMetrics(chart.id).pipe(catchError(() => of([]))),
             );
             requests.push(...metricRequests);
           }
 
-          if ((cards || []).length > 0) {
-            const aggregationRequests = (cards || []).map((card) =>
+          if (sortedCards.length > 0) {
+            const aggregationRequests = sortedCards.map((card) =>
               this.dataDashboardService
                 .getCardAggregation(card.id)
                 .pipe(catchError(() => of(null))),

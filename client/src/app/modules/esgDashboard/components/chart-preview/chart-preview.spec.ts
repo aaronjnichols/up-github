@@ -210,6 +210,42 @@ describe('ChartPreviewComponent', () => {
       expect(option.series[0].data).toEqual([10, null]);
       expect(option.series[1].data).toEqual([null, 20]);
     });
+
+    it('should keep hidden-by-default metrics available while hiding them initially in the legend', () => {
+      const metrics: ChartMetricViewModel[] = [
+        createMetric(1),
+        { ...createMetric(2), isVisibleByDefault: false },
+      ];
+      const metricNames = new Map([
+        [1, 'Visible Metric'],
+        [2, 'Hidden Metric'],
+      ]);
+      const dataPoints: DataPointViewModel[] = [
+        createDataPoint(1, Date.now()),
+        createDataPoint(2, Date.now()),
+      ];
+
+      fixture.componentRef.setInput('chartType', 'line');
+      fixture.componentRef.setInput('metrics', metrics);
+      fixture.componentRef.setInput('metricNames', metricNames);
+      fixture.componentRef.setInput('dataPoints', dataPoints);
+
+      fixture.detectChanges();
+
+      const option = component['getChartOption']() as {
+        legend: { selected?: Record<string, boolean> };
+        series: { name: string }[];
+      };
+
+      expect(option.series.map((series) => series.name)).toEqual([
+        'Visible Metric',
+        'Hidden Metric',
+      ]);
+      expect(option.legend.selected).toEqual({
+        'Visible Metric': true,
+        'Hidden Metric': false,
+      });
+    });
   });
 
   describe('scatter chart', () => {

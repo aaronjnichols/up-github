@@ -339,9 +339,9 @@ export class EsgDashboardManagementComponent {
 
     forkJoin({
       cardTypes: this.dataDashboardService.getCardTypes(),
-      cards: this.dataDashboardService.getCardsByDashboard(dashboard.id),
-      charts: this.dataDashboardService.getChartsByDashboard(dashboard.id),
-      tables: this.dataDashboardService.getTablesByDashboard(dashboard.id),
+      cards: this.dataDashboardService.getCardsByDashboard(dashboard.id, true),
+      charts: this.dataDashboardService.getChartsByDashboard(dashboard.id, true),
+      tables: this.dataDashboardService.getTablesByDashboard(dashboard.id, true),
       sections: this.dataDashboardService.getSectionsByDashboard(dashboard.id, true),
       dateOptions: this.dataDashboardService.getDateOptionsByDashboard(dashboard.id),
     }).subscribe({
@@ -384,7 +384,7 @@ export class EsgDashboardManagementComponent {
   protected openEditCardDialog(card: CardViewModel): void {
     this.isEditingCard.set(true);
     forkJoin({
-      card: this.dataDashboardService.getCardById(card.id).pipe(catchError(() => of(card))),
+      card: this.dataDashboardService.getCardById(card.id, true).pipe(catchError(() => of(card))),
       aggregation: this.dataDashboardService
         .getCardAggregation(card.id)
         .pipe(catchError(() => of(null))),
@@ -480,7 +480,7 @@ export class EsgDashboardManagementComponent {
     this.isEditingTable.set(true);
     this.availableMetrics.set(this.metrics());
     this.dataDashboardService
-      .getTableById(table.id)
+      .getTableById(table.id, true)
       .pipe(catchError(() => of(table)))
       .subscribe({
         next: (detailedTable) => {
@@ -570,7 +570,7 @@ export class EsgDashboardManagementComponent {
   private loadTablesForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getTablesByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getTablesByDashboard(dashboard.id, true).subscribe({
         next: (tables) => this.dashboardTables.set(tables || []),
         error: (error) => console.error('Failed to load tables', error),
       });
@@ -789,7 +789,7 @@ export class EsgDashboardManagementComponent {
   private loadChartsForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getChartsByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getChartsByDashboard(dashboard.id, true).subscribe({
         next: (charts) => this.dashboardCharts.set(charts || []),
         error: (error) => console.error('Failed to load charts', error),
       });
@@ -799,7 +799,7 @@ export class EsgDashboardManagementComponent {
   private loadCardsForCurrentDashboard(): void {
     const dashboard = this.currentDashboard();
     if (dashboard) {
-      this.dataDashboardService.getCardsByDashboard(dashboard.id).subscribe({
+      this.dataDashboardService.getCardsByDashboard(dashboard.id, true).subscribe({
         next: (cards) => this.dashboardCards.set(cards || []),
         error: (error) => console.error('Failed to load cards', error),
       });

@@ -2,14 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.Services;
-using UnifiedPlatform.WebApi.Middleware;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 {
     public class DateOptionsService : IDateOptionsService
     {
-        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly ICurrentUserService _currentUserService;
         private readonly IHttpContextAccessor _httpContextAccessor;
@@ -23,7 +22,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 
         public async Task<List<DataDashboardDateOption>> GetByDashboard(int dashboardId)
         {
-            if (!IsAdmin())
+            if (!DataDashboardSecurity.IsAdmin(_httpContextAccessor))
             {
                 var isPublicDashboard = await _dbContext.DataDashboardDashboards
                     .AnyAsync(d => d.Id == dashboardId && !d.IsDeleted && d.IsPublic);
@@ -41,7 +40,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 
         public async Task<List<DataDashboardDateOption>> GetBySection(int sectionId)
         {
-            if (!IsAdmin())
+            if (!DataDashboardSecurity.IsAdmin(_httpContextAccessor))
             {
                 var visibleSection = await _dbContext.DataDashboardSections
                     .Join(
@@ -73,7 +72,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             var option = await _dbContext.DataDashboardDateOptions
                 .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 
-            if (option == null || IsAdmin())
+            if (option == null || DataDashboardSecurity.IsAdmin(_httpContextAccessor))
             {
                 return option;
             }
@@ -166,15 +165,5 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             return true;
         }
 
-        private bool IsAdmin()
-        {
-            var claimsValue = _httpContextAccessor.HttpContext?.Items[ClaimsMiddleware.HttpContextClaimsKey];
-            if (claimsValue is not IEnumerable<string> claims)
-            {
-                return false;
-            }
-
-            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
-        }
     }
 }

@@ -2,30 +2,26 @@ using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.Services;
-using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
 {
     public class ChartsService : IChartsService
     {
-        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly ICurrentUserService _currentUserService;
-        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ChartsService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService, IHttpContextAccessor httpContextAccessor)
+        public ChartsService(UnifiedPlatformDataContext dbContext, ICurrentUserService currentUserService)
         {
             _dbContext = dbContext;
             _currentUserService = currentUserService;
-            _httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<List<DataDashboardChart>> GetAllCharts()
+        public async Task<List<DataDashboardChart>> GetAllCharts(bool includeInactive = false)
         {
             var charts = await _dbContext.DataDashboardCharts.Where(c => !c.IsDeleted).Include(c => c.Dashboard).Include(c => c.ChartType).ToListAsync();
 
-            if (IsAdmin())
+            if (includeInactive)
             {
                 return charts;
             }
@@ -47,12 +43,12 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .ToList();
         }
 
-        public async Task<DataDashboardChart?> GetChartById(int id)
+        public async Task<DataDashboardChart?> GetChartById(int id, bool includeInactive = false)
         {
             var chart = await _dbContext.DataDashboardCharts.Include(c => c.Dashboard).Include(c => c.ChartType)
                 .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
-            if (chart == null || IsAdmin())
+            if (chart == null || includeInactive)
             {
                 return chart;
             }
@@ -62,10 +58,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 return null;
             }
 
-            var isPublicDashboard = await _dbContext.DataDashboardDashboards
-                .AnyAsync(d => d.Id == chart.DashboardId && !d.IsDeleted && d.IsPublic);
-
-            if (!isPublicDashboard)
+            if (chart.Dashboard == null || chart.Dashboard.IsDeleted || !chart.Dashboard.IsPublic)
             {
                 return null;
             }
@@ -87,9 +80,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             return chart;
         }
 
-        public async Task<List<DataDashboardChart>> GetChartsByDashboard(int dashboardId)
+        public async Task<List<DataDashboardChart>> GetChartsByDashboard(int dashboardId, bool includeInactive = false)
         {
-            if (!IsAdmin())
+            if (!includeInactive)
             {
                 var isPublicDashboard = await _dbContext.DataDashboardDashboards
                     .AnyAsync(d => d.Id == dashboardId && !d.IsDeleted && d.IsPublic);
@@ -102,7 +95,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             var charts = await _dbContext.DataDashboardCharts.Where(c => c.DashboardId == dashboardId && !c.IsDeleted)
                 .Include(c => c.ChartType).OrderBy(c => c.DisplayOrder).ToListAsync();
 
-            if (IsAdmin())
+            if (includeInactive)
             {
                 return charts;
             }
@@ -118,9 +111,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .ToList();
         }
 
-        public async Task<List<DataDashboardChart>> GetChartsBySection(int sectionId)
+        public async Task<List<DataDashboardChart>> GetChartsBySection(int sectionId, bool includeInactive = false)
         {
-            if (!IsAdmin())
+            if (!includeInactive)
             {
                 var visibleSection = await _dbContext.DataDashboardSections
                     .Join(
@@ -147,7 +140,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 .OrderBy(c => c.DisplayOrder)
                 .ToListAsync();
 
-            if (IsAdmin())
+            if (includeInactive)
             {
                 return charts;
             }
@@ -219,17 +212,6 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             chart.IsDeleted = true;
             await _dbContext.SaveChangesAsync();
             return true;
-        }
-
-        private bool IsAdmin()
-        {
-            var claimsValue = _httpContextAccessor.HttpContext?.Items[ClaimsMiddleware.HttpContextClaimsKey];
-            if (claimsValue is not IEnumerable<string> claims)
-            {
-                return false;
-            }
-
-            return claims.Any(c => c.Equals(AdminClaim, StringComparison.OrdinalIgnoreCase));
         }
     }
 }
