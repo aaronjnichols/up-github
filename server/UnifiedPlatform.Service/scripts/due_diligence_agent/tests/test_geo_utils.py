@@ -12,6 +12,7 @@ import pytest
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.geometry.multipolygon import MultiPolygon
 
+import due_diligence_agent.utils.geo as geo_utils
 from due_diligence_agent.utils.geo import normalize_aoi_path, validate_aoi
 
 
@@ -25,6 +26,22 @@ def temp_dir() -> Generator[str, None, None]:
     """Create a temporary directory for test outputs."""
     with tempfile.TemporaryDirectory() as tmpdir:
         yield tmpdir
+
+
+def _write_kml(temp_dir: str, file_name: str, placemark_xml: str) -> str:
+    """Write a minimal KML document and return its path."""
+    aoi_path = os.path.join(temp_dir, file_name)
+    with open(aoi_path, "w", encoding="utf-8") as file_handle:
+        file_handle.write(
+            f"""<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    {placemark_xml}
+  </Document>
+</kml>
+"""
+        )
+    return aoi_path
 
 
 # ============================================================================
@@ -46,6 +63,45 @@ class TestValidateAoi:
 
         assert len(result) == 1
         assert result.crs.to_epsg() == 4326
+
+    def test_valid_geojson_aoi_passes(self, temp_dir):
+        """Test that valid GeoJSON AOI passes validation."""
+        polygon = box(-111.5, 33.4, -111.4, 33.5)
+        gdf = gpd.GeoDataFrame({"geometry": [polygon]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "valid_aoi.geojson")
+        gdf.to_file(aoi_path, driver="GeoJSON")
+
+        result = validate_aoi(aoi_path)
+
+        assert len(result) == 1
+        assert result.crs.to_epsg() == 4326
+        assert result.geometry.iloc[0].geom_type == "Polygon"
+
+    def test_valid_polygon_kml_aoi_passes(self, temp_dir):
+        """Test that valid polygon KML AOI passes validation."""
+        aoi_path = _write_kml(
+            temp_dir,
+            "valid_aoi.kml",
+            """
+<Placemark>
+  <Polygon>
+    <outerBoundaryIs>
+      <LinearRing>
+        <coordinates>
+          -111.5,33.4,0 -111.4,33.4,0 -111.4,33.5,0 -111.5,33.5,0 -111.5,33.4,0
+        </coordinates>
+      </LinearRing>
+    </outerBoundaryIs>
+  </Polygon>
+</Placemark>
+""",
+        )
+
+        result = validate_aoi(aoi_path)
+
+        assert len(result) == 1
+        assert result.crs.to_epsg() == 4326
+        assert set(result.geometry.geom_type) == {"Polygon"}
 
     def test_valid_multipolygon_aoi_passes(self, temp_dir):
         """Test that valid multipolygon AOI passes validation."""
@@ -88,6 +144,28 @@ class TestValidateAoi:
         gdf = gpd.GeoDataFrame({"geometry": [line]}, crs="EPSG:4326")
         aoi_path = os.path.join(temp_dir, "closed_line_aoi.shp")
         gdf.to_file(aoi_path)
+
+        result = validate_aoi(aoi_path)
+
+        assert len(result) == 1
+        assert set(result.geometry.geom_type) == {"Polygon"}
+        assert result.geometry.iloc[0].area > 0
+
+    def test_closed_linestring_kml_geometry_is_polygonized(self, temp_dir):
+        """Test that closed KML linework is converted to polygon AOI."""
+        aoi_path = _write_kml(
+            temp_dir,
+            "closed_line_aoi.kml",
+            """
+<Placemark>
+  <LineString>
+    <coordinates>
+      -111.5,33.4,0 -111.4,33.4,0 -111.4,33.5,0 -111.5,33.5,0 -111.5,33.4,0
+    </coordinates>
+  </LineString>
+</Placemark>
+""",
+        )
 
         result = validate_aoi(aoi_path)
 
@@ -150,6 +228,32 @@ class TestValidateAoi:
         assert set(result.geometry.geom_type) == {"Polygon"}
         assert all(not geom.has_z for geom in result.geometry)
 
+    def test_polygon_kml_z_geometry_is_forced_to_2d(self, temp_dir):
+        """Test that 3D polygon KML geometry is returned as 2D after validation."""
+        aoi_path = _write_kml(
+            temp_dir,
+            "polygon_z_aoi.kml",
+            """
+<Placemark>
+  <Polygon>
+    <outerBoundaryIs>
+      <LinearRing>
+        <coordinates>
+          -111.5,33.4,10 -111.4,33.4,20 -111.4,33.5,30 -111.5,33.5,40 -111.5,33.4,10
+        </coordinates>
+      </LinearRing>
+    </outerBoundaryIs>
+  </Polygon>
+</Placemark>
+""",
+        )
+
+        result = validate_aoi(aoi_path)
+
+        assert len(result) == 1
+        assert set(result.geometry.geom_type) == {"Polygon"}
+        assert all(not geom.has_z for geom in result.geometry)
+
     def test_open_linestring_geometry_raises_value_error(self, temp_dir):
         """Test that open LineString geometry raises ValueError with helpful message."""
         line = LineString([(-111.5, 33.4), (-111.4, 33.5)])
@@ -166,6 +270,23 @@ class TestValidateAoi:
         gdf = gpd.GeoDataFrame({"geometry": [point]}, crs="EPSG:4326")
         aoi_path = os.path.join(temp_dir, "point_aoi.shp")
         gdf.to_file(aoi_path)
+
+        with pytest.raises(ValueError, match="polygon geometries or closed polyline boundaries"):
+            validate_aoi(aoi_path)
+
+    def test_point_kml_geometry_raises_value_error(self, temp_dir):
+        """Test that unsupported KML point geometry raises ValueError with helpful message."""
+        aoi_path = _write_kml(
+            temp_dir,
+            "point_aoi.kml",
+            """
+<Placemark>
+  <Point>
+    <coordinates>-111.5,33.4,0</coordinates>
+  </Point>
+</Placemark>
+""",
+        )
 
         with pytest.raises(ValueError, match="polygon geometries or closed polyline boundaries"):
             validate_aoi(aoi_path)
@@ -216,3 +337,59 @@ class TestValidateAoi:
         assert os.path.exists(normalized_path.replace(".shp", ".shx"))
         assert normalized_gdf.crs.to_epsg() == 4326
         assert all(not geom.has_z for geom in normalized_gdf.geometry)
+
+    def test_normalize_aoi_path_writes_shapefile_for_kml_input(self, temp_dir):
+        """Test that KML AOI input is canonicalized to a shapefile."""
+        aoi_path = _write_kml(
+            temp_dir,
+            "valid_aoi.kml",
+            """
+<Placemark>
+  <Polygon>
+    <outerBoundaryIs>
+      <LinearRing>
+        <coordinates>
+          -111.5,33.4,0 -111.4,33.4,0 -111.4,33.5,0 -111.5,33.5,0 -111.5,33.4,0
+        </coordinates>
+      </LinearRing>
+    </outerBoundaryIs>
+  </Polygon>
+</Placemark>
+""",
+        )
+
+        normalized_path, normalized_gdf, was_polygonized = normalize_aoi_path(
+            aoi_path,
+            os.path.join(temp_dir, "normalized"),
+        )
+
+        assert was_polygonized is False
+        assert normalized_path.endswith("normalized_aoi.shp")
+        assert os.path.exists(normalized_path)
+        assert os.path.exists(normalized_path.replace(".shp", ".dbf"))
+        assert normalized_gdf.crs.to_epsg() == 4326
+        assert set(normalized_gdf.geometry.geom_type) == {"Polygon"}
+
+    def test_kml_missing_driver_raises_clear_value_error(self, temp_dir, monkeypatch):
+        """Test that missing KML driver support raises a clear error."""
+        aoi_path = _write_kml(
+            temp_dir,
+            "valid_aoi.kml",
+            """
+<Placemark>
+  <Polygon>
+    <outerBoundaryIs>
+      <LinearRing>
+        <coordinates>
+          -111.5,33.4,0 -111.4,33.4,0 -111.4,33.5,0 -111.5,33.5,0 -111.5,33.4,0
+        </coordinates>
+      </LinearRing>
+    </outerBoundaryIs>
+  </Polygon>
+</Placemark>
+""",
+        )
+        monkeypatch.setattr(geo_utils, "pyogrio", None)
+
+        with pytest.raises(ValueError, match="KML AOI support is unavailable"):
+            validate_aoi(aoi_path)

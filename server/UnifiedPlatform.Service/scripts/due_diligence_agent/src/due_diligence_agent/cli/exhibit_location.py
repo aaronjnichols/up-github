@@ -20,7 +20,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate a location map exhibit for an AOI"
     )
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
     parser.add_argument("roads_file", help="Path to roads file (Shapefile or GeoPackage)")
     parser.add_argument("output_pdf", help="Output PDF file path")
     parser.add_argument("--project-name", default="Site Analysis", help="Project name for title block")

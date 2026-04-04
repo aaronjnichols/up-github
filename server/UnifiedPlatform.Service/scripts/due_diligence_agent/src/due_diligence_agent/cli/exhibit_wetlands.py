@@ -21,7 +21,7 @@ def main() -> int:
         description="Generate a wetlands exhibit for an AOI"
     )
     parser.add_argument("wetlands_file", help="Path to NWI wetlands file (GeoPackage or Shapefile)")
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
     parser.add_argument("output_pdf", help="Output PDF file path")
     parser.add_argument("--project-name", default="Site Analysis", help="Project name for title block")
     parser.add_argument("--project-number", default="", help="Project number for title block")

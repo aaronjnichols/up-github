@@ -12,6 +12,7 @@ import contextily as ctx
 import geopandas as gpd
 import matplotlib.pyplot as plt
 
+from ..utils.geo import validate_aoi
 from ..utils.wetlands import find_wetland_type_column
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
@@ -122,7 +123,7 @@ def generate_wetlands_exhibit(
     metadata.setdefault("exhibit_name", "EXHIBIT - WETLANDS MAP")
 
     # 1. Load Data
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     wetlands_gdf = gpd.read_file(wetlands_path)
 
     # Reproject to Web Mercator

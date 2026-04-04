@@ -14,7 +14,7 @@ import matplotlib.patheffects as path_effects
 import numpy as np
 from shapely.geometry import box as shapely_box
 
-from ..utils.geo import _get_state_from_point
+from ..utils.geo import _get_state_from_point, validate_aoi
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -231,7 +231,7 @@ def generate_location_map(
     metadata.setdefault("exhibit_name", "EXHIBIT - LOCATION MAP")
 
     # 1. Load data
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     roads_gdf = gpd.read_file(roads_path)
 
     if aoi_gdf.crs.to_epsg() != 3857:

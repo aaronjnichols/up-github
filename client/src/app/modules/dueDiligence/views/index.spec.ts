@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { DueDiligenceReportRequestsService } from 'app/modules/dueDiligence/services/due-diligence-report-requests.service';
@@ -5,7 +6,7 @@ import { DueDiligenceServicesService } from 'app/modules/dueDiligence/services/d
 import { DueDiligenceServiceViewModel } from 'app/modules/dueDiligence/viewmodels/due-diligence-service';
 import { DueDiligenceIndex } from 'app/modules/dueDiligence/views/index';
 import { FileService } from 'app/services/files/file-service';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import type { MockedObject } from 'vitest';
 
 describe('DueDiligenceIndex', () => {
@@ -145,74 +146,101 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('loads services on init', () => {
-    fixture.detectChanges();
+    component.ngOnInit();
     expect(dueDiligenceServicesService.getAllServices).toHaveBeenCalled();
     expect(component['services']().length).toBe(1);
   });
 
-  it('toggles selected service', () => {
+  it('renders downloads and exhibits together in the request builder', () => {
     fixture.detectChanges();
-    // Starts with 1 selected by default
+
+    expect(fixture.nativeElement.querySelector('app-due-diligence-service-list-card')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-due-diligence-output-list-card')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Submission Requirements');
+    expect(fixture.nativeElement.textContent).toContain(
+      'These inputs are required before processing can begin.',
+    );
+  });
+
+  it('shows an API-unreachable message when configuration loading fails with status 0', () => {
+    dueDiligenceServicesService.getAllServices.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+
+    component.ngOnInit();
+
+    expect(component['errorMessage']()).toBe(
+      'Failed to load Due Diligence configuration. The API may not be reachable.',
+    );
+  });
+
+  it('toggles selected service', () => {
+    component.ngOnInit();
     component['toggleService'](1);
     expect(component['selectedServiceCount']()).toBe(0);
     component['toggleService'](1);
     expect(component['selectedServiceCount']()).toBe(1);
   });
 
-  it('starts processing by uploading files and creating request', () => {
-    fixture.detectChanges();
+  it('starts processing by uploading a drawn geojson file and creating request', () => {
+    component.ngOnInit();
+    const reset = vi.fn();
+    mockProjectInfoCard(component, reset);
+    mockAoiCard(component);
 
-    const infoCard = component['projectInfoCard']();
-    expect(infoCard).toBeTruthy();
-
-    infoCard!['form'].patchValue({
-      projectName: 'Project',
-      projectNumber: 'PN',
-      companyName: 'Company',
-      drawnBy: 'AI',
-      mapScale: '0',
-      includeReport: true,
-    });
-
-    component['aoiFiles'].set([new File(['a'], 'AOI.zip', { type: 'application/zip' })]);
+    const aoiFile = new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' });
+    component['aoiFiles'].set([aoiFile]);
 
     component['startProcessing']();
 
     expect(fileService.uploadAttachment).toHaveBeenCalledTimes(1);
+    expect(fileService.uploadAttachment).toHaveBeenCalledWith(aoiFile, 'duediligence');
     expect(dueDiligenceReportRequestsService.create).toHaveBeenCalledTimes(1);
     expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(1);
     expect(component['createdRequestId']()).toBe(123);
     expect(component['showSuccessModal']()).toBe(true);
     expect(component['activeTab']()).toBe('history');
     expect(component['aoiFiles']()).toEqual([]);
-    expect(infoCard!['form'].getRawValue()).toEqual({
-      projectName: '',
-      projectNumber: '',
-      companyName: 'Atwell',
-      drawnBy: '',
-      mapScale: '0',
-      includeReport: true,
-    });
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts processing by uploading a zipped shapefile bundle unchanged', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+    mockAoiCard(component);
+
+    const aoiFile = new File(['zip'], 'site.zip', { type: 'application/zip' });
+    component['aoiFiles'].set([aoiFile]);
+
+    component['startProcessing']();
+
+    expect(fileService.uploadAttachment).toHaveBeenCalledWith(aoiFile, 'duediligence');
+    expect(dueDiligenceReportRequestsService.create).toHaveBeenCalled();
+  });
+
+  it('starts processing by uploading a normalized geojson file from an imported kml', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+    mockAoiCard(component);
+
+    const aoiFile = new File(['{}'], 'site.geojson', { type: 'application/geo+json' });
+    component['aoiFiles'].set([aoiFile]);
+
+    component['startProcessing']();
+
+    expect(fileService.uploadAttachment).toHaveBeenCalledWith(aoiFile, 'duediligence');
+    expect(dueDiligenceReportRequestsService.create).toHaveBeenCalled();
   });
 
   it('includes service in payload if it has selected exhibits even if the service itself is not selected', () => {
-    fixture.detectChanges();
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+    mockAoiCard(component);
 
-    const infoCard = component['projectInfoCard']();
-    infoCard!['form'].patchValue({
-      projectName: 'Project',
-      projectNumber: 'PN',
-      companyName: 'Company',
-      drawnBy: 'AI',
-      mapScale: '0',
-      includeReport: true,
-    });
+    component['aoiFiles'].set([new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' })]);
 
-    component['aoiFiles'].set([new File(['a'], 'AOI.zip', { type: 'application/zip' })]);
-
-    // Deselect service but keep exhibit selected
     component['selectedServiceIds'].set(new Set());
-    component['selectedOutputIds'].set(new Set([20])); // OUT1 id is 20
+    component['selectedOutputIds'].set(new Set([20]));
 
     component['startProcessing']();
 
@@ -232,8 +260,32 @@ describe('DueDiligenceIndex', () => {
     );
   });
 
+  it('can submit with a saved drawn geojson AOI file', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+
+    expect(component['canSubmit']()).toBe(false);
+
+    component['aoiFiles'].set([new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' })]);
+
+    expect(component['canSubmit']()).toBe(true);
+  });
+
+  it('tracks request readiness details for the desktop request builder', () => {
+    component.ngOnInit();
+    mockProjectInfoCard(component);
+
+    expect(component['hasSelectedAoi']()).toBe(false);
+    expect(component['isProjectInfoReady']()).toBe(true);
+    expect(component['hasSelectedItems']()).toBe(true);
+
+    component['aoiFiles'].set([new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' })]);
+
+    expect(component['hasSelectedAoi']()).toBe(true);
+  });
+
   it('opens service options modal and loads details', () => {
-    fixture.detectChanges();
+    component.ngOnInit();
 
     component['openServiceOptions'](1);
 
@@ -242,16 +294,37 @@ describe('DueDiligenceIndex', () => {
   });
 
   it('refreshes request history', () => {
-    fixture.detectChanges();
-
     component['switchToHistory']();
-    fixture.detectChanges();
 
     expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(1);
 
     component['refreshHistory']();
-    fixture.detectChanges();
 
     expect(dueDiligenceReportRequestsService.getAll).toHaveBeenCalledTimes(2);
   });
 });
+
+function mockProjectInfoCard(component: DueDiligenceIndex, reset = vi.fn()) {
+  Object.defineProperty(component, 'projectInfoCard', {
+    value: () => ({
+      valid: () => true,
+      reset,
+      value: () => ({
+        projectName: 'Project',
+        projectNumber: 'PN',
+        companyName: 'Company',
+        drawnBy: 'AI',
+        mapScale: '0',
+        includeReport: true,
+      }),
+    }),
+  });
+}
+
+function mockAoiCard(component: DueDiligenceIndex) {
+  Object.defineProperty(component, 'aoiCard', {
+    value: () => ({
+      reset: vi.fn(),
+    }),
+  });
+}

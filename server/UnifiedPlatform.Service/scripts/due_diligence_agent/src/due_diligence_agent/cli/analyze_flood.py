@@ -22,7 +22,7 @@ def main() -> int:
         description="Analyze FEMA flood hazard data for an AOI"
     )
     parser.add_argument("flood_zones_file", help="Path to FEMA flood zones shapefile")
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
     parser.add_argument("--bfe-file", help="Optional path to base flood elevations shapefile")
     parser.add_argument("--firm-file", help="Optional path to FIRM panels shapefile")
 

@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Patch
 import numpy as np
 
+from ..utils.geo import validate_aoi
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -242,7 +243,7 @@ def generate_fema_flood_zones_exhibit(
 
     # 1. Load Data
     print("  Loading AOI and flood zones...")
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     flood_gdf = gpd.read_file(flood_zones_path)
 
     # Reproject to Web Mercator

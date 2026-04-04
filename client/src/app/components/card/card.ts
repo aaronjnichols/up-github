@@ -35,6 +35,9 @@ export type CardType = 'default' | 'ghost' | 'outlined';
       </div>
     </div>
   `,
+  host: {
+    '[attr.title]': 'null',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Card {

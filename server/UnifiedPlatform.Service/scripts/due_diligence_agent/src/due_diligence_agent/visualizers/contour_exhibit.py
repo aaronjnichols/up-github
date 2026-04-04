@@ -16,6 +16,7 @@ import numpy as np
 import rasterio
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 
+from ..utils.geo import validate_aoi
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -303,7 +304,7 @@ def generate_contour_exhibit(
 
     # 1. Load AOI
     print("  Loading AOI...")
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     if aoi_gdf.crs.to_epsg() != 3857:
         aoi_gdf = aoi_gdf.to_crs(epsg=3857)
 

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 
 import geopandas as gpd
 from due_diligence_agent.analyzers.wetlands_analyzer import analyze_wetlands
+from due_diligence_agent.utils.geo import validate_aoi
 
 
 def main() -> int:
@@ -23,7 +24,7 @@ def main() -> int:
         description="Analyze NWI wetland data for an AOI"
     )
     parser.add_argument("wetlands_file", help="Path to NWI wetlands file (GeoPackage or Shapefile)")
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
 
     args = parser.parse_args()
 
@@ -31,9 +32,7 @@ def main() -> int:
     print(f"Wetlands file: {args.wetlands_file}")
 
     # Load the AOI
-    aoi_gdf = gpd.read_file(args.aoi_file)
-    if aoi_gdf.crs != "EPSG:4326":
-        aoi_gdf = aoi_gdf.to_crs("EPSG:4326")
+    aoi_gdf = validate_aoi(args.aoi_file)
 
     result = analyze_wetlands(
         wetlands_path=args.wetlands_file,

@@ -34,6 +34,12 @@ python -m due_diligence_agent.orchestrator <aoi_file> -o output --generate-repor
 python -m due_diligence_agent.orchestrator --capabilities
 ```
 
+## Supported AOI Formats
+
+- Zipped shapefile bundles (`.zip`) containing exactly one shapefile family
+- GeoJSON (`.geojson`, `.json`)
+- KML (`.kml`)
+
 ## Architecture
 
 ```
@@ -81,7 +87,7 @@ src/due_diligence_agent/
     └── results_formatter.py # Format analysis results for LLM
 ```
 
-**Data Flow:** AOI input → Services (fetch data) → Analyzers (statistics) → Visualizers (map exhibits) → Reporters (LLM narrative) → Combined PDF
+**Data Flow:** AOI input → AOI normalization/validation → Services (fetch data) → Analyzers (statistics) → Visualizers (map exhibits) → Reporters (LLM narrative) → Combined PDF
 
 ## External APIs
 

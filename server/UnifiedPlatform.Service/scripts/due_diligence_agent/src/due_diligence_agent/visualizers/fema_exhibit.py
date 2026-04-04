@@ -16,6 +16,7 @@ import numpy as np
 import requests
 from PIL import Image
 
+from ..utils.geo import validate_aoi
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -120,7 +121,7 @@ def generate_fema_exhibit(
 
     # 1. Load AOI
     print("  Loading AOI...")
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
 
     # Reproject to Web Mercator
     if aoi_gdf.crs.to_epsg() != 3857:

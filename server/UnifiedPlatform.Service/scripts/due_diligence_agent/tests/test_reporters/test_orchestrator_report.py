@@ -294,7 +294,7 @@ class TestReportInPipeline:
             write_manifest=True,
         )
 
-        manifest_path = os.path.join(temp_dir, "manifest.json")
+        manifest_path = os.path.join(temp_dir, "logs", "manifest.json")
         with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
 

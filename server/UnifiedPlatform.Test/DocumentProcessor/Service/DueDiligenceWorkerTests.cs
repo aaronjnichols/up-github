@@ -1,6 +1,5 @@
-﻿using Azure;
+﻿using System.Text.Json;
 using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +25,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
         private Mock<BlobContainerClient> _containerClientMock = null!;
         private Mock<BlobClient> _blobClientMock = null!;
         private UnifiedPlatformDataContext _dbContext = null!;
+        private string _capturedConfigPath = string.Empty;
+        private string _capturedConfigJson = string.Empty;
+        private string _capturedPythonArguments = string.Empty;
 
         [TestInitialize]
         public void Initialize()
@@ -60,29 +62,123 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
         }
 
         [TestMethod]
-        public async Task ExecuteAsync_HappyPath_ProcessesPendingRequests()
+        public async Task ExecuteAsync_SingleZip_AoiPathPassesThrough()
         {
-            // Arrange
-            var cts = new CancellationTokenSource();
+            await ExecuteWorkerAsync(new[]
+            {
+                CreateFile(1, 1, "site.zip", "application/zip"),
+            });
 
+            var aoiPath = GetAoiPathFromConfig();
+            Assert.AreEqual("site.zip", Path.GetFileName(aoiPath));
+            Assert.IsFalse(aoiPath.EndsWith("1.zip", StringComparison.OrdinalIgnoreCase));
+            await AssertWorkerCompletedAsync(1, 1);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_SingleGeoJson_AoiPathPassesThrough()
+        {
+            await ExecuteWorkerAsync(new[]
+            {
+                CreateFile(1, 1, "site.geojson", "application/geo+json"),
+            });
+
+            var aoiPath = GetAoiPathFromConfig();
+            Assert.AreEqual("site.geojson", Path.GetFileName(aoiPath));
+            Assert.IsFalse(aoiPath.EndsWith("1.zip", StringComparison.OrdinalIgnoreCase));
+            await AssertWorkerCompletedAsync(1, 1);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_SingleKml_AoiPathPassesThrough()
+        {
+            await ExecuteWorkerAsync(new[]
+            {
+                CreateFile(1, 1, "site.kml", "application/vnd.google-earth.kml+xml"),
+            });
+
+            var aoiPath = GetAoiPathFromConfig();
+            Assert.AreEqual("site.kml", Path.GetFileName(aoiPath));
+            Assert.IsFalse(aoiPath.EndsWith("1.zip", StringComparison.OrdinalIgnoreCase));
+            await AssertWorkerCompletedAsync(1, 1);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_MultipleFiles_ZipsAoi()
+        {
+            await ExecuteWorkerAsync(new[]
+            {
+                CreateFile(1, 1, "site.shp", "application/octet-stream"),
+                CreateFile(2, 1, "site.shx", "application/octet-stream"),
+                CreateFile(3, 1, "site.dbf", "application/octet-stream"),
+                CreateFile(4, 1, "site.prj", "application/octet-stream"),
+            });
+
+            var aoiPath = GetAoiPathFromConfig();
+            Assert.AreEqual("1.zip", Path.GetFileName(aoiPath));
+            await AssertWorkerCompletedAsync(1, 4);
+        }
+
+        private async Task ExecuteWorkerAsync(IEnumerable<DueDiligenceReportRequestFile> files)
+        {
+            var cts = new CancellationTokenSource();
+            _capturedConfigPath = string.Empty;
+            _capturedConfigJson = string.Empty;
+            _capturedPythonArguments = string.Empty;
+
+            SetupCommonWorkerMocks(cts);
+            SeedPendingRequest(1, files);
+
+            var worker = new DueDiligenceWorkerTestable(
+                _loggerMock.Object,
+                _configurationMock.Object,
+                _scopeFactoryMock.Object,
+                _blobServiceClientMock.Object);
+
+            try
+            {
+                await worker.PublicExecuteAsync(cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        private void SetupCommonWorkerMocks(CancellationTokenSource cts)
+        {
             _configurationMock.Setup(x => x.GetSection(It.IsAny<string>())).Returns(new Mock<IConfigurationSection>().Object);
             _configurationMock.Setup(x => x[It.IsAny<string>()]).Returns("test-value");
             _configurationMock.Setup(x => x["DueDiligence:ContainerName"]).Returns("test-container");
 
             _fileSystemMock.Setup(x => x.GetCurrentDirectory()).Returns("C:\\temp");
             _fileSystemMock.Setup(x => x.DirectoryExists(It.IsAny<string>())).Returns(false);
-
-            var blobItem = BlobsModelFactory.BlobItem("test.zip");
-            var pageable = Pageable<BlobItem>.FromPages(new[] { Page<BlobItem>.FromValues(new[] { blobItem }, null, Mock.Of<Response>()) });
-            _containerClientMock.Setup(x => x.GetBlobs(It.IsAny<GetBlobsOptions>(), It.IsAny<CancellationToken>())).Returns(pageable);
+            _fileSystemMock.Setup(x => x.CreateDirectory(It.IsAny<string>()));
+            _fileSystemMock.Setup(x => x.DeleteDirectory(It.IsAny<string>(), It.IsAny<bool>()));
+            _fileSystemMock.Setup(x => x.WriteAllText(It.IsAny<string>(), It.IsAny<string>()))
+                .Callback<string, string>((path, contents) =>
+                {
+                    _capturedConfigPath = path;
+                    _capturedConfigJson = contents;
+                });
 
             _pythonRunnerMock.Setup(x => x.GetPythonPath()).Returns("python");
             _pythonRunnerMock.Setup(x => x.GetWorkingDirectory()).Returns("C:\\scripts");
             _pythonRunnerMock.Setup(x => x.RunModuleAsync(It.IsAny<PythonModuleOptions>()))
                 .ReturnsAsync(0)
-                .Callback(() => cts.Cancel()); // Cancel after first processing to break loop
+                .Callback<PythonModuleOptions>(options =>
+                {
+                    _capturedPythonArguments = options.Arguments;
+                    cts.Cancel();
+                });
 
-            // Seed DB
+            _blobClientMock.Setup(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Callback<string, CancellationToken>((path, _) => File.WriteAllText(path, "aoi"));
+        }
+
+        private void SeedPendingRequest(int requestId, IEnumerable<DueDiligenceReportRequestFile> files)
+        {
+            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
             var service = new DueDiligenceService
             {
                 Id = 1,
@@ -92,13 +188,13 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
                 BaseUrl = "http://service1",
                 CreatedBy = "System",
                 ModifiedBy = "System",
-                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp
             };
 
             var reportRequest = new DueDiligenceReportRequest
             {
-                Id = 1,
+                Id = requestId,
                 Status = "PENDING",
                 ProjectName = "Test Project",
                 ProjectNumber = "123",
@@ -109,71 +205,77 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
                 IncludeReport = true,
                 CreatedBy = "System",
                 ModifiedBy = "System",
-                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-            };
-
-            var reportRequestFile = new DueDiligenceReportRequestFile
-            {
-                Id = 1,
-                ReportRequestId = 1,
-                FileName = "test.zip",
-                FileType = "zip",
-                FileSize = 1024,
-                FileUrl = "https://storage.blob.core.windows.net/container/test.zip",
-                CreatedBy = "System",
-                ModifiedBy = "System",
-                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp
             };
 
             var reportRequestService = new DueDiligenceReportRequestService
             {
                 Id = 1,
-                ReportRequestId = 1,
+                ReportRequestId = requestId,
                 ServiceId = 1,
                 Service = service,
                 Status = "PENDING",
                 CreatedBy = "System",
                 ModifiedBy = "System",
-                CreatedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp
             };
 
             _dbContext.DueDiligenceServices.Add(service);
             _dbContext.DueDiligenceReportRequests.Add(reportRequest);
-            _dbContext.DueDiligenceReportRequestFiles.Add(reportRequestFile);
             _dbContext.DueDiligenceReportRequestServices.Add(reportRequestService);
-            await _dbContext.SaveChangesAsync();
 
-            var worker = new DueDiligenceWorkerTestable(
-                _loggerMock.Object,
-                _configurationMock.Object,
-                _scopeFactoryMock.Object,
-                _blobServiceClientMock.Object
-            );
-
-            // Act
-            try
+            foreach (var file in files)
             {
-                await worker.PublicExecuteAsync(cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // Expected
+                _dbContext.DueDiligenceReportRequestFiles.Add(file);
             }
 
-            // Assert
-            var updatedRequest = await _dbContext.DueDiligenceReportRequests.FindAsync(1);
+            _dbContext.SaveChanges();
+        }
+
+        private static DueDiligenceReportRequestFile CreateFile(
+            int id,
+            int reportRequestId,
+            string fileName,
+            string contentType)
+        {
+            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            return new DueDiligenceReportRequestFile
+            {
+                Id = id,
+                ReportRequestId = reportRequestId,
+                FileName = fileName,
+                FileType = contentType,
+                FileSize = 1024,
+                FileUrl = $"https://storage.blob.core.windows.net/container/{fileName}",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp
+            };
+        }
+
+        private string GetAoiPathFromConfig()
+        {
+            using var configJson = JsonDocument.Parse(_capturedConfigJson);
+            return configJson.RootElement.GetProperty("aoi_path").GetString() ?? string.Empty;
+        }
+
+        private async Task AssertWorkerCompletedAsync(int requestId, int expectedDownloadCount)
+        {
+            var updatedRequest = await _dbContext.DueDiligenceReportRequests.FindAsync(requestId);
             Assert.IsNotNull(updatedRequest);
             Assert.AreEqual("COMPLETE", updatedRequest.Status);
             Assert.IsNotNull(updatedRequest.ProcessingStartedUtc);
             Assert.IsNotNull(updatedRequest.ProcessingCompletedUtc);
+            Assert.AreEqual(Path.Combine("logs", "config.json"), Path.Combine(Path.GetFileName(Path.GetDirectoryName(_capturedConfigPath) ?? string.Empty), Path.GetFileName(_capturedConfigPath)));
+            StringAssert.Contains(_capturedPythonArguments, $"--config \"{_capturedConfigPath}\"");
 
             _pythonRunnerMock.Verify(x => x.RunModuleAsync(It.Is<PythonModuleOptions>(o => o.Arguments.Contains("--config"))), Times.Once);
-
             _fileSystemMock.Verify(x => x.WriteAllText(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
-            _blobClientMock.Verify(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            _blobClientMock.Verify(x => x.DownloadTo(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(expectedDownloadCount));
         }
     }
 
