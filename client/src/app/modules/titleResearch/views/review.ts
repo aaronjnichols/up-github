@@ -13,6 +13,7 @@ import { TitleResearchNavBar } from '../components/title-research-nav-bar';
 import { TitleResearchReviewHeader } from '../components/title-research-review-header';
 import { TitleResearchReviewPdfPanel } from '../components/title-research-review-pdf-panel';
 import { TitleResearchReviewRecordList } from '../components/title-research-review-record-list';
+import { normalizeTitleResearchRecordDate } from '../utils/title-research-format';
 import {
   createTitleResearchRecordGroup,
   titleResearchFieldDefinitions,
@@ -444,8 +445,8 @@ export class TitleResearchReview {
         book: this.normalizeValue(group.controls.book.value),
         page: this.normalizeValue(group.controls.page.value),
         reception: this.normalizeValue(group.controls.reception.value),
-        document_date: this.normalizeValue(group.controls.document_date.value),
-        filing_date: this.normalizeValue(group.controls.filing_date.value),
+        document_date: this.normalizeDateValue(group.controls.document_date.value),
+        filing_date: this.normalizeDateValue(group.controls.filing_date.value),
         grantor: this.normalizeValue(group.controls.grantor.value),
         grantee: this.normalizeValue(group.controls.grantee.value),
         legal_description: this.normalizeValue(group.controls.legal_description.value),
@@ -458,6 +459,11 @@ export class TitleResearchReview {
   private normalizeValue(value: string) {
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : null;
+  }
+
+  private normalizeDateValue(value: string) {
+    const normalized = this.normalizeValue(value);
+    return normalized === null ? null : normalizeTitleResearchRecordDate(normalized);
   }
 
   private isBoundingBoxValid(box: PdfViewerBoundingBox) {

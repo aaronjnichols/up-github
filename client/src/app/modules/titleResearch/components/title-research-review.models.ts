@@ -1,4 +1,5 @@
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
+import { formatTitleResearchRecordDate } from '../utils/title-research-format';
 import { TitleResearchRecord } from '../viewmodels/title-research-request';
 
 export type TitleResearchFieldKey =
@@ -43,8 +44,8 @@ export const titleResearchFieldDefinitions: readonly TitleResearchFieldDefinitio
   { key: 'book', label: 'Book' },
   { key: 'page', label: 'Page' },
   { key: 'reception', label: 'Reception' },
-  { key: 'document_date', label: 'Document Date', placeholder: 'YYYY-MM-DD' },
-  { key: 'filing_date', label: 'Filing Date', placeholder: 'YYYY-MM-DD' },
+  { key: 'document_date', label: 'Document Date', placeholder: 'M/D/YYYY' },
+  { key: 'filing_date', label: 'Filing Date', placeholder: 'M/D/YYYY' },
   { key: 'grantor', label: 'Grantor' },
   { key: 'grantee', label: 'Grantee' },
   { key: 'legal_description', label: 'Legal Description', multiline: true, rows: 4 },
@@ -59,8 +60,12 @@ export function createTitleResearchRecordGroup(
     book: new FormControl(record.book ?? '', { nonNullable: true }),
     page: new FormControl(record.page ?? '', { nonNullable: true }),
     reception: new FormControl(record.reception ?? '', { nonNullable: true }),
-    document_date: new FormControl(record.document_date ?? '', { nonNullable: true }),
-    filing_date: new FormControl(record.filing_date ?? '', { nonNullable: true }),
+    document_date: new FormControl(formatTitleResearchRecordDate(record.document_date), {
+      nonNullable: true,
+    }),
+    filing_date: new FormControl(formatTitleResearchRecordDate(record.filing_date), {
+      nonNullable: true,
+    }),
     grantor: new FormControl(record.grantor ?? '', { nonNullable: true }),
     grantee: new FormControl(record.grantee ?? '', { nonNullable: true }),
     legal_description: new FormControl(record.legal_description ?? '', { nonNullable: true }),

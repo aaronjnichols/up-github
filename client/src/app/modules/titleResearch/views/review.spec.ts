@@ -275,6 +275,79 @@ describe('TitleResearchReview', () => {
     expect(pdfViewer.bbox()).toBeNull();
   });
 
+  it('should display record dates as M/D/YYYY and normalize them to ISO when saving', () => {
+    component['applyReview']({
+      ...reviewResponse,
+      effectiveExtraction: {
+        ...reviewResponse.effectiveExtraction,
+        records: [
+          {
+            ...reviewResponse.effectiveExtraction.records[0],
+            document_date: '2026-03-18',
+            filing_date: '03/20/2026',
+          },
+          ...reviewResponse.effectiveExtraction.records.slice(1),
+        ],
+      },
+    });
+    fixture.detectChanges();
+
+    expect(component['recordsArray'].at(0).controls.document_date.value).toBe('3/18/2026');
+    expect(component['recordsArray'].at(0).controls.filing_date.value).toBe('3/20/2026');
+
+    component['recordsArray'].at(0).controls.document_date.setValue('4/2/2026');
+    component['recordsArray'].at(0).controls.filing_date.setValue('04/05/2026');
+
+    component['save']();
+
+    expect(titleResearchRequestsService.saveFileReview).toHaveBeenCalledWith(7, 8, 9, {
+      correctedExtraction: {
+        schema_version: '1.0',
+        parcel_id: 'parcel-1',
+        records: [
+          {
+            instrument: 'Instrument A',
+            book: '123',
+            page: null,
+            reception: null,
+            document_date: '2026-04-02',
+            filing_date: '2026-04-05',
+            grantor: null,
+            grantee: null,
+            legal_description: null,
+            comments: null,
+            field_bboxes: {
+              instrument: {
+                page: 2,
+                x: 0.2,
+                y: 0.3,
+                width: 0.2,
+                height: 0.1,
+                x1: 0.21,
+                y1: 0.29,
+                x2: 0.42,
+                y2: 0.4,
+              },
+            },
+          },
+          {
+            instrument: 'Instrument B',
+            book: null,
+            page: null,
+            reception: null,
+            document_date: null,
+            filing_date: null,
+            grantor: null,
+            grantee: null,
+            legal_description: null,
+            comments: 'Needs review',
+            field_bboxes: {},
+          },
+        ],
+      },
+    });
+  });
+
   it('should clamp invalid bounding box values before saving the corrected payload', () => {
     component['recordBoundingBoxes'].set([
       {

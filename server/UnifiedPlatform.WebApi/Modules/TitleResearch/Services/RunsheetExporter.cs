@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 using UnifiedPlatform.WebApi.Modules.TitleResearch.ViewModels;
 
@@ -66,8 +67,8 @@ public sealed class RunsheetExporter : IRunsheetExporter
                 record.Book,
                 record.Page,
                 record.Reception,
-                record.DocumentDate,
-                record.FilingDate,
+                FormatDateForDisplay(record.DocumentDate),
+                FormatDateForDisplay(record.FilingDate),
                 record.Grantor,
                 record.Grantee,
                 record.LegalDescription,
@@ -98,5 +99,22 @@ public sealed class RunsheetExporter : IRunsheetExporter
         }
 
         return (1, reception);
+    }
+
+    private static string? FormatDateForDisplay(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        return DateOnly.TryParseExact(
+            value.Trim(),
+            ["yyyy-MM-dd", "M/d/yyyy", "M/dd/yyyy", "MM/d/yyyy", "MM/dd/yyyy"],
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var date)
+            ? date.ToString("M/d/yyyy", CultureInfo.InvariantCulture)
+            : value;
     }
 }
