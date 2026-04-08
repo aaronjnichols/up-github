@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.Graph" />
     <PackageReference Include="Moq" />
@@ -24,6 +25,7 @@
     <ProjectReference Include="..\UnifiedPlatform.WebApi\UnifiedPlatform.WebApi.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.DocumentProcessor.Service\UnifiedPlatform.DocumentProcessor.Service.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.Service\UnifiedPlatform.Service.csproj" />
+    <ProjectReference Include="..\UnifiedPlatform.WorktreeManager\UnifiedPlatform.WorktreeManager.csproj" />
   </ItemGroup>
 
 </Project>

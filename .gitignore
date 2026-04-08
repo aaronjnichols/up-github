@@ -373,6 +373,9 @@ server/.claude/
 
 # .NET
 .dotnet/
+.up-local/
+**/.up-local/
+tmp/
 
 # Python Virtual Environments
 .venv/
