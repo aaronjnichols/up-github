@@ -1,3 +1,8 @@
+import type {
+  FeatureCollection as GeoJsonFeatureCollection,
+  Geometry as GeoJsonGeometry,
+  GeoJsonProperties,
+} from 'geojson';
 import Feature from 'ol/Feature';
 import GeoJSON from 'ol/format/GeoJSON';
 import type Geometry from 'ol/geom/Geometry';
@@ -5,10 +10,7 @@ import type Geometry from 'ol/geom/Geometry';
 export const drawnAoiFileName = 'aoi.geojson';
 export const drawnAoiMimeType = 'application/geo+json';
 
-export type DrawnAoiGeoJson = {
-  type: 'FeatureCollection';
-  features: Record<string, unknown>[];
-};
+export type DrawnAoiGeoJson = GeoJsonFeatureCollection<GeoJsonGeometry, GeoJsonProperties>;
 
 export function serializeAoiFeatureToGeoJson(
   feature: Feature<Geometry>,
@@ -26,7 +28,7 @@ export function serializeAoiFeaturesToGeoJson(
   return format.writeFeaturesObject(features, {
     dataProjection: 'EPSG:4326',
     featureProjection,
-  }) as DrawnAoiGeoJson;
+  });
 }
 
 export function serializeAoiFeatureToGeoJsonString(

@@ -275,6 +275,9 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                           [metricTextSize]="item.metricTextSize || 'text-4xl'"
                           [metricTextColor]="item.metricTextColor || 'text-base-content'"
                           [metricContentJustify]="item.metricContentJustify"
+                          [roundEnabled]="item.roundEnabled ?? false"
+                          [roundMode]="item.roundMode ?? null"
+                          [roundDecimalPlaces]="item.roundDecimalPlaces ?? null"
                           [showDownload]="getIsMetric(item.cardTypeId)"
                           (download)="downloadCardCsv(item)" />
                       </div>
@@ -574,14 +577,16 @@ export class EsgDashboardIndex implements OnInit {
   protected getColumnClasses(item: ChartViewModel | CardViewModel | TableViewModel): string {
     const isChart = 'chartTypeId' in item;
     const isCard = 'cardTypeId' in item;
+    const maxColumns = this.getDashboardColumnCount();
     const columnSpan = isChart
       ? (item as ChartViewModel).columnSpan
       : isCard
         ? (item as CardViewModel).columnSpan
         : (item as TableViewModel).columnSpan;
+    const effectiveColumnSpan = Math.min(Math.max(columnSpan || 1, 1), maxColumns);
     const classes: string[] = [];
 
-    if (columnSpan && columnSpan > 1) {
+    if (effectiveColumnSpan > 1) {
       const lgSpanClasses: Record<number, string> = {
         2: 'lg:col-span-2',
         3: 'lg:col-span-3',
@@ -589,12 +594,12 @@ export class EsgDashboardIndex implements OnInit {
         5: 'lg:col-span-5',
         6: 'lg:col-span-6',
       };
-      if (lgSpanClasses[columnSpan]) {
-        classes.push(lgSpanClasses[columnSpan]);
+      if (lgSpanClasses[effectiveColumnSpan]) {
+        classes.push(lgSpanClasses[effectiveColumnSpan]);
       }
 
-      // Also add md: spans (capped at 2 since md is usually grid-cols-2)
-      if (columnSpan >= 2) {
+      const effectiveMdSpan = Math.min(effectiveColumnSpan, 2);
+      if (effectiveMdSpan === 2) {
         classes.push('md:col-span-2');
       }
     }
@@ -605,10 +610,10 @@ export class EsgDashboardIndex implements OnInit {
   protected getOffsetSpacerClass(
     item: ChartViewModel | CardViewModel | SectionViewModel | TableViewModel,
   ): string {
-    const offset = item.columnOffset;
-    if (!offset || offset <= 0) return 'hidden';
+    const maxColumns = this.getDashboardColumnCount();
+    const offset = Math.min(Math.max(item.columnOffset || 0, 0), Math.max(maxColumns - 1, 0));
+    if (offset <= 0) return 'hidden';
 
-    // Same breakpoints as getColumnClasses
     const offsetClasses: Record<number, string> = {
       1: 'md:col-span-1 lg:col-span-1',
       2: 'md:col-span-2 lg:col-span-2',
@@ -618,6 +623,10 @@ export class EsgDashboardIndex implements OnInit {
     };
 
     return `hidden md:block ${offsetClasses[offset] || ''}`;
+  }
+
+  private getDashboardColumnCount(): number {
+    return Math.min(Math.max(this.selectedDashboard()?.columnCount || 2, 1), 6);
   }
 
   protected getCardTypeCode(cardTypeId: number): string {

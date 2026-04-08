@@ -190,6 +190,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 MetricTextColor = card.MetricTextColor,
                 MetricContentJustify = card.MetricContentJustify,
                 ContentVerticalAlign = card.ContentVerticalAlign,
+                RoundEnabled = card.RoundEnabled,
+                RoundMode = card.RoundMode,
+                RoundDecimalPlaces = card.RoundDecimalPlaces,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,
@@ -230,6 +233,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.MetricTextColor = card.MetricTextColor;
             entity.MetricContentJustify = card.MetricContentJustify;
             entity.ContentVerticalAlign = card.ContentVerticalAlign;
+            entity.RoundEnabled = card.RoundEnabled;
+            entity.RoundMode = card.RoundMode;
+            entity.RoundDecimalPlaces = card.RoundDecimalPlaces;
             entity.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             entity.ModifiedBy = _currentUserService.GetCurrentUser();
 
@@ -296,6 +302,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 MetricTextColor = originalCard.MetricTextColor,
                 MetricContentJustify = originalCard.MetricContentJustify,
                 ContentVerticalAlign = originalCard.ContentVerticalAlign,
+                RoundEnabled = originalCard.RoundEnabled,
+                RoundMode = originalCard.RoundMode,
+                RoundDecimalPlaces = originalCard.RoundDecimalPlaces,
                 CreatedUtc = now,
                 CreatedBy = currentUser,
                 ModifiedUtc = now,

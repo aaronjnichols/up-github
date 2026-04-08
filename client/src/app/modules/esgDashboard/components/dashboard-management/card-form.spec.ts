@@ -12,10 +12,22 @@ describe('CardFormComponent', () => {
   let component: CardFormComponent;
   let fixture: ComponentFixture<CardFormComponent>;
   type CardFormTestAccess = CardFormComponent & {
-    cardForm: { controls: { metricId: { patchValue: (value: number) => void } } };
+    cardForm: {
+      controls: {
+        cardTypeId: { patchValue: (value: number) => void };
+        metricId: { patchValue: (value: number) => void };
+        roundEnabled: { patchValue: (value: boolean) => void; value: boolean };
+        roundMode: { patchValue: (value: string) => void; value: string };
+        roundDecimalPlaces: { patchValue: (value: string) => void; value: string };
+        prefix: { patchValue: (value: string) => void };
+        suffix: { patchValue: (value: string) => void };
+      };
+    };
     selectedStartDate: { (): string; set: (value: string) => void };
     selectedEndDate: { (): string; set: (value: string) => void };
     previewDataPoints: () => DataPointViewModel[];
+    testValueControl: { patchValue: (value: string) => void };
+    testRenderedValue: () => string | null;
   };
 
   const metricCardType: CardTypeViewModel = {
@@ -154,6 +166,142 @@ describe('CardFormComponent', () => {
 
     const previewData = testAccess.previewDataPoints();
     expect(previewData).toEqual([]);
+  });
+
+  it('should compute test output using rounding settings', () => {
+    const testAccess = component as CardFormTestAccess;
+
+    testAccess.cardForm.controls.prefix.patchValue('$');
+    testAccess.cardForm.controls.suffix.patchValue(' kWh');
+    testAccess.cardForm.controls.roundEnabled.patchValue(true);
+    testAccess.cardForm.controls.roundMode.patchValue('awayFromZero');
+    testAccess.cardForm.controls.roundDecimalPlaces.patchValue('2');
+    testAccess.testValueControl.patchValue('12.346');
+    fixture.detectChanges();
+
+    expect(testAccess.testRenderedValue()).toBe('$12.35 kWh');
+  });
+
+  it('should load rounding settings when editing a card', () => {
+    fixture.componentRef.setInput('isEditing', true);
+    fixture.componentRef.setInput('card', {
+      id: 1,
+      dashboardId: 1,
+      cardTypeId: metricCardType.id,
+      metricId: 10,
+      sectionId: null,
+      title: 'Rounded Card',
+      description: null,
+      displayOrder: 0,
+      isActive: true,
+      showBorder: true,
+      showAggregationStrategy: true,
+      prefix: '$',
+      suffix: ' kWh',
+      columnSpan: 1,
+      columnOffset: 0,
+      content: null,
+      metricTextSize: 'text-4xl',
+      metricTextColor: 'text-base-content',
+      metricContentJustify: 'text-center',
+      contentVerticalAlign: 'vertical-center',
+      roundEnabled: true,
+      roundMode: 'awayFromZero',
+      roundDecimalPlaces: 3,
+      createdUtc: 0,
+      createdBy: 'user',
+      modifiedUtc: 0,
+      modifiedBy: 'user',
+    });
+    fixture.detectChanges();
+
+    const testAccess = component as CardFormTestAccess;
+
+    expect(testAccess.cardForm.controls.roundEnabled.value).toBe(true);
+    expect(testAccess.cardForm.controls.roundMode.value).toBe('awayFromZero');
+    expect(testAccess.cardForm.controls.roundDecimalPlaces.value).toBe('3');
+  });
+
+  it('should cap loaded rounding decimal places to the supported maximum', () => {
+    fixture.componentRef.setInput('isEditing', true);
+    fixture.componentRef.setInput('card', {
+      id: 1,
+      dashboardId: 1,
+      cardTypeId: metricCardType.id,
+      metricId: 10,
+      sectionId: null,
+      title: 'Rounded Card',
+      description: null,
+      displayOrder: 0,
+      isActive: true,
+      showBorder: true,
+      showAggregationStrategy: true,
+      prefix: '$',
+      suffix: ' kWh',
+      columnSpan: 1,
+      columnOffset: 0,
+      content: null,
+      metricTextSize: 'text-4xl',
+      metricTextColor: 'text-base-content',
+      metricContentJustify: 'text-center',
+      contentVerticalAlign: 'vertical-center',
+      roundEnabled: true,
+      roundMode: 'awayFromZero',
+      roundDecimalPlaces: 101,
+      createdUtc: 0,
+      createdBy: 'user',
+      modifiedUtc: 0,
+      modifiedBy: 'user',
+    });
+    fixture.detectChanges();
+
+    const testAccess = component as CardFormTestAccess;
+
+    expect(testAccess.cardForm.controls.roundDecimalPlaces.value).toBe('100');
+  });
+
+  it('should emit rounding settings on save', () => {
+    const saveSpy = vi.fn();
+    component.save.subscribe(saveSpy);
+
+    const testAccess = component as CardFormTestAccess;
+    testAccess.cardForm.controls.cardTypeId.patchValue(1);
+    testAccess.cardForm.controls.metricId.patchValue(10);
+    testAccess.cardForm.controls.roundEnabled.patchValue(true);
+    testAccess.cardForm.controls.roundMode.patchValue('down');
+    testAccess.cardForm.controls.roundDecimalPlaces.patchValue('1');
+
+    component['onSubmit']();
+
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roundEnabled: true,
+        roundMode: 'down',
+        roundDecimalPlaces: 1,
+      }),
+    );
+  });
+
+  it('should cap rounding decimal places on save', () => {
+    const saveSpy = vi.fn();
+    component.save.subscribe(saveSpy);
+
+    const testAccess = component as CardFormTestAccess;
+    testAccess.cardForm.controls.cardTypeId.patchValue(1);
+    testAccess.cardForm.controls.metricId.patchValue(10);
+    testAccess.cardForm.controls.roundEnabled.patchValue(true);
+    testAccess.cardForm.controls.roundMode.patchValue('down');
+    testAccess.cardForm.controls.roundDecimalPlaces.patchValue('101');
+
+    component['onSubmit']();
+
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roundEnabled: true,
+        roundMode: 'down',
+        roundDecimalPlaces: 100,
+      }),
+    );
   });
 });
 

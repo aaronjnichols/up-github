@@ -25,6 +25,9 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public string? MetricTextColor { get; set; }
         public string? MetricContentJustify { get; set; }
         public string? ContentVerticalAlign { get; set; }
+        public bool RoundEnabled { get; set; }
+        public string? RoundMode { get; set; }
+        public int? RoundDecimalPlaces { get; set; }
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = null!;
         public long ModifiedUtc { get; set; }

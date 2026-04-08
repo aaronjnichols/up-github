@@ -149,6 +149,30 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
         }
 
         [TestMethod]
+        public async Task GetByIdAsync_WhenCardHasRounding_ReturnsRoundingFields()
+        {
+            var card = CreateCard(9, 1, "Rounded Card");
+            card.RoundEnabled = true;
+            card.RoundMode = "up";
+            card.RoundDecimalPlaces = 2;
+            _mockService.Setup(x => x.GetCardById(9, false)).ReturnsAsync(card);
+
+            var result = await EndpointTestHelper.InvokeEndpointAsync(
+                typeof(CardsEndpoints),
+                "GetByIdAsync",
+                9,
+                false,
+                _mockService.Object,
+                CreateUserContext());
+
+            var okResult = result as Ok<CardViewModel>;
+            Assert.IsNotNull(okResult);
+            Assert.IsTrue(okResult.Value!.RoundEnabled);
+            Assert.AreEqual("up", okResult.Value.RoundMode);
+            Assert.AreEqual(2, okResult.Value.RoundDecimalPlaces);
+        }
+
+        [TestMethod]
         public async Task GetByIdAsync_WhenAdminRequestsInactiveContent_CallsServiceWithIncludeInactive()
         {
             _mockService.Setup(x => x.GetCardById(7, true)).ReturnsAsync(CreateCard(7, 1, "Hidden Card"));
@@ -248,6 +272,9 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
                 ModifiedBy = "admin",
                 ShowBorder = true,
                 ShowAggregationStrategy = true,
+                RoundEnabled = false,
+                RoundMode = null,
+                RoundDecimalPlaces = null,
                 ColumnSpan = 1,
                 ColumnOffset = 0,
                 IsDeleted = false

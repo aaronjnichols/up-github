@@ -637,4 +637,48 @@ describe('EsgDashboardIndex', () => {
       fullMetrics[0],
     ]);
   });
+
+  it('should clamp dashboard item spans to the dashboard column count', () => {
+    (component as any).selectedDashboardId.set(1);
+    (component as any).dashboards.set([
+      {
+        id: 1,
+        name: 'Environmental',
+        description: null,
+        isPublic: true,
+        displayOrder: 0,
+        columnCount: 3,
+        createdUtc: 0,
+        createdBy: '',
+        modifiedUtc: 0,
+        modifiedBy: '',
+      },
+    ] as DashboardViewModel[]);
+
+    const classes = (component as any).getColumnClasses({
+      id: 1,
+      dashboardId: 1,
+      sectionId: null,
+      metricId: 1,
+      title: 'Wide table',
+      description: null,
+      displayOrder: 0,
+      isActive: true,
+      columnSpan: 5,
+      columnOffset: 0,
+      backgroundColor: null,
+      borderStyle: null,
+      borderColor: null,
+      showBorder: true,
+      content: null,
+      createdUtc: 0,
+      createdBy: '',
+      modifiedUtc: 0,
+      modifiedBy: '',
+    } as TableViewModel);
+
+    expect(classes).toContain('lg:col-span-3');
+    expect(classes).toContain('md:col-span-2');
+    expect(classes).not.toContain('lg:col-span-5');
+  });
 });

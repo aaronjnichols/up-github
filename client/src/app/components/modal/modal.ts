@@ -59,7 +59,7 @@ export type ModalWidth =
               (click)="visible.set(false)" />
           </div>
           <div
-            class="min-h-0 flex-1 px-4 py-4"
+            class="flex min-h-0 flex-1 flex-col px-4 py-4"
             [class.overflow-auto]="!overflowVisible()"
             [class.overflow-visible]="overflowVisible()">
             <ng-content />

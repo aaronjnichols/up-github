@@ -2,7 +2,11 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import { of } from 'rxjs';
-import { ChartMetricViewModel, SectionViewModel } from '../../../dataDashboards/viewmodels';
+import {
+  CardViewModel,
+  ChartMetricViewModel,
+  SectionViewModel,
+} from '../../../dataDashboards/viewmodels';
 import { SectionPreviewComponent } from './section-preview';
 
 describe('SectionPreviewComponent', () => {
@@ -107,5 +111,36 @@ describe('SectionPreviewComponent', () => {
     fixture.detectChanges();
 
     expect(component['getChartMetrics'](7)).toEqual([metrics[1], metrics[2], metrics[0]]);
+  });
+
+  it('should clamp item spans to the section column count', () => {
+    fixture.componentRef.setInput('section', {
+      ...component['section'](),
+      columnCount: 3,
+    } as SectionViewModel);
+
+    const classes = component['getColumnClasses']({
+      id: 1,
+      dashboardId: 1,
+      cardTypeId: 1,
+      metricId: 1,
+      sectionId: 10,
+      title: 'Wide card',
+      description: null,
+      displayOrder: 0,
+      isActive: true,
+      prefix: null,
+      suffix: null,
+      columnSpan: 4,
+      columnOffset: 0,
+      createdUtc: 0,
+      createdBy: '',
+      modifiedUtc: 0,
+      modifiedBy: '',
+    } as CardViewModel);
+
+    expect(classes).toContain('lg:col-span-3');
+    expect(classes).toContain('md:col-span-2');
+    expect(classes).not.toContain('lg:col-span-4');
   });
 });

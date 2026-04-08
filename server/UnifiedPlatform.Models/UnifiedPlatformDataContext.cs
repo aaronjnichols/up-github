@@ -230,6 +230,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.MetricTextSize).HasMaxLength(50);
             entity.Property(e => e.ModifiedBy).HasMaxLength(50);
             entity.Property(e => e.Prefix).HasMaxLength(10);
+            entity.Property(e => e.RoundMode).HasMaxLength(20);
             entity.Property(e => e.ShowAggregationStrategy).HasDefaultValue(true);
             entity.Property(e => e.ShowBorder).HasDefaultValue(true);
             entity.Property(e => e.Suffix).HasMaxLength(10);

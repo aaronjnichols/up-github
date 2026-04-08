@@ -45,170 +45,175 @@ export type DashboardFormValue = {
   template: `
     <app-modal
       [visible]="isOpen()"
+      [overflowVisible]="activeTab() === 'date-options'"
       (visibleChange)="closeDialog.emit()"
       title="{{ isEditing() ? 'Edit' : 'Add' }} Dashboard"
       width="Medium">
       @if (isOpen()) {
-        <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
-          <button
-            role="tab"
-            type="button"
-            class="tab"
-            [class.tab-active]="activeTab() === 'general'"
-            (click)="activeTab.set('general')">
-            General
-          </button>
-          @if (isEditing()) {
+        <div class="flex h-full min-h-0 flex-col">
+          <div role="tablist" class="tabs-box mb-4 tabs tabs-sm">
             <button
               role="tab"
               type="button"
               class="tab"
-              [class.tab-active]="activeTab() === 'date-options'"
-              (click)="activeTab.set('date-options')">
-              Date Options
+              [class.tab-active]="activeTab() === 'general'"
+              (click)="activeTab.set('general')">
+              General
             </button>
-          }
-        </div>
-
-        <div [class.hidden]="activeTab() !== 'general'">
-          <form
-            id="dashboardForm"
-            [formGroup]="dashboardForm"
-            (ngSubmit)="onSubmit()"
-            class="flex flex-col space-y-4">
-            <app-input-text
-              [formControl]="nameControl()"
-              label="Name"
-              placeholder="Dashboard name" />
-
-            <app-input-text
-              [formControl]="descriptionControl()"
-              label="Description"
-              placeholder="Dashboard description" />
-
-            <div class="form-control">
-              <label class="label cursor-pointer">
-                <span class="label-text">Is Visible</span>
-                <input
-                  type="checkbox"
-                  [formControl]="isPublicControl()"
-                  class="checkbox checkbox-primary" />
-              </label>
-            </div>
-
-            <div class="form-control">
-              <label class="label cursor-pointer">
-                <span class="label-text">Show Date Picker</span>
-                <input
-                  type="checkbox"
-                  [formControl]="showDateRangePickerControl()"
-                  class="checkbox checkbox-primary" />
-              </label>
-            </div>
-
-            <div>
-              <label class="label" for="column-count-dropdown">Column Count</label>
-              <app-dropdown
-                id="column-count-dropdown"
-                [items]="columnCountOptions()"
-                [filterFn]="filterColumnCount"
-                [trackBy]="trackColumnCount"
-                [selectedItem]="getSelectedColumnCount()"
-                (selectionChange)="onColumnCountSelected($event)"
-                placeholder="Select column count">
-                <ng-template #selected let-item>
-                  <div>{{ item.label }}</div>
-                </ng-template>
-                <ng-template #item let-option>
-                  <div class="px-4 py-3">{{ option.label }}</div>
-                </ng-template>
-              </app-dropdown>
-            </div>
-
-            <ng-template #footer>
-              <div class="mt-6 flex w-full items-center justify-between">
-                <div>
-                  @if (isEditing() && dashboard()) {
-                    <app-button
-                      text="Delete"
-                      classes="btn-ghost"
-                      color="Error"
-                      type="button"
-                      icon="delete"
-                      (click)="onDelete()" />
-                  }
-                </div>
-                <div class="flex gap-2">
-                  <app-button
-                    text="Cancel"
-                    classes="btn-soft"
-                    color="Secondary"
-                    type="button"
-                    (click)="onCancel()" />
-                  <app-button
-                    text="Save"
-                    color="Primary"
-                    type="submit"
-                    form="dashboardForm"
-                    [disabled]="dashboardForm.invalid" />
-                </div>
-              </div>
-            </ng-template>
-          </form>
-        </div>
-
-        <div [class.hidden]="activeTab() !== 'date-options'" class="flex flex-col gap-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-bold">Dashboard Date Options</h3>
-            <app-button
-              text="Add"
-              icon="add"
-              color="Primary"
-              classes="btn-sm"
-              (click)="addDateOption.emit()" />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4" cdkDropList (cdkDropListDropped)="onDrop($event)">
-            @for (option of dateOptions(); track option.id) {
-              <div
-                class="flex items-center justify-between rounded-lg border border-base-300 bg-base-200/30 p-4"
-                cdkDrag>
-                <div class="flex items-center gap-3">
-                  <div
-                    class="cursor-grab opacity-40 hover:opacity-100 active:cursor-grabbing"
-                    cdkDragHandle>
-                    <app-icon iconCode="drag_indicator" />
-                  </div>
-                  <div>
-                    <div class="font-bold">{{ option.label }}</div>
-                    <div class="text-xs opacity-60">
-                      {{ option.dateRangeType }}
-                      @if (option.isDefault) {
-                        (Default)
-                      }
-                    </div>
-                  </div>
-                </div>
-                <div class="flex gap-2">
-                  <app-button
-                    text="Edit"
-                    icon="edit"
-                    classes="btn-ghost btn-sm"
-                    (click)="editDateOption.emit(option)" />
-                </div>
-
-                <div class="drag-placeholder rounded-lg bg-base-200/50" *cdkDragPlaceholder></div>
-              </div>
-            } @empty {
-              <div class="py-8 text-center opacity-40">No date options configured.</div>
+            @if (isEditing()) {
+              <button
+                role="tab"
+                type="button"
+                class="tab"
+                [class.tab-active]="activeTab() === 'date-options'"
+                (click)="activeTab.set('date-options')">
+                Date Options
+              </button>
             }
           </div>
 
-          <ng-template #footer>
-            <div class="mt-6 flex w-full justify-end">
-              <app-button text="Close" classes="btn-soft" color="Secondary" (click)="onCancel()" />
+          <div [class.hidden]="activeTab() !== 'general'" class="min-h-0 flex-1">
+            <form
+              id="dashboardForm"
+              [formGroup]="dashboardForm"
+              (ngSubmit)="onSubmit()"
+              class="flex flex-col space-y-4">
+              <app-input-text
+                [formControl]="nameControl()"
+                label="Name"
+                placeholder="Dashboard name" />
+
+              <app-input-text
+                [formControl]="descriptionControl()"
+                label="Description"
+                placeholder="Dashboard description" />
+
+              <div class="form-control">
+                <label class="label cursor-pointer">
+                  <span class="label-text">Is Visible</span>
+                  <input
+                    type="checkbox"
+                    [formControl]="isPublicControl()"
+                    class="checkbox checkbox-primary" />
+                </label>
+              </div>
+
+              <div class="form-control">
+                <label class="label cursor-pointer">
+                  <span class="label-text">Show Date Picker</span>
+                  <input
+                    type="checkbox"
+                    [formControl]="showDateRangePickerControl()"
+                    class="checkbox checkbox-primary" />
+                </label>
+              </div>
+
+              <div>
+                <label class="label" for="column-count-dropdown">Column Count</label>
+                <app-dropdown
+                  id="column-count-dropdown"
+                  [items]="columnCountOptions()"
+                  [filterFn]="filterColumnCount"
+                  [trackBy]="trackColumnCount"
+                  [selectedItem]="getSelectedColumnCount()"
+                  (selectionChange)="onColumnCountSelected($event)"
+                  placeholder="Select column count">
+                  <ng-template #selected let-item>
+                    <div>{{ item.label }}</div>
+                  </ng-template>
+                  <ng-template #item let-option>
+                    <div class="px-4 py-3">{{ option.label }}</div>
+                  </ng-template>
+                </app-dropdown>
+              </div>
+
+              <ng-template #footer>
+                <div class="mt-6 flex w-full items-center justify-between">
+                  <div>
+                    @if (isEditing() && dashboard() && activeTab() === 'general') {
+                      <app-button
+                        text="Delete"
+                        classes="btn-ghost"
+                        color="Error"
+                        type="button"
+                        icon="delete"
+                        (click)="onDelete()" />
+                    }
+                  </div>
+                  <div class="flex gap-2">
+                    <app-button
+                      text="Cancel"
+                      classes="btn-soft"
+                      color="Secondary"
+                      type="button"
+                      (click)="onCancel()" />
+                    <app-button
+                      text="Save"
+                      color="Primary"
+                      type="submit"
+                      form="dashboardForm"
+                      [disabled]="dashboardForm.invalid" />
+                  </div>
+                </div>
+              </ng-template>
+            </form>
+          </div>
+
+          <div
+            [class.hidden]="activeTab() !== 'date-options'"
+            class="flex min-h-0 flex-1 flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-bold">Dashboard Date Options</h3>
+              <app-button
+                text="Add"
+                icon="add"
+                color="Primary"
+                classes="btn-sm"
+                (click)="addDateOption.emit()" />
             </div>
-          </ng-template>
+
+            <div
+              id="dashboard-date-options-scroll-container"
+              class="min-h-0 flex-1 overflow-y-auto pr-2">
+              <div class="grid grid-cols-1 gap-4" cdkDropList (cdkDropListDropped)="onDrop($event)">
+                @for (option of dateOptions(); track option.id) {
+                  <div
+                    class="flex items-center justify-between rounded-lg border border-base-300 bg-base-200/30 p-4"
+                    cdkDrag>
+                    <div class="flex items-center gap-3">
+                      <div
+                        class="cursor-grab opacity-40 hover:opacity-100 active:cursor-grabbing"
+                        cdkDragHandle>
+                        <app-icon iconCode="drag_indicator" />
+                      </div>
+                      <div>
+                        <div class="font-bold">{{ option.label }}</div>
+                        <div class="text-xs opacity-60">
+                          {{ option.dateRangeType }}
+                          @if (option.isDefault) {
+                            (Default)
+                          }
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex gap-2">
+                      <app-button
+                        text="Edit"
+                        icon="edit"
+                        classes="btn-ghost btn-sm"
+                        (click)="editDateOption.emit(option)" />
+                    </div>
+
+                    <div
+                      class="drag-placeholder rounded-lg bg-base-200/50"
+                      *cdkDragPlaceholder></div>
+                  </div>
+                } @empty {
+                  <div class="py-8 text-center opacity-40">No date options configured.</div>
+                }
+              </div>
+            </div>
+          </div>
         </div>
       }
     </app-modal>
