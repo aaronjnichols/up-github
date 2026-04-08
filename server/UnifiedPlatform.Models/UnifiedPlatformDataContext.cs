@@ -184,6 +184,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<TrendingIssueSnapshot> TrendingIssueSnapshots { get; set; }
 
+    public virtual DbSet<WeeklyErrorsReport> WeeklyErrorsReports { get; set; }
+
     public virtual DbSet<WhiteboardBoard> WhiteboardBoards { get; set; }
 
     public virtual DbSet<WhiteboardBoardMember> WhiteboardBoardMembers { get; set; }
@@ -1945,6 +1947,18 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasDefaultValue("");
             entity.Property(e => e.TopExceptionType).HasMaxLength(200);
             entity.Property(e => e.TopOperationName).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<WeeklyErrorsReport>(entity =>
+        {
+            entity.ToTable("WeeklyErrorsReport");
+
+            entity.HasIndex(e => new { e.Status, e.PeriodEndUtc }, "IX_WeeklyErrorsReport_Status_PeriodEndUtc");
+
+            entity.HasIndex(e => e.PeriodEndUtc, "UX_WeeklyErrorsReport_PeriodEndUtc").IsUnique();
+
+            entity.Property(e => e.Status).HasMaxLength(30);
+            entity.Property(e => e.Subject).HasMaxLength(300);
         });
 
         modelBuilder.Entity<WhiteboardBoard>(entity =>

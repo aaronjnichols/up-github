@@ -17,7 +17,10 @@ describe('CurrentUserService', () => {
   };
   let service: CurrentUserService;
   let httpTestingController: HttpTestingController;
-  let toastServiceSpy: { error: ReturnType<typeof vi.fn> };
+  let toastServiceSpy: {
+    error: ReturnType<typeof vi.fn>;
+    warning: ReturnType<typeof vi.fn>;
+  };
   const userUrl = `${environment.apiUrl}/users/current`;
   const userNavUrl = `${environment.apiUrl}/users/current/nav`;
 
@@ -53,6 +56,7 @@ describe('CurrentUserService', () => {
     };
     toastServiceSpy = {
       error: vi.fn(),
+      warning: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -114,6 +118,7 @@ describe('CurrentUserService', () => {
       }),
     );
     expect(toastServiceSpy.error).not.toHaveBeenCalled();
+    expect(toastServiceSpy.warning).not.toHaveBeenCalled();
   });
 
   it('should clear cached user when getUser fails after retry exhaustion', () => {
@@ -156,6 +161,26 @@ describe('CurrentUserService', () => {
     fourthRequest.flush(user);
 
     expect(secondResponse).toEqual(user);
+  });
+
+  it('should show identity warning when user id is unresolved', () => {
+    const unresolvedUser: UserViewModel = {
+      id: '',
+      name: 'AHI\\test.user',
+      claims: ['PTO_ADMIN'],
+    };
+    let response: UserViewModel | undefined;
+
+    service.getUser().subscribe((result) => (response = result));
+
+    const request = httpTestingController.expectOne(userUrl);
+    request.flush(unresolvedUser);
+
+    expect(response).toEqual(unresolvedUser);
+    expect(toastServiceSpy.warning).toHaveBeenCalledWith(
+      'Microsoft Identity Issue',
+      'We could not fully resolve your Microsoft Graph Identity. Please try refreshing and contact support if this issue persists.',
+    );
   });
 
   it('should request user first before requesting user navigation', () => {

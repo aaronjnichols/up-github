@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
@@ -351,9 +352,10 @@ namespace UnifiedPlatform.Test.WebApi
                 new ClaimsIdentity(
                     [new Claim(ClaimTypes.Name, "AHI\\test.user")],
                     "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
 
             var request = CreateValidRequest();
-
             var result = await LoggingEndpoints.CreateLogAsync(
                 request,
                 loggingService.Object,
@@ -382,6 +384,9 @@ namespace UnifiedPlatform.Test.WebApi
             Assert.AreEqual("trace-1", data.TraceId);
             Assert.AreEqual("session-1", data.SessionId);
             Assert.AreEqual("credentials-interceptor", data.Source);
+            Assert.AreEqual("Test User", data.DisplayName);
+            Assert.AreEqual("user-1", data.UserId);
+            Assert.IsNull(data.AdditionalData);
             emailService.Verify(
                 x => x.SendEmailAsync(
                     It.IsAny<string>(),
@@ -455,6 +460,12 @@ namespace UnifiedPlatform.Test.WebApi
             configuration.Setup(x => x["EmailConfig:AdminEmail"]).Returns("portal@atwell.com");
             var logger = new Mock<ILogger<Module>>();
             var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
             var request = CreateValidRequest();
             request.Data!.ErrorCode = "ClientTelemetry.AppInsightsConnectionStringMissing";
 
@@ -475,7 +486,10 @@ namespace UnifiedPlatform.Test.WebApi
                 x => x.SendEmailAsync(
                     "portal@atwell.com",
                     It.Is<string>(subject => subject.Contains("Frontend App Insights Not Initialized")),
-                    It.Is<string>(body => body.Contains("applicationInsightsConnectionString")),
+                    It.Is<string>(body =>
+                        body.Contains("applicationInsightsConnectionString")
+                        && body.Contains("TraceId: trace-1")
+                        && body.Contains("Source: credentials-interceptor")),
                     It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
                     false,
                     It.IsAny<List<FileAttachmentViewModel>?>()),
@@ -540,6 +554,12 @@ namespace UnifiedPlatform.Test.WebApi
             configuration.Setup(x => x["EmailConfig:AdminEmail"]).Returns("portal@atwell.com");
             var logger = new Mock<ILogger<Module>>();
             var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
             var request = CreateValidRequest();
             request.Data!.Status = 503;
             request.Data.ErrorCode = "ServiceUnavailable";
@@ -561,7 +581,389 @@ namespace UnifiedPlatform.Test.WebApi
                 x => x.SendEmailAsync(
                     "portal@atwell.com",
                     It.Is<string>(subject => subject.Contains("Breaking Error 503")),
-                    It.Is<string>(body => body.Contains("StatusCode: 503")),
+                    It.Is<string>(body =>
+                        body.Contains("StatusCode: 503")
+                        && body.Contains("TraceId: trace-1")
+                        && body.Contains("RequestId: unknown")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenBreakingErrorIsTestFlow_PrefixesImmediateAlertEmailSubjectWithTest()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            configuration.Setup(x => x["EmailConfig:AdminEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+
+            var request = CreateValidRequest();
+            request.Data!.Status = 500;
+            request.Data.ErrorCode = "ServerFailure";
+            request.Data.Source = "demo-module-full-test-frontend";
+            request.Data.OperationName = "Demo.ErrorSystemTest.FrontendRuntime";
+            request.Data.AdditionalData = new Dictionary<string, JsonElement>
+            {
+                ["scenario"] = JsonSerializer.SerializeToElement("frontend-runtime-full-system-test"),
+                ["testType"] = JsonSerializer.SerializeToElement("frontend-runtime")
+            };
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500") && !subject.Contains("[TEST]")),
+                    It.Is<string>(body => body.Contains("demo-module-full-test-frontend") && body.Contains("Demo.ErrorSystemTest.FrontendRuntime")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenDisplayNameIsMissing_UsesUsernameFallbackInImmediateAlertEmail()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+            var request = CreateValidRequest();
+            request.Data!.DisplayName = null;
+            request.Data.Status = 500;
+            request.Data.ErrorCode = "ServerFailure";
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500")),
+                    It.Is<string>(body =>
+                        body.Contains("StatusCode: 500")
+                        && body.Contains("RequestId: unknown")
+                        && !body.Contains("DisplayName:")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenServerErrorContextIsProvided_IncludesServerStackTraceInImmediateAlertEmail()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+
+            var request = CreateValidRequest();
+            request.Data!.Status = 500;
+            request.Data.ErrorCode = "ServerFailure";
+            request.Data.AdditionalData = new Dictionary<string, JsonElement>
+            {
+                ["serverErrorTitle"] = JsonSerializer.SerializeToElement("Server failure"),
+                ["serverErrorMessage"] = JsonSerializer.SerializeToElement("Unhandled server exception"),
+                ["serverErrorDetail"] = JsonSerializer.SerializeToElement("The server failed while loading records."),
+                ["serverErrorType"] = JsonSerializer.SerializeToElement("System.InvalidOperationException"),
+                ["serverErrorTraceId"] = JsonSerializer.SerializeToElement("00-cccccccccccccccccccccccccccccccc-dddddddddddddddd-01"),
+                ["serverErrorStackTrace"] = JsonSerializer.SerializeToElement("at Api.Controllers.DemoController.Get() in DemoController.cs:line 42")
+            };
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500")),
+                    It.Is<string>(body =>
+                        body.Contains("RequestId: unknown")
+                        && body.Contains("StatusCode: 500")
+                        && !body.Contains("ServerErrorTitle:")
+                        && !body.Contains("ServerErrorStackTrace:")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenOnlyServerErrorDetailIsProvided_ClassifiesAsBackendAndIncludesServerErrorBlock()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+
+            var request = CreateValidRequest();
+            request.Data!.Status = 500;
+            request.Data.ErrorCode = "ServerFailure";
+            request.Data.AdditionalData = new Dictionary<string, JsonElement>
+            {
+                ["serverErrorDetail"] = JsonSerializer.SerializeToElement("Detail-only backend error payload")
+            };
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500")),
+                    It.Is<string>(body =>
+                        body.Contains("StatusCode: 500")
+                        && body.Contains("RequestId: unknown")
+                        && !body.Contains("ServerErrorDetail:")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenFrontendRuntimeAlertMissingServerFields_HidesServerErrorContextInImmediateAlertEmail()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+
+            var request = CreateValidRequest();
+            request.Data!.Category = "runtime";
+            request.Data.Status = 500;
+            request.Data.ErrorCode = "FrontendRuntimeFailure";
+            request.Data.RequestId = null;
+            request.Data.AdditionalData = null;
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500")),
+                    It.Is<string>(body =>
+                        body.Contains("StatusCode: 500")
+                        && body.Contains("Category: runtime")
+                        && body.Contains("RequestId: unknown")
+                        && !body.Contains("ServerErrorTitle:")
+                        && !body.Contains("ServerErrorStackTrace:")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenFrontendRuntimeAlertUsesNotApplicableServerValues_HidesServerErrorContextInImmediateAlertEmail()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+
+            var request = CreateValidRequest();
+            request.Data!.Category = "runtime";
+            request.Data.Status = 500;
+            request.Data.ErrorCode = "FrontendRuntimeFailure";
+            request.Data.RequestId = null;
+            request.Data.AdditionalData = new Dictionary<string, JsonElement>
+            {
+                ["serverErrorTitle"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime"),
+                ["serverErrorMessage"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime"),
+                ["serverErrorDetail"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime"),
+                ["serverErrorType"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime"),
+                ["serverErrorTraceId"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime"),
+                ["serverValidationErrors"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime"),
+                ["serverErrorStackTrace"] = JsonSerializer.SerializeToElement("not-applicable-frontend-runtime")
+            };
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500")),
+                    It.Is<string>(body =>
+                        body.Contains("StatusCode: 500")
+                        && body.Contains("RequestId: unknown")
+                        && !body.Contains("ServerErrorTitle:")
+                        && !body.Contains("ServerErrorStackTrace:")),
+                    It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
+                    false,
+                    It.IsAny<List<FileAttachmentViewModel>?>()),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateLogAsync_WhenRequestIdUsesHierarchicalFormat_NormalizesRequestIdInImmediateAlertEmail()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            configuration.Setup(x => x["Notifications:SystemSenderEmail"]).Returns("portal@atwell.com");
+            var logger = new Mock<ILogger<Module>>();
+            var context = new DefaultHttpContext();
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "AHI\\test.user")],
+                    "test"));
+            context.Request.Method = "POST";
+            context.Request.Path = "/logs";
+
+            var request = CreateValidRequest();
+            request.Data!.Status = 500;
+            request.Data.ErrorCode = "ServerFailure";
+            request.Data.RequestId = "|abc123def456.789ghi.,|fallback.";
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            emailService.Verify(
+                x => x.SendEmailAsync(
+                    "portal@atwell.com",
+                    It.Is<string>(subject => subject.Contains("Breaking Error 500")),
+                    It.Is<string>(body =>
+                        body.Contains("RequestId: |abc123def456.789ghi.,|fallback.")),
                     It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
                     false,
                     It.IsAny<List<FileAttachmentViewModel>?>()),
@@ -708,10 +1110,12 @@ namespace UnifiedPlatform.Test.WebApi
                 {
                     IsBreaking = true,
                     Category = "http",
+                    DisplayName = "Test User",
                     SessionId = "session-1",
                     Source = "credentials-interceptor",
                     TraceId = "trace-1",
                     TimestampUtc = 1730000000000,
+                    UserId = "user-1",
                     Breadcrumbs =
                     [
                         new BreakingClientBreadcrumbRequest
@@ -741,3 +1145,4 @@ namespace UnifiedPlatform.Test.WebApi
         }
     }
 }
+

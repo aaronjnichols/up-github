@@ -40,7 +40,14 @@ import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor
 import { Table } from 'app/components/table/table';
 import { TextArea } from 'app/components/textarea/textarea';
 import { ToastService } from 'app/components/toast/toast.service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
+import { environment } from 'environments/environment';
 import { Highlight, HighlightModule } from 'ngx-highlightjs';
+import {
+  buildBreakingErrorMockDefinition,
+  type BreakingErrorMockKind,
+  type BreakingErrorMockResultBase,
+} from './breaking-error-mocks';
 
 type Person = {
   id: number;
@@ -109,7 +116,7 @@ function createDemoPdfUrl() {
   const startXref = pdf.length;
   pdf += `xref
 0 ${objects.length + 1}
-0000000000 65535 f 
+0000000000 65535 f
 `;
 
   for (const offset of offsets.slice(1)) {
@@ -1074,6 +1081,54 @@ ${startXref}
             </section>
 
             <section
+              id="breaking-error-alerts"
+              [class.hidden]="!isDemoVisible('breaking-error-alerts')"
+              class="scroll-mt-32">
+              <app-card>
+                <h2 class="mb-4 text-2xl font-bold">Breaking Error Alert Mocks</h2>
+                <p class="mb-4 text-sm">
+                  Triggers mock production-style errors through the breaking error logging pipeline.
+                </p>
+                <div class="flex flex-wrap gap-4">
+                  <app-button
+                    text="Mock Frontend Breaking Error"
+                    color="Warning"
+                    (click)="triggerFrontendBreakingErrorMock()" />
+                  <app-button
+                    text="Mock Backend 500 Error"
+                    color="Error"
+                    (click)="triggerBackendBreakingErrorMock()" />
+                </div>
+                @if (breakingErrorMockResult(); as result) {
+                  <div class="mt-4 rounded-lg border border-base-300 bg-base-200 p-4 text-sm">
+                    <p class="font-semibold">
+                      Last mock: {{ result.kind }} ({{ result.errorCode }})
+                    </p>
+                    <p class="mt-1">
+                      Category: {{ result.category }} |
+                      @if (result.status) {
+                        Status: {{ result.status }} |
+                      }
+                      PostStatus: {{ result.responseStatus }} | Notification:
+                      {{ result.notificationExpectation }} | TimestampUtc: {{ result.timestampUtc }}
+                    </p>
+                    <p class="mt-1">PostedToLogs: {{ result.posted ? 'yes' : 'no' }}</p>
+                    <p class="mt-1">Scenario: {{ result.testScenario }}</p>
+                    <p class="mt-1 break-all">{{ result.message }}</p>
+                  </div>
+                }
+                <details class="mt-4">
+                  <summary
+                    class="mb-2 cursor-pointer rounded-lg bg-base-200 p-2 font-semibold select-none">
+                    View Code
+                  </summary>
+                  <pre
+                    class="m-0 mt-2 overflow-x-auto rounded-lg"><code class="block p-4 text-sm leading-relaxed" [highlight]="breakingErrorAlertCode" language="typescript"></code></pre>
+                </details>
+              </app-card>
+            </section>
+
+            <section
               id="rich-text-editor"
               [class.hidden]="!isDemoVisible('rich-text-editor')"
               class="scroll-mt-32">
@@ -1183,6 +1238,7 @@ ${startXref}
 })
 export default class Demo implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
+  private readonly telemetryContextService = inject(TelemetryContextService);
   protected readonly toastService = inject(ToastService);
   private intervalId: number | null = null;
 
@@ -1263,9 +1319,104 @@ export default class Demo implements OnInit, OnDestroy {
   protected readonly demoPdfUrl = createDemoPdfUrl();
   protected readonly selectedFiles = signal<File[]>([]);
   protected readonly selectedDateRange = signal<{ startDate: Date; endDate: Date } | null>(null);
+  protected readonly breakingErrorMockResult = signal<
+    | (BreakingErrorMockResultBase & {
+        posted: boolean;
+        responseStatus: number;
+      })
+    | null
+  >(null);
 
   protected onFilesSelected(files: File[]) {
     this.selectedFiles.set(files);
+  }
+
+  protected async triggerFrontendBreakingErrorMock(): Promise<void> {
+    await this.triggerBreakingErrorMock('frontend');
+  }
+
+  protected async triggerBackendBreakingErrorMock(): Promise<void> {
+    await this.triggerBreakingErrorMock('backend');
+  }
+
+  private async triggerBreakingErrorMock(kind: BreakingErrorMockKind): Promise<void> {
+    const mockDefinition = buildBreakingErrorMockDefinition(kind, Date.now());
+    const postResult = await this.postBreakingLog(mockDefinition.request);
+    this.breakingErrorMockResult.set({
+      ...mockDefinition.result,
+      posted: postResult.ok,
+      responseStatus: postResult.status,
+    });
+    const displayName = kind === 'frontend' ? 'Frontend runtime' : 'Backend HTTP 500';
+    if (postResult.ok) {
+      this.toastService.success(
+        'Breaking Error Posted',
+        `${displayName} mock posted to /logs (status ${postResult.status}).`,
+      );
+      return;
+    }
+
+    this.toastService.error(
+      'Breaking Error Post Failed',
+      `${displayName} mock failed to post to /logs (status ${postResult.status}).`,
+    );
+  }
+
+  private async postBreakingLog(input: {
+    category: 'http' | 'runtime';
+    data: Record<string, unknown>;
+    message: string;
+    operationName: string;
+    query: Record<string, string>;
+    source: string;
+    timestampUtc: number;
+  }): Promise<{ ok: boolean; status: number }> {
+    this.telemetryContextService.setOperationContext(input.operationName, 'demo');
+    this.telemetryContextService.recordAction('click', `Triggered ${input.operationName}`, {
+      operationName: input.operationName,
+    });
+    const snapshot = this.telemetryContextService.getSnapshot();
+    const queryString = new URLSearchParams(input.query).toString();
+    const payload = {
+      data: {
+        breadcrumbs: this.telemetryContextService.getBreadcrumbs(),
+        category: input.category,
+        displayName: snapshot.displayName,
+        environmentName: environment.environmentName ?? 'production',
+        feature: snapshot.feature,
+        isBreaking: true,
+        normalizedRoute: snapshot.normalizedRoute,
+        operationName: snapshot.operationName,
+        sessionId: snapshot.sessionId,
+        source: input.source,
+        timestampUtc: input.timestampUtc,
+        traceId: snapshot.traceId,
+        userId: snapshot.userId,
+        ...input.data,
+      },
+      level: 'error',
+      message: input.message,
+    };
+
+    try {
+      const response = await fetch(`${environment.apiUrl}/logs?${queryString}`, {
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        method: 'POST',
+      });
+      return {
+        ok: response.ok,
+        status: response.status,
+      };
+    } catch {
+      return {
+        ok: false,
+        status: 0,
+      };
+    }
   }
 
   protected clearSearch(): void {
@@ -1312,6 +1463,11 @@ export default class Demo implements OnInit, OnDestroy {
         { id: 'buttons', shortTitle: 'Buttons', title: 'Button Component' },
         { id: 'modals', shortTitle: 'Modals', title: 'Modal Component' },
         { id: 'toasts', shortTitle: 'Toasts', title: 'Toast Notifications' },
+        {
+          id: 'breaking-error-alerts',
+          shortTitle: 'Error Mocks',
+          title: 'Breaking Error Alert Mocks',
+        },
         { id: 'clipboard', shortTitle: 'Clipboard', title: 'Clipboard Button Component' },
       ],
       label: 'Actions',
@@ -1533,7 +1689,7 @@ protected toggleCheckboxOption3Checked(): void {
 });
 
 protected readonly richTextValue = toSignal(
-  this.richTextForm.controls.content.valueChanges, 
+  this.richTextForm.controls.content.valueChanges,
   { initialValue: this.richTextForm.controls.content.value }
 );`;
 
@@ -1870,6 +2026,32 @@ this.toastService.info('Long Toast', 'This will stay for 10 seconds.', {
 
 // Dismiss all
 this.toastService.dismissAll();`;
+
+  protected readonly breakingErrorAlertCode = `import { buildBreakingErrorMockDefinition } from './breaking-error-mocks';
+
+async triggerFrontendBreakingErrorMock(): Promise<void> {
+  await this.triggerBreakingErrorMock('frontend');
+}
+
+async triggerBackendBreakingErrorMock(): Promise<void> {
+  await this.triggerBreakingErrorMock('backend');
+}
+
+private async triggerBreakingErrorMock(kind: 'frontend' | 'backend'): Promise<void> {
+  const mockDefinition = buildBreakingErrorMockDefinition(kind, Date.now());
+  const postResult = await this.postBreakingLog(mockDefinition.request);
+  this.breakingErrorMockResult.set({
+    ...mockDefinition.result,
+    posted: postResult.ok,
+    responseStatus: postResult.status,
+  });
+  const displayName = kind === 'frontend' ? 'Frontend runtime' : 'Backend HTTP 500';
+  if (postResult.ok) {
+    this.toastService.success('Breaking Error Posted', \`\${displayName} mock posted to /logs (status \${postResult.status}).\`);
+  } else {
+    this.toastService.error('Breaking Error Post Failed', \`\${displayName} mock failed to post to /logs (status \${postResult.status}).\`);
+  }
+}`;
 
   protected readonly dropdownItems: DropdownItem[] = [
     { id: 1, name: 'Option 1', description: 'First option description' },

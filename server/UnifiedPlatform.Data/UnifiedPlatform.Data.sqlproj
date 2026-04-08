@@ -53,6 +53,7 @@
     <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
     <Build Include="Tables\dbo\EmailSubscriptions.sql" />
     <Build Include="Tables\dbo\Roles.sql" />
+    <Build Include="Tables\dbo\WeeklyErrorsReport.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
     <Build Include="Tables\DocumentProcessing\Documents.sql" />

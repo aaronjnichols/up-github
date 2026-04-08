@@ -16,6 +16,7 @@ export class CurrentUserService {
   private readonly toastService = inject(ToastService);
   private readonly apiBaseUrl = environment.apiUrl;
   private cachedUser?: Observable<UserViewModel>;
+  private hasShownIdentityIssueToast = false;
 
   getUser() {
     if (!this.cachedUser) {
@@ -34,7 +35,7 @@ export class CurrentUserService {
           }),
         )
         .pipe(
-          tap(() => {
+          tap((user) => {
             this.applicationInsightsService.trackOperationResult({
               durationMs: Math.round(performance.now() - startedAt),
               feature: 'authentication',
@@ -42,6 +43,13 @@ export class CurrentUserService {
               retryCount,
               success: true,
             });
+            if (!isResolvedUserId(user.id) && !this.hasShownIdentityIssueToast) {
+              this.hasShownIdentityIssueToast = true;
+              this.toastService.warning(
+                'Microsoft Identity Issue',
+                'We could not fully resolve your Microsoft Graph Identity. Please try refreshing and contact support if this issue persists.',
+              );
+            }
           }),
         )
         .pipe(
@@ -85,4 +93,8 @@ function extractUserLoadErrorCode(error: unknown): string | undefined {
   }
 
   return undefined;
+}
+
+function isResolvedUserId(value: string | null | undefined): boolean {
+  return !!value && value.trim().length > 0;
 }

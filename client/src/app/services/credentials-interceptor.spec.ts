@@ -217,4 +217,41 @@ describe('credentialsInterceptor', () => {
       }),
     );
   });
+
+  it('should capture server error details and stack trace from backend payload', () => {
+    http.get('/api/test').subscribe({
+      error: () => undefined,
+    });
+
+    const req = httpMock.expectOne('/api/test');
+    req.flush(
+      {
+        detail: 'The server failed while loading records.',
+        exceptionType: 'System.InvalidOperationException',
+        message: 'Unhandled server exception',
+        stackTrace: 'at Api.Controllers.DemoController.Get() in DemoController.cs:line 42',
+        title: 'Server failure',
+        traceId: '00-cccccccccccccccccccccccccccccccc-dddddddddddddddd-01',
+      },
+      {
+        status: 500,
+        statusText: 'Server Error',
+      },
+    );
+
+    expect(loggingServiceSpy.logBreakingError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          serverErrorDetail: 'The server failed while loading records.',
+          serverErrorMessage: 'Unhandled server exception',
+          serverErrorStackTrace:
+            'at Api.Controllers.DemoController.Get() in DemoController.cs:line 42',
+          serverErrorTitle: 'Server failure',
+          serverErrorTraceId: '00-cccccccccccccccccccccccccccccccc-dddddddddddddddd-01',
+          serverErrorType: 'System.InvalidOperationException',
+          status: 500,
+        }),
+      }),
+    );
+  });
 });

@@ -1,392 +1,396 @@
-{
-  "CodeGenerationMode": 6,
-  "ContextClassName": "UnifiedPlatformDataContext",
-  "ContextNamespace": null,
-  "FilterSchemas": false,
-  "IncludeConnectionString": false,
-  "IrregularWords": null,
-  "MinimumProductVersion": "2.6.1301",
-  "ModelNamespace": null,
-  "OutputContextPath": null,
-  "OutputPath": "",
-  "PluralRules": null,
-  "PreserveCasingWithRegex": true,
-  "ProjectRootNamespace": "UnifiedPlatform.Models",
-  "Schemas": null,
-  "SelectedHandlebarsLanguage": 2,
-  "SelectedToBeGenerated": 0,
-  "SingularRules": null,
-  "T4TemplatePath": null,
-  "Tables": [
-    {
-      "Name": "[DataDashboard].[CardAggregations]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[CardDateRangeFilters]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Cards]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[CardTypes]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Categories]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[ChartAggregations]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[ChartDateRangeFilters]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[ChartMetrics]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Charts]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[ChartTypes]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Dashboards]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[DataPoints]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[DateOptions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Metrics]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Sections]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[TableColumns]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[Tables]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[UnitsOfMeasure]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DataDashboard].[ValueTypes]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[ClientLogs]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[EmailSubscriptions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[EntraUsers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[FeedbackEntries]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[FileAttachments]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[ModuleSecurityGroups]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[NavigationRoutes]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[NavigationRoutesRoles]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[NotificationAttachments]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[Notifications]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[dbo].[Roles]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DocumentProcessing].[DocumentChunks]",
-      "ObjectType": 0,
-      "ExcludedColumns": [
-        "Embedding"
-      ]
-    },
-    {
-      "Name": "[DocumentProcessing].[DocumentGroups]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DocumentProcessing].[DocumentGroupSecurityGroups]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DocumentProcessing].[Documents]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ReportRequestFiles]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ReportRequestOutputs]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ReportRequests]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ReportRequestServices]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ServiceOptions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ServiceOutputOptions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[ServiceOutputs]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[DueDiligence].[Services]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[Observatory].[ObservatoryActivity]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[Files]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[Folders]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[Offices]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[ProjectFolderQueueEntries]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[Servers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[ServerStandards]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectFolderCreator].[Standards]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectLocator].[IndexServers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectLocator].[ServerFolders]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[ProjectLocator].[Servers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[PTO].[CalendarEvents]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[PTO].[FileAttachments]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[PTO].[Holidays]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[PTO].[Requests]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[SoftwareDeployment].[Deployments]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[Support].[ErrorCodeMappings]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[Support].[SupportArticles]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[Support].[TrendingIssueSnapshots]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[CustomFieldDefinitions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[CustomFieldOptions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[ProjectMembers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[Projects]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[ProjectTaskListColumnConfig]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[ProjectTemplateMembers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[ProjectTemplates]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[ProjectTemplateTasks]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[StatusDefinitions]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[Tags]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[TaskAssignees]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[TaskComments]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[TaskCustomFieldValues]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[TaskHistory]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[Tasks]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[TaskTags]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[UserProjectOrder]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TaskTracker].[UserSettings]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TitleResearch].[Prompts]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TitleResearch].[Requests]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TitleResearch].[RequestSetFiles]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[TitleResearch].[RequestSets]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[Whiteboard].[BoardMembers]",
-      "ObjectType": 0
-    },
-    {
-      "Name": "[Whiteboard].[Boards]",
-      "ObjectType": 0
-    }
-  ],
-  "UiHint": null,
-  "UncountableWords": null,
-  "UseAsyncStoredProcedureCalls": true,
-  "UseBoolPropertiesWithoutDefaultSql": false,
-  "UseDatabaseNames": false,
-  "UseDatabaseNamesForRoutines": true,
-  "UseDateOnlyTimeOnly": true,
-  "UseDbContextSplitting": false,
-  "UseDecimalDataAnnotationForSprocResult": true,
-  "UseFluentApiOnly": true,
-  "UseHandleBars": false,
-  "UseHierarchyId": false,
-  "UseInflector": true,
-  "UseInternalAccessModifiersForSprocsAndFunctions": false,
-  "UseLegacyPluralizer": false,
-  "UseManyToManyEntity": false,
-  "UseNoDefaultConstructor": false,
-  "UseNoNavigations": false,
-  "UseNoObjectFilter": false,
-  "UseNodaTime": false,
-  "UseNullableReferences": true,
-  "UsePrefixNavigationNaming": false,
-  "UseSchemaFolders": true,
-  "UseSchemaNamespaces": true,
-  "UseSpatial": false,
-  "UseT4": false,
-  "UseT4Split": false
+﻿{
+    "CodeGenerationMode":  6,
+    "ContextClassName":  "UnifiedPlatformDataContext",
+    "ContextNamespace":  null,
+    "FilterSchemas":  false,
+    "IncludeConnectionString":  false,
+    "IrregularWords":  null,
+    "MinimumProductVersion":  "2.6.1301",
+    "ModelNamespace":  null,
+    "OutputContextPath":  null,
+    "OutputPath":  "",
+    "PluralRules":  null,
+    "PreserveCasingWithRegex":  true,
+    "ProjectRootNamespace":  "UnifiedPlatform.Models",
+    "Schemas":  null,
+    "SelectedHandlebarsLanguage":  2,
+    "SelectedToBeGenerated":  0,
+    "SingularRules":  null,
+    "T4TemplatePath":  null,
+    "Tables":  [
+                   {
+                       "Name":  "[DataDashboard].[CardAggregations]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[CardDateRangeFilters]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Cards]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[CardTypes]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Categories]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[ChartAggregations]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[ChartDateRangeFilters]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[ChartMetrics]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Charts]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[ChartTypes]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Dashboards]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[DataPoints]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[DateOptions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Metrics]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Sections]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[TableColumns]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[Tables]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[UnitsOfMeasure]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DataDashboard].[ValueTypes]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[ClientLogs]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[EmailSubscriptions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[EntraUsers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[FeedbackEntries]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[FileAttachments]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[ModuleSecurityGroups]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[NavigationRoutes]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[NavigationRoutesRoles]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[NotificationAttachments]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[Notifications]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[Roles]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[dbo].[WeeklyErrorsReport]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DocumentProcessing].[DocumentChunks]",
+                       "ObjectType":  0,
+                       "ExcludedColumns":  [
+                                               "Embedding"
+                                           ]
+                   },
+                   {
+                       "Name":  "[DocumentProcessing].[DocumentGroups]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DocumentProcessing].[DocumentGroupSecurityGroups]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DocumentProcessing].[Documents]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ReportRequestFiles]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ReportRequestOutputs]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ReportRequests]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ReportRequestServices]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ServiceOptions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ServiceOutputOptions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[ServiceOutputs]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[DueDiligence].[Services]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[Observatory].[ObservatoryActivity]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[Files]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[Folders]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[Offices]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[ProjectFolderQueueEntries]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[Servers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[ServerStandards]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectFolderCreator].[Standards]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectLocator].[IndexServers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectLocator].[ServerFolders]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[ProjectLocator].[Servers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[PTO].[CalendarEvents]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[PTO].[FileAttachments]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[PTO].[Holidays]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[PTO].[Requests]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[SoftwareDeployment].[Deployments]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[Support].[ErrorCodeMappings]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[Support].[SupportArticles]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[Support].[TrendingIssueSnapshots]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[CustomFieldDefinitions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[CustomFieldOptions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[ProjectMembers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[Projects]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[ProjectTaskListColumnConfig]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[ProjectTemplateMembers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[ProjectTemplates]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[ProjectTemplateTasks]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[StatusDefinitions]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[Tags]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[TaskAssignees]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[TaskComments]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[TaskCustomFieldValues]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[TaskHistory]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[Tasks]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[TaskTags]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[UserProjectOrder]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TaskTracker].[UserSettings]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TitleResearch].[Prompts]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TitleResearch].[Requests]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TitleResearch].[RequestSetFiles]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[TitleResearch].[RequestSets]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[Whiteboard].[BoardMembers]",
+                       "ObjectType":  0
+                   },
+                   {
+                       "Name":  "[Whiteboard].[Boards]",
+                       "ObjectType":  0
+                   }
+               ],
+    "UiHint":  null,
+    "UncountableWords":  null,
+    "UseAsyncStoredProcedureCalls":  true,
+    "UseBoolPropertiesWithoutDefaultSql":  false,
+    "UseDatabaseNames":  false,
+    "UseDatabaseNamesForRoutines":  true,
+    "UseDateOnlyTimeOnly":  true,
+    "UseDbContextSplitting":  false,
+    "UseDecimalDataAnnotationForSprocResult":  true,
+    "UseFluentApiOnly":  true,
+    "UseHandleBars":  false,
+    "UseHierarchyId":  false,
+    "UseInflector":  true,
+    "UseInternalAccessModifiersForSprocsAndFunctions":  false,
+    "UseLegacyPluralizer":  false,
+    "UseManyToManyEntity":  false,
+    "UseNoDefaultConstructor":  false,
+    "UseNoNavigations":  false,
+    "UseNoObjectFilter":  false,
+    "UseNodaTime":  false,
+    "UseNullableReferences":  true,
+    "UsePrefixNavigationNaming":  false,
+    "UseSchemaFolders":  true,
+    "UseSchemaNamespaces":  true,
+    "UseSpatial":  false,
+    "UseT4":  false,
+    "UseT4Split":  false
 }

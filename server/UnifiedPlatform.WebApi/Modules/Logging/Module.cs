@@ -1,4 +1,5 @@
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.WebApi.Modules.Logging.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.Logging
 {
@@ -22,6 +23,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddScoped<ILoggingService, LoggingService>();
+            builder.Services.AddHostedService<BreakingErrorWeeklyDigestService>();
         }
     }
 }
