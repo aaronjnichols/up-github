@@ -8,7 +8,7 @@ namespace UnifiedPlatform.Test.WebApi.TitleResearch.Services;
 public class RunsheetExporterTests
 {
     [TestMethod]
-    public async Task CreateXlsxAsync_WhenRecordContainsDates_FormatsThemForDisplay()
+    public async Task CreateXlsxAsync_WhenRecordContainsDates_WritesExcelDateCells()
     {
         var exporter = new RunsheetExporter();
 
@@ -28,7 +28,13 @@ public class RunsheetExporterTests
         using var workbook = new XLWorkbook(stream);
         var worksheet = workbook.Worksheet("Runsheet");
 
-        Assert.AreEqual("3/18/2026", worksheet.Cell(2, 5).GetString());
-        Assert.AreEqual("3/20/2026", worksheet.Cell(2, 6).GetString());
+        Assert.AreEqual(XLDataType.DateTime, worksheet.Cell(2, 5).DataType);
+        Assert.AreEqual(XLDataType.DateTime, worksheet.Cell(2, 6).DataType);
+        Assert.AreEqual(new DateTime(2026, 3, 18), worksheet.Cell(2, 5).GetDateTime());
+        Assert.AreEqual(new DateTime(2026, 3, 20), worksheet.Cell(2, 6).GetDateTime());
+        Assert.AreEqual("m/d/yyyy", worksheet.Cell(2, 5).Style.DateFormat.Format);
+        Assert.AreEqual("m/d/yyyy", worksheet.Cell(2, 6).Style.DateFormat.Format);
+        Assert.AreEqual("3/18/2026", worksheet.Cell(2, 5).GetFormattedString());
+        Assert.AreEqual("3/20/2026", worksheet.Cell(2, 6).GetFormattedString());
     }
 }

@@ -61,24 +61,16 @@ public sealed class RunsheetExporter : IRunsheetExporter
         for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
         {
             var record = rows[rowIndex];
-            var values = new[]
-            {
-                record.Instrument,
-                record.Book,
-                record.Page,
-                record.Reception,
-                FormatDateForDisplay(record.DocumentDate),
-                FormatDateForDisplay(record.FilingDate),
-                record.Grantor,
-                record.Grantee,
-                record.LegalDescription,
-                record.Comments
-            };
-
-            for (var col = 0; col < values.Length; col++)
-            {
-                worksheet.Cell(rowIndex + 2, col + 1).Value = values[col];
-            }
+            worksheet.Cell(rowIndex + 2, 1).Value = record.Instrument;
+            worksheet.Cell(rowIndex + 2, 2).Value = record.Book;
+            worksheet.Cell(rowIndex + 2, 3).Value = record.Page;
+            worksheet.Cell(rowIndex + 2, 4).Value = record.Reception;
+            WriteDateCell(worksheet.Cell(rowIndex + 2, 5), record.DocumentDate);
+            WriteDateCell(worksheet.Cell(rowIndex + 2, 6), record.FilingDate);
+            worksheet.Cell(rowIndex + 2, 7).Value = record.Grantor;
+            worksheet.Cell(rowIndex + 2, 8).Value = record.Grantee;
+            worksheet.Cell(rowIndex + 2, 9).Value = record.LegalDescription;
+            worksheet.Cell(rowIndex + 2, 10).Value = record.Comments;
         }
 
         worksheet.Columns().AdjustToContents();
@@ -101,20 +93,31 @@ public sealed class RunsheetExporter : IRunsheetExporter
         return (1, reception);
     }
 
-    private static string? FormatDateForDisplay(string? value)
+    private static void WriteDateCell(IXLCell cell, string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            return value;
+            cell.Value = value;
+            return;
         }
 
+        if (TryParseDate(value, out var date))
+        {
+            cell.Value = date.ToDateTime(TimeOnly.MinValue);
+            cell.Style.DateFormat.Format = "m/d/yyyy";
+            return;
+        }
+
+        cell.Value = value;
+    }
+
+    private static bool TryParseDate(string value, out DateOnly date)
+    {
         return DateOnly.TryParseExact(
             value.Trim(),
             ["yyyy-MM-dd", "M/d/yyyy", "M/dd/yyyy", "MM/d/yyyy", "MM/dd/yyyy"],
             CultureInfo.InvariantCulture,
             DateTimeStyles.None,
-            out var date)
-            ? date.ToString("M/d/yyyy", CultureInfo.InvariantCulture)
-            : value;
+            out date);
     }
 }
