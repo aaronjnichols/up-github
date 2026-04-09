@@ -97,7 +97,7 @@ WebApi → Queue → Worker Service → Process → Queue → Another Worker →
 server/
 ├── UnifiedPlatform.sln                          # Main solution file
 ├── Directory.Packages.props                      # Central package management
-├── CLAUDE.md                                     # AI assistant guidance
+├── CLAUDE.md                                     # Claude compatibility entry point
 │
 ├── UnifiedPlatform.WebApi/                       # Main Web API
 │   ├── Modules/                                  # Feature modules
@@ -714,4 +714,4 @@ builder.Logging.AddFile("logs/app-{Date}.txt");
 -   [Microsoft Graph API Documentation](https://docs.microsoft.com/en-us/graph/)
 -   [OpenSearch Documentation](https://opensearch.org/docs/)
 
-For AI assistant guidance, see `CLAUDE.md` in this directory.
+For AI assistant guidance, use `AGENTS.md` in this directory as the authoritative guidance. `CLAUDE.md` is the compatibility entry point.

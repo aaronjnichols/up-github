@@ -1,0 +1,21 @@
+model_reasoning_effort = "medium"
+plan_mode_reasoning_effort = "high"
+model_instructions_file = "instructions.md"
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+
+[mcp_servers.ag-grid]
+command = "cmd"
+args = ["/c", "npx", "-y", "ag-mcp"]
+
+[mcp_servers.angular-cli]
+command = "cmd"
+args = ["/c", "npx", "-y", "@angular/cli", "mcp"]
+
+[mcp_servers.chrome-devtools]
+command = "cmd"
+args = ["/c", "npx", "-y", "chrome-devtools-mcp@latest"]
+
+[mcp_servers.playwright]
+command = "cmd"
+args = ["/c", "npx", "-y", "@playwright/mcp@latest"]
