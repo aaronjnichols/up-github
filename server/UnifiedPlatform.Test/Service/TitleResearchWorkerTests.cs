@@ -1,8 +1,8 @@
 using System.Reflection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using UnifiedPlatform.Models.TitleResearchSchema;
 using UnifiedPlatform.Common.Services.TitleResearch;
+using UnifiedPlatform.Models.TitleResearchSchema;
 using UnifiedPlatform.Service.Models.TitleResearch;
 using UnifiedPlatform.Service.Services.TitleResearch;
 using UnifiedPlatform.Service.Workers;
@@ -75,7 +75,7 @@ public class TitleResearchWorkerTests
     }
 
     [TestMethod]
-    public void MergeBatchResults_WhenOverlapProducesDuplicateRecords_KeepsRicherRecord()
+    public void MergeBatchResults_WhenOverlapOmitsBoundaryKeyField_MergesPartialKeyDuplicates()
     {
         var first = new ParcelData
         {
@@ -88,7 +88,7 @@ public class TitleResearchWorkerTests
                     Instrument = "DEED",
                     Book = "12",
                     Page = "34",
-                    DocumentDate = "2026-01-01",
+                    DocumentDate = null,
                     Grantor = "Alice",
                     Grantee = null
                 }
@@ -116,8 +116,105 @@ public class TitleResearchWorkerTests
         var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
 
         Assert.AreEqual(1, merged.Records?.Count);
+        Assert.AreEqual("2026-01-01", merged.Records?.Single().DocumentDate);
+        Assert.AreEqual("Alice", merged.Records?.Single().Grantor);
         Assert.AreEqual("Bob", merged.Records?.Single().Grantee);
         Assert.AreEqual("Merged record", merged.Records?.Single().Comments);
+    }
+
+    [TestMethod]
+    public void MergeBatchResults_WhenDuplicateRecordsHaveComplementaryFieldsAndBboxes_MergesFieldByField()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Reception = "123",
+                    Instrument = "DEED",
+                    Book = "12",
+                    Page = "34",
+                    DocumentDate = "2026-01-01",
+                    Grantor = "Alice",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantor = new Bbox { Page = 10, X = 0.1f, Y = 0.1f, Width = 0.2f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Reception = "123",
+                    Instrument = "DEED",
+                    Book = "12",
+                    Page = "34",
+                    DocumentDate = "2026-01-01",
+                    Grantee = "Bob",
+                    Comments = "Corrective deed",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantee = new Bbox { Page = 10, X = 0.4f, Y = 0.1f, Width = 0.2f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+        var record = merged.Records?.Single();
+
+        Assert.IsNotNull(record);
+        Assert.AreEqual("Alice", record.Grantor);
+        Assert.AreEqual("Bob", record.Grantee);
+        Assert.AreEqual("Corrective deed", record.Comments);
+        Assert.IsNotNull(record.FieldBboxes?.Grantor);
+        Assert.IsNotNull(record.FieldBboxes?.Grantee);
+        Assert.AreEqual(10, record.FieldBboxes?.Grantor?.Page);
+        Assert.AreEqual(10, record.FieldBboxes?.Grantee?.Page);
+    }
+
+    [TestMethod]
+    public void MergeBatchResults_WhenStrongIdentifiersConflict_DoesNotMergeRecords()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Reception = "123",
+                    Instrument = "DEED",
+                    Book = "12",
+                    Page = "34"
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Reception = "999",
+                    Instrument = "DEED",
+                    Book = "12",
+                    Page = "34"
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+
+        Assert.AreEqual(2, merged.Records?.Count);
     }
 
     [TestMethod]

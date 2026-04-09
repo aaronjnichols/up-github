@@ -572,28 +572,17 @@ namespace UnifiedPlatform.Service.Workers
         private static ParcelData MergeBatchResults(IReadOnlyList<ParcelData> batchResults)
         {
             var mergedRecords = new List<Record>();
-            var businessKeyIndex = new Dictionary<string, int>(StringComparer.Ordinal);
 
             foreach (var record in batchResults.SelectMany(result => result.Records ?? []))
             {
-                var businessKey = GetRecordBusinessKey(record);
-                if (businessKey is null)
+                var existingIndex = FindMatchingRecordIndex(mergedRecords, record);
+                if (existingIndex < 0)
                 {
                     mergedRecords.Add(record);
                     continue;
                 }
 
-                if (!businessKeyIndex.TryGetValue(businessKey, out var existingIndex))
-                {
-                    businessKeyIndex[businessKey] = mergedRecords.Count;
-                    mergedRecords.Add(record);
-                    continue;
-                }
-
-                if (IsRicherRecord(record, mergedRecords[existingIndex]))
-                {
-                    mergedRecords[existingIndex] = record;
-                }
+                mergedRecords[existingIndex] = MergeRecords(mergedRecords[existingIndex], record);
             }
 
             return new ParcelData
@@ -609,51 +598,169 @@ namespace UnifiedPlatform.Service.Workers
             };
         }
 
-        private static string? GetRecordBusinessKey(Record record)
+        private static int FindMatchingRecordIndex(IReadOnlyList<Record> mergedRecords, Record candidate)
         {
-            var parts = new[]
-            {
-                NormalizeKeyPart(record.Reception),
-                NormalizeKeyPart(record.Book),
-                NormalizeKeyPart(record.Page),
-                NormalizeKeyPart(record.Instrument),
-                NormalizeKeyPart(record.DocumentDate)
-            };
+            var bestIndex = -1;
+            var bestScore = 0;
 
-            return parts.All(string.IsNullOrWhiteSpace)
-                ? null
-                : string.Join("|", parts.Select(part => part ?? string.Empty));
-        }
-
-        private static bool IsRicherRecord(Record candidate, Record existing)
-        {
-            var candidateScore = GetRecordCompletenessScore(candidate);
-            var existingScore = GetRecordCompletenessScore(existing);
-            if (candidateScore != existingScore)
+            for (var index = 0; index < mergedRecords.Count; index++)
             {
-                return candidateScore > existingScore;
+                var score = GetRecordMatchScore(mergedRecords[index], candidate);
+                if (score <= 0)
+                {
+                    continue;
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestIndex = index;
+                }
             }
 
-            return GetRecordTextLength(candidate) > GetRecordTextLength(existing);
+            return bestIndex;
         }
 
-        private static int GetRecordCompletenessScore(Record record)
+        private static int GetRecordMatchScore(Record existing, Record candidate)
         {
-            var fieldScore = new[]
+            if (HasConflictingIdentifierValues(existing, candidate))
             {
-                record.Instrument,
-                record.Book,
-                record.Page,
-                record.Reception,
-                record.DocumentDate,
-                record.FilingDate,
-                record.Grantor,
-                record.Grantee,
-                record.LegalDescription,
-                record.Comments
-            }.Count(value => !string.IsNullOrWhiteSpace(value));
+                return 0;
+            }
 
-            return fieldScore + GetBoundingBoxCount(record.FieldBboxes);
+            var receptionMatches = KeyPartsMatch(existing.Reception, candidate.Reception);
+            var bookMatches = KeyPartsMatch(existing.Book, candidate.Book);
+            var pageMatches = KeyPartsMatch(existing.Page, candidate.Page);
+            var instrumentMatches = KeyPartsMatch(existing.Instrument, candidate.Instrument);
+            var documentDateMatches = KeyPartsMatch(existing.DocumentDate, candidate.DocumentDate);
+
+            if (receptionMatches)
+            {
+                return 300
+                    + (bookMatches ? 20 : 0)
+                    + (pageMatches ? 20 : 0)
+                    + (instrumentMatches ? 10 : 0)
+                    + (documentDateMatches ? 5 : 0);
+            }
+
+            if (bookMatches && pageMatches && instrumentMatches)
+            {
+                return 200 + (documentDateMatches ? 5 : 0);
+            }
+
+            if (bookMatches && pageMatches)
+            {
+                return 100 + (documentDateMatches ? 5 : 0);
+            }
+
+            return 0;
+        }
+
+        private static bool HasConflictingIdentifierValues(Record left, Record right)
+        {
+            return KeyPartsConflict(left.Reception, right.Reception)
+                || KeyPartsConflict(left.Book, right.Book)
+                || KeyPartsConflict(left.Page, right.Page)
+                || KeyPartsConflict(left.Instrument, right.Instrument)
+                || KeyPartsConflict(left.DocumentDate, right.DocumentDate);
+        }
+
+        private static bool KeyPartsMatch(string? left, string? right)
+            => NormalizeKeyPart(left) is { } normalizedLeft
+            && NormalizeKeyPart(right) is { } normalizedRight
+            && string.Equals(normalizedLeft, normalizedRight, StringComparison.Ordinal);
+
+        private static bool KeyPartsConflict(string? left, string? right)
+            => NormalizeKeyPart(left) is { } normalizedLeft
+            && NormalizeKeyPart(right) is { } normalizedRight
+            && !string.Equals(normalizedLeft, normalizedRight, StringComparison.Ordinal);
+
+        private static Record MergeRecords(Record existing, Record candidate)
+        {
+            var preferCandidate = CompareRecordConfidence(candidate, existing) > 0;
+
+            var instrument = MergeFieldWithBbox(existing.Instrument, candidate.Instrument, existing.FieldBboxes?.Instrument, candidate.FieldBboxes?.Instrument, preferCandidate);
+            var book = MergeFieldWithBbox(existing.Book, candidate.Book, existing.FieldBboxes?.Book, candidate.FieldBboxes?.Book, preferCandidate);
+            var page = MergeFieldWithBbox(existing.Page, candidate.Page, existing.FieldBboxes?.Page, candidate.FieldBboxes?.Page, preferCandidate);
+            var reception = MergeField(existing.Reception, candidate.Reception, preferCandidate);
+            var documentDate = MergeFieldWithBbox(existing.DocumentDate, candidate.DocumentDate, existing.FieldBboxes?.DocumentDate, candidate.FieldBboxes?.DocumentDate, preferCandidate);
+            var filingDate = MergeFieldWithBbox(existing.FilingDate, candidate.FilingDate, existing.FieldBboxes?.FilingDate, candidate.FieldBboxes?.FilingDate, preferCandidate);
+            var grantor = MergeFieldWithBbox(existing.Grantor, candidate.Grantor, existing.FieldBboxes?.Grantor, candidate.FieldBboxes?.Grantor, preferCandidate);
+            var grantee = MergeFieldWithBbox(existing.Grantee, candidate.Grantee, existing.FieldBboxes?.Grantee, candidate.FieldBboxes?.Grantee, preferCandidate);
+            var legalDescription = MergeFieldWithBbox(existing.LegalDescription, candidate.LegalDescription, existing.FieldBboxes?.LegalDescription, candidate.FieldBboxes?.LegalDescription, preferCandidate);
+            var comments = MergeField(existing.Comments, candidate.Comments, preferCandidate);
+
+            return new Record
+            {
+                Instrument = instrument.Value,
+                Book = book.Value,
+                Page = page.Value,
+                Reception = reception,
+                DocumentDate = documentDate.Value,
+                FilingDate = filingDate.Value,
+                Grantor = grantor.Value,
+                Grantee = grantee.Value,
+                LegalDescription = legalDescription.Value,
+                Comments = comments,
+                FieldBboxes = CreateFieldBboxes(
+                    instrument.Bbox,
+                    book.Bbox,
+                    page.Bbox,
+                    documentDate.Bbox,
+                    filingDate.Bbox,
+                    grantor.Bbox,
+                    grantee.Bbox,
+                    legalDescription.Bbox)
+            };
+        }
+
+        private static (string? Value, Bbox? Bbox) MergeFieldWithBbox(
+            string? existingValue,
+            string? candidateValue,
+            Bbox? existingBbox,
+            Bbox? candidateBbox,
+            bool preferCandidate)
+        {
+            if (!HasValue(existingValue))
+            {
+                return (candidateValue, CloneBoundingBox(candidateBbox));
+            }
+
+            if (!HasValue(candidateValue))
+            {
+                return (existingValue, CloneBoundingBox(existingBbox));
+            }
+
+            if (KeyPartsMatch(existingValue, candidateValue))
+            {
+                return preferCandidate
+                    ? (candidateValue, CloneBoundingBox(candidateBbox) ?? CloneBoundingBox(existingBbox))
+                    : (existingValue, CloneBoundingBox(existingBbox) ?? CloneBoundingBox(candidateBbox));
+            }
+
+            return preferCandidate
+                ? (candidateValue, CloneBoundingBox(candidateBbox))
+                : (existingValue, CloneBoundingBox(existingBbox));
+        }
+
+        private static string? MergeField(string? existingValue, string? candidateValue, bool preferCandidate)
+        {
+            if (!HasValue(existingValue))
+            {
+                return candidateValue;
+            }
+
+            if (!HasValue(candidateValue))
+            {
+                return existingValue;
+            }
+
+            if (KeyPartsMatch(existingValue, candidateValue))
+            {
+                return preferCandidate ? candidateValue : existingValue;
+            }
+
+            return preferCandidate ? candidateValue : existingValue;
         }
 
         private static int GetBoundingBoxCount(FieldBboxes? fieldBboxes)
@@ -678,6 +785,108 @@ namespace UnifiedPlatform.Service.Workers
             return boxes.Count(box => box is not null);
         }
 
+        private static FieldBboxes? CreateFieldBboxes(
+            Bbox? instrument,
+            Bbox? book,
+            Bbox? page,
+            Bbox? documentDate,
+            Bbox? filingDate,
+            Bbox? grantor,
+            Bbox? grantee,
+            Bbox? legalDescription)
+        {
+            if (instrument is null
+                && book is null
+                && page is null
+                && documentDate is null
+                && filingDate is null
+                && grantor is null
+                && grantee is null
+                && legalDescription is null)
+            {
+                return null;
+            }
+
+            return new FieldBboxes
+            {
+                Instrument = instrument,
+                Book = book,
+                Page = page,
+                DocumentDate = documentDate,
+                FilingDate = filingDate,
+                Grantor = grantor,
+                Grantee = grantee,
+                LegalDescription = legalDescription
+            };
+        }
+
+        private static Bbox? CloneBoundingBox(Bbox? boundingBox)
+        {
+            if (boundingBox is null)
+            {
+                return null;
+            }
+
+            return new Bbox
+            {
+                Page = boundingBox.Page,
+                X = boundingBox.X,
+                Y = boundingBox.Y,
+                Width = boundingBox.Width,
+                Height = boundingBox.Height
+            };
+        }
+
+        private static int CompareRecordConfidence(Record candidate, Record existing)
+        {
+            var candidateIdentifierCount = GetIdentifierFieldCount(candidate);
+            var existingIdentifierCount = GetIdentifierFieldCount(existing);
+            if (candidateIdentifierCount != existingIdentifierCount)
+            {
+                return candidateIdentifierCount.CompareTo(existingIdentifierCount);
+            }
+
+            var candidateNonIdentifierCount = GetNonIdentifierFieldCount(candidate);
+            var existingNonIdentifierCount = GetNonIdentifierFieldCount(existing);
+            if (candidateNonIdentifierCount != existingNonIdentifierCount)
+            {
+                return candidateNonIdentifierCount.CompareTo(existingNonIdentifierCount);
+            }
+
+            var candidateBoundingBoxes = GetBoundingBoxCount(candidate.FieldBboxes);
+            var existingBoundingBoxes = GetBoundingBoxCount(existing.FieldBboxes);
+            if (candidateBoundingBoxes != existingBoundingBoxes)
+            {
+                return candidateBoundingBoxes.CompareTo(existingBoundingBoxes);
+            }
+
+            return GetRecordTextLength(candidate).CompareTo(GetRecordTextLength(existing));
+        }
+
+        private static int GetIdentifierFieldCount(Record record)
+        {
+            return new[]
+            {
+                record.Instrument,
+                record.Book,
+                record.Page,
+                record.Reception,
+                record.DocumentDate
+            }.Count(HasValue);
+        }
+
+        private static int GetNonIdentifierFieldCount(Record record)
+        {
+            return new[]
+            {
+                record.FilingDate,
+                record.Grantor,
+                record.Grantee,
+                record.LegalDescription,
+                record.Comments
+            }.Count(HasValue);
+        }
+
         private static int GetRecordTextLength(Record record)
         {
             return new[]
@@ -693,9 +902,12 @@ namespace UnifiedPlatform.Service.Workers
                 record.LegalDescription,
                 record.Comments
             }
-            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Where(HasValue)
             .Sum(value => value!.Trim().Length);
         }
+
+        private static bool HasValue(string? value)
+            => !string.IsNullOrWhiteSpace(value);
 
         private static string? NormalizeKeyPart(string? value)
         {
