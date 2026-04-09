@@ -30,17 +30,21 @@ describe('TitleResearchRequestFileRow', () => {
       reviewStatus: 'PENDING',
       reviewedUtc: null,
       reviewedBy: null,
-      log: 'The worker could not parse page 2.',
+      failureCode: 'TRANSIENT_MODEL_ERROR',
+      failureSummary: 'The extraction service was temporarily unavailable while processing this file.',
       hasCorrections: false,
       canReview: true,
     });
     fixture.detectChanges();
   });
 
-  it('should render failed logs and pending review state', () => {
+  it('should render the issue summary and pending review state', () => {
     expect(fixture.nativeElement.textContent).toContain('Pending Review');
-    expect(fixture.nativeElement.textContent).toContain('Log');
-    expect(fixture.nativeElement.textContent).toContain('The worker could not parse page 2.');
+    expect(fixture.nativeElement.textContent).toContain('Issue');
+    expect(fixture.nativeElement.textContent).toContain(
+      'The extraction service was temporarily unavailable while processing this file.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Log');
   });
 
   it('should emit download and review events', () => {
@@ -78,7 +82,7 @@ describe('TitleResearchRequestFileRow', () => {
     expect(fixture.nativeElement.textContent).toContain('IN_PROGRESS');
   });
 
-  it('should not render the log section when no log is provided', () => {
+  it('should render a fallback issue summary when the API summary is empty', () => {
     fixture.componentRef.setInput('file', {
       id: 20,
       requestSetId: 10,
@@ -94,12 +98,16 @@ describe('TitleResearchRequestFileRow', () => {
       reviewStatus: 'PENDING',
       reviewedUtc: null,
       reviewedBy: null,
-      log: null,
+      failureCode: 'PROCESSING_ERROR',
+      failureSummary: 'This file could not be processed automatically.',
       hasCorrections: false,
       canReview: false,
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).not.toContain('Log');
+    expect(fixture.nativeElement.textContent).toContain('Issue');
+    expect(fixture.nativeElement.textContent).toContain(
+      'This file could not be processed automatically.',
+    );
   });
 });

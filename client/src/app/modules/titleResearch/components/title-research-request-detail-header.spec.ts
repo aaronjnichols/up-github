@@ -18,12 +18,14 @@ describe('TitleResearchRequestDetailHeader', () => {
     fixture.componentRef.setInput('request', {
       id: 42,
       name: 'Request 42',
-      status: 'PENDING',
+      status: 'FAILED',
       runbookUrl: null,
       createdBy: 'owner',
       createdUtc: 1,
       modifiedBy: 'owner',
       modifiedUtc: 1,
+      completedFileCount: 3,
+      failedFileCount: 2,
       requestSets: [],
     });
     fixture.componentRef.setInput('formattedCreatedAt', '1/1/1970, 12:00:00 AM');
@@ -32,7 +34,8 @@ describe('TitleResearchRequestDetailHeader', () => {
 
   it('should render request metadata', () => {
     expect(fixture.nativeElement.textContent).toContain('Request 42');
-    expect(fixture.nativeElement.textContent).toContain('PENDING');
+    expect(fixture.nativeElement.textContent).toContain('Completed with Errors');
+    expect(fixture.nativeElement.textContent).toContain('2 failed');
     expect(fixture.nativeElement.textContent).toContain('Created 1/1/1970, 12:00:00 AM by owner');
   });
 

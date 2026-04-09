@@ -19,6 +19,8 @@ public class TitleResearchRequestFileViewModel
     public long? ReviewedUtc { get; set; }
     public string? ReviewedBy { get; set; }
     public string? Log { get; set; }
+    public string? FailureCode { get; set; }
+    public string? FailureSummary { get; set; }
     public bool HasCorrections { get; set; }
     public bool CanReview { get; set; }
 }

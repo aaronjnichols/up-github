@@ -219,6 +219,14 @@ public class TitleResearchRequestsService(
                     .Where(s => !s.IsDeleted)
                     .SelectMany(s => s.TitleResearchRequestSetFiles)
                     .Count(f => !f.IsDeleted),
+                CompletedFileCount = x.TitleResearchRequestSets
+                    .Where(s => !s.IsDeleted)
+                    .SelectMany(s => s.TitleResearchRequestSetFiles)
+                    .Count(f => !f.IsDeleted && f.Status == CompletedStatus),
+                FailedFileCount = x.TitleResearchRequestSets
+                    .Where(s => !s.IsDeleted)
+                    .SelectMany(s => s.TitleResearchRequestSetFiles)
+                    .Count(f => !f.IsDeleted && f.Status == FailedStatus),
                 CreatedUtc = x.CreatedUtc,
                 CreatedBy = x.CreatedBy,
                 ModifiedUtc = x.ModifiedUtc,
@@ -735,6 +743,8 @@ public class TitleResearchRequestsService(
             RunbookUrl = IsRunbookReady(requestFiles)
                 ? string.Format(RequestRunbookPathFormat, entity.Id)
                 : null,
+            CompletedFileCount = CountCompletedFiles(requestFiles),
+            FailedFileCount = CountFailedFiles(requestFiles),
             CreatedUtc = entity.CreatedUtc,
             CreatedBy = entity.CreatedBy,
             ModifiedUtc = entity.ModifiedUtc,
@@ -756,6 +766,7 @@ public class TitleResearchRequestsService(
             .OrderBy(f => f.Id)
             .Select(f => MapToFileViewModel(entity.RequestId, f, includeLogs))
             .ToList();
+        var activeFiles = entity.TitleResearchRequestSetFiles.Where(f => !f.IsDeleted).ToList();
 
         return new TitleResearchRequestSetViewModel
         {
@@ -765,6 +776,8 @@ public class TitleResearchRequestsService(
             OutputUrl = IsRunbookReady(entity.TitleResearchRequestSetFiles)
                 ? string.Format(SetRunbookPathFormat, entity.RequestId, entity.Id)
                 : null,
+            CompletedFileCount = CountCompletedFiles(activeFiles),
+            FailedFileCount = CountFailedFiles(activeFiles),
             CreatedUtc = entity.CreatedUtc,
             CreatedBy = entity.CreatedBy,
             ModifiedUtc = entity.ModifiedUtc,
@@ -782,7 +795,12 @@ public class TitleResearchRequestsService(
         int requestId,
         TitleResearchRequestSetFile entity,
         bool includeLogs = true)
-        => new()
+    {
+        var failure = string.Equals(entity.Status, FailedStatus, StringComparison.OrdinalIgnoreCase)
+            ? TitleResearchFailureClassifier.Classify(entity.Log)
+            : null;
+
+        return new TitleResearchRequestFileViewModel
         {
             Id = entity.Id,
             RequestSetId = entity.RequestSetId,
@@ -801,9 +819,12 @@ public class TitleResearchRequestsService(
             ReviewedUtc = entity.ReviewedUtc,
             ReviewedBy = entity.ReviewedBy,
             Log = includeLogs ? entity.Log : null,
+            FailureCode = failure?.FailureCode,
+            FailureSummary = failure?.FailureSummary,
             HasCorrections = !string.IsNullOrWhiteSpace(entity.CorrectedResponse),
             CanReview = CanReview(entity)
         };
+    }
 
     private static string GetSetReviewStatus(IEnumerable<TitleResearchRequestSetFile> files)
     {
@@ -1147,4 +1168,10 @@ public class TitleResearchRequestsService(
             ? CompletedStatus
             : ProcessingStatus;
     }
+
+    private static int CountCompletedFiles(IEnumerable<TitleResearchRequestSetFile> files)
+        => files.Count(file => !file.IsDeleted && string.Equals(file.Status, CompletedStatus, StringComparison.OrdinalIgnoreCase));
+
+    private static int CountFailedFiles(IEnumerable<TitleResearchRequestSetFile> files)
+        => files.Count(file => !file.IsDeleted && string.Equals(file.Status, FailedStatus, StringComparison.OrdinalIgnoreCase));
 }

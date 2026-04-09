@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Common.Configuration;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.Services.TitleResearch;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.Models.TitleResearchSchema;
@@ -497,6 +498,81 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
+    public async Task GetVisibleSummariesAsync_WhenRequestHasCompletedAndFailedFiles_ReturnsCounts()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetVisibleSummariesAsync_WhenRequestHasCompletedAndFailedFiles_ReturnsCounts));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Name = "Mixed",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var requestSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        dbContext.TitleResearchRequestSetFiles.AddRange(
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "completed.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "1/1/completed.pdf",
+                Status = "COMPLETED",
+                ReviewStatus = "PENDING",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            },
+            new TitleResearchRequestSetFile
+            {
+                RequestSet = requestSet,
+                FileName = "failed.pdf",
+                FileType = "application/pdf",
+                FileSize = 123,
+                FileUrl = "1/1/failed.pdf",
+                Status = "FAILED",
+                ReviewStatus = "PENDING",
+                Log = "Python worker exited with status 1.",
+                CreatedUtc = now,
+                CreatedBy = "owner",
+                ModifiedUtc = now,
+                ModifiedBy = "owner",
+                IsDeleted = false
+            });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("admin"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.GetVisibleSummariesAsync("admin", true);
+
+        Assert.AreEqual(1, result.Count);
+        Assert.AreEqual(1, result[0].CompletedFileCount);
+        Assert.AreEqual(1, result[0].FailedFileCount);
+        Assert.AreEqual(2, result[0].FileCount);
+        Assert.AreEqual(1, result[0].RequestSetCount);
+    }
+
+    [TestMethod]
     public async Task GetVisibleByIdAsync_WhenUserIsNotOwner_ReturnsNotFound()
     {
         await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenUserIsNotOwner_ReturnsNotFound));
@@ -582,7 +658,13 @@ public class TitleResearchRequestsServiceTests
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(42, result.Value.Id);
         Assert.IsNull(result.Value.RunbookUrl);
+        Assert.AreEqual(0, result.Value.CompletedFileCount);
+        Assert.AreEqual(1, result.Value.FailedFileCount);
+        Assert.AreEqual(0, result.Value.RequestSets[0].CompletedFileCount);
+        Assert.AreEqual(1, result.Value.RequestSets[0].FailedFileCount);
         Assert.IsNull(result.Value.RequestSets[0].Files[0].Log);
+        Assert.AreEqual("PROCESSING_ERROR", result.Value.RequestSets[0].Files[0].FailureCode);
+        Assert.AreEqual("This file could not be processed automatically.", result.Value.RequestSets[0].Files[0].FailureSummary);
     }
 
     [TestMethod]
@@ -640,6 +722,71 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual("Python worker exited with status 1.", result.Value.RequestSets[0].Files[0].Log);
+        Assert.AreEqual(0, result.Value.CompletedFileCount);
+        Assert.AreEqual(1, result.Value.FailedFileCount);
+        Assert.AreEqual("PROCESSING_ERROR", result.Value.RequestSets[0].Files[0].FailureCode);
+        Assert.AreEqual("This file could not be processed automatically.", result.Value.RequestSets[0].Files[0].FailureSummary);
+    }
+
+    [TestMethod]
+    public async Task GetVisibleByIdAsync_WhenWorkerWritesStructuredFailureLog_ReturnsDerivedFailureSummary()
+    {
+        await using var dbContext = CreateDbContext(nameof(GetVisibleByIdAsync_WhenWorkerWritesStructuredFailureLog_ReturnsDerivedFailureSummary));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var request = new TitleResearchRequest
+        {
+            Id = 42,
+            Name = "Mine",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        var requestSet = new TitleResearchRequestSet
+        {
+            Request = request,
+            Name = "Set 1",
+            Status = "FAILED",
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        };
+        dbContext.TitleResearchRequestSetFiles.Add(new TitleResearchRequestSetFile
+        {
+            RequestSet = requestSet,
+            FileName = "failed.pdf",
+            FileType = "application/pdf",
+            FileSize = 123,
+            FileUrl = "42/1/failed.pdf",
+            Status = "FAILED",
+            ReviewStatus = "PENDING",
+            Log = TitleResearchFailureClassifier.FormatStructuredLog(
+                TitleResearchFailureClassifier.Create(TitleResearchFailureCodes.OversizedImage, 2, "11-20", true),
+                "Provider rejected the payload."),
+            CreatedUtc = now,
+            CreatedBy = "owner",
+            ModifiedUtc = now,
+            ModifiedBy = "owner",
+            IsDeleted = false
+        });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage());
+
+        var result = await service.GetVisibleByIdAsync(42, "owner", false);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("OVERSIZED_IMAGE", result.Value.RequestSets[0].Files[0].FailureCode);
+        Assert.AreEqual("This document image was too large to process automatically.", result.Value.RequestSets[0].Files[0].FailureSummary);
+        Assert.IsNull(result.Value.RequestSets[0].Files[0].Log);
     }
 
     [TestMethod]
@@ -729,6 +876,12 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual("/titleresearch/requests/42/runbook", result.Value.RunbookUrl);
+        Assert.AreEqual(2, result.Value.CompletedFileCount);
+        Assert.AreEqual(0, result.Value.FailedFileCount);
+        Assert.AreEqual(1, result.Value.RequestSets.Single(x => x.Name == "Set 1").CompletedFileCount);
+        Assert.AreEqual(0, result.Value.RequestSets.Single(x => x.Name == "Set 1").FailedFileCount);
+        Assert.AreEqual(1, result.Value.RequestSets.Single(x => x.Name == "Set 2").CompletedFileCount);
+        Assert.AreEqual(0, result.Value.RequestSets.Single(x => x.Name == "Set 2").FailedFileCount);
     }
 
     [TestMethod]
@@ -759,6 +912,10 @@ public class TitleResearchRequestsServiceTests
         Assert.AreEqual(
             $"/titleresearch/requests/{file.RequestSet.RequestId}/sets/{file.RequestSetId}/runbook",
             result.Value.RequestSets.Single().OutputUrl);
+        Assert.AreEqual(1, result.Value.CompletedFileCount);
+        Assert.AreEqual(1, result.Value.FailedFileCount);
+        Assert.AreEqual(1, result.Value.RequestSets.Single().CompletedFileCount);
+        Assert.AreEqual(1, result.Value.RequestSets.Single().FailedFileCount);
     }
 
     [TestMethod]
@@ -789,6 +946,8 @@ public class TitleResearchRequestsServiceTests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(42, result.Value.Id);
+        Assert.AreEqual(0, result.Value.CompletedFileCount);
+        Assert.AreEqual(0, result.Value.FailedFileCount);
     }
 
     [TestMethod]

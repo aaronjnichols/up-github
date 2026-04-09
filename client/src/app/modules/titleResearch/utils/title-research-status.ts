@@ -3,8 +3,40 @@ import {
   TitleResearchRequestSetViewModel,
 } from '../viewmodels/title-research-request';
 
+function normalizeTitleResearchStatus(status: string) {
+  return status.trim().toUpperCase();
+}
+
+function normalizeTitleResearchCount(value?: number | null) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+export function isCompletedWithErrorsTitleResearchStatus(
+  status: string,
+  completedFileCount?: number | null,
+  failedFileCount?: number | null,
+) {
+  return (
+    normalizeTitleResearchStatus(status) === 'FAILED' &&
+    normalizeTitleResearchCount(completedFileCount) > 0 &&
+    normalizeTitleResearchCount(failedFileCount) > 0
+  );
+}
+
+export function getTitleResearchDisplayStatus(
+  status: string,
+  completedFileCount?: number | null,
+  failedFileCount?: number | null,
+) {
+  return isCompletedWithErrorsTitleResearchStatus(status, completedFileCount, failedFileCount)
+    ? 'Completed with Errors'
+    : status;
+}
+
 export function getTitleResearchStatusBadgeClasses(status: string) {
-  switch (status.trim().toUpperCase()) {
+  switch (normalizeTitleResearchStatus(status)) {
+    case 'COMPLETED WITH ERRORS':
+      return 'badge-warning badge-soft';
     case 'COMPLETED':
     case 'COMPLETE':
     case 'SUCCEEDED':
@@ -30,8 +62,8 @@ export function getTitleResearchStatusBadgeClasses(status: string) {
 }
 
 export function shouldShowTitleResearchReviewStatusBadge(status: string, reviewStatus: string) {
-  const normalizedStatus = status.trim().toUpperCase();
-  const normalizedReviewStatus = reviewStatus.trim().toUpperCase();
+  const normalizedStatus = normalizeTitleResearchStatus(status);
+  const normalizedReviewStatus = normalizeTitleResearchStatus(reviewStatus);
 
   if (normalizedReviewStatus.length === 0) {
     return false;
@@ -45,11 +77,11 @@ export function shouldShowTitleResearchReviewStatusBadge(status: string, reviewS
 }
 
 export function shouldShowPendingTitleResearchReviewStatus(reviewStatus: string) {
-  return reviewStatus.trim().toUpperCase() === 'PENDING';
+  return normalizeTitleResearchStatus(reviewStatus) === 'PENDING';
 }
 
 export function shouldShowCompletedTitleResearchReviewStatus(reviewStatus: string) {
-  return reviewStatus.trim().toUpperCase() === 'REVIEWED';
+  return normalizeTitleResearchStatus(reviewStatus) === 'REVIEWED';
 }
 
 export function getPrimaryTitleResearchReviewFile(requestSet: TitleResearchRequestSetViewModel) {
@@ -63,15 +95,27 @@ export function getPrimaryTitleResearchReviewFile(requestSet: TitleResearchReque
 export function canRetryTitleResearchRequest(requestSets: TitleResearchRequestSetViewModel[]) {
   return requestSets.some(
     (requestSet) =>
-      requestSet.status.trim().toUpperCase() === 'FAILED' ||
-      requestSet.files.some((file) => file.status.trim().toUpperCase() === 'FAILED'),
+      normalizeTitleResearchStatus(requestSet.status) === 'FAILED' ||
+      requestSet.files.some((file) => normalizeTitleResearchStatus(file.status) === 'FAILED'),
   );
 }
 
-export function isCompletedTitleResearchStatus(status: string) {
-  return status.trim().toUpperCase() === 'COMPLETED';
+export function isCompletedTitleResearchStatus(
+  status: string,
+  completedFileCount?: number | null,
+  failedFileCount?: number | null,
+) {
+  const normalizedStatus = normalizeTitleResearchStatus(status);
+  return (
+    normalizedStatus === 'COMPLETED' ||
+    isCompletedWithErrorsTitleResearchStatus(status, completedFileCount, failedFileCount)
+  );
 }
 
 export function isFailedTitleResearchStatus(file: TitleResearchRequestFileViewModel) {
-  return file.status.trim().toUpperCase() === 'FAILED' && Boolean(file.log);
+  return normalizeTitleResearchStatus(file.status) === 'FAILED' && Boolean(file.log);
+}
+
+export function getTitleResearchFileFailureSummary(file: TitleResearchRequestFileViewModel) {
+  return file.failureSummary?.trim() || 'This file could not be processed automatically.';
 }

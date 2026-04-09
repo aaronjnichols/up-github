@@ -7,6 +7,8 @@ public class TitleResearchRequestSummaryViewModel
     public string Status { get; set; } = string.Empty;
     public int RequestSetCount { get; set; }
     public int FileCount { get; set; }
+    public int CompletedFileCount { get; set; }
+    public int FailedFileCount { get; set; }
     public long CreatedUtc { get; set; }
     public string CreatedBy { get; set; } = string.Empty;
     public long ModifiedUtc { get; set; }

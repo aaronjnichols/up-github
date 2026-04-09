@@ -3,6 +3,7 @@ import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import {
+  getTitleResearchDisplayStatus,
   getPrimaryTitleResearchReviewFile,
   getTitleResearchStatusBadgeClasses,
   isCompletedTitleResearchStatus,
@@ -39,20 +40,22 @@ type TitleResearchRequestSetFileFilter = 'all' | 'failed' | 'inProgress' | 'pend
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/65">
-              @if (requestSet().status.trim().toUpperCase() !== 'COMPLETED') {
-                <span class="badge badge-sm" [class]="getStatusBadgeClasses(requestSet().status)">
-                  {{ requestSet().status }}
+              @if (displayStatus() !== 'COMPLETED') {
+                <span class="badge badge-sm" [class]="statusBadgeClasses()">
+                  {{ displayStatus() }}
                 </span>
               }
               @if (
-                isCompletedStatus(requestSet().status) &&
+                isCompletedLikeStatus() &&
                 shouldShowPendingReviewStatus(requestSet().reviewStatus)
               ) {
                 <span
                   class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
                   Pending Review
                 </span>
-              } @else if (shouldShowCompletedReviewStatus(requestSet().reviewStatus)) {
+              } @else if (
+                isCompletedLikeStatus() && shouldShowCompletedReviewStatus(requestSet().reviewStatus)
+              ) {
                 <span
                   class="inline-flex size-7 items-center justify-center rounded-full border border-success/25 bg-success/12 text-success"
                   title="Reviewed">
@@ -70,6 +73,12 @@ type TitleResearchRequestSetFileFilter = 'all' | 'failed' | 'inProgress' | 'pend
                 class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
                 {{ requestSet().files.length }} file(s)
               </span>
+              @if (failedFileCount() > 0) {
+                <span
+                  class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
+                  {{ failedFileCount() }} failed
+                </span>
+              }
               @if (requestSet().reviewableFileCount > 0) {
                 <span
                   class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 font-medium">
@@ -195,6 +204,17 @@ export class TitleResearchRequestSetCard {
   readonly setRunbookRequested = output<TitleResearchRequestSetViewModel>();
 
   protected readonly activeFilter = signal<TitleResearchRequestSetFileFilter>('all');
+  protected readonly displayStatus = computed(() =>
+    getTitleResearchDisplayStatus(
+      this.requestSet().status,
+      this.requestSet().completedFileCount,
+      this.requestSet().failedFileCount,
+    ),
+  );
+  protected readonly statusBadgeClasses = computed(() =>
+    getTitleResearchStatusBadgeClasses(this.displayStatus()),
+  );
+  protected readonly failedFileCount = computed(() => this.requestSet().failedFileCount ?? 0);
   protected readonly filteredFiles = computed(() =>
     this.requestSet().files.filter((file) => this.matchesActiveFilter(file)),
   );
@@ -224,10 +244,6 @@ export class TitleResearchRequestSetCard {
     return getPrimaryTitleResearchReviewFile(this.requestSet());
   }
 
-  protected getStatusBadgeClasses(status: string) {
-    return getTitleResearchStatusBadgeClasses(status);
-  }
-
   protected shouldShowReviewStatusBadge(status: string, reviewStatus: string) {
     return shouldShowTitleResearchReviewStatusBadge(status, reviewStatus);
   }
@@ -240,8 +256,16 @@ export class TitleResearchRequestSetCard {
     return shouldShowCompletedTitleResearchReviewStatus(reviewStatus);
   }
 
-  protected isCompletedStatus(status: string) {
-    return isCompletedTitleResearchStatus(status);
+  protected isCompletedLikeStatus() {
+    return isCompletedTitleResearchStatus(
+      this.requestSet().status,
+      this.requestSet().completedFileCount,
+      this.requestSet().failedFileCount,
+    );
+  }
+
+  protected isCompletedStatus(status: string, completedFileCount?: number, failedFileCount?: number) {
+    return isCompletedTitleResearchStatus(status, completedFileCount, failedFileCount);
   }
 
   protected matchesActiveFilter(file: TitleResearchRequestFileViewModel) {

@@ -30,6 +30,8 @@ export type TitleResearchRequestFileViewModel = {
   reviewedUtc?: number | null;
   reviewedBy?: string | null;
   log?: string | null;
+  failureCode?: string | null;
+  failureSummary?: string | null;
   hasCorrections: boolean;
   canReview: boolean;
 };
@@ -45,6 +47,8 @@ export type TitleResearchRequestSetViewModel = {
   modifiedBy: string;
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
+  completedFileCount?: number;
+  failedFileCount?: number;
   reviewStatus: string;
   reviewedFileCount: number;
   reviewableFileCount: number;
@@ -63,6 +67,8 @@ export type TitleResearchRequestSummaryViewModel = {
   modifiedBy: string;
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
+  completedFileCount?: number;
+  failedFileCount?: number;
 };
 
 export type TitleResearchRequestViewModel = {
@@ -76,6 +82,8 @@ export type TitleResearchRequestViewModel = {
   modifiedBy: string;
   processingStartedUtc?: number;
   processingCompletedUtc?: number;
+  completedFileCount?: number;
+  failedFileCount?: number;
   requestSets: TitleResearchRequestSetViewModel[];
 };
 

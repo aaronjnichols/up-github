@@ -19,12 +19,14 @@ describe('TitleResearchRequestSetCard', () => {
     fixture.componentRef.setInput('requestSet', {
       id: 10,
       name: 'Parcel A',
-      status: 'COMPLETED',
+      status: 'FAILED',
       outputUrl: '/runbook',
       createdBy: 'owner',
       createdUtc: 1,
       modifiedBy: 'owner',
       modifiedUtc: 1,
+      completedFileCount: 1,
+      failedFileCount: 1,
       reviewStatus: 'PENDING',
       reviewedFileCount: 0,
       reviewableFileCount: 1,
@@ -53,6 +55,8 @@ describe('TitleResearchRequestSetCard', () => {
   });
 
   it('should render review state and runbook action', () => {
+    expect(fixture.nativeElement.textContent).toContain('Completed with Errors');
+    expect(fixture.nativeElement.textContent).toContain('1 failed');
     expect(fixture.nativeElement.textContent).toContain('Pending Review');
     expect(fixture.nativeElement.textContent).toContain('Download Runbook');
     expect(fixture.nativeElement.textContent).toContain('Review Set');
@@ -118,6 +122,8 @@ describe('TitleResearchRequestSetCard', () => {
       createdUtc: 1,
       modifiedBy: 'owner',
       modifiedUtc: 1,
+      completedFileCount: 1,
+      failedFileCount: 1,
       reviewStatus: 'REVIEWED',
       reviewedFileCount: 1,
       reviewableFileCount: 1,
@@ -163,7 +169,52 @@ describe('TitleResearchRequestSetCard', () => {
     });
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.textContent).toContain('Completed with Errors');
+    expect(fixture.nativeElement.textContent).toContain('1 failed');
     expect(fixture.nativeElement.textContent).toContain('Download Runbook');
+  });
+
+  it('should keep the failed label when all files failed', () => {
+    fixture.componentRef.setInput('requestSet', {
+      id: 10,
+      name: 'Parcel A',
+      status: 'FAILED',
+      outputUrl: null,
+      createdBy: 'owner',
+      createdUtc: 1,
+      modifiedBy: 'owner',
+      modifiedUtc: 1,
+      completedFileCount: 0,
+      failedFileCount: 1,
+      reviewStatus: 'PENDING',
+      reviewedFileCount: 0,
+      reviewableFileCount: 0,
+      files: [
+        {
+          id: 20,
+          requestSetId: 10,
+          fileName: 'failed.pdf',
+          fileType: 'application/pdf',
+          fileSize: 124,
+          status: 'FAILED',
+          createdBy: 'owner',
+          createdUtc: 1,
+          modifiedBy: 'owner',
+          modifiedUtc: 1,
+          downloadUrl: '/download-failed',
+          reviewStatus: 'PENDING',
+          reviewedUtc: null,
+          reviewedBy: null,
+          hasCorrections: false,
+          canReview: false,
+          log: 'Parsing failed',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('FAILED');
+    expect(fixture.nativeElement.textContent).not.toContain('Completed with Errors');
   });
 
   it('should filter files by failed, in-progress, and pending review states', () => {

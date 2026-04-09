@@ -4,6 +4,7 @@ import { Icon } from 'app/components/icon/icon';
 import { formatTitleResearchFileSize } from '../utils/title-research-format';
 import {
   getTitleResearchStatusBadgeClasses,
+  getTitleResearchFileFailureSummary,
   shouldShowCompletedTitleResearchReviewStatus,
   shouldShowPendingTitleResearchReviewStatus,
   shouldShowTitleResearchReviewStatusBadge,
@@ -57,12 +58,12 @@ import { TitleResearchRequestFileViewModel } from '../viewmodels/title-research-
               {{ formatFileSize(file().fileSize) }}
             </span>
           </div>
-          @if (file().status.trim().toUpperCase() === 'FAILED' && file().log) {
+          @if (file().status.trim().toUpperCase() === 'FAILED') {
             <div class="grid gap-1 text-xs">
-              <div class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">Log</div>
+              <div class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">Issue</div>
               <div
-                class="max-w-full overflow-x-auto rounded-xl border border-error/25 bg-error/10 px-2.5 py-2 whitespace-pre-wrap break-words text-base-content/80 [overflow-wrap:anywhere]">
-                {{ file().log }}
+                class="max-w-full overflow-x-auto rounded-xl border border-warning/25 bg-warning/10 px-2.5 py-2 whitespace-pre-wrap break-words text-base-content/80 [overflow-wrap:anywhere]">
+                {{ getFailureSummary() }}
               </div>
             </div>
           }
@@ -114,5 +115,9 @@ export class TitleResearchRequestFileRow {
 
   protected shouldShowCompletedReviewStatus(reviewStatus: string) {
     return shouldShowCompletedTitleResearchReviewStatus(reviewStatus);
+  }
+
+  protected getFailureSummary() {
+    return getTitleResearchFileFailureSummary(this.file());
   }
 }

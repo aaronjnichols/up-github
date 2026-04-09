@@ -18,9 +18,11 @@ describe('TitleResearchRequestSummaryCard', () => {
     fixture.componentRef.setInput('request', {
       id: 12,
       name: 'Parcel Request',
-      status: 'PROCESSING',
+      status: 'FAILED',
       requestSetCount: 2,
       fileCount: 5,
+      completedFileCount: 4,
+      failedFileCount: 1,
       createdUtc: 0,
       createdBy: 'owner',
       modifiedUtc: 0,
@@ -33,9 +35,10 @@ describe('TitleResearchRequestSummaryCard', () => {
 
   it('should render the request summary details', () => {
     expect(fixture.nativeElement.textContent).toContain('Parcel Request');
-    expect(fixture.nativeElement.textContent).toContain('PROCESSING');
+    expect(fixture.nativeElement.textContent).toContain('Completed with Errors');
     expect(fixture.nativeElement.textContent).toContain('2 set(s)');
     expect(fixture.nativeElement.textContent).toContain('5 file(s)');
+    expect(fixture.nativeElement.textContent).toContain('1 failed');
     expect(fixture.nativeElement.textContent).toContain('Created');
     expect(fixture.nativeElement.textContent).toContain('owner');
   });

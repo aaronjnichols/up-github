@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
-import { getTitleResearchStatusBadgeClasses } from '../utils/title-research-status';
+import {
+  getTitleResearchDisplayStatus,
+  getTitleResearchStatusBadgeClasses,
+} from '../utils/title-research-status';
 import { TitleResearchRequestViewModel } from '../viewmodels/title-research-request';
 
 @Component({
@@ -30,15 +33,21 @@ import { TitleResearchRequestViewModel } from '../viewmodels/title-research-requ
         <div class="space-y-2">
           <div class="text-lg font-semibold tracking-tight">{{ request().name }}</div>
           <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
-            @if (request().status.trim().toUpperCase() !== 'COMPLETED') {
-              <span class="badge badge-sm" [class]="getStatusBadgeClasses(request().status)">
-                {{ request().status }}
+            @if (displayStatus() !== 'COMPLETED') {
+              <span class="badge badge-sm" [class]="statusBadgeClasses()">
+                {{ displayStatus() }}
               </span>
             }
             <span
               class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 text-xs font-medium">
               {{ request().requestSets.length }} set(s)
             </span>
+            @if (failedFileCount() > 0) {
+              <span
+                class="rounded-full border border-base-300 bg-base-200/70 px-2.5 py-1 text-xs font-medium">
+                {{ failedFileCount() }} failed
+              </span>
+            }
           </div>
         </div>
         <div class="text-xs text-base-content/55 md:text-right">
@@ -68,7 +77,15 @@ export class TitleResearchRequestDetailHeader {
   /** Emits when the user wants to refresh the current request. */
   readonly refreshRequested = output<number>();
 
-  protected getStatusBadgeClasses(status: string) {
-    return getTitleResearchStatusBadgeClasses(status);
-  }
+  protected readonly displayStatus = computed(() =>
+    getTitleResearchDisplayStatus(
+      this.request().status,
+      this.request().completedFileCount,
+      this.request().failedFileCount,
+    ),
+  );
+  protected readonly statusBadgeClasses = computed(() =>
+    getTitleResearchStatusBadgeClasses(this.displayStatus()),
+  );
+  protected readonly failedFileCount = computed(() => this.request().failedFileCount ?? 0);
 }

@@ -6,9 +6,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.Services.TitleResearch;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.TitleResearchSchema;
 using UnifiedPlatform.Service.Models.TitleResearch;
+using UnifiedPlatform.Service.Services.TitleResearch;
 namespace UnifiedPlatform.Service.Workers
 {
     [SupportedOSPlatform("windows")]
@@ -19,6 +21,8 @@ namespace UnifiedPlatform.Service.Workers
         BlobServiceClient blobServiceClient
     ) : BackgroundService
     {
+        private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -75,94 +79,10 @@ namespace UnifiedPlatform.Service.Workers
                                 });
                             IChatClient chatClient = openAiClient.GetChatClient(configuration.GetValue<string>("TitleResearch:ModelId") ?? "google/gemini-3.1-pro-preview").AsIChatClient();
 
-                            var responseFormat = ChatResponseFormat.ForJsonSchema(JsonElement.Parse(
-                                """
-                                    {
-                                      "$schema": "http://json-schema.org/draft-07/schema#",
-                                      "title": "Parcel Records Schema",
-                                      "type": "object",
-                                      "required": ["schema_version", "parcel_id", "records"],
-                                      "properties": {
-                                        "schema_version": {
-                                          "type": "string",
-                                          "const": "1.0"
-                                        },
-                                        "parcel_id": {
-                                          "type": "string"
-                                        },
-                                        "records": {
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "required": [
-                                              "instrument", "book", "page", "reception",
-                                              "document_date", "filing_date", "grantor",
-                                              "grantee", "legal_description", "comments", "field_bboxes"
-                                            ],
-                                            "properties": {
-                                              "instrument": { "type": ["string", "null"] },
-                                              "book": {
-                                                "type": ["string", "null"],
-                                                "pattern": "^[0-9]+$",
-                                                "description": "Digits only, no letters or hyphens. Return null if not found."
-                                              },
-                                              "page": {
-                                                "type": ["string", "null"],
-                                                "pattern": "^[0-9]+$",
-                                                "description": "Digits only, no letters or hyphens. Return null if not found."
-                                              },
-                                              "reception": { "type": ["string", "null"] },
-                                              "document_date": {
-                                                "type": ["string", "null"],
-                                                "format": "date",
-                                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                                              },
-                                              "filing_date": {
-                                                "type": ["string", "null"],
-                                                "format": "date",
-                                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                                              },
-                                              "grantor": { "type": ["string", "null"] },
-                                              "grantee": { "type": ["string", "null"] },
-                                              "legal_description": { "type": ["string", "null"] },
-                                              "comments": { "type": ["string", "null"] },
-                                              "field_bboxes": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "instrument": { "$ref": "#/$defs/bbox" },
-                                                  "book": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
-                                                  "page": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
-                                                  "document_date": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
-                                                  "filing_date": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
-                                                  "grantor": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
-                                                  "grantee": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
-                                                  "legal_description": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      },
-                                      "$defs": {
-                                        "bbox": {
-                                          "type": "object",
-                                          "required": ["page", "x", "y", "width", "height"],
-                                          "properties": {
-                                            "page": { "type": "integer", "minimum": 1 },
-                                            "x": { "type": "number" },
-                                            "y": { "type": "number" },
-                                            "width": { "type": "number" },
-                                            "height": { "type": "number" },
-                                            "x1": { "type": "number" },
-                                            "y1": { "type": "number" },
-                                            "x2": { "type": "number" },
-                                            "y2": { "type": "number" }
-                                          }
-                                        }
-                                      }
-                                    }
-                                    """)
-                            );
+                            var responseFormat = CreateResponseFormat();
+                            var payloadOptions = GetPayloadOptions(configuration);
+                            var transientRetryCount = Math.Max(0, configuration.GetValue<int?>("TitleResearch:TransientRetryCount") ?? 2);
+                            var transientRetryBaseDelayMs = Math.Max(250, configuration.GetValue<int?>("TitleResearch:TransientRetryBaseDelayMs") ?? 2000);
 
                             foreach (var request in pendingRequests)
                             {
@@ -175,7 +95,6 @@ namespace UnifiedPlatform.Service.Workers
                                 foreach (var set in request.TitleResearchRequestSets
                                     .Where(x => string.Equals(x.Status, "PENDING", StringComparison.OrdinalIgnoreCase)))
                                 {
-                                    var records = new List<Record>();
                                     var setStartedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                     set.Status = "PROCESSING";
                                     set.ProcessingStartedUtc = setStartedUtc;
@@ -199,56 +118,40 @@ namespace UnifiedPlatform.Service.Workers
                                             var blobClient = containerClient.GetBlobClient(GetBlobPath(file, request.Id, set.Id));
                                             using var memoryStream = new MemoryStream();
                                             await blobClient.DownloadToAsync(memoryStream, stoppingToken);
-                                            var bytes = memoryStream.ToArray();
-                                            var fileContents = CreateFileContents(bytes, file);
-                                            if (fileContents.Count == 0)
-                                            {
-                                                throw new InvalidOperationException($"No image content was generated for file '{file.FileName}'.");
-                                            }
-                                            var userContents = new List<AIContent> { new TextContent(userPrompt.Prompt) };
-                                            userContents.AddRange(fileContents);
-
-                                            var response = await chatClient.GetResponseAsync(
-                                                [
-                                                    new(ChatRole.System, systemPrompt.Prompt),
-                                                    new(ChatRole.User, userContents)
-                                                ],
-                                                new ChatOptions
-                                                {
-                                                    MaxOutputTokens = configuration.GetValue<int>("TitleResearch:MaxTokens"),
-                                                    Temperature = configuration.GetValue<float>("TitleResearch:Temperature"),
-                                                    ResponseFormat = responseFormat
-                                                });
-
-                                            var parcelDataJson = response.Messages.FirstOrDefault()?.Text;
-
-                                            if (string.IsNullOrWhiteSpace(parcelDataJson))
-                                            {
-                                                file.Status = "FAILED";
-                                                file.Log = "The model returned an empty response.";
-                                                file.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                                                await dbContext.SaveChangesAsync(stoppingToken);
-                                                logger.LogError("No response from API request for file {FileId}", file.Id);
-                                                continue;
-                                            }
-
-                                            var parcelData = JsonSerializer.Deserialize<ParcelData>(parcelDataJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-                                            if (parcelData != null && parcelData.Records != null)
-                                                records.AddRange(parcelData.Records);
+                                            var parcelData = await ExtractParcelDataAsync(
+                                                memoryStream.ToArray(),
+                                                file,
+                                                systemPrompt.Prompt,
+                                                userPrompt.Prompt,
+                                                chatClient,
+                                                responseFormat,
+                                                payloadOptions,
+                                                transientRetryCount,
+                                                transientRetryBaseDelayMs,
+                                                stoppingToken);
 
                                             file.Status = "COMPLETED";
-                                            file.Response = parcelDataJson;
+                                            file.Response = JsonSerializer.Serialize(parcelData);
                                             file.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                             await dbContext.SaveChangesAsync(stoppingToken);
                                         }
                                         catch (Exception ex)
                                         {
+                                            var failureInfo = ex is TitleResearchProcessingException processingException
+                                                ? processingException.FailureInfo
+                                                : TitleResearchFailureClassifier.Classify(ex);
+
                                             file.Status = "FAILED";
-                                            file.Log = ex.ToString();
+                                            file.Log = TitleResearchFailureClassifier.FormatStructuredLog(failureInfo, ex.ToString());
                                             file.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                             await dbContext.SaveChangesAsync(stoppingToken);
-                                            logger.LogError(ex, "Failed to process {FileId}", file.Id);
+                                            logger.LogError(
+                                                ex,
+                                                "Failed to process {FileId} with {FailureCode} after {Attempts} attempt(s) for batch {BatchRange}",
+                                                file.Id,
+                                                failureInfo.Code,
+                                                failureInfo.Attempts,
+                                                failureInfo.BatchRange ?? "all");
                                         }
                                     }
 
@@ -297,24 +200,553 @@ namespace UnifiedPlatform.Service.Workers
             }
         }
 
-        private static List<AIContent> CreateFileContents(byte[] bytes, TitleResearchRequestSetFile file)
+        private async Task<ParcelData> ExtractParcelDataAsync(
+            byte[] bytes,
+            TitleResearchRequestSetFile file,
+            string systemPrompt,
+            string userPrompt,
+            IChatClient chatClient,
+            ChatResponseFormat responseFormat,
+            TitleResearchPayloadOptions payloadOptions,
+            int transientRetryCount,
+            int transientRetryBaseDelayMs,
+            CancellationToken cancellationToken)
         {
+            var preparedFile = CreatePreparedFile(bytes, file, payloadOptions);
+            var batches = TitleResearchPayloadPlanner.PlanBatches(preparedFile.Pages, payloadOptions);
+            if (batches.Count == 0)
+            {
+                throw CreateProcessingException(
+                    TitleResearchFailureCodes.FileConversionError,
+                    1,
+                    "all",
+                    false,
+                    "No image content was generated for this file.");
+            }
+
+            var batchResults = new List<ParcelData>(batches.Count);
+            foreach (var batch in batches)
+            {
+                var batchResult = await ExecuteBatchAsync(
+                    batch,
+                    preparedFile.Pages.Count,
+                    systemPrompt,
+                    userPrompt,
+                    chatClient,
+                    responseFormat,
+                    payloadOptions,
+                    transientRetryCount,
+                    transientRetryBaseDelayMs,
+                    cancellationToken);
+                OffsetBoundingBoxes(batchResult.Records ?? [], batch.StartPage - 1);
+                batchResults.Add(batchResult);
+            }
+
+            return MergeBatchResults(batchResults);
+        }
+
+        private async Task<ParcelData> ExecuteBatchAsync(
+            TitleResearchBatch batch,
+            int totalPages,
+            string systemPrompt,
+            string userPrompt,
+            IChatClient chatClient,
+            ChatResponseFormat responseFormat,
+            TitleResearchPayloadOptions payloadOptions,
+            int transientRetryCount,
+            int transientRetryBaseDelayMs,
+            CancellationToken cancellationToken)
+        {
+            var activeBatch = batch;
+            var oversizedRetryUsed = false;
+            var emptyResponseRetryUsed = false;
+            var transientRetriesUsed = 0;
+            var usedCompaction = activeBatch.Pages.Any(page => page.UsedCompaction);
+            var attempt = 0;
+
+            while (true)
+            {
+                attempt++;
+                try
+                {
+                    var userContents = BuildBatchUserContents(userPrompt, activeBatch, totalPages);
+                    var response = await chatClient.GetResponseAsync(
+                        [
+                            new(ChatRole.System, systemPrompt),
+                            new(ChatRole.User, userContents)
+                        ],
+                        new ChatOptions
+                        {
+                            MaxOutputTokens = configuration.GetValue<int>("TitleResearch:MaxTokens"),
+                            Temperature = configuration.GetValue<float>("TitleResearch:Temperature"),
+                            ResponseFormat = responseFormat
+                        },
+                        cancellationToken);
+
+                    var parcelDataJson = response.Messages.FirstOrDefault()?.Text;
+                    if (string.IsNullOrWhiteSpace(parcelDataJson))
+                    {
+                        if (!emptyResponseRetryUsed)
+                        {
+                            emptyResponseRetryUsed = true;
+                            await DelayRetryAsync(1, transientRetryBaseDelayMs, cancellationToken);
+                            continue;
+                        }
+
+                        throw CreateProcessingException(
+                            TitleResearchFailureCodes.EmptyModelResponse,
+                            attempt,
+                            activeBatch.Range,
+                            usedCompaction,
+                            "The model returned an empty response.");
+                    }
+
+                    var parcelData = JsonSerializer.Deserialize<ParcelData>(parcelDataJson, SerializerOptions);
+                    if (parcelData is null)
+                    {
+                        throw CreateProcessingException(
+                            TitleResearchFailureCodes.ProcessingError,
+                            attempt,
+                            activeBatch.Range,
+                            usedCompaction,
+                            "Unable to deserialize the model response.");
+                    }
+
+                    parcelData.Records ??= [];
+                    return parcelData;
+                }
+                catch (TitleResearchProcessingException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    if (IsOversizedFailure(ex))
+                    {
+                        if (!oversizedRetryUsed)
+                        {
+                            activeBatch = RebuildBatchWithAggressiveCompaction(activeBatch, payloadOptions);
+                            oversizedRetryUsed = true;
+                            usedCompaction = true;
+                            continue;
+                        }
+
+                        throw CreateProcessingException(
+                            TitleResearchFailureCodes.OversizedImage,
+                            attempt,
+                            activeBatch.Range,
+                            usedCompaction,
+                            "The extraction request exceeded the provider size limit.",
+                            ex);
+                    }
+
+                    if (IsTransientFailure(ex))
+                    {
+                        if (transientRetriesUsed < transientRetryCount)
+                        {
+                            transientRetriesUsed++;
+                            await DelayRetryAsync(transientRetriesUsed, transientRetryBaseDelayMs, cancellationToken);
+                            continue;
+                        }
+
+                        throw CreateProcessingException(
+                            TitleResearchFailureCodes.TransientModelError,
+                            attempt,
+                            activeBatch.Range,
+                            usedCompaction,
+                            "The extraction service was temporarily unavailable.",
+                            ex);
+                    }
+
+                    throw CreateProcessingException(
+                        TitleResearchFailureClassifier.Classify(ex, attempt, activeBatch.Range, usedCompaction).Code,
+                        attempt,
+                        activeBatch.Range,
+                        usedCompaction,
+                        "The file could not be processed automatically.",
+                        ex);
+                }
+            }
+        }
+
+        private static ChatResponseFormat CreateResponseFormat()
+        {
+            return ChatResponseFormat.ForJsonSchema(JsonElement.Parse(
+                """
+                    {
+                      "$schema": "http://json-schema.org/draft-07/schema#",
+                      "title": "Parcel Records Schema",
+                      "type": "object",
+                      "required": ["schema_version", "parcel_id", "records"],
+                      "properties": {
+                        "schema_version": {
+                          "type": "string",
+                          "const": "1.0"
+                        },
+                        "parcel_id": {
+                          "type": "string"
+                        },
+                        "records": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "instrument", "book", "page", "reception",
+                              "document_date", "filing_date", "grantor",
+                              "grantee", "legal_description", "comments", "field_bboxes"
+                            ],
+                            "properties": {
+                              "instrument": { "type": ["string", "null"] },
+                              "book": {
+                                "type": ["string", "null"],
+                                "pattern": "^[0-9]+$",
+                                "description": "Digits only, no letters or hyphens. Return null if not found."
+                              },
+                              "page": {
+                                "type": ["string", "null"],
+                                "pattern": "^[0-9]+$",
+                                "description": "Digits only, no letters or hyphens. Return null if not found."
+                              },
+                              "reception": { "type": ["string", "null"] },
+                              "document_date": {
+                                "type": ["string", "null"],
+                                "format": "date",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "filing_date": {
+                                "type": ["string", "null"],
+                                "format": "date",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "grantor": { "type": ["string", "null"] },
+                              "grantee": { "type": ["string", "null"] },
+                              "legal_description": { "type": ["string", "null"] },
+                              "comments": { "type": ["string", "null"] },
+                              "field_bboxes": {
+                                "type": "object",
+                                "properties": {
+                                  "instrument": { "$ref": "#/$defs/bbox" },
+                                  "book": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "page": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "document_date": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "filing_date": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "grantor": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "grantee": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "legal_description": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "$defs": {
+                        "bbox": {
+                          "type": "object",
+                          "required": ["page", "x", "y", "width", "height"],
+                          "properties": {
+                            "page": { "type": "integer", "minimum": 1 },
+                            "x": { "type": "number" },
+                            "y": { "type": "number" },
+                            "width": { "type": "number" },
+                            "height": { "type": "number" },
+                            "x1": { "type": "number" },
+                            "y1": { "type": "number" },
+                            "x2": { "type": "number" },
+                            "y2": { "type": "number" }
+                          }
+                        }
+                      }
+                    }
+                    """));
+        }
+
+        private static TitleResearchPayloadOptions GetPayloadOptions(IConfiguration configuration)
+        {
+            return new(
+                MaxPagesPerCall: Math.Max(1, configuration.GetValue<int?>("TitleResearch:MaxPagesPerCall") ?? 10),
+                BatchOverlapPages: Math.Max(0, configuration.GetValue<int?>("TitleResearch:BatchOverlapPages") ?? 1),
+                MaxPayloadBytesPerCall: Math.Max(1, configuration.GetValue<int?>("TitleResearch:MaxPayloadBytesPerCall") ?? 12_582_912),
+                ImageMaxBytes: Math.Max(1, configuration.GetValue<int?>("TitleResearch:ImageMaxBytes") ?? 4_194_304),
+                ImageMaxLongSidePixels: Math.Max(256, configuration.GetValue<int?>("TitleResearch:ImageMaxLongSidePixels") ?? 2200),
+                ImageJpegQuality: Math.Clamp(configuration.GetValue<int?>("TitleResearch:ImageJpegQuality") ?? 80, 40, 95));
+        }
+
+        private static TitleResearchPreparedFile CreatePreparedFile(
+            byte[] bytes,
+            TitleResearchRequestSetFile file,
+            TitleResearchPayloadOptions payloadOptions)
+        {
+            var pages = new List<TitleResearchPreparedPage>();
             if (IsPdf(file))
             {
                 var pageCount = PDFtoImage.Conversion.ToImages(bytes, Range.All).Count();
-                var pdfPages = new List<AIContent>(pageCount);
                 for (var pageIndex = 0; pageIndex < pageCount; pageIndex++)
                 {
                     using var pdfStream = new MemoryStream(bytes, writable: false);
                     using var imageStream = new MemoryStream();
                     PDFtoImage.Conversion.SavePng(imageStream, pdfStream, pageIndex, false, null, new PDFtoImage.RenderOptions());
-                    pdfPages.Add(new DataContent(imageStream.ToArray(), "image/png"));
+                    pages.Add(TitleResearchPayloadPlanner.PreparePage(imageStream.ToArray(), "image/png", pageIndex + 1, payloadOptions));
                 }
-
-                return pdfPages;
+            }
+            else
+            {
+                pages.Add(TitleResearchPayloadPlanner.PreparePage(bytes, GetMediaType(file), 1, payloadOptions));
             }
 
-            return [new DataContent(bytes, GetMediaType(file))];
+            if (pages.Count == 0)
+            {
+                throw CreateProcessingException(
+                    TitleResearchFailureCodes.FileConversionError,
+                    1,
+                    "all",
+                    false,
+                    $"No image content was generated for file '{file.FileName}'.");
+            }
+
+            return TitleResearchPayloadPlanner.PrepareFile(pages);
+        }
+
+        private static TitleResearchBatch RebuildBatchWithAggressiveCompaction(
+            TitleResearchBatch batch,
+            TitleResearchPayloadOptions payloadOptions)
+        {
+            var pages = batch.Pages
+                .Select(page => TitleResearchPayloadPlanner.CompactPageAggressively(page, payloadOptions))
+                .ToList();
+            return new(batch.StartPage, batch.EndPage, pages, pages.Sum(page => page.ByteCount));
+        }
+
+        private static List<AIContent> BuildBatchUserContents(string userPrompt, TitleResearchBatch batch, int totalPages)
+        {
+            var contents = new List<AIContent> { new TextContent(userPrompt) };
+            if (totalPages > 1)
+            {
+                contents.Add(new TextContent(BuildBatchContext(batch, totalPages)));
+            }
+
+            contents.AddRange(batch.Pages.Select(page => (AIContent)new DataContent(page.Data, page.MediaType)));
+            return contents;
+        }
+
+        private static string BuildBatchContext(TitleResearchBatch batch, int totalPages)
+        {
+            return
+                $"Only document pages {batch.StartPage}-{batch.EndPage} of {totalPages} total pages are attached in this batch. " +
+                "Treat the first attached image as batch page 1 when returning field_bboxes.page values, then increment sequentially within the attached images only. " +
+                "Do not reference pages outside the attached batch.";
+        }
+
+        private static void OffsetBoundingBoxes(IEnumerable<Record> records, int pageOffset)
+        {
+            if (pageOffset <= 0)
+            {
+                return;
+            }
+
+            foreach (var record in records)
+            {
+                if (record.FieldBboxes is null)
+                {
+                    continue;
+                }
+
+                OffsetBoundingBox(record.FieldBboxes.Instrument, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.Book, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.Page, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.DocumentDate, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.FilingDate, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.Grantor, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.Grantee, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.LegalDescription, pageOffset);
+            }
+        }
+
+        private static void OffsetBoundingBox(Bbox? boundingBox, int pageOffset)
+        {
+            if (boundingBox is not null)
+            {
+                boundingBox.Page += pageOffset;
+            }
+        }
+
+        private static ParcelData MergeBatchResults(IReadOnlyList<ParcelData> batchResults)
+        {
+            var mergedRecords = new List<Record>();
+            var businessKeyIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            foreach (var record in batchResults.SelectMany(result => result.Records ?? []))
+            {
+                var businessKey = GetRecordBusinessKey(record);
+                if (businessKey is null)
+                {
+                    mergedRecords.Add(record);
+                    continue;
+                }
+
+                if (!businessKeyIndex.TryGetValue(businessKey, out var existingIndex))
+                {
+                    businessKeyIndex[businessKey] = mergedRecords.Count;
+                    mergedRecords.Add(record);
+                    continue;
+                }
+
+                if (IsRicherRecord(record, mergedRecords[existingIndex]))
+                {
+                    mergedRecords[existingIndex] = record;
+                }
+            }
+
+            return new ParcelData
+            {
+                SchemaVersion = batchResults
+                    .Select(result => result.SchemaVersion)
+                    .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
+                    ?? "1.0",
+                ParcelId = batchResults
+                    .Select(result => result.ParcelId)
+                    .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)),
+                Records = mergedRecords
+            };
+        }
+
+        private static string? GetRecordBusinessKey(Record record)
+        {
+            var parts = new[]
+            {
+                NormalizeKeyPart(record.Reception),
+                NormalizeKeyPart(record.Book),
+                NormalizeKeyPart(record.Page),
+                NormalizeKeyPart(record.Instrument),
+                NormalizeKeyPart(record.DocumentDate)
+            };
+
+            return parts.All(string.IsNullOrWhiteSpace)
+                ? null
+                : string.Join("|", parts.Select(part => part ?? string.Empty));
+        }
+
+        private static bool IsRicherRecord(Record candidate, Record existing)
+        {
+            var candidateScore = GetRecordCompletenessScore(candidate);
+            var existingScore = GetRecordCompletenessScore(existing);
+            if (candidateScore != existingScore)
+            {
+                return candidateScore > existingScore;
+            }
+
+            return GetRecordTextLength(candidate) > GetRecordTextLength(existing);
+        }
+
+        private static int GetRecordCompletenessScore(Record record)
+        {
+            var fieldScore = new[]
+            {
+                record.Instrument,
+                record.Book,
+                record.Page,
+                record.Reception,
+                record.DocumentDate,
+                record.FilingDate,
+                record.Grantor,
+                record.Grantee,
+                record.LegalDescription,
+                record.Comments
+            }.Count(value => !string.IsNullOrWhiteSpace(value));
+
+            return fieldScore + GetBoundingBoxCount(record.FieldBboxes);
+        }
+
+        private static int GetBoundingBoxCount(FieldBboxes? fieldBboxes)
+        {
+            if (fieldBboxes is null)
+            {
+                return 0;
+            }
+
+            var boxes = new Bbox?[]
+            {
+                fieldBboxes.Instrument,
+                fieldBboxes.Book,
+                fieldBboxes.Page,
+                fieldBboxes.DocumentDate,
+                fieldBboxes.FilingDate,
+                fieldBboxes.Grantor,
+                fieldBboxes.Grantee,
+                fieldBboxes.LegalDescription
+            };
+
+            return boxes.Count(box => box is not null);
+        }
+
+        private static int GetRecordTextLength(Record record)
+        {
+            return new[]
+            {
+                record.Instrument,
+                record.Book,
+                record.Page,
+                record.Reception,
+                record.DocumentDate,
+                record.FilingDate,
+                record.Grantor,
+                record.Grantee,
+                record.LegalDescription,
+                record.Comments
+            }
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Sum(value => value!.Trim().Length);
+        }
+
+        private static string? NormalizeKeyPart(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            return string.Join(" ", value.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                .ToUpperInvariant();
+        }
+
+        private static bool IsOversizedFailure(Exception exception)
+        {
+            return exception is ClientResultException clientResultException
+                ? TitleResearchFailureClassifier.IsOversizedPayload(clientResultException.Status, clientResultException.Message)
+                : TitleResearchFailureClassifier.IsOversizedPayload(null, exception.Message);
+        }
+
+        private static bool IsTransientFailure(Exception exception)
+        {
+            return exception switch
+            {
+                TaskCanceledException => true,
+                HttpRequestException => true,
+                TimeoutException => true,
+                ClientResultException clientResultException => TitleResearchFailureClassifier.IsTransientStatus(clientResultException.Status),
+                _ => false
+            };
+        }
+
+        private static async Task DelayRetryAsync(int attempt, int baseDelayMs, CancellationToken cancellationToken)
+        {
+            var exponent = Math.Max(0, attempt - 1);
+            var multiplier = Math.Min(8, 1 << Math.Min(exponent, 3));
+            var jitterMs = Random.Shared.Next(0, 250);
+            await Task.Delay(TimeSpan.FromMilliseconds(baseDelayMs * multiplier + jitterMs), cancellationToken);
+        }
+
+        private static TitleResearchProcessingException CreateProcessingException(
+            string failureCode,
+            int attempts,
+            string? batchRange,
+            bool usedCompaction,
+            string message,
+            Exception? innerException = null)
+        {
+            return new(
+                TitleResearchFailureClassifier.Create(failureCode, attempts, batchRange, usedCompaction),
+                message,
+                innerException);
         }
 
         private static string? GetNotificationUsername(TitleResearchRequest request)
@@ -514,6 +946,14 @@ namespace UnifiedPlatform.Service.Workers
             return statuses.All(status => string.Equals(status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
                 ? "COMPLETED"
                 : "PROCESSING";
+        }
+
+        private sealed class TitleResearchProcessingException(
+            TitleResearchFailureInfo failureInfo,
+            string message,
+            Exception? innerException = null) : Exception(message, innerException)
+        {
+            public TitleResearchFailureInfo FailureInfo { get; } = failureInfo;
         }
     }
 }
