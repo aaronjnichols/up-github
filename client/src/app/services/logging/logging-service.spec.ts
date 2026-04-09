@@ -84,6 +84,46 @@ describe('LoggingService', () => {
     req.flush({});
   });
 
+  it('should keep snapshot route when caller data includes normalizedRoute', () => {
+    service
+      .logBreakingError({
+        category: 'runtime',
+        data: {
+          normalizedRoute: '',
+        },
+        message: 'Runtime failure',
+        source: 'global-error-handler',
+      })
+      .subscribe();
+
+    const req = httpMock.expectOne((request) => request.url.endsWith('/logs'));
+    expect(req.request.body.data.normalizedRoute).toBe('/');
+    req.flush({});
+  });
+
+  it('should preserve caller telemetry context fields when provided', () => {
+    service
+      .logBreakingError({
+        category: 'http',
+        data: {
+          breadcrumbs: ['request-started'],
+          normalizedRoute: '/taskTracker/board/42',
+          operationName: 'GET /api/tasks',
+          traceId: 'trace-from-request',
+        },
+        message: 'Client breaking HTTP failure',
+        source: 'credentials-interceptor',
+      })
+      .subscribe();
+
+    const req = httpMock.expectOne((request) => request.url.endsWith('/logs'));
+    expect(req.request.body.data.breadcrumbs).toEqual(['request-started']);
+    expect(req.request.body.data.normalizedRoute).toBe('/taskTracker/board/42');
+    expect(req.request.body.data.operationName).toBe('GET /api/tasks');
+    expect(req.request.body.data.traceId).toBe('trace-from-request');
+    req.flush({});
+  });
+
   it('should suppress duplicate breaking client logs within the dedupe window', () => {
     service
       .logBreakingError({

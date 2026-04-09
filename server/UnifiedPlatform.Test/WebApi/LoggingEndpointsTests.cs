@@ -404,6 +404,46 @@ namespace UnifiedPlatform.Test.WebApi
         }
 
         [TestMethod]
+        public async Task CreateLogAsync_WhenNormalizedRouteIsMissing_ResolvesRouteFromUrl()
+        {
+            var loggingService = new Mock<ILoggingService>();
+            var applicationInsightsService = new Mock<IApplicationInsightsService>();
+            var emailService = new Mock<IEmailService>();
+            var memoryCache = new MemoryCache(new MemoryCacheOptions());
+            var configuration = new Mock<IConfiguration>();
+            var logger = new Mock<ILogger<Module>>();
+            ClientLogViewModel? capturedLog = null;
+            loggingService
+                .Setup(x => x.Log(It.IsAny<ClientLogViewModel>()))
+                .Callback<ClientLogViewModel>(log => capturedLog = log)
+                .Returns(Task.CompletedTask);
+            var context = new DefaultHttpContext();
+            context.Request.Headers.Referer = "https://portal.atwell.com/support";
+            var request = CreateValidRequest();
+            request.Data!.NormalizedRoute = null;
+            request.Data.Url = "https://portal.atwell.com/taskTracker/board/42?tab=overview#pane";
+
+            var result = await LoggingEndpoints.CreateLogAsync(
+                request,
+                loggingService.Object,
+                applicationInsightsService.Object,
+                emailService.Object,
+                memoryCache,
+                configuration.Object,
+                logger.Object,
+                context);
+
+            var status = result as IStatusCodeHttpResult;
+            Assert.IsNotNull(status);
+            Assert.AreEqual(StatusCodes.Status200OK, status.StatusCode);
+            Assert.IsNotNull(capturedLog);
+            Assert.IsInstanceOfType(capturedLog.Data, typeof(BreakingClientLogDataRequest));
+
+            var data = (BreakingClientLogDataRequest)capturedLog.Data!;
+            Assert.AreEqual("/taskTracker/board/42", data.NormalizedRoute);
+        }
+
+        [TestMethod]
         public async Task CreateLogAsync_WhenPersistenceFails_ReturnsOkAndTracksTelemetryHealth()
         {
             var loggingService = new Mock<ILoggingService>();

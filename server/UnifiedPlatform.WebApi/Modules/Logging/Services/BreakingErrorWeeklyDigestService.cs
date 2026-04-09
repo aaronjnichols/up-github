@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
@@ -11,11 +12,19 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
     {
         private const string DefaultAlertRecipient = "portal@atwell.com";
         private const string WeeklyDigestEnabledConfigKey = "TelemetryAlerts:BreakingWeeklyDigestEnabled";
-        private const string WeeklyDigestMaxCatchUpPeriodsConfigKey = "TelemetryAlerts:BreakingWeeklyDigestMaxCatchUpPeriods";
         private const string DigestStatusFailed = "Failed";
         private const string DigestStatusProcessing = "Processing";
         private const string DigestStatusSent = "Sent";
-        private const int DefaultMaxCatchUpPeriods = 4;
+        private const int TopSignatureLimit = 10;
+        private static readonly Regex GuidTokenRegex = new(
+            @"\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex HexTokenRegex = new(
+            @"\b0x[0-9a-f]+\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex NumberTokenRegex = new(
+            @"\b\d{3,}\b",
+            RegexOptions.Compiled);
         private static readonly TimeSpan NormalCheckInterval = TimeSpan.FromDays(1);
         private static readonly TimeSpan RetryCheckInterval = TimeSpan.FromMinutes(15);
         private static readonly TimeSpan WeeklyDigestPeriod = TimeSpan.FromDays(7);
@@ -79,27 +88,31 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                 return false;
             }
 
+            var targetPeriodEndUtc = latestEligibleBoundaryUtc.Value.ToUnixTimeMilliseconds();
             await using var scope = _scopeFactory.CreateAsyncScope();
             var dataContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
             var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
-            var periodEndTimestamps = await GetPeriodEndTimestampsToProcessAsync(
+            var shouldProcessTargetPeriod = await ShouldProcessPeriodAsync(
                 dataContext,
-                latestEligibleBoundaryUtc.Value,
-                GetConfiguredMaxCatchUpPeriods(),
+                targetPeriodEndUtc,
                 nowTimestampUtc,
                 cancellationToken);
-            foreach (var periodEndTimestampUtc in periodEndTimestamps)
+            if (shouldProcessTargetPeriod)
             {
                 await ProcessWeeklyDigestPeriodAsync(
                     dataContext,
                     emailService,
                     sender,
                     recipient,
-                    periodEndTimestampUtc,
+                    targetPeriodEndUtc,
                     cancellationToken);
             }
 
-            return await HasRetryableDigestReportsAsync(dataContext, nowTimestampUtc, cancellationToken);
+            return await HasRetryableDigestReportForPeriodAsync(
+                dataContext,
+                targetPeriodEndUtc,
+                nowTimestampUtc,
+                cancellationToken);
         }
 
         private bool IsWeeklyDigestEnabled()
@@ -132,16 +145,6 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return true;
         }
 
-        private int GetConfiguredMaxCatchUpPeriods()
-        {
-            if (!int.TryParse(_configuration[WeeklyDigestMaxCatchUpPeriodsConfigKey], out var configured))
-            {
-                return DefaultMaxCatchUpPeriods;
-            }
-
-            return Math.Clamp(configured, 1, 52);
-        }
-
         private static DateTimeOffset? GetLatestEligibleBoundaryUtc(DateTimeOffset nowUtc)
         {
             var currentBoundaryUtc = GetCurrentWeekBoundaryUtc(nowUtc);
@@ -167,8 +170,9 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return delay < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : delay;
         }
 
-        private static async Task<bool> HasRetryableDigestReportsAsync(
+        private static async Task<bool> HasRetryableDigestReportForPeriodAsync(
             UnifiedPlatformDataContext dataContext,
+            long periodEndTimestampUtc,
             long nowTimestampUtc,
             CancellationToken cancellationToken)
         {
@@ -176,58 +180,52 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return await dataContext.WeeklyErrorsReports
                 .AsNoTracking()
                 .AnyAsync(
-                    x => x.Status == DigestStatusFailed
+                    x => x.PeriodEndUtc == periodEndTimestampUtc
+                        && (x.Status == DigestStatusFailed
                         || (x.Status == DigestStatusProcessing
-                            && (!x.LastAttemptUtc.HasValue || x.LastAttemptUtc.Value <= staleCutoffTimestampUtc)),
+                            && (!x.LastAttemptUtc.HasValue || x.LastAttemptUtc.Value <= staleCutoffTimestampUtc))),
                     cancellationToken);
         }
 
-        private static async Task<List<long>> GetPeriodEndTimestampsToProcessAsync(
+        private static async Task<bool> ShouldProcessPeriodAsync(
             UnifiedPlatformDataContext dataContext,
-            DateTimeOffset latestEligibleBoundaryUtc,
-            int maxCatchUpPeriods,
+            long periodEndTimestampUtc,
             long nowTimestampUtc,
             CancellationToken cancellationToken)
         {
-            var latestPeriodEndUtc = latestEligibleBoundaryUtc.ToUnixTimeMilliseconds();
-            var periodDurationMilliseconds = (long)WeeklyDigestPeriod.TotalMilliseconds;
-            var minPeriodEndUtc = latestPeriodEndUtc - ((maxCatchUpPeriods - 1L) * periodDurationMilliseconds);
-            var lastSentPeriodEndUtc = await dataContext.WeeklyErrorsReports
-                .AsNoTracking()
-                .Where(x => x.Status == DigestStatusSent && x.PeriodEndUtc <= latestPeriodEndUtc)
-                .OrderByDescending(x => x.PeriodEndUtc)
-                .Select(x => (long?)x.PeriodEndUtc)
-                .FirstOrDefaultAsync(cancellationToken);
-            var firstPeriodEndUtc = lastSentPeriodEndUtc.HasValue
-                ? Math.Max(lastSentPeriodEndUtc.Value + periodDurationMilliseconds, minPeriodEndUtc)
-                : minPeriodEndUtc;
-            if (firstPeriodEndUtc > latestPeriodEndUtc)
-            {
-                return [];
-            }
-
-            var periodEndTimestamps = new HashSet<long>();
-            for (var periodEndUtc = firstPeriodEndUtc; periodEndUtc <= latestPeriodEndUtc; periodEndUtc += periodDurationMilliseconds)
-            {
-                periodEndTimestamps.Add(periodEndUtc);
-            }
-
             var staleCutoffTimestampUtc = nowTimestampUtc - (long)ProcessingAttemptLockWindow.TotalMilliseconds;
-            var retryPeriodEnds = await dataContext.WeeklyErrorsReports
+            var existingReport = await dataContext.WeeklyErrorsReports
                 .AsNoTracking()
-                .Where(x =>
-                    x.PeriodEndUtc <= latestPeriodEndUtc
-                    && (x.Status == DigestStatusFailed
-                        || (x.Status == DigestStatusProcessing
-                            && (!x.LastAttemptUtc.HasValue || x.LastAttemptUtc.Value <= staleCutoffTimestampUtc))))
-                .Select(x => x.PeriodEndUtc)
-                .ToListAsync(cancellationToken);
-            foreach (var retryPeriodEndUtc in retryPeriodEnds)
+                .Where(x => x.PeriodEndUtc == periodEndTimestampUtc)
+                .Select(x => new
+                {
+                    x.Status,
+                    x.LastAttemptUtc
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (existingReport == null)
             {
-                periodEndTimestamps.Add(retryPeriodEndUtc);
+                return true;
             }
 
-            return periodEndTimestamps.OrderBy(x => x).ToList();
+            if (existingReport.Status == DigestStatusSent)
+            {
+                return false;
+            }
+
+            if (existingReport.Status == DigestStatusFailed)
+            {
+                return true;
+            }
+
+            if (existingReport.Status == DigestStatusProcessing)
+            {
+                return !existingReport.LastAttemptUtc.HasValue
+                    || existingReport.LastAttemptUtc.Value <= staleCutoffTimestampUtc;
+            }
+
+            return false;
         }
 
         private async Task ProcessWeeklyDigestPeriodAsync(
@@ -435,17 +433,24 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                 var category = ResolveCategory(data, log.LogLevel);
                 var source = ResolveSourceValue(data, log.Source);
                 var operationName = ResolveOperationNameValue(data, log.Source);
+                var route = ResolveRouteValue(data, log.Source);
                 var errorCode = data?.ErrorCode?.Trim() ?? string.Empty;
                 var statusCode = ResolveStatusCode(data);
+                var serverExceptionRootCauseToken = ResolveServerExceptionRootCauseToken(
+                    category,
+                    ResolveAdditionalDataValue(data, "serverErrorType"),
+                    ResolveAdditionalDataValue(data, "serverErrorTitle"));
+                var messageSignatureToken = ResolveMessageSignatureToken(log.LogMessage);
                 var signature = string.Join(
                     "|",
-                    category,
-                    source,
-                    errorCode,
-                    statusCode?.ToString() ?? string.Empty,
-                    data?.NormalizedRoute?.Trim() ?? string.Empty,
-                    operationName,
-                    log.LogMessage?.Trim() ?? string.Empty);
+                    NormalizeSignatureKeyValue(category),
+                    NormalizeSignatureKeyValue(source),
+                    NormalizeSignatureKeyValue(errorCode),
+                    NormalizeSignatureKeyValue(statusCode?.ToString() ?? string.Empty),
+                    NormalizeSignatureKeyValue(route),
+                    NormalizeSignatureKeyValue(operationName),
+                    serverExceptionRootCauseToken,
+                    messageSignatureToken);
                 if (!digestEntries.TryGetValue(signature, out var digestEntry))
                 {
                     digestEntry = new WeeklyDigestEntry
@@ -457,7 +462,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                         LastLogLevel = log.LogLevel?.Trim() ?? string.Empty,
                         LastOccurredTimestampUtc = log.TimestampUtc,
                         LastOperationName = operationName,
-                        LastRoute = data?.NormalizedRoute?.Trim() ?? string.Empty,
+                        LastRoute = route,
                         LastSource = source,
                         LastStatusCode = statusCode,
                         LastTraceId = data?.TraceId?.Trim() ?? string.Empty,
@@ -484,7 +489,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                     digestEntry.LastMessage = log.LogMessage?.Trim() ?? digestEntry.LastMessage;
                     digestEntry.LastLogLevel = log.LogLevel?.Trim() ?? digestEntry.LastLogLevel;
                     digestEntry.LastSource = ResolveSourceValue(data, log.Source);
-                    digestEntry.LastRoute = data?.NormalizedRoute?.Trim() ?? digestEntry.LastRoute;
+                    digestEntry.LastRoute = ResolveRouteValue(data, log.Source);
                     digestEntry.LastOperationName = ResolveOperationNameValue(data, log.Source);
                     digestEntry.LastStatusCode = statusCode ?? digestEntry.LastStatusCode;
                     digestEntry.ErrorCode = errorCode;
@@ -507,7 +512,6 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return digestEntries.Values
                 .OrderByDescending(x => x.OccurrenceCount)
                 .ThenByDescending(x => x.LastOccurredTimestampUtc)
-                .Take(25)
                 .ToList();
         }
 
@@ -517,6 +521,29 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             DateTimeOffset windowEndUtc,
             bool hasTestEntries)
         {
+            var totalOccurrences = digestEntries.Sum(x => x.OccurrenceCount);
+            var distinctStatusCount = digestEntries
+                .Select(x => x.LastStatusCode?.ToString() ?? "unknown")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            var distinctCategoryCount = digestEntries
+                .Select(x => ResolveEmailValue(x.Category))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            var distinctRouteCount = digestEntries
+                .Select(x => ResolveEmailValue(x.LastRoute))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            var sourceBreakdown = BuildBreakdown(
+                digestEntries,
+                x => ResolveEmailValue(x.LastSource));
+            var sourceRouteBreakdown = BuildBreakdown(
+                digestEntries,
+                x => $"{ResolveEmailValue(x.LastSource)} @ {ResolveEmailValue(x.LastRoute)}");
+            var distinctSourceCount = sourceBreakdown.Count;
+            var topSource = sourceBreakdown.FirstOrDefault();
+            var topSourceRoute = sourceRouteBreakdown.FirstOrDefault();
+            var topDigestEntries = digestEntries.Take(TopSignatureLimit).ToList();
             var lines = new List<string>
             {
                 "Weekly breaking error digest.",
@@ -525,9 +552,8 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                 $"ReportWindowStartUtc: {windowStartUtc:O}",
                 $"ReportWindowEndUtc: {windowEndUtc:O}",
                 $"UniqueSignatures: {digestEntries.Count}",
-                $"TotalOccurrences: {digestEntries.Sum(x => x.OccurrenceCount)}",
-                string.Empty,
-                "Top Signatures:"
+                $"TotalOccurrences: {totalOccurrences}",
+                string.Empty
             };
 
             if (hasTestEntries)
@@ -536,44 +562,85 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                 lines.Insert(1, string.Empty);
             }
 
+            lines.Add("Summary Breakdown:");
+            lines.Add($"- By Status: {distinctStatusCount} distinct values");
+            lines.Add($"- By Category: {distinctCategoryCount} distinct values");
+            lines.Add($"- By Route: {distinctRouteCount} distinct values");
+            lines.Add($"- By Source: {distinctSourceCount} distinct values");
+            lines.Add($"- Top Source: {FormatTopBreakdown(topSource, totalOccurrences)}");
+            lines.Add($"- Top Source + Route: {FormatTopBreakdown(topSourceRoute, totalOccurrences)}");
+            lines.Add(string.Empty);
+            lines.Add("Top Signatures:");
             if (digestEntries.Count == 0)
             {
                 lines.Add("No breaking error events were recorded in this window.");
                 return lines;
             }
 
-            for (var i = 0; i < digestEntries.Count; i++)
+            for (var i = 0; i < topDigestEntries.Count; i++)
             {
-                var digestEntry = digestEntries[i];
+                var digestEntry = topDigestEntries[i];
                 var occurredUtc = DateTimeOffset.FromUnixTimeMilliseconds(digestEntry.LastOccurredTimestampUtc).UtcDateTime;
                 var hasBackendErrorDetails = HasBackendErrorDetails(digestEntry);
                 var serverErrorContext = hasBackendErrorDetails
-                    ? @$" | ServerErrorTitle={ResolveEmailValue(digestEntry.LastServerErrorTitle)}
-                         | ServerErrorMessage={ResolveEmailValue(digestEntry.LastServerErrorMessage)}
-                         | ServerErrorDetail={ResolveEmailValue(digestEntry.LastServerErrorDetail)}
-                         | ServerErrorType={ResolveEmailValue(digestEntry.LastServerErrorType)}
-                         | ServerErrorTraceId={ResolveEmailValue(digestEntry.LastServerErrorTraceId)}
-                         | ServerValidationErrors={ResolveEmailValue(digestEntry.LastServerValidationErrors)}
-                         | ServerErrorStackTrace={ResolveEmailValue(TruncateForEmail(digestEntry.LastServerErrorStackTrace, 1_200))}"
+                    ? $" | ServerErrorTitle={ResolveEmailValue(digestEntry.LastServerErrorTitle)}"
+                        + $" | ServerErrorMessage={ResolveEmailValue(digestEntry.LastServerErrorMessage)}"
+                        + $" | ServerErrorDetail={ResolveEmailValue(digestEntry.LastServerErrorDetail)}"
+                        + $" | ServerErrorType={ResolveEmailValue(digestEntry.LastServerErrorType)}"
+                        + $" | ServerErrorTraceId={ResolveEmailValue(digestEntry.LastServerErrorTraceId)}"
+                        + $" | ServerValidationErrors={ResolveEmailValue(digestEntry.LastServerValidationErrors)}"
+                        + $" | ServerErrorStackTrace={ResolveEmailValue(TruncateForEmail(digestEntry.LastServerErrorStackTrace, 1_200))}"
                     : string.Empty;
                 lines.Add(
-                    @$"{i + 1}. Count={digestEntry.OccurrenceCount}
-                     | Level={ResolveEmailValue(digestEntry.LastLogLevel)}
-                     | Category={ResolveEmailValue(digestEntry.Category)}
-                     | Status={digestEntry.LastStatusCode?.ToString() ?? "unknown"}
-                     | ErrorCode={ResolveEmailValue(digestEntry.ErrorCode)}
-                     | Source={ResolveEmailValue(digestEntry.LastSource)}
-                     | Route={ResolveEmailValue(digestEntry.LastRoute)}
-                     | Operation={ResolveEmailValue(digestEntry.LastOperationName)}
-                     | LastOccurredUtc={occurredUtc:O}
-                     | TraceId={ResolveEmailValue(digestEntry.LastTraceId)}
-                     | IsTestEvent={digestEntry.IsTestEvent}
-                     | DisplayName={ResolveDisplayName(digestEntry.LastDisplayName, digestEntry.LastUsername)}
-                     | UserId={ResolveEmailValue(digestEntry.LastUserId)}{serverErrorContext}
-                     | Message={ResolveEmailValue(digestEntry.LastMessage)}");
+                    $"Signature {i + 1}: Count={digestEntry.OccurrenceCount}"
+                    + $" | Level={ResolveEmailValue(digestEntry.LastLogLevel)}"
+                    + $" | Category={ResolveEmailValue(digestEntry.Category)}"
+                    + $" | Status={digestEntry.LastStatusCode?.ToString() ?? "unknown"}"
+                    + $" | ErrorCode={ResolveEmailValue(digestEntry.ErrorCode)}"
+                    + $" | Source={ResolveEmailValue(digestEntry.LastSource)}"
+                    + $" | Route={ResolveEmailValue(digestEntry.LastRoute)}"
+                    + $" | Operation={ResolveEmailValue(digestEntry.LastOperationName)}"
+                    + $" | LastOccurredUtc={occurredUtc:O}"
+                    + $" | TraceId={ResolveEmailValue(digestEntry.LastTraceId)}"
+                    + $" | IsTestEvent={digestEntry.IsTestEvent}"
+                    + $" | DisplayName={ResolveDisplayName(digestEntry.LastDisplayName, digestEntry.LastUsername)}"
+                    + $" | UserId={ResolveEmailValue(digestEntry.LastUserId)}{serverErrorContext}"
+                    + $" | Message={ResolveEmailValue(digestEntry.LastMessage)}");
             }
 
             return lines;
+        }
+
+        private static List<(string Label, int Count)> BuildBreakdown(
+            IEnumerable<WeeklyDigestEntry> digestEntries,
+            Func<WeeklyDigestEntry, string> keySelector)
+        {
+            return digestEntries
+                .GroupBy(keySelector, StringComparer.OrdinalIgnoreCase)
+                .Select(group => (Label: group.Key, Count: group.Sum(x => x.OccurrenceCount)))
+                .OrderByDescending(x => x.Count)
+                .ThenBy(x => x.Label, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static string FormatTopBreakdown((string Label, int Count) topBreakdown, int totalOccurrences)
+        {
+            if (string.IsNullOrWhiteSpace(topBreakdown.Label))
+            {
+                return "none";
+            }
+
+            return $"{topBreakdown.Label} ({topBreakdown.Count} occurrences, {FormatPercentage(topBreakdown.Count, totalOccurrences)})";
+        }
+
+        private static string FormatPercentage(int count, int total)
+        {
+            if (total <= 0)
+            {
+                return "0.0%";
+            }
+
+            return $"{(count * 100d / total):0.0}%";
         }
 
         private static int? ResolveStatusCode(BreakingClientLogDataRequest? data)
@@ -721,6 +788,61 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return source?.Trim() ?? string.Empty;
         }
 
+        private static string ResolveServerExceptionRootCauseToken(
+            string category,
+            string? serverErrorType,
+            string? serverErrorTitle)
+        {
+            if (!string.Equals(category, "server.exception", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+
+            var normalizedType = NormalizeSignatureKeyValue(serverErrorType);
+            var normalizedTitle = ResolveMessageSignatureToken(serverErrorTitle);
+            if (string.IsNullOrWhiteSpace(normalizedType) && string.IsNullOrWhiteSpace(normalizedTitle))
+            {
+                return string.Empty;
+            }
+
+            return $"{normalizedType}:{normalizedTitle}";
+        }
+
+        private static string ResolveMessageSignatureToken(string? message)
+        {
+            var normalized = NormalizeSignatureKeyValue(message);
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                return string.Empty;
+            }
+
+            normalized = GuidTokenRegex.Replace(normalized, "{guid}");
+            normalized = HexTokenRegex.Replace(normalized, "{hex}");
+            normalized = NumberTokenRegex.Replace(normalized, "{n}");
+            return normalized.Length <= 180 ? normalized : normalized[..180];
+        }
+
+        private static string NormalizeSignatureKeyValue(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            var normalized = value
+                .Replace('\r', ' ')
+                .Replace('\n', ' ')
+                .Replace('\t', ' ')
+                .Trim()
+                .ToLowerInvariant();
+            while (normalized.Contains("  ", StringComparison.Ordinal))
+            {
+                normalized = normalized.Replace("  ", " ", StringComparison.Ordinal);
+            }
+
+            return normalized.Replace("|", "/", StringComparison.Ordinal);
+        }
+
         private static string ResolveOperationNameValue(BreakingClientLogDataRequest? data, string? source)
         {
             if (!string.IsNullOrWhiteSpace(data?.OperationName))
@@ -729,6 +851,88 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             }
 
             return source?.Trim() ?? string.Empty;
+        }
+
+        private static string ResolveRouteValue(BreakingClientLogDataRequest? data, string? logSource)
+        {
+            if (TryResolveRoute(data?.NormalizedRoute, allowPlainPath: true, out var route))
+            {
+                return route;
+            }
+
+            if (TryResolveRoute(data?.Url, allowPlainPath: true, out route))
+            {
+                return route;
+            }
+
+            if (TryResolveRoute(logSource, allowPlainPath: false, out route))
+            {
+                return route;
+            }
+
+            return "/";
+        }
+
+        private static bool TryResolveRoute(
+            string? rawValue,
+            bool allowPlainPath,
+            out string route)
+        {
+            route = string.Empty;
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                return false;
+            }
+
+            var value = rawValue.Trim();
+            if (Uri.TryCreate(value, UriKind.Absolute, out var absoluteUri))
+            {
+                return NormalizeResolvedRoute(absoluteUri.AbsolutePath, out route);
+            }
+
+            if (!allowPlainPath && !value.StartsWith('/'))
+            {
+                return false;
+            }
+
+            var queryIndex = value.IndexOf('?');
+            if (queryIndex >= 0)
+            {
+                value = value[..queryIndex];
+            }
+
+            var fragmentIndex = value.IndexOf('#');
+            if (fragmentIndex >= 0)
+            {
+                value = value[..fragmentIndex];
+            }
+
+            return NormalizeResolvedRoute(value, out route);
+        }
+
+        private static bool NormalizeResolvedRoute(
+            string? rawRoute,
+            out string route)
+        {
+            route = string.Empty;
+            if (string.IsNullOrWhiteSpace(rawRoute))
+            {
+                return false;
+            }
+
+            var value = rawRoute.Trim();
+            if (!value.StartsWith('/'))
+            {
+                value = $"/{value}";
+            }
+
+            if (value.Length > 1)
+            {
+                value = value.TrimEnd('/');
+            }
+
+            route = string.IsNullOrWhiteSpace(value) ? "/" : value;
+            return true;
         }
 
         private static bool ContainsTestToken(string? value)
@@ -799,7 +1003,23 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
 
         private static string ResolveEmailValue(string? value)
         {
-            return string.IsNullOrWhiteSpace(value) ? "unknown" : value.Trim();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return "unknown";
+            }
+
+            var normalized = value
+                .Replace('\r', ' ')
+                .Replace('\n', ' ')
+                .Replace('\t', ' ')
+                .Trim();
+            while (normalized.Contains("  ", StringComparison.Ordinal))
+            {
+                normalized = normalized.Replace("  ", " ", StringComparison.Ordinal);
+            }
+
+            normalized = normalized.Replace("|", "/", StringComparison.Ordinal);
+            return string.IsNullOrWhiteSpace(normalized) ? "unknown" : normalized;
         }
 
         private static string? TruncateForEmail(string? value, int maxLength)

@@ -42,6 +42,10 @@ export class LoggingService {
     const snapshot = this.telemetryContextService.getSnapshot();
     const fingerprint = this.getFingerprint(input, snapshot);
     const now = Date.now();
+    const normalizedRoute = this.resolveNormalizedRoute(
+      input.data?.['normalizedRoute'],
+      snapshot.normalizedRoute,
+    );
     const dedupeState = this.dedupeStates.get(fingerprint);
     const suppressedDuplicateCount =
       dedupeState && now - dedupeState.lastEmittedAt <= this.dedupeWindowMs
@@ -55,7 +59,6 @@ export class LoggingService {
       environmentName: environment.environmentName ?? 'production',
       feature: snapshot.feature,
       isBreaking: true,
-      normalizedRoute: snapshot.normalizedRoute,
       operationName: snapshot.operationName,
       sessionId: snapshot.sessionId,
       source: input.source,
@@ -65,6 +68,7 @@ export class LoggingService {
       traceId: snapshot.traceId,
       userId: snapshot.userId,
       ...input.data,
+      normalizedRoute,
       error: this.normalizeError(input.error),
     };
 
@@ -159,5 +163,14 @@ export class LoggingService {
         message: String(error),
       };
     }
+  }
+
+  private resolveNormalizedRoute(route: unknown, fallbackRoute: string): string {
+    if (typeof route !== 'string') {
+      return fallbackRoute;
+    }
+
+    const normalizedRoute = route.trim();
+    return normalizedRoute.length > 0 ? normalizedRoute : fallbackRoute;
   }
 }

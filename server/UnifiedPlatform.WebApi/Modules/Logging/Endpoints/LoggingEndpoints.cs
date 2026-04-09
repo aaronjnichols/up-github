@@ -14,9 +14,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
         private const string AppInsightsConnectionStringMissingAlertCacheKey = "TelemetryAlerts:ClientTelemetry.AppInsightsConnectionStringMissing";
         private const string AppInsightsConnectionStringMissingAlertCooldownConfigKey = "TelemetryAlerts:AppInsightsConnectionStringMissingAlertCooldownSeconds";
         private static readonly TimeSpan AppInsightsConnectionStringMissingAlertCooldown = TimeSpan.FromHours(12);
-        private const string BreakingErrorDailyDigestCacheKey = "TelemetryAlerts:BreakingErrors:DailyDigest";
         private const string BreakingErrorImmediateAlertCachePrefix = "TelemetryAlerts:BreakingErrors:Immediate:";
-        private const string BreakingErrorDailyDigestIntervalConfigKey = "TelemetryAlerts:BreakingDailyDigestIntervalSeconds";
         private const string BreakingErrorImmediateAlertCooldownConfigKey = "TelemetryAlerts:BreakingImmediateAlertCooldownSeconds";
         private const string AnonymousRateLimitWindowSecondsConfigKey = "TelemetryAlerts:AnonymousRateLimitWindowSeconds";
         private const string AnonymousRateLimitMaxRequestsConfigKey = "TelemetryAlerts:AnonymousRateLimitMaxRequests";
@@ -26,10 +24,8 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
         private const string EnableEmailsInDevelopmentConfigKey = "TelemetryAlerts:EnableEmailsInDevelopment";
         private const string TelemetryHarnessSource = "telemetry-dev-harness";
         private const string TelemetryHarnessUsername = "Telemetry Test";
-        private static readonly TimeSpan BreakingErrorDailyDigestInterval = TimeSpan.FromDays(1);
         private static readonly TimeSpan BreakingErrorImmediateAlertCooldown = TimeSpan.FromSeconds(60);
         private static readonly TimeSpan AnonymousRateLimitWindow = TimeSpan.FromSeconds(60);
-        private static readonly SemaphoreSlim BreakingErrorDailyDigestSemaphore = new(1, 1);
         private const int AnonymousRateLimitMaxRequests = 120;
         private const long MaxUnixTimeMilliseconds = 253402300799999;
 
@@ -91,6 +87,10 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             var username = ResolveUsername(context, request!, isDevelopment);
             var source = context.Request.Headers.Referer.ToString();
             var timestampUtc = request!.Data!.TimestampUtc!.Value;
+            request.Data.NormalizedRoute = ResolveNormalizedRoute(
+                request.Data.NormalizedRoute,
+                request.Data.Url,
+                source);
 
             var log = new ClientLogViewModel
             {
@@ -339,10 +339,6 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
                 configuration,
                 BreakingErrorImmediateAlertCooldownConfigKey,
                 BreakingErrorImmediateAlertCooldown);
-            var dailyDigestInterval = GetConfiguredInterval(
-                configuration,
-                BreakingErrorDailyDigestIntervalConfigKey,
-                BreakingErrorDailyDigestInterval);
             if (statusCode is >= 500)
             {
                 await SendImmediateBreakingErrorAlertEmailAsync(
@@ -354,17 +350,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
                     emailService,
                     memoryCache,
                     logger);
-                return;
             }
-
-            await UpsertDailyBreakingErrorDigestAsync(
-                request,
-                sender,
-                recipient,
-                dailyDigestInterval,
-                emailService,
-                memoryCache,
-                logger);
         }
 
         private static bool TryGetAlertEmailAddresses(
@@ -465,137 +451,6 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             }
         }
 
-        private static async Task UpsertDailyBreakingErrorDigestAsync(
-            CreateBreakingClientLogRequest request,
-            string sender,
-            string recipient,
-            TimeSpan digestInterval,
-            IEmailService emailService,
-            IMemoryCache memoryCache,
-            ILogger<Module> logger)
-        {
-            await BreakingErrorDailyDigestSemaphore.WaitAsync();
-            try
-            {
-                var now = DateTimeOffset.UtcNow;
-                var nowTimestampUtc = now.ToUnixTimeMilliseconds();
-                var state = memoryCache.GetOrCreate(
-                    BreakingErrorDailyDigestCacheKey,
-                    _ => new BreakingErrorDailyDigestState
-                    {
-                        LastSentTimestampUtc = nowTimestampUtc
-                    });
-                if (state is null)
-                {
-                    return;
-                }
-
-                var signature = string.Join(
-                    "|",
-                    request.Data?.Category?.Trim() ?? string.Empty,
-                    request.Data?.Source?.Trim() ?? string.Empty,
-                    request.Data?.ErrorCode?.Trim() ?? string.Empty,
-                    request.Data?.Status?.ToString() ?? string.Empty,
-                    request.Data?.NormalizedRoute?.Trim() ?? string.Empty,
-                    request.Data?.OperationName?.Trim() ?? string.Empty,
-                    request.Message?.Trim() ?? string.Empty);
-
-                if (!state.Entries.TryGetValue(signature, out var entry))
-                {
-                    entry = new BreakingErrorDigestEntry
-                    {
-                        Category = request.Data?.Category?.Trim() ?? string.Empty,
-                        EnvironmentName = request.Data?.EnvironmentName?.Trim() ?? string.Empty,
-                        ErrorCode = request.Data?.ErrorCode?.Trim() ?? string.Empty,
-                        Feature = request.Data?.Feature?.Trim() ?? string.Empty,
-                        LastMessage = request.Message?.Trim() ?? string.Empty,
-                        LastOccurredTimestampUtc = request.Data?.TimestampUtc ?? nowTimestampUtc,
-                        LastOperationName = request.Data?.OperationName?.Trim() ?? string.Empty,
-                        LastRoute = request.Data?.NormalizedRoute?.Trim() ?? string.Empty,
-                        LastSource = request.Data?.Source?.Trim() ?? string.Empty,
-                        LastStatusCode = ResolveStatusCode(request.Data),
-                        LastTraceId = request.Data?.TraceId?.Trim() ?? string.Empty,
-                        OccurrenceCount = 0
-                    };
-                    state.Entries[signature] = entry;
-                }
-
-                entry.OccurrenceCount += 1;
-                entry.LastOccurredTimestampUtc = request.Data?.TimestampUtc ?? nowTimestampUtc;
-                entry.LastTraceId = request.Data?.TraceId?.Trim() ?? entry.LastTraceId;
-                entry.LastMessage = request.Message?.Trim() ?? entry.LastMessage;
-                entry.LastSource = request.Data?.Source?.Trim() ?? entry.LastSource;
-                entry.LastRoute = request.Data?.NormalizedRoute?.Trim() ?? entry.LastRoute;
-                entry.LastOperationName = request.Data?.OperationName?.Trim() ?? entry.LastOperationName;
-                entry.LastStatusCode = ResolveStatusCode(request.Data) ?? entry.LastStatusCode;
-                entry.ErrorCode = request.Data?.ErrorCode?.Trim() ?? entry.ErrorCode;
-                entry.Feature = request.Data?.Feature?.Trim() ?? entry.Feature;
-                entry.EnvironmentName = request.Data?.EnvironmentName?.Trim() ?? entry.EnvironmentName;
-                entry.Category = request.Data?.Category?.Trim() ?? entry.Category;
-
-                if (nowTimestampUtc - state.LastSentTimestampUtc < digestInterval.TotalMilliseconds)
-                {
-                    return;
-                }
-
-                if (state.Entries.Count == 0)
-                {
-                    state.LastSentTimestampUtc = nowTimestampUtc;
-                    return;
-                }
-
-                var reportStartUtc = DateTimeOffset.FromUnixTimeMilliseconds(state.LastSentTimestampUtc).UtcDateTime;
-                var reportEndUtc = now.UtcDateTime;
-                var topEntries = state.Entries
-                    .Values
-                    .OrderByDescending(x => x.OccurrenceCount)
-                    .ThenByDescending(x => x.LastOccurredTimestampUtc)
-                    .Take(25)
-                    .ToList();
-                var lines = new List<string>
-                {
-                    "Daily breaking error digest for non-5xx client breaking errors.",
-                    string.Empty,
-                    $"ReportWindowStartUtc: {reportStartUtc:O}",
-                    $"ReportWindowEndUtc: {reportEndUtc:O}",
-                    $"UniqueSignatures: {state.Entries.Count}",
-                    $"TotalOccurrences: {state.Entries.Values.Sum(x => x.OccurrenceCount)}",
-                    string.Empty,
-                    "Top Signatures:"
-                };
-
-                for (var i = 0; i < topEntries.Count; i++)
-                {
-                    var digestEntry = topEntries[i];
-                    var occurredUtc = DateTimeOffset.FromUnixTimeMilliseconds(digestEntry.LastOccurredTimestampUtc).UtcDateTime;
-                    lines.Add(
-                        $"{i + 1}. Count={digestEntry.OccurrenceCount} | Category={digestEntry.Category} | Status={digestEntry.LastStatusCode?.ToString() ?? "unknown"} | ErrorCode={digestEntry.ErrorCode} | Source={digestEntry.LastSource} | Route={digestEntry.LastRoute} | Operation={digestEntry.LastOperationName} | Feature={digestEntry.Feature} | Environment={digestEntry.EnvironmentName} | LastOccurredUtc={occurredUtc:O} | TraceId={digestEntry.LastTraceId} | Message={digestEntry.LastMessage}");
-                }
-
-                var subject = "Unified Platform Daily Breaking Error Digest";
-
-                try
-                {
-                    await emailService.SendEmailAsync(
-                        sender,
-                        subject,
-                        string.Join(Environment.NewLine, lines),
-                        [recipient],
-                        isHtml: false);
-                    state.Entries.Clear();
-                    state.LastSentTimestampUtc = nowTimestampUtc;
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Failed to send daily breaking-error digest email.");
-                }
-            }
-            finally
-            {
-                BreakingErrorDailyDigestSemaphore.Release();
-            }
-        }
-
         private static bool ShouldSendEmailsInDevelopment(IConfiguration configuration)
         {
             return bool.TryParse(configuration[EnableEmailsInDevelopmentConfigKey], out var enabled) && enabled;
@@ -675,6 +530,91 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             return value;
         }
 
+        private static string ResolveNormalizedRoute(
+            string? normalizedRoute,
+            string? url,
+            string? referer)
+        {
+            if (TryResolveRoute(normalizedRoute, allowPlainPath: true, out var route))
+            {
+                return route;
+            }
+
+            if (TryResolveRoute(url, allowPlainPath: true, out route))
+            {
+                return route;
+            }
+
+            if (TryResolveRoute(referer, allowPlainPath: false, out route))
+            {
+                return route;
+            }
+
+            return "/";
+        }
+
+        private static bool TryResolveRoute(
+            string? rawValue,
+            bool allowPlainPath,
+            out string route)
+        {
+            route = string.Empty;
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                return false;
+            }
+
+            var value = rawValue.Trim();
+            if (Uri.TryCreate(value, UriKind.Absolute, out var absoluteUri))
+            {
+                return NormalizeResolvedRoute(absoluteUri.AbsolutePath, out route);
+            }
+
+            if (!allowPlainPath && !value.StartsWith('/'))
+            {
+                return false;
+            }
+
+            var queryIndex = value.IndexOf('?');
+            if (queryIndex >= 0)
+            {
+                value = value[..queryIndex];
+            }
+
+            var fragmentIndex = value.IndexOf('#');
+            if (fragmentIndex >= 0)
+            {
+                value = value[..fragmentIndex];
+            }
+
+            return NormalizeResolvedRoute(value, out route);
+        }
+
+        private static bool NormalizeResolvedRoute(
+            string? rawRoute,
+            out string route)
+        {
+            route = string.Empty;
+            if (string.IsNullOrWhiteSpace(rawRoute))
+            {
+                return false;
+            }
+
+            var value = rawRoute.Trim();
+            if (!value.StartsWith('/'))
+            {
+                value = $"/{value}";
+            }
+
+            if (value.Length > 1)
+            {
+                value = value.TrimEnd('/');
+            }
+
+            route = string.IsNullOrWhiteSpace(value) ? "/" : value;
+            return true;
+        }
+
         private static string ResolveUsername(
             HttpContext context,
             CreateBreakingClientLogRequest request,
@@ -701,26 +641,5 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             public int Count;
         }
 
-        private sealed class BreakingErrorDailyDigestState
-        {
-            public Dictionary<string, BreakingErrorDigestEntry> Entries { get; } = new(StringComparer.Ordinal);
-            public long LastSentTimestampUtc { get; set; }
-        }
-
-        private sealed class BreakingErrorDigestEntry
-        {
-            public string Category { get; set; } = string.Empty;
-            public string EnvironmentName { get; set; } = string.Empty;
-            public string ErrorCode { get; set; } = string.Empty;
-            public string Feature { get; set; } = string.Empty;
-            public string LastMessage { get; set; } = string.Empty;
-            public long LastOccurredTimestampUtc { get; set; }
-            public string LastOperationName { get; set; } = string.Empty;
-            public string LastRoute { get; set; } = string.Empty;
-            public string LastSource { get; set; } = string.Empty;
-            public int? LastStatusCode { get; set; }
-            public string LastTraceId { get; set; } = string.Empty;
-            public int OccurrenceCount { get; set; }
-        }
     }
 }
