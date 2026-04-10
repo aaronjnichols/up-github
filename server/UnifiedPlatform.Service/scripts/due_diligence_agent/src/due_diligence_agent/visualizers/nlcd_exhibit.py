@@ -1,14 +1,14 @@
 """Annual NLCD land-cover exhibit generator."""
 
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import contextily as ctx
-import geopandas as gpd
 import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
-from rasterio.plot import plotting_extent
+from rasterio.transform import array_bounds
+from rasterio.warp import Resampling, calculate_default_transform, reproject
 
 from ..utils.geo import validate_aoi
 from ..utils.nlcd import NLCD_NODATA, get_nlcd_class_info
@@ -26,11 +26,13 @@ from ._exhibit_base import (
 )
 from ._registry import register_exhibit
 
+_TARGET_CRS = "EPSG:3857"
 
-def _build_rgb_image(array: np.ndarray) -> np.ndarray:
+
+def _build_rgb_image(array: np.ndarray, nodata_value: int) -> np.ndarray:
     """Convert an NLCD raster array to an RGBA image using the class lookup colors."""
     image = np.zeros((array.shape[0], array.shape[1], 4), dtype=np.float32)
-    unique_codes = sorted(int(code) for code in np.unique(array) if int(code) != NLCD_NODATA)
+    unique_codes = sorted(int(code) for code in np.unique(array) if int(code) != nodata_value)
 
     for code in unique_codes:
         info = get_nlcd_class_info(code)
@@ -43,6 +45,41 @@ def _build_rgb_image(array: np.ndarray) -> np.ndarray:
         image[mask, 3] = 0.8
 
     return image
+
+
+def _load_and_reproject_nlcd(
+    nlcd_path: str,
+    target_crs: str = _TARGET_CRS,
+) -> Tuple[np.ndarray, Tuple[float, float, float, float]]:
+    """Load the NLCD raster and reproject it to Web Mercator for display."""
+    with rasterio.open(nlcd_path) as dataset:
+        nodata_value = dataset.nodata if dataset.nodata is not None else NLCD_NODATA
+        if str(dataset.crs) == target_crs:
+            raster_array = dataset.read(1)
+            raster_extent = array_bounds(dataset.height, dataset.width, dataset.transform)
+            return _build_rgb_image(raster_array, nodata_value), raster_extent
+
+        transform, width, height = calculate_default_transform(
+            dataset.crs,
+            target_crs,
+            dataset.width,
+            dataset.height,
+            *dataset.bounds,
+        )
+        raster_array = np.full((height, width), nodata_value, dtype=np.uint8)
+        reproject(
+            source=rasterio.band(dataset, 1),
+            destination=raster_array,
+            src_transform=dataset.transform,
+            src_crs=dataset.crs,
+            dst_transform=transform,
+            dst_crs=target_crs,
+            src_nodata=nodata_value,
+            dst_nodata=nodata_value,
+            resampling=Resampling.nearest,
+        )
+        raster_extent = array_bounds(height, width, transform)
+        return _build_rgb_image(raster_array, nodata_value), raster_extent
 
 
 @register_exhibit(
@@ -85,13 +122,7 @@ def generate_nlcd_exhibit(
     aoi_gdf = validate_aoi(aoi_path)
     if aoi_gdf.crs.to_epsg() != 3857:
         aoi_gdf = aoi_gdf.to_crs(epsg=3857)
-
-    with rasterio.open(nlcd_path) as dataset:
-        raster_array = dataset.read(1)
-        raster_crs = dataset.crs
-        raster_extent = plotting_extent(dataset)
-
-    raster_rgb = _build_rgb_image(raster_array)
+    raster_rgb, raster_extent = _load_and_reproject_nlcd(nlcd_path)
 
     fig = plt.figure(figsize=(PAGE_WIDTH, PAGE_HEIGHT))
     ax_left = MARGIN / PAGE_WIDTH

@@ -6,8 +6,10 @@ import os
 
 import geopandas as gpd
 import numpy as np
+import pytest
 import rasterio
 from rasterio.transform import from_origin
+from rasterio.warp import transform_bounds
 from shapely.geometry import LineString, box
 
 from due_diligence_agent.visualizers import (
@@ -299,3 +301,39 @@ def test_generate_nlcd_exhibit_smoke(tmp_path, monkeypatch):
     )
 
     assert os.path.exists(result)
+
+
+def test_load_and_reproject_nlcd_projects_5070_raster_to_web_mercator(tmp_path):
+    raster_path = os.path.join(str(tmp_path), "nlcd_5070.tif")
+    data = np.array([[21, 21], [82, 90]], dtype=np.uint8)
+    transform = from_origin(-2361915.0, 1887465.0, 30.0, 30.0)
+
+    with rasterio.open(
+        raster_path,
+        "w",
+        driver="GTiff",
+        height=data.shape[0],
+        width=data.shape[1],
+        count=1,
+        dtype=data.dtype,
+        crs="EPSG:5070",
+        transform=transform,
+        nodata=250,
+    ) as destination:
+        destination.write(data, 1)
+
+    raster_rgb, raster_extent = nlcd_exhibit._load_and_reproject_nlcd(raster_path)
+    expected_extent = transform_bounds(
+        "EPSG:5070",
+        "EPSG:3857",
+        -2361915.0,
+        1887405.0,
+        -2361855.0,
+        1887465.0,
+    )
+
+    assert raster_rgb.shape[2] == 4
+    assert raster_extent[0] == pytest.approx(expected_extent[0], abs=30)
+    assert raster_extent[1] == pytest.approx(expected_extent[1], abs=30)
+    assert raster_extent[2] == pytest.approx(expected_extent[2], abs=30)
+    assert raster_extent[3] == pytest.approx(expected_extent[3], abs=30)
