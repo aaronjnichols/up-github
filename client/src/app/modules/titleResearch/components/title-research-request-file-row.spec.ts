@@ -31,7 +31,8 @@ describe('TitleResearchRequestFileRow', () => {
       reviewedUtc: null,
       reviewedBy: null,
       failureCode: 'TRANSIENT_MODEL_ERROR',
-      failureSummary: 'The extraction service was temporarily unavailable while processing this file.',
+      failureSummary:
+        'The extraction service was temporarily unavailable while processing this file.',
       hasCorrections: false,
       canReview: true,
     });

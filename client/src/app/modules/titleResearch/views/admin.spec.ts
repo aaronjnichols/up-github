@@ -165,8 +165,9 @@ describe('TitleResearchAdmin', () => {
 
   it('should navigate to a request-specific admin route when view details is clicked', () => {
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const summaryCard = fixture.debugElement.query(By.css('app-title-research-request-summary-card'))
-      .componentInstance as {
+    const summaryCard = fixture.debugElement.query(
+      By.css('app-title-research-request-summary-card'),
+    ).componentInstance as {
       requestOpened: { emit: (requestId: number) => void };
     };
 

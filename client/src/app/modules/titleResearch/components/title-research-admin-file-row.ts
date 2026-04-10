@@ -40,7 +40,7 @@ import { TitleResearchRequestFileViewModel } from '../viewmodels/title-research-
         <div class="mt-2 grid gap-1 text-xs">
           <div class="font-semibold tracking-[0.16em] text-base-content/60 uppercase">Log</div>
           <div
-            class="max-w-full overflow-x-auto rounded border border-error/30 bg-error/10 px-2 py-1 whitespace-pre-wrap break-words text-base-content/80 [overflow-wrap:anywhere]">
+            class="max-w-full overflow-x-auto rounded border border-error/30 bg-error/10 px-2 py-1 [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-base-content/80">
             {{ file().log }}
           </div>
         </div>

@@ -377,4 +377,12 @@ server/.claude/
 .venv/
 server/.venv/
 
+# Temporary files for due diligence
 server/UnifiedPlatform.Service/due-diligence-temp/
+
+# .agents
+.agents/
+.agent/
+
+# Temporary files for llm-eval-runs
+.llm-eval-runs/

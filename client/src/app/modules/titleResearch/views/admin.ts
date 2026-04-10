@@ -1,5 +1,4 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,6 +8,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
@@ -440,7 +440,7 @@ export class TitleResearchAdmin implements OnInit {
         this.errorMessage.set(message);
         this.toastService.error('Retry Failed', message);
       },
-      });
+    });
   }
 
   protected retryFile(requestId: number, file: TitleResearchRequestFileViewModel) {

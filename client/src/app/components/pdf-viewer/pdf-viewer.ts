@@ -50,7 +50,7 @@ type PdfViewerNormalizedBounds = {
           <span class="material-symbols-outlined">chevron_left</span>
         </button>
         <span
-          class="inline-flex w-32 items-center justify-center whitespace-nowrap text-center text-sm font-medium tabular-nums">
+          class="inline-flex w-32 items-center justify-center text-center text-sm font-medium whitespace-nowrap tabular-nums">
           Page {{ currentPage() }} of {{ totalPages() }}
         </span>
         <button

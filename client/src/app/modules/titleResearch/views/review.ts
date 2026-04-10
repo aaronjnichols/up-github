@@ -13,7 +13,6 @@ import { TitleResearchNavBar } from '../components/title-research-nav-bar';
 import { TitleResearchReviewHeader } from '../components/title-research-review-header';
 import { TitleResearchReviewPdfPanel } from '../components/title-research-review-pdf-panel';
 import { TitleResearchReviewRecordList } from '../components/title-research-review-record-list';
-import { normalizeTitleResearchRecordDate } from '../utils/title-research-format';
 import {
   createTitleResearchRecordGroup,
   titleResearchFieldDefinitions,
@@ -22,6 +21,7 @@ import {
   TitleResearchRecordsForm,
 } from '../components/title-research-review.models';
 import { TitleResearchRequestsService } from '../services/title-research-requests.service';
+import { normalizeTitleResearchRecordDate } from '../utils/title-research-format';
 import {
   TitleResearchExtractionResponse,
   TitleResearchFieldBoundingBoxes,
@@ -527,14 +527,10 @@ export class TitleResearchReview {
       y: this.clampNormalizedValue(box.y),
       width: this.clampNormalizedValue(box.width),
       height: this.clampNormalizedValue(box.height),
-      x1:
-        box.x1 === null || box.x1 === undefined ? box.x1 : this.clampNormalizedValue(box.x1),
-      y1:
-        box.y1 === null || box.y1 === undefined ? box.y1 : this.clampNormalizedValue(box.y1),
-      x2:
-        box.x2 === null || box.x2 === undefined ? box.x2 : this.clampNormalizedValue(box.x2),
-      y2:
-        box.y2 === null || box.y2 === undefined ? box.y2 : this.clampNormalizedValue(box.y2),
+      x1: box.x1 === null || box.x1 === undefined ? box.x1 : this.clampNormalizedValue(box.x1),
+      y1: box.y1 === null || box.y1 === undefined ? box.y1 : this.clampNormalizedValue(box.y1),
+      x2: box.x2 === null || box.x2 === undefined ? box.x2 : this.clampNormalizedValue(box.x2),
+      y2: box.y2 === null || box.y2 === undefined ? box.y2 : this.clampNormalizedValue(box.y2),
     };
   }
 

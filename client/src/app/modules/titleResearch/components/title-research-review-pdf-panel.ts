@@ -13,7 +13,9 @@ import { PdfViewer, PdfViewerBoundingBox } from 'app/components/pdf-viewer/pdf-v
           <div class="min-w-0 flex-1">
             <div class="flex h-5 items-center">
               @if (selectedBoundingBox()) {
-                <div class="truncate text-xs opacity-50">Page {{ viewerPage() }} with selected field overlay</div>
+                <div class="truncate text-xs opacity-50">
+                  Page {{ viewerPage() }} with selected field overlay
+                </div>
               } @else {
                 <div
                   class="inline-flex min-w-0 items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs leading-4 text-warning-content">

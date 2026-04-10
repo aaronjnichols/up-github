@@ -44,7 +44,9 @@ describe('TitleResearchAdminFileRow', () => {
 
   it('should emit the file when retry is clicked', () => {
     const emitSpy = vi.spyOn(component.fileRetryRequested, 'emit');
-    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const buttons = fixture.nativeElement.querySelectorAll(
+      'button',
+    ) as NodeListOf<HTMLButtonElement>;
 
     buttons[0].click();
 

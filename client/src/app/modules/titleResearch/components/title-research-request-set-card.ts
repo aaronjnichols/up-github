@@ -3,8 +3,8 @@ import { Button } from 'app/components/button/button';
 import { Card } from 'app/components/card/card';
 import { Icon } from 'app/components/icon/icon';
 import {
-  getTitleResearchDisplayStatus,
   getPrimaryTitleResearchReviewFile,
+  getTitleResearchDisplayStatus,
   getTitleResearchStatusBadgeClasses,
   isCompletedTitleResearchStatus,
   shouldShowCompletedTitleResearchReviewStatus,
@@ -46,15 +46,15 @@ type TitleResearchRequestSetFileFilter = 'all' | 'failed' | 'inProgress' | 'pend
                 </span>
               }
               @if (
-                isCompletedLikeStatus() &&
-                shouldShowPendingReviewStatus(requestSet().reviewStatus)
+                isCompletedLikeStatus() && shouldShowPendingReviewStatus(requestSet().reviewStatus)
               ) {
                 <span
                   class="rounded-full border border-warning/20 bg-warning/10 px-2.5 py-1 font-medium text-warning-content">
                   Pending Review
                 </span>
               } @else if (
-                isCompletedLikeStatus() && shouldShowCompletedReviewStatus(requestSet().reviewStatus)
+                isCompletedLikeStatus() &&
+                shouldShowCompletedReviewStatus(requestSet().reviewStatus)
               ) {
                 <span
                   class="inline-flex size-7 items-center justify-center rounded-full border border-success/25 bg-success/12 text-success"
@@ -147,7 +147,9 @@ type TitleResearchRequestSetFileFilter = 'all' | 'failed' | 'inProgress' | 'pend
         @if (activeFilter() !== 'all') {
           <div
             class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-base-300/80 bg-base-200/30 px-3 py-2 text-xs text-base-content/65">
-            <span>{{ filteredFiles().length }} of {{ requestSet().files.length }} file(s) shown</span>
+            <span
+              >{{ filteredFiles().length }} of {{ requestSet().files.length }} file(s) shown</span
+            >
             <button
               type="button"
               class="font-semibold tracking-[0.14em] text-primary uppercase"
@@ -218,8 +220,10 @@ export class TitleResearchRequestSetCard {
   protected readonly filteredFiles = computed(() =>
     this.requestSet().files.filter((file) => this.matchesActiveFilter(file)),
   );
-  protected readonly activeFilterLabel = computed(() =>
-    this.filterOptions().find((option) => option.value === this.activeFilter())?.label ?? 'All Files',
+  protected readonly activeFilterLabel = computed(
+    () =>
+      this.filterOptions().find((option) => option.value === this.activeFilter())?.label ??
+      'All Files',
   );
   protected readonly filterOptions = computed(() => [
     { value: 'all' as const, label: 'All Files', count: this.requestSet().files.length },
@@ -264,7 +268,11 @@ export class TitleResearchRequestSetCard {
     );
   }
 
-  protected isCompletedStatus(status: string, completedFileCount?: number, failedFileCount?: number) {
+  protected isCompletedStatus(
+    status: string,
+    completedFileCount?: number,
+    failedFileCount?: number,
+  ) {
     return isCompletedTitleResearchStatus(status, completedFileCount, failedFileCount);
   }
 

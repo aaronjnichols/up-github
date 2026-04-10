@@ -338,12 +338,20 @@ describe('TitleResearchRequestSetCard', () => {
   });
 
   function getButtonByText(text: string) {
-    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
-    return Array.from(buttons).find((button) => button.textContent?.includes(text)) as HTMLButtonElement;
+    const buttons = fixture.nativeElement.querySelectorAll(
+      'button',
+    ) as NodeListOf<HTMLButtonElement>;
+    return Array.from(buttons).find((button) =>
+      button.textContent?.includes(text),
+    ) as HTMLButtonElement;
   }
 
   function getMenuButtonByText(text: string) {
-    const buttons = fixture.nativeElement.querySelectorAll('.dropdown-content button') as NodeListOf<HTMLButtonElement>;
-    return Array.from(buttons).find((button) => button.textContent?.includes(text)) as HTMLButtonElement;
+    const buttons = fixture.nativeElement.querySelectorAll(
+      '.dropdown-content button',
+    ) as NodeListOf<HTMLButtonElement>;
+    return Array.from(buttons).find((button) =>
+      button.textContent?.includes(text),
+    ) as HTMLButtonElement;
   }
 });
