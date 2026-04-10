@@ -282,6 +282,48 @@ def _format_elevation(raw_results: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
+def _format_nlcd(raw_results: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Format Annual NLCD land-cover analysis data."""
+    nlcd_analysis = raw_results.get("nlcd_analysis")
+    if not nlcd_analysis:
+        return None
+
+    status = nlcd_analysis.get("status", "ok")
+    formatted = {
+        "dataset": nlcd_analysis.get("dataset"),
+        "collection_version": nlcd_analysis.get("collection_version"),
+        "year": nlcd_analysis.get("year"),
+        "status": status,
+    }
+
+    if status != "ok":
+        formatted["message"] = nlcd_analysis.get("message")
+        return formatted
+
+    dominant_class = nlcd_analysis.get("dominant_class")
+    if dominant_class:
+        formatted["dominant_class"] = {
+            "code": dominant_class.get("code"),
+            "label": dominant_class.get("label"),
+            "acres": round(dominant_class.get("acres", 0), 2),
+            "pct": round(dominant_class.get("pct", 0), 2),
+        }
+
+    formatted["pixel_count"] = nlcd_analysis.get("pixel_count", 0)
+    formatted["classified_acres"] = round(nlcd_analysis.get("classified_acres", 0), 2)
+    formatted["unclassified_acres"] = round(nlcd_analysis.get("unclassified_acres", 0), 2)
+    formatted["classes"] = [
+        {
+            "code": entry.get("code"),
+            "label": entry.get("label"),
+            "acres": round(entry.get("acres", 0), 2),
+            "pct": round(entry.get("pct", 0), 2),
+        }
+        for entry in nlcd_analysis.get("classes", [])
+    ]
+    return formatted
+
+
 def format_results_for_report(
     raw_results: Dict[str, Any],
     aoi_gdf: gpd.GeoDataFrame
@@ -334,6 +376,10 @@ def format_results_for_report(
     elevation = _format_elevation(raw_results)
     if elevation:
         formatted["elevation"] = elevation
+
+    nlcd = _format_nlcd(raw_results)
+    if nlcd:
+        formatted["nlcd"] = nlcd
 
     endangered_species = _format_endangered_species(raw_results)
     if endangered_species:

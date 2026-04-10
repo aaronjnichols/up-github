@@ -1,0 +1,216 @@
+{
+  "urban_infill": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 4,
+    "classified_acres": 0.89,
+    "unclassified_acres": 0.0,
+    "dominant_class": {
+      "code": 21,
+      "label": "Developed, Open Space",
+      "acres": 0.89,
+      "pct": 100.0
+    },
+    "classes": [
+      {
+        "code": 21,
+        "label": "Developed, Open Space",
+        "acres": 0.89,
+        "pct": 100.0
+      }
+    ]
+  },
+  "agricultural": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 6,
+    "classified_acres": 1.33,
+    "unclassified_acres": 0.0,
+    "dominant_class": {
+      "code": 82,
+      "label": "Cultivated Crops",
+      "acres": 1.33,
+      "pct": 100.0
+    },
+    "classes": [
+      {
+        "code": 82,
+        "label": "Cultivated Crops",
+        "acres": 1.33,
+        "pct": 100.0
+      }
+    ]
+  },
+  "forest_open_space": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 24,
+    "classified_acres": 5.34,
+    "unclassified_acres": 0.0,
+    "dominant_class": {
+      "code": 41,
+      "label": "Deciduous Forest",
+      "acres": 3.56,
+      "pct": 66.67
+    },
+    "classes": [
+      {
+        "code": 41,
+        "label": "Deciduous Forest",
+        "acres": 3.56,
+        "pct": 66.67
+      },
+      {
+        "code": 71,
+        "label": "Grassland/Herbaceous",
+        "acres": 1.78,
+        "pct": 33.33
+      }
+    ]
+  },
+  "wetland_adjacent": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 14,
+    "classified_acres": 3.11,
+    "unclassified_acres": 0.89,
+    "dominant_class": {
+      "code": 90,
+      "label": "Woody Wetlands",
+      "acres": 1.78,
+      "pct": 57.14
+    },
+    "classes": [
+      {
+        "code": 90,
+        "label": "Woody Wetlands",
+        "acres": 1.78,
+        "pct": 57.14
+      },
+      {
+        "code": 52,
+        "label": "Shrub/Scrub",
+        "acres": 0.89,
+        "pct": 28.57
+      },
+      {
+        "code": 95,
+        "label": "Emergent Herbaceous Wetlands",
+        "acres": 0.44,
+        "pct": 14.29
+      }
+    ]
+  },
+  "multipart": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 8,
+    "classified_acres": 1.78,
+    "unclassified_acres": 0.89,
+    "dominant_class": {
+      "code": 21,
+      "label": "Developed, Open Space",
+      "acres": 0.89,
+      "pct": 50.0
+    },
+    "classes": [
+      {
+        "code": 21,
+        "label": "Developed, Open Space",
+        "acres": 0.89,
+        "pct": 50.0
+      },
+      {
+        "code": 82,
+        "label": "Cultivated Crops",
+        "acres": 0.89,
+        "pct": 50.0
+      }
+    ]
+  },
+  "donut_hole": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 28,
+    "classified_acres": 6.23,
+    "unclassified_acres": 0.89,
+    "dominant_class": {
+      "code": 82,
+      "label": "Cultivated Crops",
+      "acres": 3.56,
+      "pct": 57.14
+    },
+    "classes": [
+      {
+        "code": 82,
+        "label": "Cultivated Crops",
+        "acres": 3.56,
+        "pct": 57.14
+      },
+      {
+        "code": 21,
+        "label": "Developed, Open Space",
+        "acres": 2.67,
+        "pct": 42.86
+      }
+    ]
+  },
+  "very_small": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 1,
+    "classified_acres": 0.22,
+    "unclassified_acres": 0.0,
+    "dominant_class": {
+      "code": 82,
+      "label": "Cultivated Crops",
+      "acres": 0.22,
+      "pct": 100.0
+    },
+    "classes": [
+      {
+        "code": 82,
+        "label": "Cultivated Crops",
+        "acres": 0.22,
+        "pct": 100.0
+      }
+    ]
+  },
+  "seam_edge": {
+    "status": "ok",
+    "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+    "collection_version": "1.1",
+    "year": 2024,
+    "pixel_count": 2,
+    "classified_acres": 0.44,
+    "unclassified_acres": 0.89,
+    "dominant_class": {
+      "code": 90,
+      "label": "Woody Wetlands",
+      "acres": 0.44,
+      "pct": 100.0
+    },
+    "classes": [
+      {
+        "code": 90,
+        "label": "Woody Wetlands",
+        "acres": 0.44,
+        "pct": 100.0
+      }
+    ]
+  }
+}

@@ -23,6 +23,7 @@ from .services.fema import download_fema_data, download_firm_pdfs
 from .services.nwi import download_nwi_data
 from .services.plss import get_plss_from_file, export_plss_shapefile
 from .services.noaa_atlas14 import download_noaa_atlas14
+from .services.nlcd import download_nlcd_land_cover
 from .services.roads import download_roads_data
 from .services.ssurgo import download_ssurgo_data
 from .services.usgs_dem import download_usgs_dem
@@ -36,6 +37,7 @@ from .visualizers.fema_exhibit import generate_fema_exhibit as _generate_fema_ex
 from .visualizers.fema_flood_zones_exhibit import generate_fema_flood_zones_exhibit as _generate_fema_flood_zones_exhibit
 from .visualizers.contour_exhibit import generate_contour_exhibit as _generate_contour_exhibit
 from .visualizers.endangered_species_exhibit import generate_endangered_species_exhibit as _generate_endangered_species_exhibit
+from .visualizers.nlcd_exhibit import generate_nlcd_exhibit as _generate_nlcd_exhibit
 from .utils.geo import (
     normalize_aoi_path,
     _get_location_from_point,
@@ -51,8 +53,10 @@ from .utils.config import (
     merge_metadata,
     get_default_report_options,
 )
+from .utils.nlcd import NLCD_DEFAULT_YEAR, write_nlcd_summary_outputs
 from .analyzers.wetlands_analyzer import analyze_wetlands
 from .analyzers.endangered_species_analyzer import analyze_critical_habitat
+from .analyzers.nlcd_analyzer import analyze_nlcd_land_cover
 from .analyzers.usgs_dem_analyzer import analyze_usgs_dem
 
 
@@ -186,6 +190,9 @@ def run_pipeline(
     include_dem: bool = True,
     include_laz: bool = False,
     include_nwi: bool = True,
+    include_nlcd: bool = False,
+    nlcd_year: int = NLCD_DEFAULT_YEAR,
+    nlcd_cache_source_raster: bool = True,
     include_roads: bool = True,
     roads_buffer_ft: int = 5280,
     roads_output_format: str = "gpkg",
@@ -200,6 +207,7 @@ def run_pipeline(
     generate_fema_exhibit: bool = True,
     generate_fema_flood_zones_exhibit: bool = True,
     generate_contour_exhibit: bool = True,
+    generate_nlcd_exhibit: bool = False,
     generate_endangered_species_exhibit: bool = False,
     # Report generation options
     generate_report: bool = False,
@@ -228,6 +236,9 @@ def run_pipeline(
         include_dem: Whether to download USGS DEM data.
         include_laz: Whether to download LAZ point cloud files with DEM data.
         include_nwi: Whether to download NWI wetlands data.
+        include_nlcd: Whether to download Annual NLCD land-cover data.
+        nlcd_year: Annual NLCD year to analyze.
+        nlcd_cache_source_raster: Whether to preserve the raw WCS subset raster.
         include_roads: Whether to download TIGER roadway centerlines.
         roads_buffer_ft: Buffer distance in feet around the AOI for roads queries.
         roads_output_format: Output format for roads data ('shp' or 'gpkg').
@@ -241,6 +252,7 @@ def run_pipeline(
         generate_fema_exhibit: Whether to generate the FEMA flood map exhibit.
         generate_fema_flood_zones_exhibit: Whether to generate the FEMA flood zones exhibit.
         generate_contour_exhibit: Whether to generate the topographic map exhibit.
+        generate_nlcd_exhibit: Whether to generate the NLCD land-cover exhibit.
         generate_endangered_species_exhibit: Whether to generate the critical habitat exhibit.
         generate_report: Whether to generate narrative report using LLM.
         report_provider: LLM provider (openai, anthropic, google, ollama).
@@ -278,10 +290,10 @@ def run_pipeline(
 
     # Calculate total steps for progress
     total_steps = sum([
-        include_plss, include_fema, include_noaa, include_dem, include_nwi, include_roads, include_ssurgo,
+        include_plss, include_fema, include_noaa, include_dem, include_nwi, include_nlcd, include_roads, include_ssurgo,
         include_endangered_species,
         generate_vicinity_map, generate_location_map, generate_soils_exhibit, generate_wetlands_exhibit,
-        generate_fema_exhibit, generate_fema_flood_zones_exhibit, generate_contour_exhibit,
+        generate_fema_exhibit, generate_fema_flood_zones_exhibit, generate_contour_exhibit, generate_nlcd_exhibit,
         generate_endangered_species_exhibit,
         1  # For reporting step
     ])
@@ -508,6 +520,89 @@ def run_pipeline(
             if manifest:
                 manifest.add_error("nwi", str(e))
             output.progress("nwi", StepStatus.FAILED, "NWI download failed")
+
+    # Annual NLCD Land Cover
+    if include_nlcd:
+        output.progress("nlcd", StepStatus.STARTED, f"Fetching Annual NLCD land cover ({nlcd_year})")
+        try:
+            nlcd_out_dir = os.path.join(output_dir, "nlcd")
+            nlcd_data = download_nlcd_land_cover(
+                aoi_path=aoi_path,
+                output_dir=nlcd_out_dir,
+                year=nlcd_year,
+                cache_source_raster=nlcd_cache_source_raster,
+            )
+            results["nlcd_data"] = nlcd_data
+
+            if nlcd_data["status"] == "unsupported_coverage":
+                output.warning(nlcd_data["message"])
+                nlcd_analysis = nlcd_data["analysis_seed"]
+            else:
+                nlcd_analysis = analyze_nlcd_land_cover(
+                    nlcd_data["nlcd_path"],
+                    year=nlcd_data["year"],
+                )
+                output.info(f"Classified NLCD acreage: {nlcd_analysis['classified_acres']:.1f} acres")
+                output.info(f"Unclassified NLCD acreage: {nlcd_analysis['unclassified_acres']:.1f} acres")
+                dominant_class = nlcd_analysis.get("dominant_class")
+                if dominant_class:
+                    output.info(
+                        f"Dominant NLCD class: {dominant_class['label']} "
+                        f"({dominant_class['pct']:.1f}%)"
+                    )
+
+            summary_paths = write_nlcd_summary_outputs(nlcd_analysis, nlcd_out_dir, nlcd_data["year"])
+            nlcd_data.update(summary_paths)
+            results["nlcd_analysis"] = nlcd_analysis
+
+            if manifest:
+                if nlcd_data.get("nlcd_path"):
+                    manifest.add_dataset_entry("nlcd_land_cover", nlcd_data["nlcd_path"], "tif")
+                else:
+                    manifest.add_dataset_entry(
+                        "nlcd_land_cover",
+                        "",
+                        "tif",
+                        success=True,
+                        metadata={
+                            "status": nlcd_analysis["status"],
+                            "message": nlcd_analysis.get("message"),
+                            "year": nlcd_analysis.get("year"),
+                        },
+                    )
+                if nlcd_data.get("source_raster_path"):
+                    manifest.add_dataset_entry("nlcd_source_raster", nlcd_data["source_raster_path"], "tif")
+                manifest.add_entry(
+                    "analysis",
+                    "nlcd_analysis",
+                    summary_paths["summary_json_path"],
+                    "json",
+                    True,
+                    metadata={
+                        "status": nlcd_analysis["status"],
+                        "year": nlcd_analysis.get("year"),
+                        "pixel_count": nlcd_analysis.get("pixel_count", 0),
+                    },
+                )
+                manifest.add_entry(
+                    "analysis",
+                    "nlcd_analysis_csv",
+                    summary_paths["summary_csv_path"],
+                    "csv",
+                    True,
+                    metadata={
+                        "status": nlcd_analysis["status"],
+                        "year": nlcd_analysis.get("year"),
+                    },
+                )
+
+            output.progress("nlcd", StepStatus.COMPLETED, "Annual NLCD land cover downloaded")
+        except Exception as e:
+            output.error(str(e), step="nlcd")
+            errors.append("nlcd")
+            if manifest:
+                manifest.add_error("nlcd", str(e))
+            output.progress("nlcd", StepStatus.FAILED, "Annual NLCD land-cover download failed")
 
     # TIGER Roads
     if include_roads:
@@ -875,6 +970,43 @@ def run_pipeline(
                 manifest.add_error("contour_exhibit", str(e))
             output.progress("contour_exhibit", StepStatus.FAILED, "Contour exhibit failed")
 
+    # Annual NLCD Exhibit (requires classified NLCD analysis)
+    if (
+        generate_nlcd_exhibit
+        and "nlcd_data" in results
+        and results["nlcd_data"].get("nlcd_path")
+        and results.get("nlcd_analysis", {}).get("status") == "ok"
+    ):
+        output.progress("nlcd_exhibit", StepStatus.STARTED, "Generating Annual NLCD Land Cover Exhibit")
+        try:
+            nlcd_exhibit_path = os.path.join(exhibits_dir, "nlcd_exhibit.pdf")
+            exhibit_metadata = {
+                "project_name": metadata.get("ProjectName"),
+                "project_no": metadata.get("ProjectNumber"),
+                "company_name": metadata.get("CompanyName"),
+                "drawn_by": metadata.get("DrawnBy"),
+                "exhibit_name": "EXHIBIT - NLCD LAND COVER MAP",
+            }
+            _generate_nlcd_exhibit(
+                aoi_path=aoi_path,
+                nlcd_path=results["nlcd_data"]["nlcd_path"],
+                output_path=nlcd_exhibit_path,
+                nlcd_summary=results.get("nlcd_analysis"),
+                metadata=exhibit_metadata,
+                logo_path=metadata.get("LogoUrl"),
+                target_scale=target_scale,
+            )
+            results["nlcd_exhibit"] = nlcd_exhibit_path
+            output.progress("nlcd_exhibit", StepStatus.COMPLETED, f"Saved to {nlcd_exhibit_path}")
+            if manifest:
+                manifest.add_exhibit_entry("nlcd_exhibit", nlcd_exhibit_path)
+        except Exception as e:
+            output.error(str(e), step="nlcd_exhibit")
+            errors.append("nlcd_exhibit")
+            if manifest:
+                manifest.add_error("nlcd_exhibit", str(e))
+            output.progress("nlcd_exhibit", StepStatus.FAILED, "Annual NLCD exhibit failed")
+
     # Endangered Species Exhibit (requires endangered species data)
     if generate_endangered_species_exhibit and "endangered_species_data" in results and results["endangered_species_data"].get("habitat_path"):
         output.progress("endangered_species_exhibit", StepStatus.STARTED, "Generating Critical Habitat Exhibit")
@@ -1044,6 +1176,12 @@ def main() -> int:
                         help="Download LAZ point cloud files along with DEM rasters")
     parser.add_argument("--no-nwi", dest="include_nwi", action="store_false",
                         help="Disable NWI wetlands download")
+    parser.add_argument("--nlcd", dest="include_nlcd", action="store_true",
+                        help="Enable Annual NLCD land-cover download (disabled by default)")
+    parser.add_argument("--nlcd-year", type=int, default=NLCD_DEFAULT_YEAR,
+                        help=f"Annual NLCD year to download (default: {NLCD_DEFAULT_YEAR})")
+    parser.add_argument("--no-nlcd-cache-source-raster", dest="nlcd_cache_source_raster", action="store_false",
+                        help="Discard the raw NLCD WCS subset raster after clipping")
     parser.add_argument("--no-roads", dest="include_roads", action="store_false",
                         help="Disable TIGER roadway download")
     parser.add_argument("--no-ssurgo", dest="include_ssurgo", action="store_false",
@@ -1073,6 +1211,8 @@ def main() -> int:
                         help="Skip FEMA flood zones exhibit generation")
     parser.add_argument("--no-contour-exhibit", dest="generate_contour_exhibit", action="store_false",
                         help="Skip topographic map exhibit generation")
+    parser.add_argument("--nlcd-exhibit", dest="generate_nlcd_exhibit",
+                        action="store_true", help="Generate Annual NLCD land-cover exhibit (requires --nlcd)")
     parser.add_argument("--endangered-species-exhibit", dest="generate_endangered_species_exhibit",
                         action="store_true", help="Generate critical habitat exhibit (requires --endangered-species)")
 
@@ -1138,6 +1278,7 @@ def main() -> int:
 
             usgs_topo_config = _get_config_item(config.datasets, "USGS_TOPO", default=(False, {}))
             nwi_config = _get_config_item(config.datasets, "NWI", default=(False, {}))
+            nlcd_config = _get_config_item(config.datasets, "NLCD_LAND_COVER", default=(False, {}))
             tiger_roads_config = _get_config_item(config.datasets, "TIGER_ROADS", default=(False, {}))
             ssurgo_config = _get_config_item(config.datasets, "SSURGO_SOILS", default=(False, {}))
             critical_habitat_config = _get_config_item(
@@ -1175,6 +1316,12 @@ def main() -> int:
                 include_dem=usgs_topo_config[0],
                 include_laz=_coerce_bool(usgs_topo_config[1].get("INCLUDE_LAZ", False)),
                 include_nwi=nwi_config[0],
+                include_nlcd=nlcd_config[0],
+                nlcd_year=int(nlcd_config[1].get("YEAR", NLCD_DEFAULT_YEAR)),
+                nlcd_cache_source_raster=_coerce_bool(
+                    nlcd_config[1].get("CACHE_SOURCE_RASTER", True),
+                    default=True,
+                ),
                 include_roads=tiger_roads_config[0],
                 roads_buffer_ft=tiger_roads_config[1].get("BUFFER") or 5280,
                 roads_output_format="shp",  # Always use shapefile
@@ -1188,6 +1335,7 @@ def main() -> int:
                 generate_fema_exhibit=config.exhibits.get("FEMA_NFHL_MAP", (False, {}))[0],
                 generate_fema_flood_zones_exhibit=config.exhibits.get("FEMA_NFHL_SUMMARY_MAP", (False, {}))[0],
                 generate_contour_exhibit=config.exhibits.get("TOPO_MAP", (False, {}))[0],
+                generate_nlcd_exhibit=config.exhibits.get("NLCD_LAND_COVER_MAP", (False, {}))[0],
                 generate_endangered_species_exhibit=config.exhibits.get("CRITICAL_HABITAT_MAP", (False, {}))[0],
                 generate_report=report_enabled,
                 report_provider=report_provider,
@@ -1240,6 +1388,9 @@ def main() -> int:
         include_dem=args.include_dem,
         include_laz=args.include_laz,
         include_nwi=args.include_nwi,
+        include_nlcd=args.include_nlcd,
+        nlcd_year=args.nlcd_year,
+        nlcd_cache_source_raster=args.nlcd_cache_source_raster,
         include_roads=args.include_roads,
         roads_buffer_ft=args.roads_buffer_ft,
         roads_output_format=args.roads_output_format,
@@ -1253,6 +1404,7 @@ def main() -> int:
         generate_fema_exhibit=args.generate_fema_exhibit,
         generate_fema_flood_zones_exhibit=args.generate_fema_flood_zones_exhibit,
         generate_contour_exhibit=args.generate_contour_exhibit,
+        generate_nlcd_exhibit=args.generate_nlcd_exhibit,
         generate_endangered_species_exhibit=args.generate_endangered_species_exhibit,
         generate_report=args.generate_report,
         report_provider=args.report_provider,

@@ -16,6 +16,7 @@ from due_diligence_agent.visualizers import (
     fema_exhibit,
     fema_flood_zones_exhibit,
     map_generator,
+    nlcd_exhibit,
     roadway_exhibit,
     soils_exhibit,
     wetlands_exhibit,
@@ -259,3 +260,42 @@ def test_generate_endangered_species_exhibit_reads_shapefile_safe_fields(tmp_pat
     assert os.path.exists(result)
     labels = [item["label"] for item in captured["items"]]
     assert any(label.startswith("Bog Turtle (ENDANGERED)") for label in labels)
+
+
+def test_generate_nlcd_exhibit_smoke(tmp_path, monkeypatch):
+    aoi_path = _make_aoi(tmp_path)
+    raster_path = os.path.join(str(tmp_path), "nlcd.tif")
+    output_path = os.path.join(str(tmp_path), "nlcd.pdf")
+    data = np.array([[21, 21], [82, 90]], dtype=np.uint8)
+    transform = from_origin(0, 2, 1, 1)
+
+    with rasterio.open(
+        raster_path,
+        "w",
+        driver="GTiff",
+        height=data.shape[0],
+        width=data.shape[1],
+        count=1,
+        dtype=data.dtype,
+        crs="EPSG:3857",
+        transform=transform,
+        nodata=250,
+    ) as destination:
+        destination.write(data, 1)
+
+    _patch_exhibit_base(monkeypatch, nlcd_exhibit)
+
+    result = nlcd_exhibit.generate_nlcd_exhibit(
+        aoi_path,
+        raster_path,
+        output_path,
+        nlcd_summary={
+            "classes": [
+                {"code": 21, "label": "Developed, Open Space", "acres": 1.0, "pct": 50.0},
+                {"code": 82, "label": "Cultivated Crops", "acres": 0.5, "pct": 25.0},
+                {"code": 90, "label": "Woody Wetlands", "acres": 0.5, "pct": 25.0},
+            ]
+        },
+    )
+
+    assert os.path.exists(result)

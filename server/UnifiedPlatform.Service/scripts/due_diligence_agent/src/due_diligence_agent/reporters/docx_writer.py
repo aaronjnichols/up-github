@@ -8,6 +8,8 @@ for robust parsing of all markdown elements including inline formatting.
 import logging
 import os
 import re
+import importlib.util
+import sys
 from typing import Dict, Optional
 from copy import deepcopy
 
@@ -21,10 +23,16 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 try:
     from .cover_template import cover_template_exists, fill_cover_template
 except ImportError:
-    from due_diligence_agent.reporters.cover_template import (
-        cover_template_exists,
-        fill_cover_template
+    _cover_template_path = os.path.join(os.path.dirname(__file__), "cover_template.py")
+    _cover_template_spec = importlib.util.spec_from_file_location(
+        "due_diligence_agent.reporters.cover_template",
+        _cover_template_path,
     )
+    _cover_template_module = importlib.util.module_from_spec(_cover_template_spec)
+    sys.modules["due_diligence_agent.reporters.cover_template"] = _cover_template_module
+    _cover_template_spec.loader.exec_module(_cover_template_module)
+    cover_template_exists = _cover_template_module.cover_template_exists
+    fill_cover_template = _cover_template_module.fill_cover_template
 
 try:
     from docxcompose.composer import Composer

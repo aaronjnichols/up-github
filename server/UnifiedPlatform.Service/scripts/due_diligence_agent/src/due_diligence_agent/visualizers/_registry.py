@@ -11,6 +11,8 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
+from ..services._registry import get_dataset
+
 
 @dataclass
 class OptionInfo:
@@ -200,11 +202,14 @@ def check_exhibit_dependencies(
 
         # Check common result key patterns for the dataset
         # This handles cases where dataset succeeded but produced no data
+        dataset_info = get_dataset(required_ds)
         possible_keys = [
             f"{required_ds}_data",
             f"{required_ds}_files",
             required_ds
         ]
+        if dataset_info:
+            possible_keys.extend(dataset_info.result_keys)
         has_data = any(
             key in available_results and available_results[key]
             for key in possible_keys

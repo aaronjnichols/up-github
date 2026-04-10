@@ -12,6 +12,7 @@ Each section in the report template maps to a specific top-level key in the JSON
 - "FEMA FIRM Panels" and "Flood Hazard Analysis" → `fema`
 - "Wetlands Assessment" → `wetlands`
 - "Soil Conditions" → `soils`
+- "Land Cover Assessment" → `nlcd`
 - "Endangered Species Analysis" → `endangered_species`
 - "Precipitation Data" → `noaa`
 

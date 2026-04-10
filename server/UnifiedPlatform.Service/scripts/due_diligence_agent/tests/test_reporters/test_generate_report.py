@@ -134,6 +134,7 @@ def output_dir_with_exhibits(temp_dir) -> str:
         "wetlands_exhibit.pdf",
         "fema_exhibit.pdf",
         "contour_exhibit.pdf",
+        "nlcd_exhibit.pdf",
     ]
 
     for filename in exhibit_files:
@@ -517,6 +518,7 @@ class TestGetExhibitPaths:
         assert "wetlands_exhibit" in paths
         assert "fema_exhibit" in paths
         assert "contour_exhibit" in paths
+        assert "nlcd_exhibit" in paths
 
     def test_skips_missing_exhibits(self, temp_dir):
         """Test that missing exhibits are skipped."""

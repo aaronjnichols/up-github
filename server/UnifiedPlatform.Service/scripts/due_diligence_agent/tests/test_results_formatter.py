@@ -62,3 +62,48 @@ def test_format_results_for_report_omits_empty_wetlands_section():
     formatted = results_formatter.format_results_for_report(raw_results, aoi_gdf)
 
     assert "wetlands" not in formatted
+
+
+def test_format_results_for_report_includes_nlcd_section():
+    aoi_gdf = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
+    raw_results = {
+        "nlcd_analysis": {
+            "status": "ok",
+            "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+            "collection_version": "1.1",
+            "year": 2024,
+            "pixel_count": 4,
+            "classified_acres": 0.89,
+            "unclassified_acres": 0.0,
+            "dominant_class": {"code": 21, "label": "Developed, Open Space", "acres": 0.44, "pct": 50.0},
+            "classes": [
+                {"code": 21, "label": "Developed, Open Space", "acres": 0.44, "pct": 50.0},
+                {"code": 82, "label": "Cultivated Crops", "acres": 0.44, "pct": 50.0},
+            ],
+        }
+    }
+
+    formatted = results_formatter.format_results_for_report(raw_results, aoi_gdf)
+
+    assert "nlcd" in formatted
+    assert formatted["nlcd"]["year"] == 2024
+    assert formatted["nlcd"]["dominant_class"]["label"] == "Developed, Open Space"
+
+
+def test_format_results_for_report_includes_nlcd_negative_finding():
+    aoi_gdf = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
+    raw_results = {
+        "nlcd_analysis": {
+            "status": "unsupported_coverage",
+            "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+            "collection_version": "1.1",
+            "year": 2024,
+            "message": "Unsupported coverage",
+        }
+    }
+
+    formatted = results_formatter.format_results_for_report(raw_results, aoi_gdf)
+
+    assert "nlcd" in formatted
+    assert formatted["nlcd"]["status"] == "unsupported_coverage"
+    assert formatted["nlcd"]["message"] == "Unsupported coverage"

@@ -1,0 +1,148 @@
+"""Annual NLCD land-cover exhibit generator."""
+
+import os
+from typing import Any, Dict, Optional
+
+import contextily as ctx
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import numpy as np
+import rasterio
+from rasterio.plot import plotting_extent
+
+from ..utils.geo import validate_aoi
+from ..utils.nlcd import NLCD_NODATA, get_nlcd_class_info
+from ._exhibit_base import (
+    MARGIN,
+    PAGE_HEIGHT,
+    PAGE_WIDTH,
+    TITLE_BLOCK_HEIGHT,
+    _add_basemap,
+    _add_north_arrow,
+    _add_scale_bar,
+    _calculate_map_extent,
+    _draw_legend_box,
+    _setup_title_block,
+)
+from ._registry import register_exhibit
+
+
+def _build_rgb_image(array: np.ndarray) -> np.ndarray:
+    """Convert an NLCD raster array to an RGBA image using the class lookup colors."""
+    image = np.zeros((array.shape[0], array.shape[1], 4), dtype=np.float32)
+    unique_codes = sorted(int(code) for code in np.unique(array) if int(code) != NLCD_NODATA)
+
+    for code in unique_codes:
+        info = get_nlcd_class_info(code)
+        color = info["color"].lstrip("#")
+        rgb = tuple(int(color[index:index + 2], 16) / 255.0 for index in (0, 2, 4))
+        mask = array == code
+        image[mask, 0] = rgb[0]
+        image[mask, 1] = rgb[1]
+        image[mask, 2] = rgb[2]
+        image[mask, 3] = 0.8
+
+    return image
+
+
+@register_exhibit(
+    id="NLCD_LAND_COVER_MAP",
+    name="Annual NLCD Land Cover Map",
+    description="Annual NLCD land-cover raster symbolized with the standard NLCD palette",
+    default_enabled=False,
+    requires_datasets=["NLCD_LAND_COVER"],
+    options=[],
+    result_key="nlcd_exhibit",
+)
+def generate_nlcd_exhibit(
+    aoi_path: str,
+    nlcd_path: str,
+    output_path: str,
+    nlcd_summary: Optional[Dict[str, Any]] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+    logo_path: Optional[str] = None,
+    target_scale: Optional[int] = None,
+) -> str:
+    """
+    Generate a professional Annual NLCD land-cover exhibit PDF.
+
+    Args:
+        aoi_path: Path to AOI file.
+        nlcd_path: Path to clipped NLCD GeoTIFF.
+        output_path: Output PDF path.
+        nlcd_summary: Optional analyzer summary for legend acreage values.
+        metadata: Optional exhibit title block metadata.
+        logo_path: Optional path to logo image file.
+        target_scale: Optional scale override in feet per inch.
+
+    Returns:
+        Output PDF path.
+    """
+    metadata = metadata or {}
+    metadata.setdefault("exhibit_name", "EXHIBIT - NLCD LAND COVER MAP")
+    nlcd_summary = nlcd_summary or {}
+
+    aoi_gdf = validate_aoi(aoi_path)
+    if aoi_gdf.crs.to_epsg() != 3857:
+        aoi_gdf = aoi_gdf.to_crs(epsg=3857)
+
+    with rasterio.open(nlcd_path) as dataset:
+        raster_array = dataset.read(1)
+        raster_crs = dataset.crs
+        raster_extent = plotting_extent(dataset)
+
+    raster_rgb = _build_rgb_image(raster_array)
+
+    fig = plt.figure(figsize=(PAGE_WIDTH, PAGE_HEIGHT))
+    ax_left = MARGIN / PAGE_WIDTH
+    ax_bottom = (MARGIN + TITLE_BLOCK_HEIGHT) / PAGE_HEIGHT
+    ax_width = (PAGE_WIDTH - 2 * MARGIN) / PAGE_WIDTH
+    ax_height = (PAGE_HEIGHT - 2 * MARGIN - TITLE_BLOCK_HEIGHT) / PAGE_HEIGHT
+    ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
+
+    minx, miny, maxx, maxy, eng_scale, scale_factor = _calculate_map_extent(
+        aoi_gdf,
+        target_scale=target_scale,
+    )
+    metadata["scale_text"] = f"1\" = {eng_scale}'"
+    ax.set_xlim(minx, maxx)
+    ax.set_ylim(miny, maxy)
+
+    _add_basemap(ax, aoi_gdf.crs, source=ctx.providers.Esri.WorldImagery, alpha=0.65)
+    ax.imshow(raster_rgb, extent=raster_extent, origin="upper", zorder=5)
+    aoi_gdf.plot(ax=ax, facecolor="none", edgecolor="#FF0000", linewidth=2.5, zorder=10)
+
+    _add_scale_bar(ax, eng_scale, scale_factor)
+    _add_north_arrow(ax)
+
+    legend_items = [
+        {
+            "color": "#FF0000",
+            "label": "SITE BOUNDARY",
+            "value": None,
+            "style": "outline",
+        }
+    ]
+    for class_info in nlcd_summary.get("classes", []):
+        info = get_nlcd_class_info(int(class_info["code"]))
+        legend_items.append(
+            {
+                "color": info["color"],
+                "label": info["label"].upper(),
+                "value": f'{class_info["acres"]:.1f} ac ({class_info["pct"]:.1f}%)',
+                "style": "fill",
+            }
+        )
+
+    _draw_legend_box(ax, legend_items, title="LEGEND")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    _setup_title_block(fig, metadata, logo_path)
+
+    output_dir = os.path.dirname(output_path)
+    if output_dir and not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+
+    plt.savefig(output_path, dpi=300)
+    plt.close()
+    return output_path

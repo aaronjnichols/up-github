@@ -1,0 +1,82 @@
+{
+  "11": {
+    "label": "Open Water",
+    "color": "#466B9F"
+  },
+  "12": {
+    "label": "Perennial Ice/Snow",
+    "color": "#D1DEFA"
+  },
+  "21": {
+    "label": "Developed, Open Space",
+    "color": "#DEC5C5"
+  },
+  "22": {
+    "label": "Developed, Low Intensity",
+    "color": "#D99282"
+  },
+  "23": {
+    "label": "Developed, Medium Intensity",
+    "color": "#EB0000"
+  },
+  "24": {
+    "label": "Developed, High Intensity",
+    "color": "#AB0000"
+  },
+  "31": {
+    "label": "Barren Land",
+    "color": "#B3AC9F"
+  },
+  "41": {
+    "label": "Deciduous Forest",
+    "color": "#68AB5F"
+  },
+  "42": {
+    "label": "Evergreen Forest",
+    "color": "#1C5F2C"
+  },
+  "43": {
+    "label": "Mixed Forest",
+    "color": "#B5C58F"
+  },
+  "51": {
+    "label": "Dwarf Scrub",
+    "color": "#AF963C"
+  },
+  "52": {
+    "label": "Shrub/Scrub",
+    "color": "#CCB879"
+  },
+  "71": {
+    "label": "Grassland/Herbaceous",
+    "color": "#DFDFC2"
+  },
+  "72": {
+    "label": "Sedge/Herbaceous",
+    "color": "#D1D182"
+  },
+  "73": {
+    "label": "Lichens",
+    "color": "#A3CC51"
+  },
+  "74": {
+    "label": "Moss",
+    "color": "#82BA9E"
+  },
+  "81": {
+    "label": "Pasture/Hay",
+    "color": "#DCD939"
+  },
+  "82": {
+    "label": "Cultivated Crops",
+    "color": "#AB7028"
+  },
+  "90": {
+    "label": "Woody Wetlands",
+    "color": "#BAD8EA"
+  },
+  "95": {
+    "label": "Emergent Herbaceous Wetlands",
+    "color": "#70A3BA"
+  }
+}

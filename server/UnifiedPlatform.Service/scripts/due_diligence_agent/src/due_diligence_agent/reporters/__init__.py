@@ -24,6 +24,7 @@ _EXHIBIT_FILES: Sequence[Tuple[str, str]] = (
     ("fema_flood_zones_exhibit", "fema_flood_zones_exhibit.pdf"),
     ("wetlands_exhibit", "wetlands_exhibit.pdf"),
     ("soils_exhibit", "soils_exhibit.pdf"),
+    ("nlcd_exhibit", "nlcd_exhibit.pdf"),
     ("endangered_species_exhibit", "endangered_species_exhibit.pdf"),
 )
 
@@ -158,6 +159,9 @@ def _build_user_message(results: Dict[str, Any], metadata: Dict[str, str]) -> st
 ## Available data sections
 The JSON contains ONLY these top-level keys: {', '.join(f'`{k}`' for k in available_keys)}
 Any report section whose required key is NOT in this list must be completely omitted.
+Write only the sections supported by the JSON data above.
+Omit any section whose data is missing, empty, or has no site-specific values.
+Include exhibit references only when the corresponding exhibit should appear in the report.
 
 ## Data
 {json.dumps(results, separators=(',', ':'))}

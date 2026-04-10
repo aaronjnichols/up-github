@@ -38,7 +38,7 @@ class TestDatasetRegistry:
     def test_known_datasets_registered(self):
         """Test that expected datasets are registered."""
         datasets = get_all_datasets()
-        expected_ids = ["FEMA_NFHL", "NWI", "SSURGO_SOILS", "USGS_TOPO", "NOAA_ATLAS14", "BLM_PLSS_SECTIONS", "TIGER_ROADS"]
+        expected_ids = ["FEMA_NFHL", "NWI", "NLCD_LAND_COVER", "SSURGO_SOILS", "USGS_TOPO", "NOAA_ATLAS14", "BLM_PLSS_SECTIONS", "TIGER_ROADS"]
 
         for dataset_id in expected_ids:
             assert dataset_id in datasets, f"Expected dataset '{dataset_id}' to be registered"
@@ -97,6 +97,15 @@ class TestDatasetRegistry:
         option_names = [opt.name for opt in info.options]
         assert "INCLUDE_LAZ" in option_names or "CLIP_TO_AOI" in option_names
 
+    def test_nlcd_dataset_has_expected_options(self):
+        """Test that NLCD dataset exposes year and cache options."""
+        info = get_dataset("NLCD_LAND_COVER")
+
+        assert info is not None
+        option_names = [opt.name for opt in info.options]
+        assert "YEAR" in option_names
+        assert "CACHE_SOURCE_RASTER" in option_names
+
     def test_option_info_structure(self):
         """Test that OptionInfo has expected fields."""
         info = get_dataset("USGS_TOPO")
@@ -130,6 +139,7 @@ class TestExhibitRegistry:
             "LOCATION_MAP",
             "FEMA_NFHL_MAP",
             "FEMA_NFHL_SUMMARY_MAP",
+            "NLCD_LAND_COVER_MAP",
             "SOILS_MAP",
             "WETLANDS_MAP",
             "TOPO_MAP",
@@ -203,6 +213,13 @@ class TestExhibitRegistry:
 
         assert info is not None
         assert "SSURGO_SOILS" in info.requires_datasets
+
+    def test_nlcd_exhibit_requires_nlcd_dataset(self):
+        """Test that NLCD exhibit requires the NLCD dataset."""
+        info = get_exhibit("NLCD_LAND_COVER_MAP")
+
+        assert info is not None
+        assert "NLCD_LAND_COVER" in info.requires_datasets
 
     def test_contour_exhibit_has_options(self):
         """Test that contour exhibit has expected options."""

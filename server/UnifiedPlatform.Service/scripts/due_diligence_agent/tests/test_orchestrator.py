@@ -320,6 +320,36 @@ def test_main_accepts_singular_critical_habitat_dataset_code(monkeypatch):
     assert captured["include_endangered_species"] is True
 
 
+def test_main_maps_nlcd_dataset_and_exhibit_config(monkeypatch):
+    parsed_config = ParsedConfig(
+        aoi_path="dummy.shp",
+        output_dir="output",
+        datasets={"NLCD_LAND_COVER": (True, {"YEAR": 2023, "CACHE_SOURCE_RASTER": False})},
+        exhibits={"NLCD_LAND_COVER_MAP": (True, {})},
+        global_options={"scale": None, "report": orchestrator.get_default_report_options()},
+        metadata={},
+    )
+    captured = {}
+
+    monkeypatch.setattr(orchestrator, "parse_config_file", lambda *_: parsed_config)
+    monkeypatch.setattr(orchestrator, "merge_metadata", lambda metadata: metadata)
+
+    def _capture_run_pipeline(*args, **kwargs):
+        captured.update(kwargs)
+        return {}
+
+    monkeypatch.setattr(orchestrator, "run_pipeline", _capture_run_pipeline)
+    monkeypatch.setattr(sys, "argv", ["prog", "--config", "ok.json"])
+
+    exit_code = orchestrator.main()
+
+    assert exit_code == orchestrator.EXIT_SUCCESS
+    assert captured["include_nlcd"] is True
+    assert captured["nlcd_year"] == 2023
+    assert captured["nlcd_cache_source_raster"] is False
+    assert captured["generate_nlcd_exhibit"] is True
+
+
 def test_run_pipeline_records_endangered_species_shapefile_in_manifest(tmp_path, monkeypatch):
     aoi_gdf = _make_aoi_gdf()
     habitat_path = os.path.join(str(tmp_path), "endangered_species", "critical_habitat.shp")
@@ -428,3 +458,171 @@ def test_run_pipeline_records_endangered_species_no_data_as_shapefile_format(tmp
     assert es_entries[0]["format"] == "shp"
     assert es_entries[0]["success"] is True
     assert es_entries[0]["metadata"]["no_data"] is True
+
+
+def test_run_pipeline_records_nlcd_outputs_in_manifest(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+    nlcd_path = os.path.join(str(tmp_path), "nlcd", "nlcd_land_cover_2024.tif")
+    summary_json_path = os.path.join(str(tmp_path), "nlcd", "nlcd_land_cover_2024_summary.json")
+    summary_csv_path = os.path.join(str(tmp_path), "nlcd", "nlcd_land_cover_2024_summary.csv")
+
+    monkeypatch.setattr(orchestrator, "normalize_aoi_path", lambda *args, **kwargs: ("dummy.shp", aoi_gdf, False))
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+    monkeypatch.setattr(
+        orchestrator,
+        "download_nlcd_land_cover",
+        lambda *args, **kwargs: {
+            "status": "ok",
+            "year": 2024,
+            "nlcd_path": nlcd_path,
+            "source_raster_path": None,
+        },
+    )
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_nlcd_land_cover",
+        lambda *args, **kwargs: {
+            "status": "ok",
+            "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+            "collection_version": "1.1",
+            "year": 2024,
+            "pixel_count": 4,
+            "classified_acres": 0.89,
+            "unclassified_acres": 0.0,
+            "dominant_class": {"code": 21, "label": "Developed, Open Space", "acres": 0.44, "pct": 50.0},
+            "classes": [{"code": 21, "label": "Developed, Open Space", "acres": 0.44, "pct": 50.0}],
+        },
+    )
+
+    def _write_summary(summary, output_dir, year):
+        os.makedirs(output_dir, exist_ok=True)
+        with open(summary_json_path, "w", encoding="utf-8") as file_handle:
+            json.dump(summary, file_handle)
+        with open(summary_csv_path, "w", encoding="utf-8") as file_handle:
+            file_handle.write("code,label,acres,pct\n21,Developed,0.44,50.0\n")
+        return {
+            "summary_json_path": summary_json_path,
+            "summary_csv_path": summary_csv_path,
+        }
+
+    monkeypatch.setattr(orchestrator, "write_nlcd_summary_outputs", _write_summary)
+
+    orchestrator.run_pipeline(
+        aoi_path="dummy.shp",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=False,
+        include_dem=False,
+        include_nwi=False,
+        include_nlcd=True,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=False,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_nlcd_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    manifest_path = os.path.join(str(tmp_path), "logs", "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as file_handle:
+        manifest = json.load(file_handle)
+
+    nlcd_dataset_entries = [entry for entry in manifest["files"] if entry["id"] == "nlcd_land_cover"]
+    assert len(nlcd_dataset_entries) == 1
+    assert nlcd_dataset_entries[0]["path"] == nlcd_path
+    assert nlcd_dataset_entries[0]["format"] == "tif"
+
+    analysis_entries = [entry for entry in manifest["files"] if entry["id"] == "nlcd_analysis"]
+    csv_entries = [entry for entry in manifest["files"] if entry["id"] == "nlcd_analysis_csv"]
+    assert len(analysis_entries) == 1
+    assert analysis_entries[0]["path"] == summary_json_path
+    assert len(csv_entries) == 1
+    assert csv_entries[0]["path"] == summary_csv_path
+
+
+def test_run_pipeline_records_nlcd_unsupported_coverage_in_manifest(tmp_path, monkeypatch):
+    aoi_gdf = _make_aoi_gdf()
+    summary_json_path = os.path.join(str(tmp_path), "nlcd", "nlcd_land_cover_2024_summary.json")
+    summary_csv_path = os.path.join(str(tmp_path), "nlcd", "nlcd_land_cover_2024_summary.csv")
+
+    monkeypatch.setattr(orchestrator, "normalize_aoi_path", lambda *args, **kwargs: ("dummy.shp", aoi_gdf, False))
+    monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
+    monkeypatch.setattr(
+        orchestrator,
+        "download_nlcd_land_cover",
+        lambda *args, **kwargs: {
+            "status": "unsupported_coverage",
+            "year": 2024,
+            "nlcd_path": None,
+            "source_raster_path": None,
+            "message": "Unsupported coverage",
+            "analysis_seed": {
+                "status": "unsupported_coverage",
+                "dataset": "Annual NLCD CONUS Collection 1.1 Land Cover",
+                "collection_version": "1.1",
+                "year": 2024,
+                "pixel_count": 0,
+                "classified_acres": 0.0,
+                "unclassified_acres": 0.0,
+                "dominant_class": None,
+                "classes": [],
+                "message": "Unsupported coverage",
+            },
+        },
+    )
+
+    def _write_summary(summary, output_dir, year):
+        os.makedirs(output_dir, exist_ok=True)
+        with open(summary_json_path, "w", encoding="utf-8") as file_handle:
+            json.dump(summary, file_handle)
+        with open(summary_csv_path, "w", encoding="utf-8") as file_handle:
+            file_handle.write("code,label,acres,pct\n")
+        return {
+            "summary_json_path": summary_json_path,
+            "summary_csv_path": summary_csv_path,
+        }
+
+    monkeypatch.setattr(orchestrator, "write_nlcd_summary_outputs", _write_summary)
+
+    orchestrator.run_pipeline(
+        aoi_path="dummy.shp",
+        output_dir=str(tmp_path),
+        include_plss=False,
+        include_fema=False,
+        include_noaa=False,
+        include_dem=False,
+        include_nwi=False,
+        include_nlcd=True,
+        include_roads=False,
+        include_ssurgo=False,
+        include_endangered_species=False,
+        generate_vicinity_map=False,
+        generate_location_map=False,
+        generate_soils_exhibit=False,
+        generate_wetlands_exhibit=False,
+        generate_fema_exhibit=False,
+        generate_fema_flood_zones_exhibit=False,
+        generate_contour_exhibit=False,
+        generate_nlcd_exhibit=False,
+        generate_endangered_species_exhibit=False,
+        generate_report=False,
+        write_manifest=True,
+    )
+
+    manifest_path = os.path.join(str(tmp_path), "logs", "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as file_handle:
+        manifest = json.load(file_handle)
+
+    nlcd_dataset_entries = [entry for entry in manifest["files"] if entry["id"] == "nlcd_land_cover"]
+    assert len(nlcd_dataset_entries) == 1
+    assert nlcd_dataset_entries[0]["success"] is True
+    assert nlcd_dataset_entries[0]["metadata"]["status"] == "unsupported_coverage"

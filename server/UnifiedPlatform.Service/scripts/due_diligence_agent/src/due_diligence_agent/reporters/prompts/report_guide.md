@@ -45,6 +45,20 @@ Table - Hydrologic Soil Groups
 |-----|-------------|-------|---------|
 |     |             |       |         |
 
+# Land Cover Assessment [requires: `nlcd`]
+If `nlcd.status` is `unsupported_coverage`, state that Annual NLCD CONUS Collection 1.1 land cover does not provide coverage for the subject property area and that no NLCD land-cover assessment was completed. Do not reference **Exhibit - NLCD Land Cover Map** and omit it from the Exhibits list.
+
+If `nlcd.status` is `no_data`, state that no classified Annual NLCD land-cover pixels were identified within the AOI and that no NLCD land-cover exhibit was generated. Do not reference **Exhibit - NLCD Land Cover Map** and omit it from the Exhibits list.
+
+If `nlcd.status` is `ok`, state that the Annual National Land Cover Database (NLCD) CONUS Collection 1.1 land cover dataset for [YEAR] was used to assess generalized existing land-cover conditions on the subject property. State the dominant land-cover class, acres, and percent of the site. State that the dataset is suitable for desktop screening of generalized land cover and should not be interpreted as zoning or land-use entitlement. Reference **Exhibit - NLCD Land Cover Map**.
+
+When `nlcd.status` is `ok`, include the following table:
+
+Table - Annual NLCD Land Cover
+| Class Code | Land Cover Class | Acres | Percent |
+|------------|------------------|-------|---------|
+|            |                  |       |         |
+
 # Endangered Species Analysis [requires: `endangered_species`]
 The U.S. Fish and Wildlife Service (USFWS) Critical Habitat data was used to assess potential critical habitat on the subject property. **Exhibit - Endangered Species Map** illustrates the critical habitat present on the property. The following table shows the acreage and percentage of the subject property comprised of each critical habitat type:
 
@@ -81,6 +95,7 @@ Table - Precipitation Frequency Estimates (Inches)
 - Exhibit - FEMA Flood Zone Summary
 - Exhibit - Wetlands Map
 - Exhibit - Soils Map
+- Exhibit - NLCD Land Cover Map
 - Exhibit - Endangered Species Map
 
 # References
