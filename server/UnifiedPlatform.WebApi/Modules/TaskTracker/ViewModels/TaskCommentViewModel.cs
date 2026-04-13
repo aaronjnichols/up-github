@@ -1,3 +1,5 @@
+using UnifiedPlatform.Common.Models;
+
 namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
 public class TaskCommentViewModel
@@ -10,6 +12,7 @@ public class TaskCommentViewModel
     public long? ModifiedAtUtc { get; set; }
     public bool IsDeleted { get; set; }
     public string? DeletedByDisplayName { get; set; }
+    public List<FileAttachmentViewModel> Attachments { get; set; } = [];
 }
 
 public class CreateCommentRequest

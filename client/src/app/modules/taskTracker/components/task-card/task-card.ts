@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { Avatar } from 'app/components/avatar/avatar';
 import { Icon } from 'app/components/icon/icon';
 import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
+import { isTaskDueDateOverdue } from '../../utils/date-utils';
 import { BoardCardField } from '../../viewmodels/board-config';
 import { Task } from '../../viewmodels/task';
 import { TagItem } from '../tag-item/tag-item';
@@ -57,7 +58,8 @@ import { TaskPriorityRenderer } from '../task-priority-renderer/task-priority-re
 
         @if (showField('dueDate') && task().dueDate) {
           <div
-            class="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-base-content/40 uppercase">
+            class="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-base-content/40 uppercase"
+            [style.color]="isOverdue() ? 'var(--color-atwell-red)' : null">
             <app-icon iconCode="calendar_today" class="text-xs" />
             <span>{{ formatDate(task().dueDate) }}</span>
           </div>
@@ -161,6 +163,9 @@ export class TaskCard {
   /** Emitted when "Add Sub-task" button is clicked */
   readonly addSubTask = output<number>();
 
+  protected readonly isOverdue = computed(() =>
+    isTaskDueDateOverdue(this.task().dueDate, this.task().status),
+  );
   protected readonly subTasksProgressCount = computed(() => {
     const subTasks = this.task().subTasks;
     if (!subTasks || subTasks.length === 0) return 0;

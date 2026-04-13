@@ -60,6 +60,79 @@ function Get-LatestWriteTimeUtc {
     return $latestWriteTimeUtc
 }
 
+function Get-ManifestToolVersion {
+    param(
+        [string]$ManifestPath,
+        [string]$PackageId
+    )
+
+    if (-not (Test-Path -LiteralPath $ManifestPath)) {
+        throw "dotnet tool manifest not found: $ManifestPath"
+    }
+
+    $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+    if ($null -eq $manifest.tools -or $null -eq $manifest.tools.$PackageId) {
+        throw "Package '$PackageId' was not found in dotnet tool manifest: $ManifestPath"
+    }
+
+    return [string]$manifest.tools.$PackageId.version
+}
+
+function Get-EfcptVersion {
+    param([string]$VersionOutput)
+
+    if ([string]::IsNullOrWhiteSpace($VersionOutput)) {
+        return $null
+    }
+
+    $versionMatch = [regex]::Match($VersionOutput, '\b(?<version>\d+\.\d+\.\d+)\b')
+    if (-not $versionMatch.Success) {
+        return $null
+    }
+
+    return $versionMatch.Groups['version'].Value
+}
+
+function Ensure-LocalToolVersion {
+    param(
+        [string]$ManifestPath,
+        [string]$PackageId,
+        [string]$CommandName
+    )
+
+    $expectedVersion = Get-ManifestToolVersion -ManifestPath $ManifestPath -PackageId $PackageId
+    $versionOutput = & dotnet tool run $CommandName --version 2>&1
+    $versionText = ($versionOutput | Out-String).Trim()
+    $actualVersion = Get-EfcptVersion -VersionOutput $versionText
+
+    if ($versionText) {
+        Write-Host $versionText
+    }
+
+    if ($actualVersion -eq $expectedVersion) {
+        return
+    }
+
+    $resolvedVersionDisplay = if ([string]::IsNullOrWhiteSpace($actualVersion)) { 'unknown' } else { $actualVersion }
+    Write-Host "Expected $PackageId version $expectedVersion but resolved version '$resolvedVersionDisplay'. Updating local tool." -ForegroundColor Yellow
+    & dotnet tool update $PackageId --local --tool-manifest $ManifestPath --version $expectedVersion
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to update $PackageId to version $expectedVersion."
+    }
+
+    $updatedVersionOutput = & dotnet tool run $CommandName --version 2>&1
+    $updatedVersionText = ($updatedVersionOutput | Out-String).Trim()
+    $updatedVersion = Get-EfcptVersion -VersionOutput $updatedVersionText
+
+    if ($updatedVersionText) {
+        Write-Host $updatedVersionText
+    }
+
+    if ($updatedVersion -ne $expectedVersion) {
+        throw "Unable to verify $PackageId version $expectedVersion after update."
+    }
+}
+
 function Invoke-SqlProjectBuild {
     param([string]$SqlProjectPath)
 
@@ -224,6 +297,7 @@ $legacyCliConfigPath = Join-Path $serverRoot 'UnifiedPlatform.Models\efpt-cli.co
 $tablesRoot = Join-Path $serverRoot 'UnifiedPlatform.Data\Tables'
 $sqlProjectPath = Join-Path $serverRoot 'UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj'
 $sqlProjectRoot = Split-Path -Parent $sqlProjectPath
+$toolManifestPath = Join-Path $serverRoot '.config\dotnet-tools.json'
 $modelsRelativePath = 'UnifiedPlatform.Models'
 $modelsOutputRoot = Join-Path $serverRoot 'UnifiedPlatform.Models'
 
@@ -256,10 +330,10 @@ try {
         throw 'dotnet tool restore failed.'
     }
 
-    Write-Step 'Verifying EF Core Power Tools CLI'
+    Write-Step 'Ensuring EF Core Power Tools CLI matches pinned manifest version'
+    Ensure-LocalToolVersion -ManifestPath $toolManifestPath -PackageId 'erikej.efcorepowertools.cli' -CommandName 'efcpt'
     $efcptVersionOutput = & dotnet tool run efcpt --version 2>&1
     $efcptVersionText = ($efcptVersionOutput | Out-String)
-    Write-Host $efcptVersionText.Trim()
     if ($efcptVersionText -notmatch 'efcpt\.') {
         throw 'Unable to run efcpt from local tool manifest.'
     }

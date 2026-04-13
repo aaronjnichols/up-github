@@ -24,8 +24,16 @@ export class CustomFieldService {
     return this.http.get<CustomFieldDefinition[]>(`${this.baseUrl}/custom-fields/personal`);
   }
 
+  reorderProjectCustomFields(projectId: number, ids: number[]): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/projects/${projectId}/custom-fields/reorder`, {
+      fieldIds: ids,
+    });
+  }
+
   reorderPersonalCustomFields(ids: number[]): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/custom-fields/personal/reorder`, { ids });
+    return this.http.post<void>(`${this.baseUrl}/custom-fields/personal/reorder`, {
+      fieldIds: ids,
+    });
   }
 
   createCustomField(request: CreateCustomFieldRequest): Observable<CustomFieldDefinition> {

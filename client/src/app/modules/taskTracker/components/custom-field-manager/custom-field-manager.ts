@@ -1,8 +1,10 @@
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -20,7 +22,7 @@ import {
 
 @Component({
   selector: 'app-custom-field-manager',
-  imports: [CommonModule, Icon, ReactiveFormsModule],
+  imports: [CommonModule, DragDropModule, Icon, ReactiveFormsModule],
   template: `
     <div class="space-y-6">
       <div class="rounded-lg border border-base-300 bg-base-200/30 p-4">
@@ -57,6 +59,8 @@ import {
                 <option value="Text">Text</option>
                 <option value="Number">Number</option>
                 <option value="Boolean">Boolean</option>
+                <option value="Date">Date</option>
+                <option value="Employee">Employee</option>
                 <option value="Dropdown">Dropdown</option>
               </select>
             </div>
@@ -151,11 +155,23 @@ import {
             No custom fields defined for this project.
           </div>
         } @else {
-          <div class="space-y-2">
-            @for (field of fields(); track field.id) {
+          <div
+            class="space-y-2"
+            cdkDropList
+            [cdkDropListData]="orderedFields()"
+            (cdkDropListDropped)="onDrop($event)">
+            @for (field of orderedFields(); track field.id) {
               <div
-                class="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-3">
+                class="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-3"
+                cdkDrag>
                 <div class="flex items-center gap-3">
+                  <button
+                    type="button"
+                    class="btn btn-square cursor-move rounded-md bg-base-200 p-2 text-base-content/60 btn-ghost btn-sm"
+                    cdkDragHandle
+                    aria-label="Reorder custom field">
+                    <app-icon iconCode="drag_indicator" class="text-xl" />
+                  </button>
                   <div class="rounded-md bg-base-200 p-2 text-base-content/60">
                     <app-icon [iconCode]="getFieldIcon(field.fieldType)" class="text-xl" />
                   </div>
@@ -199,7 +215,7 @@ export class CustomFieldManager {
   private readonly elementIdService = inject(ElementIdService);
 
   /** List of custom field definitions */
-  readonly fields = input.required<CustomFieldDefinition[]>();
+  readonly fields = input<CustomFieldDefinition[]>([]);
 
   /** Optional project ID the fields belong to */
   readonly projectId = input<number | null>(null);
@@ -222,12 +238,16 @@ export class CustomFieldManager {
   /** Emitted when an option is deleted from a dropdown field */
   readonly optionDeleted = output<number>();
 
+  /** Emitted when custom fields are reordered */
+  readonly fieldsReordered = output<number[]>();
+
   protected readonly labelId = this.elementIdService.generateId();
   protected readonly typeId = this.elementIdService.generateId();
   protected readonly descriptionId = this.elementIdService.generateId();
 
   protected readonly editingFieldId = signal<number | null>(null);
   protected readonly tempOptions = signal<string[]>([]);
+  protected readonly orderedFields = signal<CustomFieldDefinition[]>([]);
 
   protected readonly displayOptions = computed(() => {
     const eid = this.editingFieldId();
@@ -246,10 +266,20 @@ export class CustomFieldManager {
     displayOrder: [0, [Validators.required]],
   });
 
+  constructor() {
+    effect(() => {
+      this.orderedFields.set([...this.fields()].sort((a, b) => a.displayOrder - b.displayOrder));
+    });
+  }
+
   protected getFieldIcon(type: CustomFieldType): IconCode {
     switch (type) {
       case 'Boolean':
         return 'check_box' as IconCode;
+      case 'Date':
+        return 'event' as IconCode;
+      case 'Employee':
+        return 'person_search' as IconCode;
       case 'Text':
         return 'short_text' as IconCode;
       case 'Number':
@@ -351,5 +381,18 @@ export class CustomFieldManager {
       });
       this.cancelEdit();
     }
+  }
+
+  protected onDrop(event: CdkDragDrop<CustomFieldDefinition[]>) {
+    if (event.previousIndex === event.currentIndex) {
+      return;
+    }
+
+    const next = [...this.orderedFields()];
+    moveItemInArray(next, event.previousIndex, event.currentIndex);
+    const reordered = next.map((field, index) => ({ ...field, displayOrder: index }));
+
+    this.orderedFields.set(reordered);
+    this.fieldsReordered.emit(reordered.map((field) => field.id));
   }
 }

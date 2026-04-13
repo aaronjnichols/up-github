@@ -60,7 +60,7 @@ public partial class SoftwareDeploymentDeployment
     public string? ErrorMessage { get; set; }
 
     /// <summary>
-    /// PDQ&apos;&apos;s deployment ID for tracking
+    /// PDQ&apos;s deployment ID for tracking
     /// </summary>
     public string? PDQDeploymentId { get; set; }
 

@@ -40,7 +40,9 @@ describe('ProjectForm', () => {
     fixture.componentRef.setInput('project', {
       id: 101,
       name: 'Existing Project',
+      currentUserRole: 'Admin',
       description: 'Original description',
+      isArchived: false,
       subTasksEnabled: true,
       subTaskAssigneesEnabled: true,
     });
@@ -56,7 +58,9 @@ describe('ProjectForm', () => {
     fixture.componentRef.setInput('project', {
       id: 101,
       name: 'Existing Project',
+      currentUserRole: 'Admin',
       description: 'Original description',
+      isArchived: false,
       subTasksEnabled: true,
       subTaskAssigneesEnabled: true,
     });
@@ -75,7 +79,9 @@ describe('ProjectForm', () => {
     fixture.componentRef.setInput('project', {
       id: 101,
       name: 'Existing Project',
+      currentUserRole: 'Admin',
       description: 'Original description',
+      isArchived: false,
       subTasksEnabled: true,
       subTaskAssigneesEnabled: true,
     });
@@ -90,5 +96,21 @@ describe('ProjectForm', () => {
     expect(document.activeElement).toBe(description);
 
     vi.useRealTimers();
+  });
+
+  it('should make project settings read-only for non-admins', () => {
+    fixture.componentRef.setInput('project', {
+      id: 101,
+      name: 'Existing Project',
+      currentUserRole: 'User',
+      description: 'Original description',
+      isArchived: false,
+      subTasksEnabled: true,
+      subTaskAssigneesEnabled: true,
+    });
+    fixture.detectChanges();
+
+    expect(component['projectForm'].disabled).toBe(true);
+    expect(component.submitDisabled()).toBe(true);
   });
 });

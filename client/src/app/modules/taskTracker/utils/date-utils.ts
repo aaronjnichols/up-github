@@ -44,3 +44,17 @@ export function toNoonIsoDateString(value: unknown): string | null {
   }
   return new Date(`${dateOnly}T12:00:00Z`).toISOString();
 }
+
+export function isTaskDueDateOverdue(
+  dueDate: string | null | undefined,
+  status?: string | null,
+): boolean {
+  if (!dueDate || status === 'Completed') {
+    return false;
+  }
+  const normalizedDueDate = normalizeDateOnlyString(dueDate);
+  if (!normalizedDueDate) {
+    return false;
+  }
+  return normalizedDueDate < normalizeDateOnlyString(new Date());
+}

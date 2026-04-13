@@ -8,7 +8,7 @@ import { Task } from '../../viewmodels/task';
   selector: 'app-task-form-header',
   imports: [CommonModule, Icon],
   template: `
-    <div class="mb-4 flex items-center justify-between">
+    <div class="mb-1 flex items-center justify-between">
       <div class="flex items-center gap-3">
         @if (!task()) {
           <div
@@ -64,11 +64,11 @@ import { Task } from '../../viewmodels/task';
                       <button
                         type="button"
                         (click)="onMove(p.id)"
-                        class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-base-200/50">
+                        class="flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors hover:bg-base-200/50">
                         <app-icon
                           iconCode="work_outline"
-                          class="text-[16px] text-base-content/50" />
-                        {{ p.name }}
+                          class="mt-0.5 shrink-0 text-[16px] text-base-content/50" />
+                        <span class="min-w-0 break-words whitespace-normal">{{ p.name }}</span>
                       </button>
                     </li>
                   }
@@ -78,11 +78,11 @@ import { Task } from '../../viewmodels/task';
                     <button
                       type="button"
                       (click)="onMove(null)"
-                      class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-base-200/50">
+                      class="flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors hover:bg-base-200/50">
                       <app-icon
                         iconCode="person_outline"
-                        class="text-[16px] text-base-content/50" />
-                      Personal Tasks
+                        class="mt-0.5 shrink-0 text-[16px] text-base-content/50" />
+                      <span class="min-w-0 break-words whitespace-normal">Personal Tasks</span>
                     </button>
                   </li>
                 }
@@ -112,13 +112,13 @@ import { Task } from '../../viewmodels/task';
                       <button
                         type="button"
                         (click)="onChangeParent(t.id)"
-                        class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-base-200/50">
+                        class="flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors hover:bg-base-200/50">
                         <app-icon
                           [iconCode]="currentParentTaskId() === t.id ? 'check' : 'rebase_edit'"
-                          class="text-[16px]"
+                          class="mt-0.5 shrink-0 text-[16px]"
                           [class.text-primary]="currentParentTaskId() === t.id"
                           [class.text-base-content/50]="currentParentTaskId() !== t.id" />
-                        <span class="truncate">{{ t.title }}</span>
+                        <span class="min-w-0 break-words whitespace-normal">{{ t.title }}</span>
                       </button>
                     </li>
                   }

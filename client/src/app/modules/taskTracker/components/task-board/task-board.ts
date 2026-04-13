@@ -63,7 +63,10 @@ export class TaskBoard {
   readonly taskStatusChanged = output<{ taskId: number; newStatus: string; newIndex: number }>();
 
   /** Emitted when tasks are reordered within the same column */
-  readonly taskReordered = output<{ taskOrders: { taskId: number; orderIndex: number }[] }>();
+  readonly taskReordered = output<{
+    taskOrders: { taskId: number; orderIndex: number }[];
+    movedTaskId: number;
+  }>();
 
   /** Emitted when the add task button is clicked */
   readonly addTask = output<void>();
@@ -100,7 +103,7 @@ export class TaskBoard {
             orderIndex: idx,
           }),
         );
-        this.taskReordered.emit({ taskOrders });
+        this.taskReordered.emit({ movedTaskId: task.id, taskOrders });
       }
     } else {
       this.taskStatusChanged.emit({

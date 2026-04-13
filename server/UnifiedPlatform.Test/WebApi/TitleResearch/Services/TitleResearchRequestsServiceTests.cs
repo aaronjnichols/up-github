@@ -55,6 +55,12 @@ public class TitleResearchRequestsServiceTests
             ClientAppUrl = string.Empty
         };
         public EntraUserConfig EntraUserConfig => new();
+        public TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig => new()
+        {
+            ApiKey = string.Empty,
+            WebApiBaseUrl = "https://localhost:7188",
+            RequestTimeoutSeconds = 30
+        };
     }
 
     private sealed class FakeBlobStorage : ITitleResearchBlobStorage

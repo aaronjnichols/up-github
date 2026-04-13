@@ -24,6 +24,7 @@ import {
 import {
   HierarchyResponse,
   Project,
+  ProjectNotificationSettings,
   ProjectTemplate,
   StatusDefinition,
   SubTaskSummary,
@@ -35,6 +36,7 @@ import {
 } from '../viewmodels/task';
 import { TaskListColumnViewModel, TeamTasksWithMetadata } from '../viewmodels/task-list-column';
 import { CustomFieldService } from './custom-field-service';
+import { ProjectNotificationSettingsService } from './project-notification-settings-service';
 import { ProjectService } from './project-service';
 import { StatusService } from './status-service';
 import { TagService } from './tag-service';
@@ -54,6 +56,7 @@ export class TaskTrackerStore {
   private readonly applicationInsightsService = inject(ApplicationInsightsService);
   private readonly taskService = inject(TaskService);
   private readonly projectService = inject(ProjectService);
+  private readonly projectNotificationSettingsService = inject(ProjectNotificationSettingsService);
   private readonly tagService = inject(TagService);
   private readonly customFieldService = inject(CustomFieldService);
   private readonly statusService = inject(StatusService);
@@ -71,6 +74,7 @@ export class TaskTrackerStore {
     typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('task-tracker-task-sync');
   private readonly loadingProjectColumns = new Set<number>();
   private readonly loadingProjectCustomFields = new Set<number>();
+  private readonly loadingProjectNotificationSettings = new Set<number>();
   private readonly loadingProjectStatuses = new Set<number>();
   private loadingPersonalColumns = false;
   private loadingPersonalCustomFields = false;
@@ -165,11 +169,20 @@ export class TaskTrackerStore {
   readonly teamTasks = signal<TeamTask[]>([]);
   readonly teamMembers = signal<TeamMember[]>([]);
   readonly projects = signal<Project[]>([]);
+  readonly activeProjects = computed(() =>
+    this.projects().filter((project) => !project.isArchived),
+  );
+  readonly archivedProjects = computed(() =>
+    this.projects().filter((project) => project.isArchived),
+  );
   readonly templates = signal<ProjectTemplate[]>([]);
   readonly myTags = signal<Tag[]>([]);
   readonly projectCustomFields = signal<Map<number, CustomFieldDefinition[]>>(new Map());
   readonly projectColumns = signal<Map<number, TaskListColumnViewModel[]>>(new Map());
   readonly boardCardConfig = signal<Map<number | null, BoardCardConfig>>(new Map());
+  readonly projectNotificationSettings = signal<Map<number, ProjectNotificationSettings>>(
+    new Map(),
+  );
   readonly personalCustomFields = signal<CustomFieldDefinition[]>([]);
   readonly personalColumns = signal<TaskListColumnViewModel[]>([]);
   readonly teamColumns = signal<TaskListColumnViewModel[]>([]);
@@ -337,14 +350,19 @@ export class TaskTrackerStore {
   }
 
   updateProjectSubTasksEnabled(projectId: number, enabled: boolean) {
-    return this.projectService.updateProject(projectId, { subTasksEnabled: enabled }).pipe(
-      tap(() => {
-        this.projects.update((projects) =>
-          projects.map((p) => (p.id === projectId ? { ...p, subTasksEnabled: enabled } : p)),
-        );
-        this.toastService.success('Project Settings', 'Sub-tasks visibility updated.');
-      }),
-    );
+    return this.projectService
+      .updateProject(
+        projectId,
+        this.buildProjectUpdatePayload(projectId, { subTasksEnabled: enabled }),
+      )
+      .pipe(
+        tap(() => {
+          this.projects.update((projects) =>
+            projects.map((p) => (p.id === projectId ? { ...p, subTasksEnabled: enabled } : p)),
+          );
+          this.toastService.success('Project Settings', 'Sub-tasks visibility updated.');
+        }),
+      );
   }
 
   loadMyTeamTasks() {
@@ -518,6 +536,30 @@ export class TaskTrackerStore {
     });
   }
 
+  loadProjectNotificationSettings(projectId: number, force = false) {
+    if (!force && this.projectNotificationSettings().has(projectId)) {
+      return;
+    }
+    if (this.loadingProjectNotificationSettings.has(projectId)) {
+      return;
+    }
+    this.loadingProjectNotificationSettings.add(projectId);
+    this.projectNotificationSettingsService
+      .getSettings(projectId)
+      .pipe(
+        finalize(() => {
+          this.loadingProjectNotificationSettings.delete(projectId);
+        }),
+      )
+      .subscribe((settings) => {
+        this.projectNotificationSettings.update((map) => {
+          const next = new Map(map);
+          next.set(projectId, settings);
+          return next;
+        });
+      });
+  }
+
   loadProjectTasks(projectId: number) {
     this.telemetryContextService.setOperationContext('TaskTracker.Project.Load', 'task-tracker');
     this.telemetryContextService.recordAction('submit', 'Loaded Project Tasks');
@@ -601,6 +643,18 @@ export class TaskTrackerStore {
         return throwError(() => error);
       }),
     );
+  }
+
+  patchLocalTask(id: number, task: Partial<Task>) {
+    const oldTask =
+      this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
+    if (!oldTask) {
+      return;
+    }
+
+    const updatedTask = { ...oldTask, ...task };
+    this.applySyncedTask(updatedTask);
+    this.publishTaskUpsert(updatedTask);
   }
 
   private resolveUpdatedTask(
@@ -851,7 +905,7 @@ export class TaskTrackerStore {
     );
   }
 
-  reorderTasks(taskOrders: { taskId: number; orderIndex: number }[]) {
+  reorderTasks(taskOrders: { taskId: number; orderIndex: number }[], movedTaskId?: number) {
     const originalTasks = this.tasks();
     const originalMyTasks = this.myTasks();
 
@@ -872,7 +926,7 @@ export class TaskTrackerStore {
     this.tasks.update(applyReorder);
     this.myTasks.update(applyReorder);
 
-    return this.taskService.reorderTasks(taskOrders).pipe(
+    return this.taskService.reorderTasks(taskOrders, movedTaskId).pipe(
       tap((updatedTasks) => {
         const updatedTaskIds = new Set(updatedTasks.map((t) => t.id));
 
@@ -1367,11 +1421,19 @@ export class TaskTrackerStore {
   }
 
   updateProject(id: number, project: Partial<Project>) {
-    return this.projectService.updateProject(id, project).pipe(
+    return this.projectService.updateProject(id, this.buildProjectUpdatePayload(id, project)).pipe(
       tap((updatedProject) => {
         this.projects.update((projects) => projects.map((p) => (p.id === id ? updatedProject : p)));
+        if (updatedProject.isArchived && this.selectedProjectId() === id) {
+          this.selectProject(null);
+        }
       }),
     );
+  }
+
+  private buildProjectUpdatePayload(id: number, project: Partial<Project>) {
+    const existingProject = this.projects().find((item) => item.id === id);
+    return existingProject ? { ...existingProject, ...project } : project;
   }
 
   deleteProject(id: number) {
@@ -1411,6 +1473,42 @@ export class TaskTrackerStore {
     return this.projectService
       .updateMemberRole(projectId, email, role)
       .pipe(tap(() => this.loadProject(projectId)));
+  }
+
+  updateProjectNotificationSettings(
+    projectId: number,
+    patch: Partial<ProjectNotificationSettings>,
+  ) {
+    const previous = this.projectNotificationSettings().get(projectId) ?? {
+      taskAssignmentEmailEnabled: true,
+    };
+    const next = { ...previous, ...patch };
+
+    this.projectNotificationSettings.update((map) => {
+      const updated = new Map(map);
+      updated.set(projectId, next);
+      return updated;
+    });
+
+    return this.projectNotificationSettingsService.updateSettings(projectId, next).pipe(
+      tap((saved) => {
+        this.projectNotificationSettings.update((map) => {
+          const updated = new Map(map);
+          updated.set(projectId, saved);
+          return updated;
+        });
+        this.toastService.success('Notifications', 'Assignment email preference updated.');
+      }),
+      catchError((error) => {
+        this.projectNotificationSettings.update((map) => {
+          const updated = new Map(map);
+          updated.set(projectId, previous);
+          return updated;
+        });
+        this.toastService.error('Notifications', 'Failed to update assignment email preference.');
+        return throwError(() => error);
+      }),
+    );
   }
 
   loadMyTags(force = false) {
@@ -1507,13 +1605,35 @@ export class TaskTrackerStore {
       });
   }
 
+  reorderProjectCustomFields(projectId: number, ids: number[]) {
+    return this.customFieldService.reorderProjectCustomFields(projectId, ids).pipe(
+      tap(() => {
+        const fields = this.projectCustomFields().get(projectId) ?? [];
+        const reordered = ids
+          .map((id, index) => {
+            const field = fields.find((candidate) => candidate.id === id);
+            return field ? { ...field, displayOrder: index } : null;
+          })
+          .filter((field): field is CustomFieldDefinition => !!field);
+        this.projectCustomFields.update((map) => {
+          const next = new Map(map);
+          next.set(projectId, reordered);
+          return next;
+        });
+      }),
+    );
+  }
+
   reorderPersonalCustomFields(ids: number[]) {
     return this.customFieldService.reorderPersonalCustomFields(ids).pipe(
       tap(() => {
         const fields = this.personalCustomFields();
         const reordered = ids
-          .map((id) => fields.find((f) => f.id === id))
-          .filter((f): f is CustomFieldDefinition => !!f);
+          .map((id, index) => {
+            const field = fields.find((candidate) => candidate.id === id);
+            return field ? { ...field, displayOrder: index } : null;
+          })
+          .filter((field): field is CustomFieldDefinition => !!field);
         this.personalCustomFields.set(reordered);
       }),
     );
@@ -1880,6 +2000,9 @@ export class TaskTrackerStore {
   }
 
   private upsertLocalProject(project: Project, toTop = false) {
+    if (project.isArchived && this.selectedProjectId() === project.id) {
+      this.selectProject(null);
+    }
     this.projects.update((projects) => {
       const index = projects.findIndex((p) => p.id === project.id);
       if (index >= 0) {

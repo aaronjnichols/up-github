@@ -29,6 +29,7 @@ namespace UnifiedPlatform.Common.Services
         public NotificationConfig NotificationConfig { get; init; }
 
         public EntraUserConfig EntraUserConfig { get; init; }
+        public TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig { get; init; }
 
         public ConfigurationService(IConfiguration config)
         {
@@ -97,6 +98,13 @@ namespace UnifiedPlatform.Common.Services
                 StartupDelaySeconds = int.Parse(config["Workers:EntraUserSyncWorker:StartupDelaySeconds"] ?? "10"),
                 MaxBackoffDelayHours = int.Parse(config["Workers:EntraUserSyncWorker:MaxBackoffDelayHours"] ?? "1"),
                 BatchSize = int.Parse(config["Workers:EntraUserSyncWorker:BatchSize"] ?? "50")
+            };
+
+            this.TaskTrackerRealtimeConfig = new TaskTrackerRealtimeConfig
+            {
+                ApiKey = config["TaskTrackerRealtime:ApiKey"] ?? string.Empty,
+                WebApiBaseUrl = config["TaskTrackerRealtime:WebApiBaseUrl"] ?? "https://portal.atwell.com/api",
+                RequestTimeoutSeconds = int.Parse(config["TaskTrackerRealtime:RequestTimeoutSeconds"] ?? "30")
             };
         }
     }

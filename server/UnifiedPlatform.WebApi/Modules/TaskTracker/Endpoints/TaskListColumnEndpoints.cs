@@ -20,6 +20,15 @@ public static class TaskListColumnEndpoints
 
         group.MapPut("/projects/{projectId:int}/task-list-columns", async (int projectId, [FromBody] SaveTaskListColumnsRequest request, ITaskListColumnService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
         {
+            try
+            {
+                await EnsureProjectAdminAsync(projectId, service);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+
             var result = await service.SaveColumnsAsync(projectId, request.Columns);
             if (result.IsSuccess)
             {
@@ -33,6 +42,15 @@ public static class TaskListColumnEndpoints
 
         group.MapPost("/projects/{projectId:int}/task-list-columns/reset", async (int projectId, ITaskListColumnService service, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
         {
+            try
+            {
+                await EnsureProjectAdminAsync(projectId, service);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+
             var columns = await service.ResetColumnsAsync(projectId);
 
             var username = currentUserService.GetCurrentUser();
@@ -86,5 +104,15 @@ public static class TaskListColumnEndpoints
             var columns = await service.ResetTeamColumnsAsync();
             return Results.Ok(new TaskListColumnsResponse { Columns = columns });
         });
+    }
+
+    private static async Task EnsureProjectAdminAsync(int projectId, ITaskListColumnService service)
+    {
+        if (service is not TaskListColumnService concreteService)
+        {
+            throw new InvalidOperationException("TaskListColumnService is required for project admin verification.");
+        }
+
+        await concreteService.EnsureProjectAdminAsync(projectId);
     }
 }

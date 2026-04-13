@@ -2,6 +2,8 @@ CREATE TABLE [TaskTracker].[Tasks] (
     [Id]              INT            IDENTITY (1, 1) NOT NULL,
     [ProjectId]       INT            NULL,
     [OwnerEntraUserId] INT            NOT NULL,
+    [RequestorEntraUserId] INT            NULL,
+    [RequestorEmail]   NVARCHAR (256) NULL,
     [Title]           NVARCHAR (200) NOT NULL,
     [Description]     NVARCHAR (MAX) NULL,
     [DueDate]         DATETIME2      NULL,
@@ -19,6 +21,7 @@ CREATE TABLE [TaskTracker].[Tasks] (
     CONSTRAINT [PK_Tasks] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [FK_Tasks_Projects] FOREIGN KEY ([ProjectId]) REFERENCES [TaskTracker].[Projects] ([Id]),
     CONSTRAINT [FK_Tasks_EntraUsers] FOREIGN KEY ([OwnerEntraUserId]) REFERENCES [dbo].[EntraUsers] ([Id]),
+    CONSTRAINT [FK_Tasks_RequestorEntraUsers] FOREIGN KEY ([RequestorEntraUserId]) REFERENCES [dbo].[EntraUsers] ([Id]),
     CONSTRAINT [FK_Tasks_ParentTask] FOREIGN KEY ([ParentTaskId]) REFERENCES [TaskTracker].[Tasks] ([Id])
 );
 
@@ -31,6 +34,11 @@ CREATE INDEX [IX_Tasks_ProjectId]
 GO
 CREATE INDEX [IX_Tasks_OwnerEntraUserId]
     ON [TaskTracker].[Tasks]([OwnerEntraUserId]);
+
+
+GO
+CREATE INDEX [IX_Tasks_RequestorEntraUserId]
+    ON [TaskTracker].[Tasks]([RequestorEntraUserId]);
 
 
 GO

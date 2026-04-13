@@ -4,8 +4,9 @@ import { ApplicationInsightsService } from 'app/services/application-insights/ap
 import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
-import { Task } from '../viewmodels/task';
+import { Project, Task } from '../viewmodels/task';
 import { CustomFieldService } from './custom-field-service';
+import { ProjectNotificationSettingsService } from './project-notification-settings-service';
 import { ProjectService } from './project-service';
 import { StatusService } from './status-service';
 import { TaskTrackerStore } from './store';
@@ -58,6 +59,10 @@ class MockBroadcastChannel {
 
 describe('TaskTrackerStore', () => {
   let store: TaskTrackerStore;
+  const toastServiceMock = {
+    error: vi.fn(),
+    success: vi.fn(),
+  };
   const taskServiceMock = {
     updateTask: vi.fn(),
   };
@@ -87,6 +92,13 @@ describe('TaskTrackerStore', () => {
   const telemetryContextServiceMock = {
     recordAction: vi.fn(),
     setOperationContext: vi.fn(),
+  };
+  const projectNotificationSettingsServiceMock = {
+    getSettings: vi.fn(),
+    updateSettings: vi.fn(),
+  };
+  const projectServiceMock = {
+    updateProject: vi.fn(),
   };
 
   beforeEach(() => {
@@ -119,11 +131,24 @@ describe('TaskTrackerStore', () => {
       of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
     );
     visionServiceMock.getHierarchy.mockReturnValue(of([]));
+    projectNotificationSettingsServiceMock.getSettings.mockReset();
+    projectNotificationSettingsServiceMock.updateSettings.mockReset();
+    projectNotificationSettingsServiceMock.getSettings.mockReturnValue(
+      of({ taskAssignmentEmailEnabled: true }),
+    );
+    projectNotificationSettingsServiceMock.updateSettings.mockReturnValue(
+      of({ taskAssignmentEmailEnabled: true }),
+    );
+    projectServiceMock.updateProject.mockReset();
     TestBed.configureTestingModule({
       providers: [
         TaskTrackerStore,
         { provide: TaskService, useValue: taskServiceMock },
-        { provide: ProjectService, useValue: {} },
+        { provide: ProjectService, useValue: projectServiceMock },
+        {
+          provide: ProjectNotificationSettingsService,
+          useValue: projectNotificationSettingsServiceMock,
+        },
         { provide: TagService, useValue: {} },
         { provide: CustomFieldService, useValue: customFieldServiceMock },
         { provide: TaskListColumnService, useValue: taskListColumnServiceMock },
@@ -132,7 +157,7 @@ describe('TaskTrackerStore', () => {
         { provide: UserSettingsService, useValue: userSettingsServiceMock },
         { provide: TaskTrackerSignalRService, useValue: {} },
         { provide: VisionService, useValue: visionServiceMock },
-        { provide: ToastService, useValue: {} },
+        { provide: ToastService, useValue: toastServiceMock },
         { provide: ApplicationInsightsService, useValue: applicationInsightsServiceMock },
         { provide: TelemetryContextService, useValue: telemetryContextServiceMock },
       ],
@@ -232,6 +257,37 @@ describe('TaskTrackerStore', () => {
     expect(userSettingsServiceMock.getSettings).toHaveBeenCalledTimes(2);
   });
 
+  it('should send full project data when updating a partial project payload', () => {
+    const project = createProject();
+    const updatedProject: Project = { ...project, isArchived: true };
+
+    store.projects.set([project]);
+    projectServiceMock.updateProject.mockReturnValue(of(updatedProject));
+
+    store.updateProject(project.id, { isArchived: true }).subscribe();
+
+    expect(projectServiceMock.updateProject).toHaveBeenCalledWith(project.id, updatedProject);
+    expect(store.projects()).toEqual([updatedProject]);
+  });
+
+  it('should load project notification settings once by default', () => {
+    store.loadProjectNotificationSettings(5);
+    store.loadProjectNotificationSettings(5);
+
+    expect(projectNotificationSettingsServiceMock.getSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('should update project notification settings optimistically', () => {
+    store.updateProjectNotificationSettings(5, { taskAssignmentEmailEnabled: false }).subscribe();
+
+    expect(projectNotificationSettingsServiceMock.updateSettings).toHaveBeenCalledWith(5, {
+      taskAssignmentEmailEnabled: false,
+    });
+    expect(store.projectNotificationSettings().get(5)).toEqual({
+      taskAssignmentEmailEnabled: true,
+    });
+  });
+
   it('should load projects when selecting my team', () => {
     const loadMyProjectsSpy = vi.spyOn(store, 'loadMyProjects').mockImplementation(() => void 0);
     const loadTeamColumnsSpy = vi.spyOn(store, 'loadTeamColumns').mockImplementation(() => void 0);
@@ -280,5 +336,24 @@ function createTask(id: number, title: string): Task {
     createdUtc: Date.now(),
     createdBy: 'Owner',
     customFieldValues: [],
+  };
+}
+
+function createProject(overrides: Partial<Project> = {}): Project {
+  return {
+    completedTaskCount: 1,
+    createdBy: 'DOMAIN\\reviewer',
+    createdUtc: 1739836800000,
+    currentUserRole: 'Admin',
+    description: 'Project description',
+    id: 42,
+    isArchived: false,
+    members: [],
+    name: 'Project Alpha',
+    subTaskAssigneesEnabled: true,
+    subTasksEnabled: true,
+    tags: [],
+    taskCount: 3,
+    ...overrides,
   };
 }

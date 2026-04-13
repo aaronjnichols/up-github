@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { Icon } from 'app/components/icon/icon';
 
+import { isTaskDueDateOverdue } from '../../utils/date-utils';
 import { Task } from '../../viewmodels/task';
 
 import { Avatar } from 'app/components/avatar/avatar';
@@ -74,7 +75,7 @@ import { TagItem } from '../tag-item/tag-item';
 
           <div
             class="flex w-24 shrink-0 items-center gap-1.5 text-xs"
-            [class.text-error]="isOverdue()"
+            [style.color]="isOverdue() ? 'var(--color-atwell-red)' : null"
             [class.text-warning]="isDueSoon()">
             @if (task().dueDate) {
               <app-icon iconCode="calendar_today" class="text-[14px]" />
@@ -135,11 +136,7 @@ export class TaskItem {
   readonly edit = output<Task>();
 
   protected readonly isOverdue = computed(() => {
-    const dueDate = this.task().dueDate;
-    if (!dueDate || this.task().status === 'Completed') return false;
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    return new Date(dueDate) < now;
+    return isTaskDueDateOverdue(this.task().dueDate, this.task().status);
   });
 
   protected readonly isDueSoon = computed(() => {

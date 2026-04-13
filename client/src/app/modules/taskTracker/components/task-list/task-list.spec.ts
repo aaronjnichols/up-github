@@ -1,12 +1,13 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { Task } from '../../viewmodels/task';
+import { CustomFieldDefinition } from '../../viewmodels/custom-field';
+import { StatusDefinition, Task } from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
 import { TaskAssigneeOptionRenderer } from '../task-assignee-option-renderer/task-assignee-option-renderer';
 import { TaskPriorityRenderer } from '../task-priority-renderer/task-priority-renderer';
 import { TaskStatusRenderer } from '../task-status-renderer/task-status-renderer';
-import { TaskList } from './task-list';
+import { TaskCustomEmployeeEditor, TaskDueDateEditor, TaskList } from './task-list';
 
 describe('TaskList', () => {
   let component: TaskList;
@@ -40,6 +41,50 @@ describe('TaskList', () => {
       columnType: 'System',
       isVisible: true,
       sortOrder: 0,
+    },
+  ];
+
+  const statusColumn: TaskListColumnViewModel = {
+    columnKey: 'system:Status',
+    label: 'Status',
+    columnType: 'System',
+    isVisible: true,
+    sortOrder: 0,
+  };
+
+  const projectStatuses: StatusDefinition[] = [
+    { id: 1, name: 'To Do', color: '#64748b', sortOrder: 0, isSystem: true },
+    { id: 2, name: 'In Progress', color: '#3b82f6', sortOrder: 1, isSystem: false },
+  ];
+
+  const fallbackStatuses: StatusDefinition[] = [
+    { id: 1, name: 'To Do', color: '#64748b', sortOrder: 0, isSystem: true },
+    { id: 2, name: 'Completed', color: '#22c55e', sortOrder: 2, isSystem: true },
+    { id: 3, name: 'In Progress', color: '#3b82f6', sortOrder: 1, isSystem: false },
+  ];
+
+  const customFieldDefinitions: CustomFieldDefinition[] = [
+    {
+      createdBy: 'Test User',
+      createdUtc: Date.now(),
+      displayOrder: 0,
+      fieldType: 'Date',
+      id: 1,
+      isRequired: true,
+      label: 'Start Date',
+      options: [],
+      projectId: 1,
+    },
+    {
+      createdBy: 'Test User',
+      createdUtc: Date.now(),
+      displayOrder: 1,
+      fieldType: 'Employee',
+      id: 2,
+      isRequired: false,
+      label: 'Assistant',
+      options: [],
+      projectId: 1,
     },
   ];
 
@@ -118,6 +163,29 @@ describe('TaskList', () => {
       expect(formatter({ value: dateStr })).toBe(expected);
     });
 
+    it('should mark overdue due dates with the Atwell red class', () => {
+      fixture.componentRef.setInput('visibleColumns', [
+        {
+          columnKey: 'system:DueDate',
+          label: 'Due Date',
+          columnType: 'System',
+          isVisible: true,
+          sortOrder: 0,
+        },
+      ]);
+      fixture.detectChanges();
+
+      const defs = component['columnDefs']();
+      const dueDateColumn = defs.find((d) => d.colId === 'system:DueDate');
+      const cellClass = dueDateColumn?.cellClass as (params: { data: Task }) => string;
+
+      expect(
+        cellClass({
+          data: { ...mockTasks[0], dueDate: '2000-01-01T12:00:00Z' },
+        }),
+      ).toContain('task-tracker-overdue-date');
+    });
+
     it('should return original string for non-date columns', () => {
       fixture.componentRef.setInput('visibleColumns', [
         {
@@ -165,49 +233,185 @@ describe('TaskList', () => {
     expect(valueGetter({ data: undefined })).toBeUndefined();
   });
 
-  it('should enable rich select editor on status column', () => {
+  it('should return Date objects for Date custom field values', () => {
+    const value = component['getSortableValue'](
+      {
+        ...mockTasks[0],
+        customFieldValues: [
+          {
+            customFieldDefinitionId: 44,
+            dateValue: '2026-05-04',
+          },
+        ],
+      },
+      'custom:44',
+    );
+
+    expect(value).toBeInstanceOf(Date);
+    expect((value as Date).toISOString()).toBe('2026-05-04T12:00:00.000Z');
+  });
+
+  it('should return employee display names for Employee custom field values', () => {
+    const value = component['getSortableValue'](
+      {
+        ...mockTasks[0],
+        customFieldValues: [
+          {
+            customFieldDefinitionId: 45,
+            employeeValue: {
+              id: 'employee-1',
+              email: 'employee@atwell.com',
+              displayName: 'Employee User',
+            },
+          },
+        ],
+      },
+      'custom:45',
+    );
+
+    expect(value).toBe('Employee User');
+  });
+
+  it('should enable due date editor on editable Date custom field columns', () => {
     fixture.componentRef.setInput('visibleColumns', [
       {
-        columnKey: 'system:Status',
-        label: 'Status',
-        columnType: 'System',
+        columnKey: 'custom:1',
+        label: 'Start Date',
+        columnType: 'Custom',
         isVisible: true,
         sortOrder: 0,
       },
     ]);
-    fixture.componentRef.setInput('statusDefinitions', [
-      { id: 1, name: 'To Do', color: '#64748b', sortOrder: 0, isSystem: true },
-      { id: 2, name: 'In Progress', color: '#3b82f6', sortOrder: 1, isSystem: false },
-    ]);
-    fixture.componentRef.setInput(
-      'projectStatuses',
-      new Map([
-        [
-          1,
-          [
-            { id: 1, name: 'To Do', color: '#64748b', sortOrder: 0, isSystem: true },
-            { id: 2, name: 'In Progress', color: '#3b82f6', sortOrder: 1, isSystem: false },
-          ],
-        ],
-      ]),
-    );
+    fixture.componentRef.setInput('customFieldDefinitions', customFieldDefinitions);
     fixture.detectChanges();
 
     const defs = component['columnDefs']();
-    const statusColumn = defs.find((d) => `${d.field ?? ''}` === 'system:Status');
+    const startDateColumn = defs.find((d) => d.colId === 'custom:1');
 
     expect(
-      (statusColumn?.editable as (params: { data: Task }) => boolean)({ data: mockTasks[0] }),
+      (startDateColumn?.editable as (params: { data: Task }) => boolean)({ data: mockTasks[0] }),
     ).toBe(true);
-    expect(statusColumn?.singleClickEdit).toBe(true);
-    expect(statusColumn?.cellEditor).toBe('agRichSelectCellEditor');
-    const editorParams = statusColumn?.cellEditorParams as {
+    expect(startDateColumn?.singleClickEdit).toBe(true);
+    expect(startDateColumn?.cellEditor).toBe(TaskDueDateEditor);
+    expect(startDateColumn?.cellEditorPopup).toBe(true);
+    expect(startDateColumn?.cellEditorParams).toEqual({ fieldLabel: 'Start Date' });
+  });
+
+  it('should enable employee editor on editable Employee custom field columns', () => {
+    fixture.componentRef.setInput('visibleColumns', [
+      {
+        columnKey: 'custom:2',
+        label: 'Assistant',
+        columnType: 'Custom',
+        isVisible: true,
+        sortOrder: 0,
+      },
+    ]);
+    fixture.componentRef.setInput('customFieldDefinitions', customFieldDefinitions);
+    fixture.detectChanges();
+
+    const defs = component['columnDefs']();
+    const assistantColumn = defs.find((d) => d.colId === 'custom:2');
+
+    expect(
+      (assistantColumn?.editable as (params: { data: Task }) => boolean)({ data: mockTasks[0] }),
+    ).toBe(true);
+    expect(assistantColumn?.singleClickEdit).toBe(true);
+    expect(assistantColumn?.cellEditor).toBe(TaskCustomEmployeeEditor);
+    expect(assistantColumn?.cellEditorPopup).toBe(true);
+    expect(assistantColumn?.cellEditorParams).toEqual({
+      customFieldDefinitionId: 2,
+      fieldLabel: 'Assistant',
+    });
+  });
+
+  it('should enable rich select editor on status column', () => {
+    fixture.componentRef.setInput('visibleColumns', [statusColumn]);
+    fixture.componentRef.setInput('statusDefinitions', projectStatuses);
+    fixture.componentRef.setInput('projectStatuses', new Map([[1, projectStatuses]]));
+    fixture.detectChanges();
+
+    const defs = component['columnDefs']();
+    const statusColumnDef = defs.find((d) => `${d.field ?? ''}` === 'system:Status');
+
+    expect(
+      (statusColumnDef?.editable as (params: { data: Task }) => boolean)({ data: mockTasks[0] }),
+    ).toBe(true);
+    expect(statusColumnDef?.singleClickEdit).toBe(true);
+    expect(statusColumnDef?.cellEditor).toBe('agRichSelectCellEditor');
+    const editorParams = statusColumnDef?.cellEditorParams as {
       values: (params: unknown) => string[];
     };
     expect(editorParams.values({ data: mockTasks[0] })).toEqual(['To Do', 'In Progress']);
-    expect((statusColumn?.cellEditorParams as { cellRenderer: unknown }).cellRenderer).toBe(
+    expect((statusColumnDef?.cellEditorParams as { cellRenderer: unknown }).cellRenderer).toBe(
       TaskStatusRenderer,
     );
+  });
+
+  it('should use statusDefinitions when a project task has no project status map entry', () => {
+    fixture.componentRef.setInput('visibleColumns', [statusColumn]);
+    fixture.componentRef.setInput('statusDefinitions', fallbackStatuses);
+    fixture.componentRef.setInput('projectStatuses', new Map());
+    fixture.detectChanges();
+
+    const defs = component['columnDefs']();
+    const statusColumnDef = defs.find((d) => `${d.field ?? ''}` === 'system:Status');
+    const editorParams = statusColumnDef?.cellEditorParams as {
+      values: (params: { data: Task }) => string[];
+    };
+
+    expect(editorParams.values({ data: mockTasks[0] })).toEqual([
+      'To Do',
+      'In Progress',
+      'Completed',
+    ]);
+  });
+
+  it('should fall back to unique task statuses when no configured statuses are available', () => {
+    fixture.componentRef.setInput('visibleColumns', [statusColumn]);
+    fixture.componentRef.setInput('tasks', [
+      mockTasks[0],
+      {
+        ...mockTasks[0],
+        id: 2,
+        status: 'Blocked',
+      },
+      {
+        ...mockTasks[0],
+        id: 3,
+        status: 'Completed',
+      },
+    ]);
+    fixture.componentRef.setInput('statusDefinitions', []);
+    fixture.componentRef.setInput('projectStatuses', new Map());
+    fixture.detectChanges();
+
+    expect(component['statusOptions']()).toEqual(['To Do', 'Blocked', 'Completed']);
+  });
+
+  it('should append the current task status when configured statuses do not include it', () => {
+    fixture.componentRef.setInput('visibleColumns', [statusColumn]);
+    fixture.componentRef.setInput('tasks', [
+      {
+        ...mockTasks[0],
+        status: 'Blocked',
+      },
+    ]);
+    fixture.componentRef.setInput('statusDefinitions', projectStatuses);
+    fixture.componentRef.setInput('projectStatuses', new Map([[1, projectStatuses]]));
+    fixture.detectChanges();
+
+    const defs = component['columnDefs']();
+    const statusColumnDef = defs.find((d) => `${d.field ?? ''}` === 'system:Status');
+    const editorParams = statusColumnDef?.cellEditorParams as {
+      values: (params: { data: Task }) => string[];
+    };
+
+    expect(editorParams.values({ data: component.tasks()[0] })).toEqual([
+      'To Do',
+      'In Progress',
+      'Blocked',
+    ]);
   });
 
   it('should emit status changed when status cell value changes', () => {
@@ -577,6 +781,109 @@ describe('TaskList', () => {
     });
   });
 
+  it('should update only the targeted Date custom field value in the valueSetter', () => {
+    fixture.componentRef.setInput('visibleColumns', [
+      {
+        columnKey: 'custom:1',
+        label: 'Start Date',
+        columnType: 'Custom',
+        isVisible: true,
+        sortOrder: 0,
+      },
+    ]);
+    fixture.componentRef.setInput('customFieldDefinitions', customFieldDefinitions);
+    fixture.detectChanges();
+
+    const defs = component['columnDefs']();
+    const startDateColumn = defs.find((d) => d.colId === 'custom:1');
+    const valueSetter = startDateColumn?.valueSetter as (params: {
+      data: Task;
+      newValue: string;
+    }) => boolean;
+    const task = {
+      ...mockTasks[0],
+      customFieldValues: [
+        {
+          customFieldDefinitionId: 1,
+          dateValue: '2026-05-01',
+          id: 11,
+        },
+        {
+          customFieldDefinitionId: 2,
+          employeeValue: {
+            id: 'employee-1',
+            email: 'employee1@atwell.com',
+            displayName: 'Employee One',
+          },
+          id: 12,
+        },
+      ],
+    };
+
+    expect(
+      valueSetter({
+        data: task,
+        newValue: '2026-05-03',
+      }),
+    ).toBe(true);
+    expect(task.customFieldValues).toEqual([
+      {
+        customFieldDefinitionId: 1,
+        dateValue: '2026-05-03',
+        id: 11,
+      },
+      {
+        customFieldDefinitionId: 2,
+        employeeValue: {
+          id: 'employee-1',
+          email: 'employee1@atwell.com',
+          displayName: 'Employee One',
+        },
+        id: 12,
+      },
+    ]);
+  });
+
+  it('should emit custom field values changed when a custom field cell value changes', () => {
+    const emit = vi.fn();
+    component.customFieldValuesChanged.subscribe(emit);
+    fixture.componentRef.setInput('customFieldDefinitions', customFieldDefinitions);
+    fixture.detectChanges();
+
+    component['onCellValueChanged']({
+      column: { getColId: () => 'custom:2' },
+      data: {
+        ...mockTasks[0],
+        customFieldValues: [
+          {
+            customFieldDefinitionId: 2,
+            employeeValue: {
+              id: 'employee-2',
+              email: 'employee2@atwell.com',
+              displayName: 'Employee Two',
+            },
+          },
+        ],
+      },
+      newValue: 'Employee Two',
+      oldValue: 'Employee One',
+    } as never);
+
+    expect(emit).toHaveBeenCalledWith({
+      taskId: 1,
+      customFieldValues: [
+        {
+          customFieldDefinitionId: 2,
+          employeeValue: {
+            id: 'employee-2',
+            email: 'employee2@atwell.com',
+            displayName: 'Employee Two',
+          },
+        },
+      ],
+    });
+  });
+
   it('should not emit edit when clicking status cell', () => {
     const editEmit = vi.fn();
     component.edit.subscribe(editEmit);
@@ -768,6 +1075,7 @@ describe('TaskList', () => {
     } as never);
 
     expect(emit).toHaveBeenCalledWith({
+      movedTaskId: 2,
       taskOrders: [
         { taskId: 2, orderIndex: 0 },
         { taskId: 3, orderIndex: 1 },

@@ -39,12 +39,7 @@ import { SubTaskSummary } from '../../viewmodels/task';
                 tabindex="0"
                 (click)="subTaskClicked.emit(subTask.id)"
                 (keydown.enter)="subTaskClicked.emit(subTask.id)">
-                <div class="flex min-w-0 items-center gap-3">
-                  <app-icon
-                    [iconCode]="subTask.completedAt ? 'check_circle' : 'radio_button_unchecked'"
-                    [class.text-success]="!!subTask.completedAt"
-                    [class.text-base-content/20]="!subTask.completedAt"
-                    class="text-[18px] transition-colors group-hover:text-primary" />
+                <div class="flex min-w-0 items-center">
                   <span
                     class="truncate text-[14px] font-medium transition-colors group-hover:text-primary"
                     [class.text-base-content/40]="!!subTask.completedAt"

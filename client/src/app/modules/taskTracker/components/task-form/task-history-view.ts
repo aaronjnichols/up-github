@@ -1,11 +1,20 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Avatar } from 'app/components/avatar/avatar';
 import { Icon } from 'app/components/icon/icon';
 import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { TaskService } from '../../services/task-service';
-import { TaskHistory } from '../../viewmodels/task';
+import { Task, TaskHistory } from '../../viewmodels/task';
 
 @Component({
   selector: 'app-task-history-view',
@@ -124,14 +133,38 @@ import { TaskHistory } from '../../viewmodels/task';
 })
 export class TaskHistoryView {
   private readonly taskService = inject(TaskService);
+  private previousTaskId: number | null = null;
 
   /** ID of the task to show history for */
   readonly taskId = input.required<number>();
+  readonly taskVersion = input<Task | null>(null);
 
   protected readonly history = signal<TaskHistory[]>([]);
   protected readonly isLoadingHistory = signal(false);
   protected readonly historyExpanded = signal(false);
   protected readonly historyFilter = signal('');
+
+  constructor() {
+    effect(() => {
+      const taskId = this.taskId();
+      this.taskVersion();
+      const isExpanded = untracked(() => this.historyExpanded());
+
+      if (this.previousTaskId !== taskId) {
+        this.previousTaskId = taskId;
+        this.history.set([]);
+        this.historyFilter.set('');
+        if (isExpanded) {
+          this.loadHistory();
+        }
+        return;
+      }
+
+      if (isExpanded) {
+        this.loadHistory();
+      }
+    });
+  }
 
   protected readonly filteredHistory = computed(() => {
     const filter = this.historyFilter().toLowerCase().trim();
@@ -182,7 +215,7 @@ export class TaskHistoryView {
   protected getHistoryMessage(h: TaskHistory): string {
     switch (h.changeType) {
       case 'Created':
-        return 'created this task';
+        return this.getCreatedMessage(h);
       case 'Deleted':
         return 'deleted this task';
       case 'Completed':
@@ -191,14 +224,20 @@ export class TaskHistoryView {
         return 'marked this task as incomplete';
       case 'AddAssignee':
         return `added assignee ${h.newValue}`;
+      case 'AddAttachment':
+        return `added attachment "${h.newValue}"`;
+      case 'RemoveAttachment':
+        return `removed attachment "${h.oldValue}"`;
       case 'RemoveAssignee':
         return `removed assignee ${h.oldValue}`;
       case 'SetCustomField':
-        return `updated custom field ${h.field} to "${h.newValue}"`;
+        return this.getSetCustomFieldMessage(h);
       case 'AddTag':
         return `added tag "${h.newValue}"`;
       case 'RemoveTag':
         return `removed tag "${h.oldValue}"`;
+      case 'Reordered':
+        return this.getReorderedMessage(h);
       case 'SetProperty': {
         const fieldMap: Record<string, string> = {
           Title: 'title',
@@ -207,12 +246,18 @@ export class TaskHistoryView {
           Priority: 'priority',
           Status: 'status',
           ProjectId: 'project',
+          Requestor: 'requestor',
+          ParentTaskId: 'parent task',
         };
         const fieldName = fieldMap[h.field!] || h.field;
-        const oldVal =
-          fieldName === 'description' ? TiptapUtils.getPlainText(h.oldValue) : h.oldValue;
-        const newVal =
-          fieldName === 'description' ? TiptapUtils.getPlainText(h.newValue) : h.newValue;
+        const oldVal = this.getDisplayValue(h.field, h.oldValue);
+        const newVal = this.getDisplayValue(h.field, h.newValue);
+
+        if (h.field === 'ParentTaskId') {
+          if (!oldVal && newVal) return `converted this task into a sub-task of "${newVal}"`;
+          if (oldVal && !newVal) return `removed this task from parent "${oldVal}"`;
+          return `moved this task from parent "${oldVal}" to "${newVal}"`;
+        }
 
         if (!oldVal) return `set ${fieldName} to "${newVal}"`;
         if (!newVal) return `cleared ${fieldName} (was "${oldVal}")`;
@@ -221,5 +266,64 @@ export class TaskHistoryView {
       default:
         return 'modified this task';
     }
+  }
+
+  private getCreatedMessage(history: TaskHistory) {
+    if (history.field !== 'Source' || !history.newValue) {
+      return 'created this task';
+    }
+
+    if (history.newValue.startsWith('MailboxImport:')) {
+      return `imported this task from mailbox ${history.newValue.replace('MailboxImport:', '')}`;
+    }
+
+    if (history.newValue.startsWith('TemplateApply:')) {
+      return `created this task from template "${history.newValue.replace('TemplateApply:', '')}"`;
+    }
+
+    return 'created this task';
+  }
+
+  private getSetCustomFieldMessage(history: TaskHistory) {
+    const oldVal = this.getDisplayValue(history.field, history.oldValue);
+    const newVal = this.getDisplayValue(history.field, history.newValue);
+
+    if (!oldVal && newVal) return `set custom field ${history.field} to "${newVal}"`;
+    if (oldVal && !newVal) return `cleared custom field ${history.field} (was "${oldVal}")`;
+    return `changed custom field ${history.field} from "${oldVal}" to "${newVal}"`;
+  }
+
+  private getDisplayValue(field: string | undefined, value: string | undefined) {
+    if (!value) {
+      return null;
+    }
+
+    const normalized =
+      field === 'Description' ? TiptapUtils.getPlainText(value).trim() : value.trim();
+    return normalized.length > 0 ? normalized : null;
+  }
+
+  private getReorderedMessage(history: TaskHistory) {
+    const oldPosition = this.toDisplayPosition(history.oldValue);
+    const newPosition = this.toDisplayPosition(history.newValue);
+
+    if (!oldPosition || !newPosition) {
+      return 'reordered this task';
+    }
+
+    return `moved this task from position ${oldPosition} to ${newPosition}`;
+  }
+
+  private toDisplayPosition(value: string | undefined) {
+    if (!value) {
+      return null;
+    }
+
+    const parsed = Number(value);
+    if (Number.isNaN(parsed)) {
+      return value;
+    }
+
+    return String(parsed + 1);
   }
 }

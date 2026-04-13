@@ -9,6 +9,8 @@ export type Task = {
   projectId?: number;
   projectName?: string;
   owner: UserInfo;
+  requestor?: UserInfo | null;
+  requestorEmail?: string | null;
   title: string;
   description?: string;
   dueDate?: string | null;
@@ -21,10 +23,19 @@ export type Task = {
   customFieldValues?: TaskCustomFieldValue[];
   createdUtc: number;
   createdBy: string;
+  attachments?: TaskAttachment[];
   orderIndex?: number | null;
   parentTaskId?: number | null;
   parentTaskTitle?: string | null;
   subTasks?: SubTaskSummary[];
+};
+
+export type TaskAttachment = {
+  id: number;
+  uniqueId: string;
+  fileName: string;
+  contentType: string;
+  azureUri?: string;
 };
 
 export type SubTaskSummary = {
@@ -64,6 +75,7 @@ export type Project = {
   currentUserRole: 'Admin' | 'User';
   taskCount: number;
   completedTaskCount: number;
+  isArchived: boolean;
   subTasksEnabled: boolean;
   subTaskAssigneesEnabled: boolean;
   members: ProjectMember[];
@@ -73,6 +85,10 @@ export type Project = {
 export type UserSettings = {
   subTasksEnabled: boolean;
   hideSubTasksInBoard: boolean;
+};
+
+export type ProjectNotificationSettings = {
+  taskAssignmentEmailEnabled: boolean;
 };
 
 export type ProjectMember = {

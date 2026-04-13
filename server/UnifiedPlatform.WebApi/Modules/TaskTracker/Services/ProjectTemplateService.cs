@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Common.Services;
@@ -353,6 +354,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         v.CustomFieldDefinitionId,
                         v.TextValue,
                         v.NumberValue,
+                        v.DateValue,
                         v.BooleanValue,
                         v.OptionValue
                     }).ToList()),
@@ -527,6 +529,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             var userEmail = currentUserService.GetCurrentUser();
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var createdTaskAuditEntries = new List<(TaskTrackerTask Task, List<string> TagNames, List<(string Label, string Value)> CustomFieldValues)>();
 
             // 6. Create Template Tasks
             foreach (var templateTask in template.TaskTrackerProjectTemplateTasks.Where(t => !t.IsDeleted))
@@ -538,7 +541,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 var newTask = new TaskTrackerTask
                 {
                     ProjectId = projectId,
-                    OwnerEntraUserId = await GetCurrentEntraUserIdAsync(),
+                    OwnerEntraUserId = userId,
                     Title = templateTask.Title,
                     Description = templateTask.Description,
                     Priority = templateTask.Priority,
@@ -550,6 +553,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                     ModifiedBy = userEmail,
                     IsDeleted = false
                 };
+                var tagNames = new List<string>();
+                var customFieldValues = new List<(string Label, string Value)>();
 
                 // Restore Task Tags
                 if (!string.IsNullOrEmpty(templateTask.TagsJson))
@@ -561,6 +566,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         {
                             if (tagMap.TryGetValue(tagName, out var tagId))
                             {
+                                tagNames.Add(tagName);
                                 newTask.TaskTrackerTaskTags.Add(new TaskTrackerTaskTag
                                 {
                                     TagId = tagId,
@@ -585,12 +591,15 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         {
                             if (idMapping.TryGetValue(val.CustomFieldDefinitionId, out var newFieldId))
                             {
+                                var field = newProjectFields.FirstOrDefault(f => f.Id == newFieldId);
                                 var newValue = new TaskTrackerTaskCustomFieldValue
                                 {
                                     CustomFieldDefinitionId = newFieldId,
                                     TextValue = val.TextValue,
                                     NumberValue = val.NumberValue,
+                                    DateValue = NormalizeDateValue(val.DateValue),
                                     BooleanValue = val.BooleanValue,
+                                    EntraUserId = await ResolveEmployeeEntraUserIdAsync(val.EmployeeValue),
                                     CreatedUtc = now,
                                     CreatedBy = userEmail,
                                     ModifiedUtc = now,
@@ -605,14 +614,59 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                                     }
                                 }
                                 newTask.TaskTrackerTaskCustomFieldValues.Add(newValue);
+                                var displayValue = field == null ? null : GetCustomFieldDisplayValue(field, val);
+                                if (field != null && !string.IsNullOrWhiteSpace(displayValue))
+                                {
+                                    customFieldValues.Add((field.Label, displayValue));
+                                }
                             }
                         }
                     }
                 }
 
                 await context.TaskTrackerTasks.AddAsync(newTask);
+                createdTaskAuditEntries.Add((newTask, tagNames, customFieldValues));
             }
 
+            await context.SaveChangesAsync();
+            foreach (var createdTask in createdTaskAuditEntries)
+            {
+                TaskTrackerHistory.AddEntry(
+                    context,
+                    createdTask.Task.Id,
+                    userId,
+                    TaskTrackerHistory.ChangeTypes.Created,
+                    TaskTrackerHistory.Fields.Source,
+                    null,
+                    TaskTrackerHistory.CreateSourceValue(TaskTrackerHistory.Sources.TemplateApply, template.Name),
+                    now);
+
+                foreach (var tagName in createdTask.TagNames)
+                {
+                    TaskTrackerHistory.AddEntry(
+                        context,
+                        createdTask.Task.Id,
+                        userId,
+                        TaskTrackerHistory.ChangeTypes.AddTag,
+                        null,
+                        null,
+                        tagName,
+                        now);
+                }
+
+                foreach (var customFieldValue in createdTask.CustomFieldValues)
+                {
+                    TaskTrackerHistory.AddEntry(
+                        context,
+                        createdTask.Task.Id,
+                        userId,
+                        TaskTrackerHistory.ChangeTypes.SetCustomField,
+                        customFieldValue.Label,
+                        null,
+                        customFieldValue.Value,
+                        now);
+                }
+            }
             await context.SaveChangesAsync();
 
             return await projectService.GetProjectByIdAsync(projectId) ?? createdProject;
@@ -718,6 +772,89 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             await context.SaveChangesAsync();
             return true;
+        }
+
+        private static string? GetCustomFieldDisplayValue(CustomFieldDefinitionViewModel field, TaskCustomFieldValueViewModel value)
+        {
+            return field.FieldType switch
+            {
+                "Boolean" => value.BooleanValue.HasValue ? (value.BooleanValue.Value ? "True" : "False") : null,
+                "Date" => NormalizeDateValue(value.DateValue) is DateOnly dateValue ? FormatDateValue(dateValue) : null,
+                "Employee" => value.EmployeeValue?.DisplayName ?? value.EmployeeValue?.Email,
+                "Dropdown" => value.OptionValue,
+                "Number" => value.NumberValue?.ToString(),
+                "Text" => value.TextValue,
+                _ => null
+            };
+        }
+
+        private async Task<int?> ResolveEmployeeEntraUserIdAsync(UserInfoViewModel? employeeValue)
+        {
+            var normalizedEmployee = NormalizeEmployeeValue(employeeValue);
+            if (normalizedEmployee == null)
+            {
+                return null;
+            }
+
+            var employee = await entraUserService.GetOrCreateUserAsync(
+                normalizedEmployee.Id,
+                normalizedEmployee.Email,
+                normalizedEmployee.DisplayName);
+
+            return employee.Id;
+        }
+
+        private static UserInfoViewModel? NormalizeEmployeeValue(UserInfoViewModel? value)
+        {
+            if (value == null
+                || string.IsNullOrWhiteSpace(value.Id)
+                || string.IsNullOrWhiteSpace(value.Email))
+            {
+                return null;
+            }
+
+            var email = value.Email.Trim();
+            return new UserInfoViewModel
+            {
+                Id = value.Id.Trim(),
+                Email = email,
+                DisplayName = string.IsNullOrWhiteSpace(value.DisplayName) ? email : value.DisplayName.Trim(),
+                JobTitle = string.IsNullOrWhiteSpace(value.JobTitle) ? null : value.JobTitle.Trim(),
+                Department = string.IsNullOrWhiteSpace(value.Department) ? null : value.Department.Trim(),
+                OfficeLocation = string.IsNullOrWhiteSpace(value.OfficeLocation) ? null : value.OfficeLocation.Trim(),
+                PhotoUrl = value.PhotoUrl
+            };
+        }
+
+        private static DateOnly? NormalizeDateValue(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            var trimmed = value.Trim();
+            if (DateOnly.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateOnly))
+            {
+                return dateOnly;
+            }
+
+            if (DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dateTimeOffset))
+            {
+                return DateOnly.FromDateTime(dateTimeOffset.Date);
+            }
+
+            if (DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dateTime))
+            {
+                return DateOnly.FromDateTime(dateTime.Date);
+            }
+
+            throw new ArgumentException($"Date value '{value}' is not valid.");
+        }
+
+        private static string FormatDateValue(DateOnly value)
+        {
+            return value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         private async Task<int> GetCurrentEntraUserIdAsync()

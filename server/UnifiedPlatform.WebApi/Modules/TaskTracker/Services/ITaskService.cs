@@ -1,3 +1,4 @@
+using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
 namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
@@ -14,9 +15,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         Task<IEnumerable<TaskHistoryViewModel>> GetTaskHistoryAsync(int taskId);
         Task AddAssigneesAsync(int taskId, IEnumerable<TaskAssigneeViewModel> assignees);
         Task RemoveAssigneeAsync(int taskId, string email);
+        Task<List<FileAttachmentViewModel>> GetTaskAttachmentsAsync(int taskId);
+        Task<List<FileAttachmentViewModel>> AddTaskAttachmentAsync(int taskId, FileContent file);
+        Task<List<FileAttachmentViewModel>> RemoveTaskAttachmentAsync(int taskId, int attachmentId);
         Task<TaskListWithMetadataViewModel> GetTasksWithMetadataAsync(int projectId);
         Task<TeamTasksWithMetadataViewModel> GetMyTeamTasksAsync();
         Task<TaskViewModel?> ReorderTaskAsync(int taskId, int orderIndex);
-        Task<List<TaskViewModel>> ReorderTasksAsync(List<TaskOrderItem> taskOrders);
+        Task<List<TaskViewModel>> ReorderTasksAsync(List<TaskOrderItem> taskOrders, int? movedTaskId = null);
     }
 }

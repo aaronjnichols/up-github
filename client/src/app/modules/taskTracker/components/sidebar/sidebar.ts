@@ -19,6 +19,7 @@ import {
 import { Router } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
+import { Modal } from 'app/components/modal/modal';
 import { TaskTrackerStore } from '../../services/store';
 import { CountBadge } from '../count-badge/count-badge';
 import { RefreshButton } from '../refresh-button/refresh-button';
@@ -33,6 +34,7 @@ import { RefreshButton } from '../refresh-button/refresh-button';
     CommonModule,
     CountBadge,
     Icon,
+    Modal,
     RefreshButton,
   ],
   styles: [
@@ -175,83 +177,97 @@ import { RefreshButton } from '../refresh-button/refresh-button';
 
       <!-- Project List - Scrollable -->
       <div
-        class="custom-scrollbar flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-3 pb-4"
+        class="custom-scrollbar flex-1 overflow-x-hidden overflow-y-auto px-3 pb-4"
         cdkDropList
         [cdkDropListDisabled]="!!projectFilter()"
         (cdkDropListDropped)="onProjectDrop($event)">
-        @if (!collapsed()) {
-          <label
-            class="mb-2 flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2 shadow-sm">
-            <app-icon iconCode="search" class="text-sm text-base-content/60" />
-            <input
-              type="text"
-              class="w-full bg-transparent text-sm font-medium outline-none placeholder:text-base-content/50"
-              placeholder="Filter Projects..."
-              [value]="projectFilter()"
-              (input)="projectFilter.set($any($event.target).value)" />
-            @if (projectFilter()) {
+        <div class="flex min-h-full flex-col">
+          @if (!collapsed()) {
+            <label
+              class="mb-2 flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2 shadow-sm">
+              <app-icon iconCode="search" class="text-sm text-base-content/60" />
+              <input
+                type="text"
+                class="w-full bg-transparent text-sm font-medium outline-none placeholder:text-base-content/50"
+                placeholder="Filter Projects..."
+                [value]="projectFilter()"
+                (input)="projectFilter.set($any($event.target).value)" />
+              @if (projectFilter()) {
+                <button
+                  class="btn btn-circle text-base-content/30 btn-ghost btn-xs hover:text-error"
+                  (click)="projectFilter.set('')"
+                  title="Clear project filter">
+                  <app-icon iconCode="close" class="text-[10px]" />
+                </button>
+              }
+            </label>
+          }
+
+          <div class="space-y-1">
+            @if (store.loadingProjects()) {
+              <div class="flex flex-col items-center justify-center gap-2 py-4 opacity-50">
+                <span class="loading loading-sm loading-spinner"></span>
+              </div>
+            }
+
+            @for (project of filteredProjects(); track project.id) {
               <button
-                class="btn btn-circle text-base-content/30 btn-ghost btn-xs hover:text-error"
-                (click)="projectFilter.set('')"
-                title="Clear project filter">
-                <app-icon iconCode="close" class="text-[10px]" />
+                cdkDrag
+                cdkDragBoundary=".custom-scrollbar"
+                cdkDragPreviewClass="cdk-drag-preview"
+                class="group relative flex w-full cursor-default items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
+                [class.bg-primary]="store.selectedProjectId() === project.id"
+                [class.text-primary-content]="store.selectedProjectId() === project.id"
+                [class.hover:bg-base-200]="store.selectedProjectId() !== project.id"
+                [class.px-0]="collapsed()"
+                [class.justify-center]="collapsed()"
+                (click)="router.navigate(['/task-tracker/projects', project.id])">
+                @if (collapsed()) {
+                  <div
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-base-200 font-black text-primary uppercase shadow-sm">
+                    {{ project.name.slice(0, 2) }}
+                  </div>
+                  <div
+                    class="absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 rounded-md bg-base-300 px-2 py-1 text-xs font-bold whitespace-nowrap opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                    {{ project.name }} ({{ project.taskCount }})
+                  </div>
+                } @else {
+                  <app-icon
+                    cdkDragHandle
+                    iconCode="drag_indicator"
+                    class="shrink-0 cursor-grab text-lg transition-all active:cursor-grabbing"
+                    [class.text-primary-content]="store.selectedProjectId() === project.id"
+                    [class.text-base-content/40]="store.selectedProjectId() !== project.id" />
+
+                  <span class="flex-1 truncate text-left">{{ project.name }}</span>
+
+                  <app-count-badge
+                    [count]="project.taskCount"
+                    [additionalClasses]="
+                      store.selectedProjectId() === project.id
+                        ? 'bg-primary-content text-primary'
+                        : ''
+                    " />
+
+                  <div
+                    class="btn flex btn-circle items-center justify-center opacity-0 btn-ghost transition-opacity btn-xs group-hover:opacity-100"
+                    [class.text-primary-content]="store.selectedProjectId() === project.id"
+                    title="Project Details">
+                    <app-icon iconCode="navigate_next" class="text-base" />
+                  </div>
+                }
               </button>
             }
-          </label>
-        }
-
-        @if (store.loadingProjects()) {
-          <div class="flex flex-col items-center justify-center gap-2 py-4 opacity-50">
-            <span class="loading loading-sm loading-spinner"></span>
           </div>
-        }
 
-        @for (project of filteredProjects(); track project.id) {
-          <button
-            cdkDrag
-            cdkDragBoundary=".custom-scrollbar"
-            cdkDragPreviewClass="cdk-drag-preview"
-            class="group relative flex w-full cursor-default items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200"
-            [class.bg-primary]="store.selectedProjectId() === project.id"
-            [class.text-primary-content]="store.selectedProjectId() === project.id"
-            [class.hover:bg-base-200]="store.selectedProjectId() !== project.id"
-            [class.px-0]="collapsed()"
-            [class.justify-center]="collapsed()"
-            (click)="router.navigate(['/task-tracker/projects', project.id])">
-            @if (collapsed()) {
-              <div
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-base-200 font-black text-primary uppercase shadow-sm">
-                {{ project.name.slice(0, 2) }}
-              </div>
-              <div
-                class="absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 rounded-md bg-base-300 px-2 py-1 text-xs font-bold whitespace-nowrap opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
-                {{ project.name }} ({{ project.taskCount }})
-              </div>
-            } @else {
-              <app-icon
-                cdkDragHandle
-                iconCode="drag_indicator"
-                class="shrink-0 cursor-grab text-lg transition-all active:cursor-grabbing"
-                [class.text-primary-content]="store.selectedProjectId() === project.id"
-                [class.text-base-content/40]="store.selectedProjectId() !== project.id" />
-
-              <span class="flex-1 truncate text-left">{{ project.name }}</span>
-
-              <app-count-badge
-                [count]="project.taskCount"
-                [additionalClasses]="
-                  store.selectedProjectId() === project.id ? 'bg-primary-content text-primary' : ''
-                " />
-
-              <div
-                class="btn flex btn-circle items-center justify-center opacity-0 btn-ghost transition-opacity btn-xs group-hover:opacity-100"
-                [class.text-primary-content]="store.selectedProjectId() === project.id"
-                title="Project Details">
-                <app-icon iconCode="navigate_next" class="text-base" />
-              </div>
-            }
-          </button>
-        }
+          @if (!collapsed()) {
+            <button
+              class="mt-auto pt-3 text-left text-xs font-medium text-base-content/45 transition-colors hover:text-base-content/70"
+              (click)="showArchivedProjectsModal.set(true)">
+              Archived Projects
+            </button>
+          }
+        </div>
       </div>
 
       <div class="border-t border-base-300" [class.p-2]="collapsed()">
@@ -290,6 +306,36 @@ import { RefreshButton } from '../refresh-button/refresh-button';
           }
         </div>
       </div>
+
+      <app-modal [(visible)]="showArchivedProjectsModal" title="Archived Projects" width="Medium">
+        @if (showArchivedProjectsModal()) {
+          <div class="space-y-3">
+            @if (!store.archivedProjects().length) {
+              <p class="text-sm text-base-content/60">No archived projects yet.</p>
+            } @else {
+              @for (project of store.archivedProjects(); track project.id) {
+                <div
+                  class="flex items-center justify-between gap-4 rounded-xl border border-base-300 bg-base-200/35 px-4 py-3">
+                  <div class="min-w-0">
+                    <div class="truncate font-semibold">{{ project.name }}</div>
+                    <div class="text-xs text-base-content/55">
+                      {{ project.taskCount }} open tasks
+                    </div>
+                  </div>
+                  @if (project.currentUserRole === 'Admin') {
+                    <app-button
+                      color="Ghost"
+                      size="Small"
+                      text="Restore"
+                      classes="whitespace-nowrap text-primary hover:bg-primary/10"
+                      (click)="restoreProject(project.id, project.name)" />
+                  }
+                </div>
+              }
+            }
+          </div>
+        }
+      </app-modal>
     </aside>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -300,14 +346,15 @@ export class TaskTrackerSidebar implements OnInit {
   protected readonly breakpointObserver = inject(BreakpointObserver);
 
   protected readonly collapsed = this.store.projectSidebarCollapsed;
+  protected readonly showArchivedProjectsModal = signal(false);
   protected readonly projectFilter = signal('');
   protected readonly filteredProjects = computed(() => {
     const filterText = this.projectFilter().toLowerCase().trim();
     if (!filterText) {
-      return this.store.projects();
+      return this.store.activeProjects();
     }
     return this.store
-      .projects()
+      .activeProjects()
       .filter((project) => project.name.toLowerCase().includes(filterText));
   });
 
@@ -352,8 +399,16 @@ export class TaskTrackerSidebar implements OnInit {
       return;
     }
 
-    const projects = [...this.store.projects()];
+    const projects = [...this.store.activeProjects()];
     moveItemInArray(projects, event.previousIndex, event.currentIndex);
     this.store.reorderProjects(projects.map((p) => p.id)).subscribe();
+  }
+
+  protected restoreProject(projectId: number, projectName: string) {
+    if (!confirm(`Are you sure you want to restore the project "${projectName}"?`)) {
+      return;
+    }
+
+    this.store.updateProject(projectId, { isArchived: false }).subscribe();
   }
 }

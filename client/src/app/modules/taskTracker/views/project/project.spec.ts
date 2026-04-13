@@ -1,11 +1,15 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { ToastService } from 'app/components/toast/toast.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { UserClaims } from 'app/services/current-user/viewmodels/user-viewmodel';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, vi } from 'vitest';
+import { TaskList } from '../../components/task-list/task-list';
 import { TaskTrackerStore } from '../../services/store';
+import { TaskCustomFieldValue } from '../../viewmodels/custom-field';
 import { Task } from '../../viewmodels/task';
 import { ProjectView } from './project';
 
@@ -15,6 +19,7 @@ describe('ProjectView', () => {
   let router: { navigate: ReturnType<typeof vi.fn> };
   let toastService: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let currentUser$: BehaviorSubject<{ name: string; claims: UserClaims[] }>;
   let storeMock: {
     createCustomField: ReturnType<typeof vi.fn>;
     createStatus: ReturnType<typeof vi.fn>;
@@ -27,6 +32,7 @@ describe('ProjectView', () => {
       >
     >;
     deleteCustomField: ReturnType<typeof vi.fn>;
+    reorderProjectCustomFields: ReturnType<typeof vi.fn>;
     deleteProject: ReturnType<typeof vi.fn>;
     deleteStatus: ReturnType<typeof vi.fn>;
     deleteTag: ReturnType<typeof vi.fn>;
@@ -34,15 +40,20 @@ describe('ProjectView', () => {
     hideCompleted: ReturnType<typeof signal<boolean>>;
     loadProject: ReturnType<typeof vi.fn>;
     loadProjectColumns: ReturnType<typeof vi.fn>;
+    loadProjectNotificationSettings: ReturnType<typeof vi.fn>;
     loadProjectTasks: ReturnType<typeof vi.fn>;
     loadingTasks: ReturnType<typeof signal<boolean>>;
+    projectCustomFields: ReturnType<typeof signal<Map<number, unknown[]>>>;
     projectColumns: ReturnType<typeof signal<Map<number, unknown[]>>>;
+    projectNotificationSettings: ReturnType<typeof signal<Map<number, unknown>>>;
     projectSidebarCollapsed: ReturnType<typeof signal<boolean>>;
     projectStatuses: ReturnType<typeof signal<Map<number, unknown[]>>>;
     projects: ReturnType<
       typeof signal<
         {
+          currentUserRole?: 'Admin' | 'User';
           id: number;
+          isArchived: boolean;
           name: string;
           description?: string;
           subTasksEnabled: boolean;
@@ -63,6 +74,7 @@ describe('ProjectView', () => {
     updateCustomField: ReturnType<typeof vi.fn>;
     updateMemberRole: ReturnType<typeof vi.fn>;
     updateProject: ReturnType<typeof vi.fn>;
+    updateProjectNotificationSettings: ReturnType<typeof vi.fn>;
     updateStatus: ReturnType<typeof vi.fn>;
     updateTag: ReturnType<typeof vi.fn>;
     updateTask: ReturnType<typeof vi.fn>;
@@ -109,6 +121,10 @@ describe('ProjectView', () => {
       error: vi.fn(),
     };
     paramMap$ = new BehaviorSubject(convertToParamMap({}));
+    currentUser$ = new BehaviorSubject<{ name: string; claims: UserClaims[] }>({
+      name: 'reviewer@example.com',
+      claims: [],
+    });
     storeMock = {
       createCustomField: vi.fn(() => of({})),
       createStatus: vi.fn(() => of({})),
@@ -117,6 +133,7 @@ describe('ProjectView', () => {
       completeTask: vi.fn(() => of(createTask({ status: 'Completed' }))),
       currentStatuses: signal([]),
       deleteCustomField: vi.fn(() => of(void 0)),
+      reorderProjectCustomFields: vi.fn(() => of(void 0)),
       deleteProject: vi.fn(() => of(void 0)),
       deleteStatus: vi.fn(() => of(void 0)),
       deleteTag: vi.fn(() => of(void 0)),
@@ -126,18 +143,22 @@ describe('ProjectView', () => {
       loadProjectColumns: vi.fn(),
       loadProjectTasks: vi.fn(),
       loadingTasks: signal(false),
+      projectCustomFields: signal(new Map()),
       projectColumns: signal(new Map()),
       projectSidebarCollapsed: signal(false),
       projectStatuses: signal(new Map()),
       projects: signal([
         {
+          currentUserRole: 'Admin',
           description: 'Project description',
           id: 42,
+          isArchived: false,
           name: 'Project Alpha',
           subTaskAssigneesEnabled: true,
           subTasksEnabled: true,
         },
       ]),
+      projectNotificationSettings: signal(new Map([[42, { taskAssignmentEmailEnabled: true }]])),
       reorderStatuses: vi.fn(() => of(void 0)),
       reorderTasks: vi.fn(() => of([])),
       resetProjectColumns: vi.fn(() => of({ columns: [] })),
@@ -150,6 +171,7 @@ describe('ProjectView', () => {
       updateCustomField: vi.fn(() => of({})),
       updateMemberRole: vi.fn(() => of(void 0)),
       updateProject: vi.fn(() => of({})),
+      updateProjectNotificationSettings: vi.fn(() => of({ taskAssignmentEmailEnabled: false })),
       updateStatus: vi.fn(() => of({})),
       updateTag: vi.fn(() => of({})),
       updateTask: vi.fn(() => of(createTask())),
@@ -158,6 +180,7 @@ describe('ProjectView', () => {
       addCustomFieldOption: vi.fn(() => of({})),
       addProjectMember: vi.fn(() => of(void 0)),
       deleteCustomFieldOption: vi.fn(() => of(void 0)),
+      loadProjectNotificationSettings: vi.fn(),
       removeProjectMember: vi.fn(() => of(void 0)),
       userSettings: signal({ subTasksEnabled: true, hideSubTasksInBoard: false }),
       visibleColumns: signal([]),
@@ -185,7 +208,7 @@ describe('ProjectView', () => {
         {
           provide: CurrentUserService,
           useValue: {
-            getUser: vi.fn(() => of({ name: 'reviewer@example.com' })),
+            getUser: vi.fn(() => currentUser$.asObservable()),
           },
         },
         {
@@ -297,7 +320,113 @@ describe('ProjectView', () => {
 
     expect(storeMock.loadProject).toHaveBeenCalledWith(42);
     expect(storeMock.loadProjectColumns).toHaveBeenCalledWith(42);
+    expect(storeMock.loadProjectNotificationSettings).toHaveBeenCalledWith(42);
     expect(component['showSettingsModal']()).toBe(true);
+  });
+
+  it('should expose notifications tab to project members', () => {
+    storeMock.projects.set([
+      {
+        currentUserRole: 'User',
+        description: 'Project description',
+        id: 42,
+        isArchived: false,
+        name: 'Project Alpha',
+        subTaskAssigneesEnabled: true,
+        subTasksEnabled: true,
+      },
+    ]);
+
+    expect(component['settingsTabs']()).toContainEqual({
+      label: 'Notifications',
+      value: 'notifications',
+    });
+  });
+
+  it('should expose email integration only to exchange admins', () => {
+    currentUser$.next({
+      name: 'reviewer@example.com',
+      claims: ['TASKTRACKER_EXCHANGEADMIN'],
+    });
+    storeMock.projects.set([
+      {
+        currentUserRole: 'User',
+        description: 'Project description',
+        id: 42,
+        isArchived: false,
+        name: 'Project Alpha',
+        subTaskAssigneesEnabled: true,
+        subTasksEnabled: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component['settingsTabs']()).toContainEqual({
+      label: 'Email Integration',
+      value: 'email',
+    });
+  });
+
+  it('should update project notification settings from the toggle', () => {
+    component['projectId'].set(42);
+
+    component['onTaskAssignmentEmailChanged']({
+      target: { checked: false },
+    } as unknown as Event);
+
+    expect(storeMock.updateProjectNotificationSettings).toHaveBeenCalledWith(42, {
+      taskAssignmentEmailEnabled: false,
+    });
+  });
+
+  it('should archive the current project after confirmation', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    storeMock.updateProject.mockReturnValue(
+      of({
+        currentUserRole: 'Admin',
+        description: 'Project description',
+        id: 42,
+        isArchived: true,
+        name: 'Project Alpha',
+        subTaskAssigneesEnabled: true,
+        subTasksEnabled: true,
+      }),
+    );
+
+    component['projectId'].set(42);
+
+    component['onArchiveProject']();
+
+    expect(confirmSpy).toHaveBeenCalledWith(
+      'Are you sure you want to archive the project "Project Alpha"?',
+    );
+    expect(storeMock.updateProject).toHaveBeenCalledWith(42, { isArchived: true });
+  });
+
+  it('should navigate home when the current project becomes archived', () => {
+    component['projectId'].set(42);
+    storeMock.projects.set([
+      {
+        currentUserRole: 'Admin',
+        description: 'Project description',
+        id: 42,
+        isArchived: true,
+        name: 'Project Alpha',
+        subTaskAssigneesEnabled: true,
+        subTasksEnabled: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/task-tracker']);
+  });
+
+  it('should persist reordered project custom fields', () => {
+    component['projectId'].set(42);
+
+    component['onFieldsReordered']([2, 1]);
+
+    expect(storeMock.reorderProjectCustomFields).toHaveBeenCalledWith(42, [2, 1]);
   });
 
   it('should update task status from board drag and show a success toast', () => {
@@ -323,15 +452,50 @@ describe('ProjectView', () => {
         { orderIndex: 0, taskId: 7 },
         { orderIndex: 1, taskId: 8 },
       ],
+      movedTaskId: 7,
     });
 
     vi.runAllTimers();
 
-    expect(storeMock.reorderTasks).toHaveBeenCalledWith([
-      { orderIndex: 0, taskId: 7 },
-      { orderIndex: 1, taskId: 8 },
-    ]);
+    expect(storeMock.reorderTasks).toHaveBeenCalledWith(
+      [
+        { orderIndex: 0, taskId: 7 },
+        { orderIndex: 1, taskId: 8 },
+      ],
+      7,
+    );
     expect(toastService.success).toHaveBeenCalledWith('Tasks reordered successfully');
+  });
+
+  it('should update custom field values from inline task list edits', () => {
+    const customFieldValues: TaskCustomFieldValue[] = [
+      {
+        customFieldDefinitionId: 2,
+        employeeValue: {
+          id: 'employee-2',
+          email: 'employee2@atwell.com',
+          displayName: 'Employee Two',
+        },
+      },
+    ];
+    const updatedTask = createTask({ customFieldValues });
+    const updateTask = vi.fn(() => of(updatedTask));
+    const updateTaskRow = vi.fn();
+    storeMock.updateTask = updateTask;
+    Object.defineProperty(component, 'taskListComponent', {
+      value: signal({
+        updateTask: updateTaskRow,
+      } as unknown as TaskList),
+    });
+
+    component['onListTaskCustomFieldValuesChanged']({
+      taskId: 7,
+      customFieldValues,
+    });
+
+    expect(updateTask).toHaveBeenCalledWith(7, { customFieldValues });
+    expect(updateTaskRow).toHaveBeenCalledWith(updatedTask);
+    expect(toastService.success).toHaveBeenCalledWith('Task field updated successfully');
   });
 
   it('should not auto-complete sub-tasks when a parent task is marked completed', () => {
@@ -365,5 +529,92 @@ describe('ProjectView', () => {
     });
 
     expect(storeMock.completeTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectView task list bindings', () => {
+  it('should pass project statuses to the task list', async () => {
+    const paramMap$ = new BehaviorSubject(convertToParamMap({ projectId: '42' }));
+    const projectStatuses = new Map([
+      [42, [{ id: 1, name: 'To Do', color: '#64748b', sortOrder: 0, isSystem: true }]],
+    ]);
+
+    await TestBed.configureTestingModule({
+      imports: [ProjectView],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: TaskTrackerStore,
+          useValue: {
+            currentStatuses: signal([]),
+            hideCompleted: signal(false),
+            loadProject: vi.fn(),
+            loadProjectColumns: vi.fn(),
+            loadProjectTasks: vi.fn(),
+            loadingTasks: signal(false),
+            projectColumns: signal(new Map()),
+            projectSidebarCollapsed: signal(false),
+            projectStatuses: signal(projectStatuses),
+            projects: signal([
+              {
+                description: 'Project description',
+                id: 42,
+                isArchived: false,
+                name: 'Project Alpha',
+                subTaskAssigneesEnabled: true,
+                subTasksEnabled: true,
+              },
+            ]),
+            selectProject: vi.fn(),
+            taskFilter: signal(''),
+            tasks: signal<Task[]>([]),
+            userSettings: signal({ subTasksEnabled: true, hideSubTasksInBoard: false }),
+            visibleColumns: signal([]),
+            boardCardConfig: signal(new Map()),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: paramMap$.asObservable(),
+          },
+        },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(() => Promise.resolve(true)),
+          },
+        },
+        {
+          provide: CurrentUserService,
+          useValue: {
+            getUser: vi.fn(() => of({ name: 'reviewer@example.com' })),
+          },
+        },
+        {
+          provide: ToastService,
+          useValue: {
+            success: vi.fn(),
+            error: vi.fn(),
+          },
+        },
+      ],
+    })
+      .overrideComponent(ProjectView, {
+        set: {
+          imports: [TaskList],
+          template:
+            '<app-task-list [tasks]="tasks()" [statusDefinitions]="store.currentStatuses()" [projectStatuses]="store.projectStatuses()"></app-task-list>',
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectView);
+    fixture.detectChanges();
+
+    const taskList = fixture.debugElement.query(By.directive(TaskList))
+      .componentInstance as TaskList;
+
+    expect(taskList.projectStatuses()).toBe(projectStatuses);
   });
 });

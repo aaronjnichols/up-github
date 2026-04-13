@@ -40,6 +40,15 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
 
             group.MapPut("/projects/{id:int}", async (int id, ProjectViewModel project, IProjectService projectService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
+                try
+                {
+                    await projectService.EnsureProjectAdminAsync(id);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
+
                 var result = await projectService.UpdateProjectAsync(id, project);
                 if (result == null) return Results.NotFound();
 

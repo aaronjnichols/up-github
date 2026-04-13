@@ -19,9 +19,11 @@ public class TaskServiceMyTeamTests
     private Mock<ICurrentUserService> _currentUserService = null!;
     private Mock<IUserService> _userService = null!;
     private Mock<IEntraUserService> _entraUserService = null!;
+    private Mock<IFileService> _fileService = null!;
     private Mock<IVisionService> _visionService = null!;
     private Mock<ICustomFieldService> _customFieldService = null!;
     private Mock<ITaskListColumnService> _taskListColumnService = null!;
+    private Mock<ITaskAssignmentEmailService> _taskAssignmentEmailService = null!;
     private TaskService _service = null!;
 
     [TestInitialize]
@@ -34,17 +36,21 @@ public class TaskServiceMyTeamTests
         _currentUserService = new Mock<ICurrentUserService>();
         _userService = new Mock<IUserService>();
         _entraUserService = new Mock<IEntraUserService>();
+        _fileService = new Mock<IFileService>();
         _visionService = new Mock<IVisionService>();
         _customFieldService = new Mock<ICustomFieldService>();
         _taskListColumnService = new Mock<ITaskListColumnService>();
+        _taskAssignmentEmailService = new Mock<ITaskAssignmentEmailService>();
         _service = new TaskService(
             _context,
             _currentUserService.Object,
             _userService.Object,
             _entraUserService.Object,
+            _fileService.Object,
             _visionService.Object,
             _customFieldService.Object,
-            _taskListColumnService.Object);
+            _taskListColumnService.Object,
+            _taskAssignmentEmailService.Object);
 
         _currentUserService.Setup(x => x.GetCurrentUser()).Returns("DOMAIN\\manager");
         _taskListColumnService.Setup(x => x.GetTeamColumnsAsync()).ReturnsAsync(
@@ -167,6 +173,56 @@ public class TaskServiceMyTeamTests
         Assert.AreEqual("Task B", response.Tasks[0].Title);
         Assert.AreEqual("Task A", response.Tasks[1].Title);
         CollectionAssert.AreEquivalent(new[] { "emp1@atwell.com", "emp2@atwell.com" }, response.TeamMembers.Select(x => x.Email).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetMyTeamTasksAsync_IncludesTaskAttachments()
+    {
+        var now = DateTime.UtcNow.Date;
+        SeedUsersAndTasks(now);
+        var task = await _context.TaskTrackerTasks.SingleAsync(x => x.Id == 1);
+        var attachment = new FileAttachment
+        {
+            Id = 100,
+            UniqueId = Guid.NewGuid(),
+            FileName = "email.pdf",
+            ContentType = "application/pdf",
+            AzureUri = "https://storage.example.com/email.pdf"
+        };
+        _context.FileAttachments.Add(attachment);
+        task.FileAttachments.Add(attachment);
+        await _context.SaveChangesAsync();
+
+        _visionService.Setup(x => x.GetVisionUserFromUsername("DOMAIN\\manager")).ReturnsAsync(
+            Result<VisionUser>.Success(new VisionUser
+            {
+                Username = "DOMAIN\\manager",
+                Role = "Manager",
+                EmployeeNumber = "100"
+            }));
+        _visionService.Setup(x => x.GetHierarchyForEmployeeNumber("100")).ReturnsAsync(
+            Result<List<VisionEmployeeHierarchyEntry>>.Success(
+            [
+                CreateHierarchyEntry("100", 0),
+                CreateHierarchyEntry("200", 1)
+            ]));
+        _visionService.Setup(x => x.GetVisionUsersByEmployeeNumbers(It.IsAny<IEnumerable<string>>())).ReturnsAsync(
+            Result<List<VisionUser>>.Success(
+            [
+                new VisionUser
+                {
+                    Username = "DOMAIN\\emp1",
+                    Role = "Engineer",
+                    EmployeeNumber = "200"
+                }
+            ]));
+        _userService.Setup(x => x.GetUserDetailsAsync("DOMAIN\\emp1")).ReturnsAsync(new UserDetails("emp1@atwell.com", "Employee One"));
+
+        var response = await _service.GetMyTeamTasksAsync();
+        var attachedTask = response.Tasks.Single(x => x.Id == 1);
+
+        Assert.AreEqual(1, attachedTask.Attachments.Count);
+        Assert.AreEqual("email.pdf", attachedTask.Attachments[0].FileName);
     }
 
     [TestMethod]

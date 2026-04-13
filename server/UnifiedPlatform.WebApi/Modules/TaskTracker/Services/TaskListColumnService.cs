@@ -37,6 +37,21 @@ public class TaskListColumnService(
         .Select(c => c.Key)
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    public async Task EnsureProjectAdminAsync(int projectId)
+    {
+        var entraUserId = await GetCurrentEntraUserIdAsync();
+        var isAdmin = await context.TaskTrackerProjectMembers.AnyAsync(item =>
+            item.ProjectId == projectId &&
+            item.EntraUserId == entraUserId &&
+            !item.IsDeleted &&
+            item.Role == "Admin");
+
+        if (!isAdmin)
+        {
+            throw new UnauthorizedAccessException("Only project admins can manage project column layouts.");
+        }
+    }
+
     public async Task<List<TaskListColumnViewModel>> GetColumnsAsync(int projectId)
     {
         var config = await context.TaskTrackerProjectTaskListColumnConfigs

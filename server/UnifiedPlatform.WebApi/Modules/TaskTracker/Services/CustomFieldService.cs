@@ -1,7 +1,9 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using UnifiedPlatform.Common.Services;
 
 using UnifiedPlatform.Models;
+using UnifiedPlatform.Models.dboSchema;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.Models.TaskTrackerSchema;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
@@ -267,6 +269,7 @@ public class CustomFieldService(
     {
         return await context.TaskTrackerTaskCustomFieldValues
             .Include(v => v.CustomFieldDefinition)
+            .Include(v => v.EntraUser)
             .Include(v => v.Option)
             .Where(v => v.TaskId == taskId && !v.CustomFieldDefinition.IsDeleted)
             .Select(v => new TaskCustomFieldValueViewModel
@@ -276,7 +279,9 @@ public class CustomFieldService(
                 Label = v.CustomFieldDefinition.Label,
                 TextValue = v.TextValue,
                 NumberValue = v.NumberValue,
+                DateValue = v.DateValue.HasValue ? FormatDateValue(v.DateValue.Value) : null,
                 BooleanValue = v.BooleanValue,
+                EmployeeValue = v.EntraUser != null ? MapToUserInfoViewModel(v.EntraUser) : null,
                 OptionId = v.OptionId,
                 OptionValue = v.Option != null ? v.Option.Value : null
             })
@@ -290,6 +295,7 @@ public class CustomFieldService(
 
         var existingValues = await context.TaskTrackerTaskCustomFieldValues
             .Include(v => v.CustomFieldDefinition)
+            .Include(v => v.EntraUser)
             .Include(v => v.Option)
             .Where(v => v.TaskId == taskId)
             .ToListAsync();
@@ -302,23 +308,29 @@ public class CustomFieldService(
         foreach (var valueModel in values)
         {
             if (!definitions.TryGetValue(valueModel.CustomFieldDefinitionId, out var def)) continue;
+            var normalizedValue = NormalizeValueModel(def, valueModel);
+            var employeeEntraUserId = def.FieldType == "Employee"
+                ? await ResolveEmployeeEntraUserIdAsync(normalizedValue.EmployeeValue)
+                : null;
 
             var existing = existingValues.FirstOrDefault(v => v.CustomFieldDefinitionId == valueModel.CustomFieldDefinitionId);
 
             string? oldValue = GetDisplayValue(def, existing);
-            string? newValue = GetDisplayValue(def, valueModel);
+            string? newValue = GetDisplayValue(def, normalizedValue);
 
             if (oldValue != newValue)
             {
-                await RecordHistoryAsync(taskId, "SetCustomField", def.Label, oldValue, newValue);
+                await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.SetCustomField, def.Label, oldValue, newValue);
             }
 
             if (existing != null)
             {
-                existing.TextValue = valueModel.TextValue;
-                existing.NumberValue = valueModel.NumberValue;
-                existing.BooleanValue = valueModel.BooleanValue;
-                existing.OptionId = valueModel.OptionId;
+                existing.TextValue = normalizedValue.TextValue;
+                existing.NumberValue = normalizedValue.NumberValue;
+                existing.DateValue = NormalizeDateValue(normalizedValue.DateValue);
+                existing.BooleanValue = normalizedValue.BooleanValue;
+                existing.EntraUserId = employeeEntraUserId;
+                existing.OptionId = normalizedValue.OptionId;
                 existing.ModifiedUtc = now;
                 existing.ModifiedBy = userEmail;
             }
@@ -328,10 +340,12 @@ public class CustomFieldService(
                 {
                     TaskId = taskId,
                     CustomFieldDefinitionId = valueModel.CustomFieldDefinitionId,
-                    TextValue = valueModel.TextValue,
-                    NumberValue = valueModel.NumberValue,
-                    BooleanValue = valueModel.BooleanValue,
-                    OptionId = valueModel.OptionId,
+                    TextValue = normalizedValue.TextValue,
+                    NumberValue = normalizedValue.NumberValue,
+                    DateValue = NormalizeDateValue(normalizedValue.DateValue),
+                    BooleanValue = normalizedValue.BooleanValue,
+                    EntraUserId = employeeEntraUserId,
+                    OptionId = normalizedValue.OptionId,
                     CreatedUtc = now,
                     CreatedBy = userEmail,
                     ModifiedUtc = now,
@@ -368,6 +382,12 @@ public class CustomFieldService(
                     case "Boolean":
                         hasValue = true; // Booleans always have a value (false is a value)
                         break;
+                    case "Date":
+                        hasValue = NormalizeDateValue(value.DateValue).HasValue;
+                        break;
+                    case "Employee":
+                        hasValue = NormalizeEmployeeValue(value.EmployeeValue) != null;
+                        break;
                     case "Text":
                         hasValue = !string.IsNullOrWhiteSpace(value.TextValue);
                         break;
@@ -394,6 +414,8 @@ public class CustomFieldService(
         return def.FieldType switch
         {
             "Boolean" => val.BooleanValue == true ? "True" : "False",
+            "Date" => val.DateValue.HasValue ? FormatDateValue(val.DateValue.Value) : null,
+            "Employee" => val.EntraUser?.DisplayName ?? val.EntraUser?.Email,
             "Text" => val.TextValue,
             "Number" => val.NumberValue?.ToString(),
             "Dropdown" => val.Option?.Value,
@@ -406,10 +428,160 @@ public class CustomFieldService(
         return def.FieldType switch
         {
             "Boolean" => val.BooleanValue == true ? "True" : "False",
+            "Date" => NormalizeDateValue(val.DateValue) is DateOnly dateValue ? FormatDateValue(dateValue) : null,
+            "Employee" => val.EmployeeValue?.DisplayName ?? val.EmployeeValue?.Email,
             "Text" => val.TextValue,
             "Number" => val.NumberValue?.ToString(),
             "Dropdown" => def.TaskTrackerCustomFieldOptions.FirstOrDefault(o => o.Id == val.OptionId)?.Value,
             _ => null
+        };
+    }
+
+    private static TaskCustomFieldValueViewModel NormalizeValueModel(
+        TaskTrackerCustomFieldDefinition def,
+        TaskCustomFieldValueViewModel value)
+    {
+        var normalizedDate = NormalizeDateValue(value.DateValue);
+
+        return def.FieldType switch
+        {
+            "Boolean" => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                BooleanValue = value.BooleanValue
+            },
+            "Date" => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                DateValue = normalizedDate.HasValue ? FormatDateValue(normalizedDate.Value) : null
+            },
+            "Employee" => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                EmployeeValue = NormalizeEmployeeValue(value.EmployeeValue)
+            },
+            "Dropdown" => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                OptionId = value.OptionId
+            },
+            "Number" => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                NumberValue = value.NumberValue
+            },
+            "Text" => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                TextValue = string.IsNullOrWhiteSpace(value.TextValue) ? null : value.TextValue
+            },
+            _ => new TaskCustomFieldValueViewModel
+            {
+                Id = value.Id,
+                CustomFieldDefinitionId = value.CustomFieldDefinitionId,
+                Label = value.Label,
+                TextValue = value.TextValue,
+                NumberValue = value.NumberValue,
+                DateValue = normalizedDate.HasValue ? FormatDateValue(normalizedDate.Value) : null,
+                BooleanValue = value.BooleanValue,
+                EmployeeValue = NormalizeEmployeeValue(value.EmployeeValue),
+                OptionId = value.OptionId
+            }
+        };
+    }
+
+    private async Task<int?> ResolveEmployeeEntraUserIdAsync(UserInfoViewModel? employeeValue)
+    {
+        var normalizedEmployee = NormalizeEmployeeValue(employeeValue);
+        if (normalizedEmployee == null)
+        {
+            return null;
+        }
+
+        var employee = await entraUserService.GetOrCreateUserAsync(
+            normalizedEmployee.Id,
+            normalizedEmployee.Email,
+            normalizedEmployee.DisplayName);
+
+        return employee.Id;
+    }
+
+    private static UserInfoViewModel? NormalizeEmployeeValue(UserInfoViewModel? value)
+    {
+        if (value == null
+            || string.IsNullOrWhiteSpace(value.Id)
+            || string.IsNullOrWhiteSpace(value.Email))
+        {
+            return null;
+        }
+
+        var email = value.Email.Trim();
+        return new UserInfoViewModel
+        {
+            Id = value.Id.Trim(),
+            Email = email,
+            DisplayName = string.IsNullOrWhiteSpace(value.DisplayName) ? email : value.DisplayName.Trim(),
+            JobTitle = string.IsNullOrWhiteSpace(value.JobTitle) ? null : value.JobTitle.Trim(),
+            Department = string.IsNullOrWhiteSpace(value.Department) ? null : value.Department.Trim(),
+            OfficeLocation = string.IsNullOrWhiteSpace(value.OfficeLocation) ? null : value.OfficeLocation.Trim(),
+            PhotoUrl = value.PhotoUrl
+        };
+    }
+
+    private static DateOnly? NormalizeDateValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        if (DateOnly.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateOnly))
+        {
+            return dateOnly;
+        }
+
+        if (DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dateTimeOffset))
+        {
+            return DateOnly.FromDateTime(dateTimeOffset.Date);
+        }
+
+        if (DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dateTime))
+        {
+            return DateOnly.FromDateTime(dateTime.Date);
+        }
+
+        throw new ArgumentException($"Date value '{value}' is not valid.");
+    }
+
+    private static string FormatDateValue(DateOnly value)
+    {
+        return value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    private static UserInfoViewModel MapToUserInfoViewModel(EntraUser user)
+    {
+        return new UserInfoViewModel
+        {
+            Id = user.EntraId,
+            Email = user.Email,
+            DisplayName = user.DisplayName,
+            JobTitle = user.JobTitle,
+            Department = user.Department,
+            OfficeLocation = user.OfficeLocation,
+            PhotoUrl = $"/task-tracker/users/{user.EntraId}/photo"
         };
     }
 
@@ -443,16 +615,7 @@ public class CustomFieldService(
     private async Task RecordHistoryAsync(int taskId, string changeType, string? field, string? oldValue, string? newValue)
     {
         var entraUserId = await GetCurrentEntraUserIdAsync();
-        context.TaskTrackerTaskHistories.Add(new TaskTrackerTaskHistory
-        {
-            TaskId = taskId,
-            ChangeType = changeType,
-            Field = field,
-            OldValue = oldValue,
-            NewValue = newValue,
-            ChangedByEntraUserId = entraUserId,
-            ChangedAtUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-        });
+        TaskTrackerHistory.AddEntry(context, taskId, entraUserId, changeType, field, oldValue, newValue);
     }
 
     private async Task<int> GetCurrentEntraUserIdAsync()

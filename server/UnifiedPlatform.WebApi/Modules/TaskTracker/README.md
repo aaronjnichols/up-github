@@ -1,12 +1,22 @@
 # Task Tracker
 
-Canonical inventory of the Task Tracker feature surface exposed by `http://localhost:4200/task-tracker` and the matching `/task-tracker` Web API module.
+Canonical inventory of the current Task Tracker feature surface exposed through the Angular routes under `/task-tracker` and the matching Web API module rooted at `/task-tracker`.
+
+This README was checked against the current module registrations in `Module.cs`, the endpoint files under `Endpoints/`, the client routes/services under `client/src/app/modules/taskTracker`, and the checked-in test inventory under `client/e2e/task-tracker` and `server/UnifiedPlatform.Test`.
 
 ## Scope
 
-This module covers the My Tasks, My Team, Project, and Templates workspaces, plus shared task, project, tag, status, custom field, comment, column, settings, user search/photo, and Vision-driven team features.
+Task Tracker currently covers:
 
-The current test strategy for the first pass is mocked-UI-first for broad client coverage, with targeted server tests for rule-heavy behavior that is expensive to verify only through the UI.
+- My Tasks
+- My Team
+- Project workspaces
+- Template management and project creation from templates
+- Task comments, history, attachments, requestor metadata, assignees, tags, statuses, custom fields, and list-column settings
+- Project notification settings and shared mailbox connection management
+- Vision-backed team hierarchy lookup
+- Realtime fan-out through SignalR/BroadcastChannel plus internal mailbox-event notifications
+- Email-to-task and email-to-comment ingestion through the background mailbox worker
 
 ## Route And Workspace Inventory
 
@@ -15,158 +25,168 @@ The current test strategy for the first pass is mocked-UI-first for broad client
 - `/task-tracker`
   - My Tasks workspace
   - List and Board views
-  - Personal search, hide-completed toggle, keyboard shortcuts, personal settings, and task creation/editing
+  - Personal filters, hide-completed toggle, keyboard shortcuts, personal settings, and task create/edit flows
+- `/task-tracker/tasks/:taskId`
+  - Deep-linked task detail view for personal tasks
 - `/task-tracker/my-team`
-  - Team task workspace
-  - Assignee filtering, team settings, list and board views, and quick task actions
+  - Team workspace
+  - Team filters, list and board views, quick task actions, and team column/settings flows
 - `/task-tracker/projects/:projectId`
   - Project workspace
-  - Project-specific list and board views, project settings, member management, and project-scoped task editing
+  - Project list and board views, project settings, mailbox management, template creation, member management, and project-scoped task editing
 - `/task-tracker/projects/:projectId/tasks/:taskId`
   - Deep-linked task detail view for project tasks
 - `/task-tracker/templates`
-  - Template gallery and template editor entry point
+  - Template gallery, apply flow, and template editor
 
 ### Primary UI surfaces
 
-- Sidebar project navigation
-- Task grid/list
+- Sidebar with My Tasks, My Team, Templates, and project navigation
+- Task list/grid
 - Kanban board
-- Task detail form shell
-- Comment feed
-- History view
-- Template editor
+- Task editor shell and split-pane detail view
+- Task comments feed
+- Task history panel
+- Task attachment manager
+- Task sub-task panel
 - Project form
+- Template gallery and template editor
 - Tag manager
+- Status manager
 - Custom field manager
 - Task list column settings
-- Status manager
+- Mailbox connection manager
+- Keyboard shortcuts help and task sync state
 
 ## Feature Inventory By Domain
 
 ### Tasks
 
-- Create, update, delete
-- Complete and uncomplete
-- Reorder single task and bulk task ordering
+- Create, update, delete, complete, and uncomplete
+- Personal tasks, team tasks, and project tasks
 - List and board presentation
+- Deep-linked task details for personal and project tasks
 - Inline edits for common fields
-- Deep-linked task details
-- Assignee updates
-- Due date, priority, status, tags, description, and custom field editing
-- Parent and sub-task relationships
-- Task history
+- Reorder single tasks and bulk reorder task sets
+- Due date, priority, status, tags, description, requestor, and custom field editing
+- Add and remove assignees
+- Parent/sub-task relationships
+- Task attachments with upload, list, and delete
+- Task history retrieval
 
 ### Projects
 
 - List my projects
 - Create, update, delete, and reorder projects
+- Load project tasks with visible-column metadata
 - Project member add, role update, and remove
+- Project-specific notification preferences
 - Project-level task counts and completion counts
-- Project settings for sub-tasks and sub-task assignee overrides
+- Project settings for sub-task behavior and sub-task assignee overrides
 - Project-specific task views and visible columns
-- Save project as template
+- Create a template from a project
+- Connect, preview, update, search, and disconnect shared mailbox integrations for a project
 
 ### My Tasks
 
 - Personal task list and board
 - Search and hide-completed filtering
-- Personal settings
 - Personal statuses
 - Personal custom fields
-- Personal task list column configuration
+- Personal task list columns
+- Personal board-card settings, including personal sub-task behavior
 
 ### My Team
 
 - Team task list and board
-- Team member filter chips
-- Task editing with team membership context
-- Quick complete actions
-- Team-specific columns and settings
-- Vision-backed hierarchy lookup for team scope
+- Team member metadata returned with the task payload
+- Team filters and quick-complete actions
+- Team-specific visible columns
+- Vision-backed hierarchy lookup for scope resolution
 
 ### Templates
 
-- Template gallery
-- Template refresh
-- Template edit
-- Template member management
-- Template custom fields
-- Template columns
-- Apply template to create a project
+- List templates and load a specific template
+- Create a template from an existing project
+- Update and delete templates
+- Apply a template to create a new project
+- Template member add, role update, and remove
+- Template custom fields and column configuration through the editor experience
 
 ### Tags
 
-- List my tags
+- List personal tags
 - List project tags
-- Create, update, delete tags
-- Add tags to tasks
+- Create, update, and delete tags
+- Use tags on tasks
 
 ### Statuses
 
 - List personal statuses
 - List project statuses
-- Create, update, delete statuses
-- Reorder statuses
+- Create, update, delete, and reorder statuses
 
 ### Custom Fields
 
 - List personal custom fields
 - List project custom fields
-- Create, update, delete custom fields
-- Reorder custom fields
+- Create, update, delete, and reorder custom fields
 - Add and delete selectable options
-- Persist task custom field values
+- Persist task-level date and employee custom field values
 
-### Comments And History
+### Comments, History, And Realtime
 
-- List task comments
-- Create, update, delete comments
-- Task history retrieval
-- Notification-triggered comment and task updates
+- List, create, update, and delete task comments
+- Task history with task, assignee, custom-field, attachment, template, and mailbox-origin events
+- SignalR notifications for project-scoped changes
+- BroadcastChannel task sync across browser tabs
+- Internal mailbox-event endpoint for realtime fan-out after background email processing
 
-### User And Org Integration
+### User, Org, And Mailbox Integration
 
-- Current user lookup
+- Current-user settings lookup and update
 - User search for pickers
 - User photo lookup and sync
 - Vision hierarchy lookup for My Team
-
-### Shared Client Behavior
-
-- BroadcastChannel task sync across tabs
-- SignalR-driven refresh and presence-style updates
-- Deep-link fallback when task or project context is invalid
-- Responsive split-pane task editor behavior
-- Keyboard shortcut entry points
+- Shared mailbox search through Microsoft Graph
+- Background email ingestion that can create tasks, append comments from replies, import attachments, and write task history
 
 ## Permissions And Role Differences
+
+### Module roles
+
+- `User`
+  - Baseline Task Tracker module access
+- `Admin`
+  - Baseline module access plus elevated admin-only capabilities
+- `ExchangeAdmin`
+  - Required by the mailbox-connection service for shared mailbox management
 
 ### Project roles
 
 - `Admin`
   - Full project edit access
   - Member management
-  - Project settings, tags, statuses, custom fields, columns, and template save flows
+  - Project settings, statuses, tags, custom fields, columns, mailbox configuration, and template save flows
 - `User`
   - Standard project member access
   - Task editing inside allowed project scope
 
-### Task context differences
+### Special authorization rules
 
-- Personal tasks cannot use project membership rules and do not allow assignees in the same way as project tasks.
-- Project tasks can inherit or override assignee behavior based on project settings.
+- Shared mailbox endpoints require normal Task Tracker module access at the endpoint layer and an additional `ExchangeAdmin` claim inside `MailboxConnectionService`.
+- Internal mailbox event fan-out uses the `TaskTrackerInternalApiKeyVerification` policy rather than normal user roles.
+
+### Task behavior rules
+
+- Personal tasks do not use project membership rules.
+- Project tasks can inherit or restrict sub-task assignee behavior based on project settings.
 - Parent tasks cannot be completed while incomplete sub-tasks remain.
 - Nested sub-tasks are not supported.
 
-### Template access
-
-- Template editing and management are admin-oriented.
-- Template application is available through the project creation flow.
-
 ## Backing API Surface
 
-All endpoints are rooted at `/task-tracker`.
+All endpoints below are rooted at `/task-tracker`.
 
 ### Projects
 
@@ -177,6 +197,8 @@ All endpoints are rooted at `/task-tracker`.
 - `DELETE /projects/{id}`
 - `POST /projects/reorder`
 - `GET /projects/{id}/tasks`
+- `GET /projects/{projectId}/notification-settings`
+- `PUT /projects/{projectId}/notification-settings`
 - `POST /projects/{id}/members`
 - `PUT /projects/{id}/members/{email}`
 - `DELETE /projects/{id}/members/{email}`
@@ -196,11 +218,21 @@ All endpoints are rooted at `/task-tracker`.
 - `GET /tasks/{id}/history`
 - `PUT /tasks/{id}/reorder`
 - `PUT /tasks/reorder`
+- `GET /tasks/{id}/attachments`
+- `POST /tasks/{id}/attachments`
+- `DELETE /tasks/{id}/attachments/{attachmentId}`
+
+### Comments
+
+- `GET /tasks/{taskId}/comments`
+- `POST /tasks/{taskId}/comments`
+- `PUT /tasks/{taskId}/comments/{commentId}`
+- `DELETE /tasks/{taskId}/comments/{commentId}`
 
 ### Tags
 
-- `GET /tags`
-- `GET /projects/{id}/tags`
+- `GET /tags/my`
+- `GET /tags/project/{projectId}`
 - `POST /tags`
 - `PUT /tags/{id}`
 - `DELETE /tags/{id}`
@@ -208,113 +240,145 @@ All endpoints are rooted at `/task-tracker`.
 ### Statuses
 
 - `GET /statuses/personal`
-- `GET /projects/{id}/statuses`
+- `GET /projects/{projectId}/statuses`
 - `POST /statuses`
 - `PUT /statuses/{id}`
 - `DELETE /statuses/{id}`
-- `POST /statuses/{id}/reorder`
+- `POST /projects/{projectId}/statuses/reorder`
+- `POST /statuses/personal/reorder`
 
 ### Custom fields
 
 - `GET /custom-fields/personal`
-- `GET /projects/{id}/custom-fields`
+- `GET /projects/{projectId}/custom-fields`
 - `GET /custom-fields/{id}`
 - `POST /custom-fields`
 - `PUT /custom-fields/{id}`
 - `DELETE /custom-fields/{id}`
-- `POST /custom-fields/{id}/options`
-- `DELETE /custom-fields/options/{optionId}`
-- `POST /custom-fields/{id}/reorder`
+- `POST /projects/{projectId}/custom-fields/reorder`
 - `POST /custom-fields/personal/reorder`
+- `POST /custom-fields/{fieldId}/options`
+- `DELETE /custom-fields/options/{optionId}`
 
 ### Task list columns
 
-- `GET /task-list-columns`
+- `GET /projects/{projectId}/task-list-columns`
+- `PUT /projects/{projectId}/task-list-columns`
+- `POST /projects/{projectId}/task-list-columns/reset`
 - `GET /personal/task-list-columns`
-- `GET /projects/{id}/task-list-columns`
-- `PUT /task-list-columns`
 - `PUT /personal/task-list-columns`
-- `PUT /projects/{id}/task-list-columns`
-- `POST /task-list-columns/reset`
 - `POST /personal/task-list-columns/reset`
-- `POST /projects/{id}/task-list-columns/reset`
+- `GET /team/task-list-columns`
+- `PUT /team/task-list-columns`
+- `POST /team/task-list-columns/reset`
 
 ### Templates
 
 - `GET /templates`
 - `GET /templates/{id}`
-- `POST /templates`
+- `POST /templates/from-project`
+- `POST /templates/{id}/apply`
 - `PUT /templates/{id}`
 - `DELETE /templates/{id}`
 - `POST /templates/{id}/members`
-- `POST /templates/{id}/members/by-email`
+- `POST /templates/{id}/members/{email}`
 - `PUT /templates/{id}/members/{email}`
 - `DELETE /templates/{id}/members/{email}`
 
-### User and org integration
+### User, org, and settings
 
 - `GET /users/search`
-- `GET /users/{id}/photo`
-- `POST /users/{id}/photo/sync`
+- `GET /users/{entraId}/photo`
+- `POST /users/{entraId}/photo/sync`
 - `GET /vision/hierarchy`
 - `GET /settings`
 - `PUT /settings`
+
+### Mailbox integration
+
+- `GET /projects/{projectId}/mailbox-connection`
+- `POST /projects/{projectId}/mailbox-connection`
+- `PUT /projects/{projectId}/mailbox-connection`
+- `DELETE /projects/{projectId}/mailbox-connection`
+- `POST /projects/{projectId}/mailbox-preview`
+- `GET /projects/{projectId}/shared-mailboxes`
+- `POST /internal/mailbox-events`
 
 ## Current Automated Coverage
 
 ### Client E2E
 
 - `client/e2e/task-tracker/my-tasks.spec.ts`
-  - create
-  - edit
-  - complete/uncomplete
-  - filter
-  - hide completed
+  - create, edit, complete/uncomplete, filter, and hide-completed flows
 - `client/e2e/task-tracker/project-workflow.spec.ts`
-  - project task create
-  - edit
-  - board move/status change
-  - deep-link close fallback
+  - project task create/edit, board move, drag payload handling, and deep-link close fallback
 - `client/e2e/task-tracker/essential-settings.spec.ts`
-  - personal settings
-  - project settings
-  - hide sub-tasks on board
+  - personal board settings, project settings, and project notification preferences
 - `client/e2e/task-tracker/create-project.spec.ts`
-  - blank project creation
+  - blank project creation from the sidebar modal
 
 ### Client unit/spec coverage
 
-- Routes, layout, index, my-team, and project view specs exist.
-- Component specs exist for board, task card, task list, task form, sidebar, tag picker/item, project form, template/editor-related components, and several task-form subcomponents.
-- Service specs exist for task, project, comment, user search, vision, store, and other client support services.
+- Route specs exist for `task-tracker.routes.ts`.
+- View specs exist for layout, My Tasks, My Team, and Project flows.
+- Component specs exist for board, board columns, cards, list, task editor shell, task form/header/property grid/sub-task panel/history/attachments, comments feed, sidebar, project form, template editor, mailbox connection manager, tag picker/item/manager, status manager, custom field input/manager, refresh button, task sync state, and tab UI.
+- Service specs exist for task, project, comment, user search, vision, SignalR/store sync, mailbox connection, and other task-tracker support services.
 
-### Server tests
+### Server module tests
 
 - `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceMyTeamTests.cs`
-  - My Team hierarchy behavior
-  - team member resolution
-  - parent/sub-task completion guard
-  - indirect report handling
-  - parent task inclusion for team scope
+  - hierarchy resolution, duplicate employee handling, domain-qualified usernames, parent inclusion, attachment hydration, and completion guard behavior
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceAssignmentEmailTests.cs`
+  - assignment email queueing, opt-out behavior, self-assignment suppression, and personal-task suppression
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceAttachmentTests.cs`
+  - attachment retrieval, add/remove authorization, and attachment history
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceHistoryTests.cs`
+  - parent changes, assignee propagation history, and reorder history
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceRequestorTests.cs`
+  - requestor user/email persistence and hydration
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceDateCustomFieldTests.cs`
+  - task date custom-field round-tripping
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/TaskServiceEmployeeCustomFieldTests.cs`
+  - task employee custom-field round-tripping
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/CustomFieldServiceDateTests.cs`
+  - date normalization, validation, and history writes
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/CustomFieldServiceEmployeeTests.cs`
+  - employee custom-field persistence, hydration, and history writes
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/MailboxConnectionServiceTests.cs`
+  - mailbox connect/update/disconnect/get, shared mailbox search, preview modes, admin enforcement, and backlog/import rules
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/ProjectNotificationSettingsServiceTests.cs`
+  - notification-settings persistence and audit fields
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Services/ProjectTemplateServiceHistoryTests.cs`
+  - template-apply task history
 
-## Coverage Gaps And Planned Owners
+### Server endpoint and security tests
 
-| Gap | Planned owner | Test type | Notes |
-| --- | --- | --- | --- |
-| Task detail comments and history flows | Client worker | Playwright E2E | Add deterministic mocked coverage for add/edit/delete and history visibility |
-| Template editor full surface | Client worker | Playwright E2E | Cover template details, members, columns, custom fields, and delete/apply paths |
-| Project member management | Client worker | Playwright E2E | Add/update/remove members and validate resulting UI state |
-| Project custom fields and statuses | Client worker | Playwright E2E | Cover create/update/reorder and selectable options |
-| Personal task settings and columns | Client worker | Playwright E2E | Expand beyond hide-sub-tasks to column configuration and personal status/custom-field surfaces |
-| Task sub-task rules | Server worker | MSTest | Cover nested sub-task prohibition, personal-task restrictions, and completion guards |
-| Assignee inheritance and override rules | Server worker | MSTest | Verify project-level settings and task update behavior |
-| Delete/reorder/history side effects | Server worker | MSTest | Verify audit and state transitions stay consistent |
-| Permission boundaries by role | Server worker | MSTest | Verify admin vs user behavior on project/template/member changes |
-| Live sync/reconnect behavior | Client worker | Playwright E2E | Keep as a later-stage suite if mock coverage is insufficient |
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Endpoints/TaskAttachmentEndpointsTests.cs`
+  - attachment endpoint success and validation/error responses
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Endpoints/InternalMailboxEventsEndpointsTests.cs`
+  - internal mailbox-event validation and task/comment fan-out behavior
+- `server/UnifiedPlatform.Test/WebApi/Modules/TaskTracker/Security/TaskTrackerInternalApiKeyHandlerTests.cs`
+  - internal API key success and failure handling
 
-## Working Rules For Future Tests
+### Background service and notifier tests
 
-- Prefer mocked Playwright fixtures for breadth and determinism.
-- Use server tests for business rules, permission checks, and history/state transitions.
-- Add a feature to this README before declaring it covered.
-- If a feature cannot be automated yet, record the gap here with a test owner and test type.
+- `server/UnifiedPlatform.Test/Service/EmailToTaskWorkerTests.cs`
+  - task/comment creation from email, reply trimming, requestor resolution, attachment import, delta-link behavior, delete-processed-email behavior, bootstrap/backfill logic, and rollback behavior on failures
+- `server/UnifiedPlatform.Test/Service/TaskTrackerRealtimeNotifierTests.cs`
+  - realtime notifier payloads and route headers
+
+## Remaining Coverage Gaps
+
+Based on the current checked-in tests, the thinnest areas are still:
+
+- End-to-end coverage for template management beyond project creation from a template source
+- End-to-end coverage for shared mailbox connection flows
+- End-to-end coverage for project member management, tag management, status management, and custom-field management
+- Server tests for broader project/template permission boundaries outside the mailbox-specific authorization path
+
+## Working Rules For Future Updates
+
+- Update this README when routes, endpoints, roles, or major feature surfaces change.
+- Prefer mocked Playwright coverage for broad deterministic UI flows.
+- Prefer server/service tests for business rules, authorization, history, email-ingestion behavior, and state transitions.
+- Do not mark a surface as covered unless a checked-in test exercises it.

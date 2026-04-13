@@ -7,7 +7,7 @@ public class CustomFieldDefinitionViewModel
     public int? OwnerEntraUserId { get; set; }
     public string Label { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string FieldType { get; set; } = "Text";  // Boolean, Text, Number, Dropdown
+    public string FieldType { get; set; } = "Text";
     public bool IsRequired { get; set; }
     public int DisplayOrder { get; set; }
     public List<CustomFieldOptionViewModel> Options { get; set; } = [];
@@ -30,7 +30,9 @@ public class TaskCustomFieldValueViewModel
     public string? Label { get; set; }
     public string? TextValue { get; set; }
     public decimal? NumberValue { get; set; }
+    public string? DateValue { get; set; }
     public bool? BooleanValue { get; set; }
+    public UserInfoViewModel? EmployeeValue { get; set; }
     public int? OptionId { get; set; }
     public string? OptionValue { get; set; }  // Display value for dropdown
 }

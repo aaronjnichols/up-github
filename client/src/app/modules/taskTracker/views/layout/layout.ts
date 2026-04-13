@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { Button } from 'app/components/button/button';
 import { SignalRService } from 'app/services/signalr/signalr.service';
 
@@ -78,6 +78,7 @@ import { Project } from '../../viewmodels/task';
 })
 export class TaskTrackerLayout {
   protected readonly store = inject(TaskTrackerStore);
+  private readonly router = inject(Router);
   private readonly signalR = inject(SignalRService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -136,12 +137,14 @@ export class TaskTrackerLayout {
     if (projectData.templateId && projectData.name) {
       this.store
         .applyTemplate(projectData.templateId, projectData.name, projectData.description)
-        .subscribe(() => {
+        .subscribe((project) => {
           this.showProjectModal.set(false);
+          void this.router.navigate(['/task-tracker', 'projects', project.id]);
         });
     } else {
-      this.store.createProject(projectData).subscribe(() => {
+      this.store.createProject(projectData).subscribe((project) => {
         this.showProjectModal.set(false);
+        void this.router.navigate(['/task-tracker', 'projects', project.id]);
       });
     }
   }

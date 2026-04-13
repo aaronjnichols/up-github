@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from 'environments/environment';
-import { Task } from '../viewmodels/task';
+import { Task, TaskAttachment } from '../viewmodels/task';
 import { TeamTasksWithMetadata } from '../viewmodels/task-list-column';
 import { TaskService } from './task-service';
 
@@ -100,5 +100,60 @@ describe('TaskService', () => {
     const req = httpMock.expectOne(`${apiUrl}/1/complete`);
     expect(req.request.method).toBe('POST');
     req.flush(completedTask);
+  });
+
+  it('should get task attachments', () => {
+    const attachments: TaskAttachment[] = [
+      {
+        id: 5,
+        uniqueId: 'guid-1',
+        fileName: 'scope.pdf',
+        contentType: 'application/pdf',
+        azureUri: 'https://storage.example.com/scope.pdf',
+      },
+    ];
+
+    service.getTaskAttachments(1).subscribe((result) => {
+      expect(result).toEqual(attachments);
+    });
+
+    const req = httpMock.expectOne(`${apiUrl}/1/attachments`);
+    expect(req.request.method).toBe('GET');
+    req.flush(attachments);
+  });
+
+  it('should upload a task attachment', () => {
+    const file = new File(['hello'], 'scope.pdf', { type: 'application/pdf' });
+    const attachments: TaskAttachment[] = [
+      {
+        id: 5,
+        uniqueId: 'guid-1',
+        fileName: 'scope.pdf',
+        contentType: 'application/pdf',
+        azureUri: 'https://storage.example.com/scope.pdf',
+      },
+    ];
+
+    service.uploadTaskAttachment(1, file).subscribe((result) => {
+      expect(result).toEqual(attachments);
+    });
+
+    const req = httpMock.expectOne(`${apiUrl}/1/attachments`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body instanceof FormData).toBe(true);
+    expect(req.request.body.get('file')).toBe(file);
+    req.flush(attachments);
+  });
+
+  it('should delete a task attachment', () => {
+    const attachments: TaskAttachment[] = [];
+
+    service.deleteTaskAttachment(1, 5).subscribe((result) => {
+      expect(result).toEqual(attachments);
+    });
+
+    const req = httpMock.expectOne(`${apiUrl}/1/attachments/5`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(attachments);
   });
 });

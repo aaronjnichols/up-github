@@ -130,6 +130,10 @@ type UserSettings = {
   hideSubTasksInBoard: boolean;
 };
 
+type ProjectNotificationSettings = {
+  taskAssignmentEmailEnabled: boolean;
+};
+
 type CreateProjectPayload = {
   name: string;
   description: string;
@@ -155,6 +159,7 @@ type SetupTaskTrackerApiOptions = {
   personalColumns?: TaskListColumnViewModel[];
   personalStatuses?: StatusDefinition[];
   projectColumns?: Record<number, TaskListColumnViewModel[]>;
+  projectNotificationSettings?: Record<number, ProjectNotificationSettings>;
   projectStatuses?: Record<number, StatusDefinition[]>;
   projects?: TaskTrackerProject[];
   settings?: UserSettings;
@@ -167,11 +172,16 @@ export type TaskTrackerE2eState = {
   createProjectPayloads: CreateProjectPayload[];
   createTaskPayloads: CreateTaskPayload[];
   projects: TaskTrackerProject[];
+  projectNotificationSettings: Record<number, ProjectNotificationSettings>;
   reorderTaskPayloads: ReorderTasksPayload[];
   settings: UserSettings;
   tasks: TaskTrackerTask[];
   templates: ProjectTemplate[];
   uncompleteTaskIds: number[];
+  updateProjectNotificationSettingsPayloads: {
+    payload: ProjectNotificationSettings;
+    projectId: number;
+  }[];
   updateProjectPayloads: { projectId: number; payload: UpdateProjectPayload }[];
   updateSettingsPayloads: UserSettings[];
   updateTaskPayloads: { payload: UpdateTaskPayload; taskId: number }[];
@@ -617,11 +627,13 @@ export async function setupTaskTrackerApi(
     createProjectPayloads: [],
     createTaskPayloads: [],
     projects: ensureProjectCounts(clone(options.projects ?? seedProjects()), clone(options.tasks ?? seedTasks())),
+    projectNotificationSettings: clone(options.projectNotificationSettings ?? {}),
     reorderTaskPayloads: [],
     settings: clone(options.settings ?? defaultSettings()),
     tasks: hydrateSubTasks(setProjectNames(clone(options.tasks ?? seedTasks()), clone(options.projects ?? seedProjects()))),
     templates: clone(options.templates ?? seedTemplates()),
     uncompleteTaskIds: [],
+    updateProjectNotificationSettingsPayloads: [],
     updateProjectPayloads: [],
     updateSettingsPayloads: [],
     updateTaskPayloads: [],
@@ -863,6 +875,26 @@ export async function setupTaskTrackerApi(
 
       const updatedProject = state.projects.find((project) => project.id === projectId);
       await json(route, clone(updatedProject));
+      return;
+    }
+
+    const projectNotificationSettingsMatch = pathname.match(
+      /^\/task-tracker\/projects\/(\d+)\/notification-settings$/,
+    );
+    if (projectNotificationSettingsMatch && method === 'GET') {
+      const projectId = Number(projectNotificationSettingsMatch[1]);
+      await json(route, clone(state.projectNotificationSettings[projectId] ?? {
+        taskAssignmentEmailEnabled: true,
+      }));
+      return;
+    }
+
+    if (projectNotificationSettingsMatch && method === 'PUT') {
+      const projectId = Number(projectNotificationSettingsMatch[1]);
+      const payload = route.request().postDataJSON() as ProjectNotificationSettings;
+      state.updateProjectNotificationSettingsPayloads.push({ payload, projectId });
+      state.projectNotificationSettings[projectId] = clone(payload);
+      await json(route, clone(payload));
       return;
     }
 

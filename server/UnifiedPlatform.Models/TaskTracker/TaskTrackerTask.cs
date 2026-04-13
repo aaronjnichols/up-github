@@ -14,6 +14,10 @@ public partial class TaskTrackerTask
 
     public int OwnerEntraUserId { get; set; }
 
+    public int? RequestorEntraUserId { get; set; }
+
+    public string? RequestorEmail { get; set; }
+
     public string Title { get; set; } = null!;
 
     public string? Description { get; set; }
@@ -50,6 +54,10 @@ public partial class TaskTrackerTask
 
     public virtual TaskTrackerProject? Project { get; set; }
 
+    public virtual EntraUser? RequestorEntraUser { get; set; }
+
+    public virtual ICollection<TaskTrackerProcessedEmail> TaskTrackerProcessedEmails { get; set; } = new List<TaskTrackerProcessedEmail>();
+
     public virtual ICollection<TaskTrackerTaskAssignee> TaskTrackerTaskAssignees { get; set; } = new List<TaskTrackerTaskAssignee>();
 
     public virtual ICollection<TaskTrackerTaskComment> TaskTrackerTaskComments { get; set; } = new List<TaskTrackerTaskComment>();
@@ -59,4 +67,6 @@ public partial class TaskTrackerTask
     public virtual ICollection<TaskTrackerTaskHistory> TaskTrackerTaskHistories { get; set; } = new List<TaskTrackerTaskHistory>();
 
     public virtual ICollection<TaskTrackerTaskTag> TaskTrackerTaskTags { get; set; } = new List<TaskTrackerTaskTag>();
+
+    public virtual ICollection<FileAttachment> FileAttachments { get; set; } = new List<FileAttachment>();
 }

@@ -142,9 +142,15 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<TaskTrackerCustomFieldOption> TaskTrackerCustomFieldOptions { get; set; }
 
+    public virtual DbSet<TaskTrackerProcessedEmail> TaskTrackerProcessedEmails { get; set; }
+
     public virtual DbSet<TaskTrackerProject> TaskTrackerProjects { get; set; }
 
+    public virtual DbSet<TaskTrackerProjectMailboxConnection> TaskTrackerProjectMailboxConnections { get; set; }
+
     public virtual DbSet<TaskTrackerProjectMember> TaskTrackerProjectMembers { get; set; }
+
+    public virtual DbSet<TaskTrackerProjectNotificationSetting> TaskTrackerProjectNotificationSettings { get; set; }
 
     public virtual DbSet<TaskTrackerProjectTaskListColumnConfig> TaskTrackerProjectTaskListColumnConfigs { get; set; }
 
@@ -1037,7 +1043,7 @@ public partial class UnifiedPlatformDataContext : DbContext
 
         modelBuilder.Entity<Notification>(entity =>
         {
-            entity.HasIndex(e => new { e.Type, e.Status, e.Priority, e.ScheduledSendTimeUtc }, "IX_Notifications_Type_Status_Priority_ScheduledSendTimeUTC");
+            entity.HasIndex(e => new { e.Type, e.Status, e.Priority, e.ScheduledSendTimeUtc }, "IX_Notifications_Type_Status_Priority_ScheduledSendTimeUTC").IsDescending(false, false, true, false);
 
             entity.Property(e => e.CreatedBy).HasMaxLength(50);
             entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
@@ -1091,11 +1097,11 @@ public partial class UnifiedPlatformDataContext : DbContext
         {
             entity.ToTable("ObservatoryActivity", "Observatory");
 
-            entity.HasIndex(e => new { e.Ended, e.LastSeen, e.ModuleCode }, "IX_ObservatoryActivity_History");
+            entity.HasIndex(e => new { e.Ended, e.LastSeen, e.ModuleCode }, "IX_ObservatoryActivity_History").IsDescending(false, true, false);
 
-            entity.HasIndex(e => new { e.Username, e.ModuleCode, e.Ended, e.LastSeen }, "IX_ObservatoryActivity_User_Module_Active");
+            entity.HasIndex(e => new { e.Username, e.ModuleCode, e.Ended, e.LastSeen }, "IX_ObservatoryActivity_User_Module_Active").IsDescending(false, false, false, true);
 
-            entity.Property(e => e.Id).HasDefaultValueSql("NEWSEQUENTIALID()");
+            entity.Property(e => e.Id).HasDefaultValueSql("NEWSEQUENTIALID()", "DF_ObservatoryActivity_Id");
             entity.Property(e => e.EndReason).HasMaxLength(32);
             entity.Property(e => e.ModuleCode).HasMaxLength(100);
             entity.Property(e => e.Route).HasMaxLength(1000);
@@ -1401,7 +1407,7 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
             entity.Property(e => e.PDQDeploymentId)
                 .HasMaxLength(256)
-                .HasComment("PDQ''s deployment ID for tracking");
+                .HasComment("PDQ's deployment ID for tracking");
             entity.Property(e => e.PackageId)
                 .HasMaxLength(256)
                 .HasComment("PDQ Package ID");
@@ -1420,7 +1426,9 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.ToTable("SupportArticles", "Support");
 
-            entity.HasIndex(e => e.ModifiedAt, "IX_SupportArticles_ModifiedAt").HasFilter("[Status] = 0");
+            entity.HasIndex(e => e.ModifiedAt, "IX_SupportArticles_ModifiedAt")
+                .IsDescending()
+                .HasFilter("[Status] = 0");
 
             entity.HasIndex(e => e.Status, "IX_SupportArticles_Status");
 
@@ -1484,6 +1492,34 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasConstraintName("FK_CustomFieldOptions_CustomFieldDefinitions");
         });
 
+        modelBuilder.Entity<TaskTrackerProcessedEmail>(entity =>
+        {
+            entity.ToTable("ProcessedEmails", "TaskTracker");
+
+            entity.HasIndex(e => new { e.MailboxConnectionId, e.ConversationId }, "IX_ProcessedEmails_ConversationId");
+
+            entity.HasIndex(e => new { e.MailboxConnectionId, e.MessageId }, "IX_ProcessedEmails_MessageId").IsUnique();
+
+            entity.Property(e => e.ConversationId).HasMaxLength(500);
+            entity.Property(e => e.InternetMessageId).HasMaxLength(500);
+            entity.Property(e => e.MessageId).HasMaxLength(500);
+            entity.Property(e => e.SenderEmail).HasMaxLength(320);
+            entity.Property(e => e.Subject).HasMaxLength(500);
+
+            entity.HasOne(d => d.Comment).WithMany(p => p.TaskTrackerProcessedEmails)
+                .HasForeignKey(d => d.CommentId)
+                .HasConstraintName("FK_ProcessedEmails_Comments");
+
+            entity.HasOne(d => d.MailboxConnection).WithMany(p => p.TaskTrackerProcessedEmails)
+                .HasForeignKey(d => d.MailboxConnectionId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProcessedEmails_MailboxConnections");
+
+            entity.HasOne(d => d.Task).WithMany(p => p.TaskTrackerProcessedEmails)
+                .HasForeignKey(d => d.TaskId)
+                .HasConstraintName("FK_ProcessedEmails_Tasks");
+        });
+
         modelBuilder.Entity<TaskTrackerProject>(entity =>
         {
             entity.ToTable("Projects", "TaskTracker");
@@ -1493,6 +1529,34 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.ModifiedBy).HasMaxLength(100);
             entity.Property(e => e.Name).HasMaxLength(100);
             entity.Property(e => e.SubTaskAssigneesEnabled).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<TaskTrackerProjectMailboxConnection>(entity =>
+        {
+            entity.ToTable("ProjectMailboxConnections", "TaskTracker");
+
+            entity.HasIndex(e => e.IsEnabled, "IX_ProjectMailboxConnections_IsEnabled").HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.ProjectId, "UQ_ProjectMailboxConnections_Project")
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.IsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.MailboxDisplayName).HasMaxLength(200);
+            entity.Property(e => e.MailboxEmail).HasMaxLength(320);
+            entity.Property(e => e.MailboxUserId).HasMaxLength(100);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+
+            entity.HasOne(d => d.ConnectedByEntraUser).WithMany(p => p.TaskTrackerProjectMailboxConnections)
+                .HasForeignKey(d => d.ConnectedByEntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProjectMailboxConnections_EntraUsers");
+
+            entity.HasOne(d => d.Project).WithOne(p => p.TaskTrackerProjectMailboxConnection)
+                .HasForeignKey<TaskTrackerProjectMailboxConnection>(d => d.ProjectId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProjectMailboxConnections_Projects");
         });
 
         modelBuilder.Entity<TaskTrackerProjectMember>(entity =>
@@ -1518,6 +1582,29 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.ProjectId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ProjectMembers_Projects");
+        });
+
+        modelBuilder.Entity<TaskTrackerProjectNotificationSetting>(entity =>
+        {
+            entity.ToTable("ProjectNotificationSettings", "TaskTracker");
+
+            entity.HasIndex(e => new { e.ProjectId, e.EntraUserId }, "IX_ProjectNotificationSettings_ProjectId_EntraUserId");
+
+            entity.HasIndex(e => new { e.ProjectId, e.EntraUserId }, "UQ_ProjectNotificationSettings_ProjectId_EntraUserId").IsUnique();
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.TaskAssignmentEmailEnabled).HasDefaultValue(true);
+
+            entity.HasOne(d => d.EntraUser).WithMany(p => p.TaskTrackerProjectNotificationSettings)
+                .HasForeignKey(d => d.EntraUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProjectNotificationSettings_EntraUsers");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.TaskTrackerProjectNotificationSettings)
+                .HasForeignKey(d => d.ProjectId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProjectNotificationSettings_Projects");
         });
 
         modelBuilder.Entity<TaskTrackerProjectTaskListColumnConfig>(entity =>
@@ -1680,18 +1767,21 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => new { e.ProjectId, e.OrderIndex }, "IX_Tasks_ProjectId_OrderIndex");
 
+            entity.HasIndex(e => e.RequestorEntraUserId, "IX_Tasks_RequestorEntraUserId");
+
             entity.Property(e => e.CompletedBy).HasMaxLength(100);
             entity.Property(e => e.CreatedBy).HasMaxLength(100);
             entity.Property(e => e.ModifiedBy).HasMaxLength(100);
             entity.Property(e => e.Priority)
                 .HasMaxLength(20)
                 .HasDefaultValue("Medium");
+            entity.Property(e => e.RequestorEmail).HasMaxLength(256);
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
                 .HasDefaultValue("To Do");
             entity.Property(e => e.Title).HasMaxLength(200);
 
-            entity.HasOne(d => d.OwnerEntraUser).WithMany(p => p.TaskTrackerTasks)
+            entity.HasOne(d => d.OwnerEntraUser).WithMany(p => p.TaskTrackerTaskOwnerEntraUsers)
                 .HasForeignKey(d => d.OwnerEntraUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Tasks_EntraUsers");
@@ -1703,6 +1793,28 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.HasOne(d => d.Project).WithMany(p => p.TaskTrackerTasks)
                 .HasForeignKey(d => d.ProjectId)
                 .HasConstraintName("FK_Tasks_Projects");
+
+            entity.HasOne(d => d.RequestorEntraUser).WithMany(p => p.TaskTrackerTaskRequestorEntraUsers)
+                .HasForeignKey(d => d.RequestorEntraUserId)
+                .HasConstraintName("FK_Tasks_RequestorEntraUsers");
+
+            entity.HasMany(d => d.FileAttachments).WithMany(p => p.Tasks)
+                .UsingEntity<Dictionary<string, object>>(
+                    "TaskTrackerTaskAttachment",
+                    r => r.HasOne<FileAttachment>().WithMany()
+                        .HasForeignKey("FileAttachmentId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_TaskAttachments_FileAttachments"),
+                    l => l.HasOne<TaskTrackerTask>().WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_TaskAttachments_Tasks"),
+                    j =>
+                    {
+                        j.HasKey("TaskId", "FileAttachmentId");
+                        j.ToTable("TaskAttachments", "TaskTracker");
+                        j.HasIndex(new[] { "FileAttachmentId" }, "IX_TaskAttachments_FileAttachmentId");
+                    });
         });
 
         modelBuilder.Entity<TaskTrackerTaskAssignee>(entity =>
@@ -1757,6 +1869,8 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => e.CustomFieldDefinitionId, "IX_TaskCustomFieldValues_CustomFieldDefinitionId");
 
+            entity.HasIndex(e => e.EntraUserId, "IX_TaskCustomFieldValues_EntraUserId");
+
             entity.HasIndex(e => e.TaskId, "IX_TaskCustomFieldValues_TaskId");
 
             entity.HasIndex(e => new { e.TaskId, e.CustomFieldDefinitionId }, "UQ_TaskCustomFieldValues_TaskField").IsUnique();
@@ -1769,6 +1883,10 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.CustomFieldDefinitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TaskCustomFieldValues_CustomFieldDefinitions");
+
+            entity.HasOne(d => d.EntraUser).WithMany(p => p.TaskTrackerTaskCustomFieldValues)
+                .HasForeignKey(d => d.EntraUserId)
+                .HasConstraintName("FK_TaskCustomFieldValues_EntraUsers");
 
             entity.HasOne(d => d.Option).WithMany(p => p.TaskTrackerTaskCustomFieldValues)
                 .HasForeignKey(d => d.OptionId)
@@ -1937,7 +2055,7 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.ToTable("TrendingIssueSnapshots", "Support");
 
-            entity.HasIndex(e => e.CapturedAt, "IX_TrendingIssueSnapshots_CapturedAt");
+            entity.HasIndex(e => e.CapturedAt, "IX_TrendingIssueSnapshots_CapturedAt").IsDescending();
 
             entity.Property(e => e.DisplayText).HasMaxLength(200);
             entity.Property(e => e.ErrorCode).HasMaxLength(100);

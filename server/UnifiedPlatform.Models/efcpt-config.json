@@ -233,7 +233,16 @@
       "name": "[TaskTracker].[CustomFieldOptions]"
     },
     {
+      "name": "[TaskTracker].[ProcessedEmails]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectMailboxConnections]"
+    },
+    {
       "name": "[TaskTracker].[ProjectMembers]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectNotificationSettings]"
     },
     {
       "name": "[TaskTracker].[Projects]"
@@ -258,6 +267,9 @@
     },
     {
       "name": "[TaskTracker].[TaskAssignees]"
+    },
+    {
+      "name": "[TaskTracker].[TaskAttachments]"
     },
     {
       "name": "[TaskTracker].[TaskComments]"

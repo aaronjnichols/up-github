@@ -207,17 +207,28 @@ import { Project } from '../../viewmodels/task';
           </section>
         }
 
-        @if (showActions()) {
+        @if (showManagementActions() && project()) {
           <div>
-            @if (project()) {
+            <div class="flex flex-wrap items-center gap-3">
+              @if (canArchiveProject()) {
+                <app-button
+                  color="Ghost"
+                  size="Small"
+                  text="Archive Project"
+                  classes="text-base-content/60 hover:bg-warning/10 hover:text-warning"
+                  (click)="onArchive()" />
+              }
               <app-button
                 color="Error"
                 size="Small"
                 text="Delete Project"
-                classes="btn-outline border-error/40 bg-error/5 hover:bg-error/10"
+                classes="btn-outline border-error/50 bg-base-100 text-error hover:border-error hover:bg-error/8"
                 (click)="onDelete()" />
-            }
+            </div>
           </div>
+        }
+
+        @if (showActions()) {
           <div class="flex justify-end gap-3">
             <app-button
               color="Ghost"
@@ -247,10 +258,12 @@ export class ProjectForm {
 
   readonly project = input<Project | null>(null);
   readonly showActions = input(true);
+  readonly showManagementActions = input(true);
 
   readonly submitted = output<Partial<Project>>();
   readonly cancelled = output<void>();
   readonly deleted = output<void>();
+  readonly archiveRequested = output<void>();
 
   protected readonly store = inject(TaskTrackerStore);
   protected readonly templates = this.store.templates;
@@ -264,6 +277,12 @@ export class ProjectForm {
     templateId: [null as number | null],
   });
   protected readonly isSubmitting = signal(false);
+  protected readonly isEditable = computed(
+    () => !this.project() || this.project()?.currentUserRole === 'Admin',
+  );
+  protected readonly canArchiveProject = computed(
+    () => this.project()?.currentUserRole === 'Admin' && !this.project()?.isArchived,
+  );
   protected readonly formValue = toSignal(
     this.projectForm.valueChanges.pipe(
       startWith(this.projectForm.getRawValue()),
@@ -295,7 +314,11 @@ export class ProjectForm {
     return nameChanged || descChanged || subTasksChanged || subTaskAssigneesChanged;
   });
   readonly submitDisabled = computed(
-    () => this.formStatus() !== 'VALID' || this.isSubmitting() || !this.hasChanges(),
+    () =>
+      !this.isEditable() ||
+      this.formStatus() !== 'VALID' ||
+      this.isSubmitting() ||
+      !this.hasChanges(),
   );
 
   constructor() {
@@ -343,6 +366,18 @@ export class ProjectForm {
     effect(() => {
       const subTasksEnabled = this.formValue()?.subTasksEnabled ?? false;
       const subTaskAssigneesControl = this.projectForm.controls.subTaskAssigneesEnabled;
+
+      if (!this.isEditable()) {
+        if (this.projectForm.enabled) {
+          this.projectForm.disable({ emitEvent: false });
+        }
+        return;
+      }
+
+      if (this.projectForm.disabled) {
+        this.projectForm.enable({ emitEvent: false });
+      }
+
       if (subTasksEnabled && subTaskAssigneesControl.disabled) {
         subTaskAssigneesControl.enable({ emitEvent: false });
       }
@@ -353,7 +388,7 @@ export class ProjectForm {
   }
 
   protected onSubmit() {
-    if (this.projectForm.invalid) return;
+    if (this.projectForm.invalid || !this.isEditable()) return;
 
     this.isSubmitting.set(true);
     this.submitted.emit(this.projectForm.getRawValue() as Partial<Project>);
@@ -364,5 +399,9 @@ export class ProjectForm {
 
   protected onDelete() {
     this.deleted.emit();
+  }
+
+  protected onArchive() {
+    this.archiveRequested.emit();
   }
 }

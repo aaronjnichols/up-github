@@ -95,7 +95,11 @@
     <Build Include="Tables\TaskTracker\ProjectTemplateMembers.sql" />
     <Build Include="Tables\TaskTracker\StatusDefinitions.sql" />
     <Build Include="Tables\TaskTracker\UserSettings.sql" />
+    <Build Include="Tables\TaskTracker\ProjectNotificationSettings.sql" />
     <Build Include="Tables\TaskTracker\UserProjectOrder.sql" />
+    <Build Include="Tables\TaskTracker\ProjectMailboxConnections.sql" />
+    <Build Include="Tables\TaskTracker\ProcessedEmails.sql" />
+    <Build Include="Tables\TaskTracker\TaskAttachments.sql" />
     <Build Include="Tables\Whiteboard\BoardMembers.sql" />
     <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
     <Build Include="Tables\DueDiligence\Services.sql" />

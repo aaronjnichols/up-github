@@ -31,6 +31,8 @@ const buildBoardResponse = () => ({
   members: [],
 });
 
+const boardDetailUrlPattern = /\/whiteboard\/1$/;
+
 const getBoardState = async (page: Page) => {
   await page.waitForFunction(
     () => {
@@ -65,7 +67,12 @@ const getBoardState = async (page: Page) => {
 };
 
 const openBoard = async (page: Page) => {
-  await page.route('https://localhost:7188/whiteboard/1', async (route) => {
+  await page.route('**/whiteboard/1', async (route) => {
+    if (!route.request().url().startsWith('https://')) {
+      await route.continue();
+      return;
+    }
+
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -75,7 +82,7 @@ const openBoard = async (page: Page) => {
   await Promise.all([
     page.waitForResponse(
       (response) =>
-        response.url() === 'https://localhost:7188/whiteboard/1' &&
+        boardDetailUrlPattern.test(new URL(response.url()).pathname) &&
         response.request().method() === 'GET',
     ),
     page.goto('/whiteboard/1', { waitUntil: 'domcontentloaded' }),

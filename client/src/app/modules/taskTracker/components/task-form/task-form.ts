@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnDestroy,
   computed,
@@ -13,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { JSONContent } from '@tiptap/core';
 import { forkJoin, map, startWith } from 'rxjs';
@@ -25,17 +26,30 @@ import {
   RichTextEditor,
   type RichTextToolbarConfig,
 } from 'app/components/rich-text-editor/rich-text-editor';
+import { ToastService } from 'app/components/toast/toast.service';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
+import { SingleUserPicker } from 'app/components/user/single-user-picker/single-user-picker';
 import { TaskTrackerStore } from '../../services/store';
-import { TaskService } from '../../services/task-service';
-import { normalizeDateOnlyString, toNoonIsoDateString } from '../../utils/date-utils';
+import {
+  isTaskDueDateOverdue,
+  normalizeDateOnlyString,
+  toNoonIsoDateString,
+} from '../../utils/date-utils';
 import { resolvePhotoUrl } from '../../utils/photo-utils';
 import { TaskCustomFieldValue } from '../../viewmodels/custom-field';
-import { StatusDefinition, Tag, Task, TaskAssignee, UserSearchResult } from '../../viewmodels/task';
+import {
+  StatusDefinition,
+  Tag,
+  Task,
+  TaskAssignee,
+  TaskAttachment,
+  UserSearchResult,
+} from '../../viewmodels/task';
 import { CustomFieldInput } from '../custom-field-input/custom-field-input';
 import { TagManager } from '../tag-manager/tag-manager';
 import { TagPicker } from '../tag-picker/tag-picker';
 import { TaskCommentFeed } from '../task-comment-feed/task-comment-feed';
+import { TaskAttachmentsModal } from './task-attachments-modal';
 import { TaskEditorDraftStore } from './task-editor-draft-store';
 import { TaskFormHeader } from './task-form-header';
 import { TaskHistoryView } from './task-history-view';
@@ -49,6 +63,23 @@ const TASK_DESCRIPTION_RICH_TEXT_TOOLBAR_CONFIG: RichTextToolbarConfig = {
   redo: false,
 };
 
+type TaskFormUser = {
+  userId: string;
+  email: string;
+  displayName: string;
+  photoUrl?: string;
+};
+
+type ImmediateTaskState = {
+  status: string;
+  priority: string;
+  dueDate: string;
+  requestor: TaskFormUser | null;
+  requestorEmail: string;
+  assignees: TaskFormUser[];
+  tags: Tag[];
+};
+
 export type TaskFormDraft = {
   title: string;
   description: JSONContent | string | null;
@@ -57,7 +88,9 @@ export type TaskFormDraft = {
   projectId: number | null;
   status: string;
   parentTaskId: number | null;
-  assignees: { userId: string; email: string; displayName: string; photoUrl?: string }[];
+  requestor: TaskFormUser | null;
+  requestorEmail: string;
+  assignees: TaskFormUser[];
   tags: Tag[];
   customFieldValues: TaskCustomFieldValue[];
   customFieldsTouched: number[];
@@ -77,8 +110,10 @@ export type TaskFormDraft = {
     MemberPicker,
     ReactiveFormsModule,
     RichTextEditor,
+    SingleUserPicker,
     TagManager,
     TagPicker,
+    TaskAttachmentsModal,
     TaskCommentFeed,
     TaskFormHeader,
     TaskHistoryView,
@@ -141,11 +176,9 @@ export type TaskFormDraft = {
         <div class="flex min-h-0 flex-1 flex-col" [class.lg:flex-row]="!stackedLayout()">
           <!-- Left Side: Main Content -->
           <div
-            class="custom-scrollbar h-full min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-24 md:px-4 md:pt-6"
+            class="custom-scrollbar h-full min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-24 md:px-4"
             [class.lg:px-4]="!stackedLayout()"
-            [class.lg:px-4]="stackedLayout()"
-            [class.lg:pt-8]="!stackedLayout()"
-            [class.lg:pt-5]="stackedLayout()">
+            [class.lg:px-4]="stackedLayout()">
             <app-task-form-header
               [task]="task()"
               [status]="taskForm.get('status')?.value ?? 'To Do'"
@@ -254,6 +287,48 @@ export type TaskFormDraft = {
                     </div>
                   }
 
+                  <div>
+                    <div class="sidebar-label">
+                      <app-icon iconCode="person_search" class="text-[14px]" />
+                      Requestor
+                    </div>
+                    <div class="space-y-3">
+                      @if (externalRequestorEmail(); as requestorEmail) {
+                        <div
+                          class="flex items-center justify-between gap-3 rounded-xl border border-base-200/70 bg-base-100 px-3 py-2">
+                          <div class="flex min-w-0 items-center gap-3">
+                            <div
+                              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-base-200 text-base-content/55">
+                              <app-icon iconCode="alternate_email" [size]="16" />
+                            </div>
+                            <div class="min-w-0">
+                              <div class="truncate text-sm font-semibold">
+                                {{ requestorEmail }}
+                              </div>
+                            </div>
+                          </div>
+                          @if (!readOnly()) {
+                            <button
+                              type="button"
+                              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-base-content/45 transition-colors hover:bg-error hover:text-error-content"
+                              (click)="clearRequestorSelection()">
+                              <app-icon iconCode="close" [size]="16" />
+                            </button>
+                          }
+                        </div>
+                      } @else {
+                        <app-single-user-picker
+                          [excludeEmails]="requestorExcludeEmails()"
+                          [modulePath]="'task-tracker'"
+                          [placeholder]="'Search requestor...'"
+                          [readOnly]="readOnly()"
+                          [value]="selectedRequestorUser()"
+                          (cleared)="clearRequestorSelection()"
+                          (userSelected)="onRequestorSelected($event)" />
+                      }
+                    </div>
+                  </div>
+
                   <div class="grid grid-cols-2 gap-3">
                     <div>
                       <label class="sidebar-label" for="task-priority-mobile"
@@ -276,7 +351,8 @@ export type TaskFormDraft = {
                         id="task-due-date-mobile"
                         type="date"
                         formControlName="dueDate"
-                        class="input input-sm h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 text-[13px] font-semibold hover:border-base-300 focus:ring-0" />
+                        class="input input-sm h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 text-[13px] font-semibold hover:border-base-300 focus:ring-0"
+                        [style.color]="isDueDateOverdue() ? 'var(--color-atwell-red)' : null" />
                     </div>
                   </div>
 
@@ -296,21 +372,41 @@ export type TaskFormDraft = {
                       (searchChanged)="tagError.set(null)" />
                   </div>
 
-                  @if (projectCustomFields().length > 0) {
+                  @for (field of projectCustomFields(); track field.id) {
+                    <div>
+                      <app-custom-field-input
+                        [field]="field"
+                        [value]="getCustomFieldValue(field.id)"
+                        [touched]="customFieldsTouched().has(field.id)"
+                        (valueChange)="onCustomFieldValueChange(field.id, $event)" />
+                    </div>
+                  }
+
+                  @if (task()) {
                     <div class="border-t border-base-200 pt-3">
                       <div class="sidebar-label mb-3 flex items-center gap-2">
-                        <app-icon iconCode="list_alt" class="text-[14px]" />
-                        Custom Properties
+                        <app-icon iconCode="attach_file" class="text-[14px]" />
+                        Attachments
                       </div>
-                      <div class="space-y-4">
-                        @for (field of projectCustomFields(); track field.id) {
-                          <app-custom-field-input
-                            [field]="field"
-                            [value]="getCustomFieldValue(field.id)"
-                            [touched]="customFieldsTouched().has(field.id)"
-                            (valueChange)="onCustomFieldValueChange(field.id, $event)" />
-                        }
-                      </div>
+                      <button
+                        type="button"
+                        class="flex w-full items-center justify-between rounded-xl border border-base-200/70 bg-base-100 px-3 py-3 text-left transition hover:border-base-300 hover:bg-base-200/30"
+                        (click)="showAttachmentsManager.set(true)">
+                        <div>
+                          <div class="text-sm font-semibold text-base-content">
+                            {{ readOnly() ? 'View Attachments' : 'Manage Attachments' }}
+                          </div>
+                          <div class="text-xs text-base-content/45">
+                            {{
+                              attachments().length > 0
+                                ? attachments().length +
+                                  (attachments().length === 1 ? ' attachment' : ' attachments')
+                                : 'No attachments yet'
+                            }}
+                          </div>
+                        </div>
+                        <app-icon iconCode="chevron_right" class="text-base-content/35" />
+                      </button>
                     </div>
                   }
                 </div>
@@ -332,7 +428,9 @@ export type TaskFormDraft = {
 
             @if (task()) {
               <app-task-comment-feed [taskId]="task()!.id" [projectId]="projectIdSignal()" />
-              <app-task-history-view [taskId]="task()!.id" />
+              <app-task-history-view
+                [taskId]="task()!.id"
+                [taskVersion]="taskWithAttachmentOverrides()" />
             }
           </div>
 
@@ -407,6 +505,48 @@ export type TaskFormDraft = {
                 </div>
 
                 <div class="sidebar-value">
+                  <div class="sidebar-label">
+                    <app-icon iconCode="person_search" class="text-[14px]" />
+                    Requestor
+                  </div>
+                  <div class="space-y-3">
+                    @if (externalRequestorEmail(); as requestorEmail) {
+                      <div
+                        class="flex items-center justify-between gap-3 rounded-xl border border-base-200/70 bg-base-100 px-3 py-2">
+                        <div class="flex min-w-0 items-center gap-3">
+                          <div
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-base-200 text-base-content/55">
+                            <app-icon iconCode="alternate_email" [size]="16" />
+                          </div>
+                          <div class="min-w-0">
+                            <div class="truncate text-sm font-semibold">
+                              {{ requestorEmail }}
+                            </div>
+                          </div>
+                        </div>
+                        @if (!readOnly()) {
+                          <button
+                            type="button"
+                            class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-base-content/45 transition-colors hover:bg-error hover:text-error-content"
+                            (click)="clearRequestorSelection()">
+                            <app-icon iconCode="close" [size]="16" />
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <app-single-user-picker
+                        [excludeEmails]="requestorExcludeEmails()"
+                        [modulePath]="'task-tracker'"
+                        [placeholder]="'Search requestor...'"
+                        [readOnly]="readOnly()"
+                        [value]="selectedRequestorUser()"
+                        (cleared)="clearRequestorSelection()"
+                        (userSelected)="onRequestorSelected($event)" />
+                    }
+                  </div>
+                </div>
+
+                <div class="sidebar-value">
                   <label class="sidebar-label" for="task-priority-sidebar"
                     ><app-icon iconCode="flag" class="text-[14px]" /> Priority</label
                   >
@@ -428,7 +568,8 @@ export type TaskFormDraft = {
                     id="task-due-date-sidebar"
                     type="date"
                     formControlName="dueDate"
-                    class="input input-sm h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 text-[13px] font-semibold hover:border-base-300 focus:ring-0" />
+                    class="input input-sm h-9 min-h-0 w-full rounded-lg border-base-200 bg-base-100 text-[13px] font-semibold hover:border-base-300 focus:ring-0"
+                    [style.color]="isDueDateOverdue() ? 'var(--color-atwell-red)' : null" />
                 </div>
 
                 <div class="sidebar-value">
@@ -447,21 +588,41 @@ export type TaskFormDraft = {
                     (searchChanged)="tagError.set(null)" />
                 </div>
 
-                @if (projectCustomFields().length > 0) {
-                  <div class="sidebar-value mt-4 border-t border-base-200 pt-8">
+                @for (field of projectCustomFields(); track field.id) {
+                  <div class="sidebar-value">
+                    <app-custom-field-input
+                      [field]="field"
+                      [value]="getCustomFieldValue(field.id)"
+                      [touched]="customFieldsTouched().has(field.id)"
+                      (valueChange)="onCustomFieldValueChange(field.id, $event)" />
+                  </div>
+                }
+
+                @if (task()) {
+                  <div class="sidebar-value">
                     <div class="sidebar-label mb-5 flex items-center gap-2">
-                      <app-icon iconCode="list_alt" class="text-[14px]" />
-                      Custom Properties
+                      <app-icon iconCode="attach_file" class="text-[14px]" />
+                      Attachments
                     </div>
-                    <div class="space-y-6">
-                      @for (field of projectCustomFields(); track field.id) {
-                        <app-custom-field-input
-                          [field]="field"
-                          [value]="getCustomFieldValue(field.id)"
-                          [touched]="customFieldsTouched().has(field.id)"
-                          (valueChange)="onCustomFieldValueChange(field.id, $event)" />
-                      }
-                    </div>
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between rounded-xl border border-base-200/70 bg-base-100 px-3 py-3 text-left transition hover:border-base-300 hover:bg-base-200/30"
+                      (click)="showAttachmentsManager.set(true)">
+                      <div>
+                        <div class="text-sm font-semibold text-base-content">
+                          {{ readOnly() ? 'View Attachments' : 'Manage Attachments' }}
+                        </div>
+                        <div class="text-xs text-base-content/45">
+                          {{
+                            attachments().length > 0
+                              ? attachments().length +
+                                (attachments().length === 1 ? ' attachment' : ' attachments')
+                              : 'No attachments yet'
+                          }}
+                        </div>
+                      </div>
+                      <app-icon iconCode="chevron_right" class="text-base-content/35" />
+                    </button>
                   </div>
                 }
               </div>
@@ -471,7 +632,7 @@ export type TaskFormDraft = {
 
         <!-- Sticky Footer -->
         <div
-          class="absolute right-0 bottom-0 left-0 z-20 flex shrink-0 items-center justify-end border-t border-base-200 bg-base-100/90 px-6 py-4 backdrop-blur-xl md:px-8">
+          class="absolute right-0 bottom-0 left-0 z-20 flex shrink-0 items-center justify-end border-t border-base-200 bg-base-100/90 px-4 pt-4 pb-2 backdrop-blur-xl">
           <div class="flex items-center gap-2">
             <app-button color="Ghost" size="Small" text="Cancel" (click)="cancelled.emit()" />
             @if (!readOnly()) {
@@ -532,6 +693,15 @@ export type TaskFormDraft = {
           (keydown.enter)="showTagManager.set(false)"
           (keydown.space)="showTagManager.set(false)"></button>
       </div>
+
+      @if (task()) {
+        <app-task-attachments-modal
+          [(visible)]="showAttachmentsManager"
+          [taskId]="task()!.id"
+          [attachments]="attachments()"
+          [readOnly]="readOnly()"
+          (attachmentsChanged)="onAttachmentsChanged($event)" />
+      }
     </div>
   `,
   host: {
@@ -545,8 +715,10 @@ export type TaskFormDraft = {
 })
 export class TaskForm implements OnDestroy {
   private readonly fb = inject(FormBuilder);
-  private readonly taskService = inject(TaskService);
   private readonly taskEditorDraftStore = inject(TaskEditorDraftStore, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly toastService = inject(ToastService);
+  private immediatePersistenceDepth = 0;
   protected readonly store = inject(TaskTrackerStore);
 
   /** Existing task to edit */
@@ -605,12 +777,19 @@ export class TaskForm implements OnDestroy {
     dueDate: [''],
     priority: ['Medium', Validators.required],
     projectId: [null as number | null],
+    requestorEmail: ['', Validators.email],
     status: ['To Do'],
     parentTaskId: [null as number | null],
   });
 
   protected readonly isSubmitting = signal(false);
   protected readonly detailsExpanded = signal(false);
+  protected readonly selectedRequestor = signal<{
+    userId: string;
+    email: string;
+    displayName: string;
+    photoUrl?: string;
+  } | null>(null);
   protected readonly selectedAssignees = signal<
     { userId: string; email: string; displayName: string; photoUrl?: string }[]
   >([]);
@@ -621,6 +800,7 @@ export class TaskForm implements OnDestroy {
   protected readonly customFieldValues = signal<TaskCustomFieldValue[]>([]);
   protected readonly customFieldsTouched = signal<Set<number>>(new Set());
   protected readonly initialTaskSnapshot = signal<string | null>(null);
+  protected readonly persistedImmediateTaskState = signal<ImmediateTaskState | null>(null);
   protected readonly descriptionToolbarConfig = TASK_DESCRIPTION_RICH_TEXT_TOOLBAR_CONFIG;
 
   protected readonly formValue = toSignal(
@@ -631,7 +811,9 @@ export class TaskForm implements OnDestroy {
   );
 
   protected readonly showTagManager = signal(false);
+  protected readonly showAttachmentsManager = signal(false);
   protected readonly newTaskDestination = signal('');
+  protected readonly localAttachments = signal<TaskAttachment[] | null>(null);
 
   protected readonly subTasksEnabled = computed(() => {
     const projectId = this.projectIdSignal();
@@ -717,6 +899,20 @@ export class TaskForm implements OnDestroy {
 
     return this.store.myTags();
   });
+  protected readonly taskWithAttachmentOverrides = computed<Task | null>(() => {
+    const task = this.task();
+    const localAttachments = this.localAttachments();
+    if (!task || localAttachments === null) {
+      return task;
+    }
+    return {
+      ...task,
+      attachments: localAttachments,
+    };
+  });
+  protected readonly attachments = computed<TaskAttachment[]>(
+    () => this.taskWithAttachmentOverrides()?.attachments ?? [],
+  );
 
   protected readonly canChangeProject = computed(() => {
     const parentTaskId = this.formValue()?.parentTaskId ?? this.task()?.parentTaskId ?? null;
@@ -778,6 +974,10 @@ export class TaskForm implements OnDestroy {
       switch (f.fieldType) {
         case 'Boolean':
           return true; // Boolean is always valid since it has a default
+        case 'Date':
+          return !!normalizeDateOnlyString(val.dateValue);
+        case 'Employee':
+          return !!val.employeeValue?.id && !!val.employeeValue.email;
         case 'Text':
           return !!val.textValue?.trim();
         case 'Number':
@@ -819,15 +1019,62 @@ export class TaskForm implements OnDestroy {
     const currentName = this.formValue()?.status;
     return this.availableStatuses().find((s) => s.name === currentName) || null;
   });
+  protected readonly isDueDateOverdue = computed(() =>
+    isTaskDueDateOverdue(this.formValue()?.dueDate, this.formValue()?.status),
+  );
 
   protected readonly destinationProjects = computed(() => this.store.projects());
   protected readonly hasRequiredDestinationSelection = computed(
     () => !this.effectiveDestinationSelectionRequired() || !!this.newTaskDestination(),
   );
+  protected readonly externalRequestorEmail = computed(() => {
+    if (this.selectedRequestor()) {
+      return null;
+    }
+    const requestorEmail = this.formValue()?.requestorEmail?.trim();
+    return requestorEmail ? requestorEmail : null;
+  });
+  protected readonly requestorExcludeEmails = computed(() => {
+    const requestor = this.selectedRequestor();
+    return requestor ? [requestor.email] : [];
+  });
+  protected readonly selectedRequestorUser = computed<UserSearchResult | null>(() => {
+    const requestor = this.selectedRequestor();
+    if (!requestor) {
+      return null;
+    }
+
+    return {
+      id: requestor.userId,
+      email: requestor.email,
+      displayName: requestor.displayName,
+      photoUrl: requestor.photoUrl,
+    };
+  });
 
   private tagsLoaded = false;
 
   constructor() {
+    this.taskForm
+      .get('priority')
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.persistImmediateTaskChanges(
+          'Task priority updated successfully',
+          'Failed to update task priority',
+        );
+      });
+
+    this.taskForm
+      .get('dueDate')
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.persistImmediateTaskChanges(
+          'Task due date updated successfully',
+          'Failed to update task due date',
+        );
+      });
+
     effect(() => {
       if (this.stackedLayout()) {
         this.sidebarVisible.set(true);
@@ -856,69 +1103,87 @@ export class TaskForm implements OnDestroy {
 
     effect(() => {
       this.isSubmitting.set(false);
+      this.localAttachments.set(null);
+      this.showAttachmentsManager.set(false);
       const task = this.task();
       const initialDraft = untracked(
         () => this.taskEditorDraftStore?.draft() ?? this.initialDraft(),
       );
+      const persistedImmediateTaskState = this.createImmediateTaskState(task);
 
-      if (initialDraft) {
-        this.applyDraft(initialDraft);
-      } else if (task) {
-        this.taskForm.patchValue({
-          title: task.title,
-          description: this.parseDescription(task.description),
-          dueDate: normalizeDateOnlyString(task.dueDate),
-          priority: task.priority,
-          projectId: task.projectId ?? null,
-          status: task.status,
-          parentTaskId: task.parentTaskId ?? null,
-        });
+      this.withImmediatePersistenceSuspended(() => {
+        if (initialDraft) {
+          this.applyDraft(initialDraft);
+        } else if (task) {
+          this.taskForm.patchValue({
+            title: task.title,
+            description: this.parseDescription(task.description),
+            dueDate: normalizeDateOnlyString(task.dueDate),
+            priority: task.priority,
+            projectId: task.projectId ?? null,
+            requestorEmail: task.requestorEmail ?? task.requestor?.email ?? '',
+            status: task.status,
+            parentTaskId: task.parentTaskId ?? null,
+          });
 
-        this.newTaskDestination.set(task.projectId ? `project:${task.projectId}` : 'personal');
-
-        this.selectedAssignees.set(
-          task.assignees?.map((a) => ({
-            userId: a.user.id,
-            email: a.user.email,
-            displayName: a.user.displayName,
-            photoUrl: resolvePhotoUrl(a.user.photoUrl),
-          })) ?? [],
-        );
-
-        this.selectedTags.set(task.tags ?? []);
-        if ((task.tags?.length ?? 0) > 0 || (task.assignees?.length ?? 0) > 0) {
-          this.detailsExpanded.set(true);
-        }
-        this.customFieldValues.set(task.customFieldValues ?? []);
-        this.customFieldsTouched.set(new Set());
-      } else {
-        const initialParentTaskId = this.parentTaskId() ?? null;
-        const initialProjectId = this.projectId() ?? null;
-        const requiresDestinationSelection = untracked(() =>
-          this.effectiveDestinationSelectionRequired(),
-        );
-        this.taskForm.reset({
-          priority: 'Medium',
-          status: 'To Do',
-          projectId: initialProjectId,
-          parentTaskId: initialParentTaskId,
-        });
-        if (initialParentTaskId) {
-          this.newTaskDestination.set(initialProjectId ? `project:${initialProjectId}` : '');
-        } else if (requiresDestinationSelection) {
-          this.newTaskDestination.set('');
-        } else {
-          this.newTaskDestination.set(
-            this.projectId() ? `project:${this.projectId()}` : 'personal',
+          this.newTaskDestination.set(task.projectId ? `project:${task.projectId}` : 'personal');
+          this.selectedRequestor.set(
+            task.requestor
+              ? {
+                  userId: task.requestor.id,
+                  email: task.requestor.email,
+                  displayName: task.requestor.displayName,
+                  photoUrl: resolvePhotoUrl(task.requestor.photoUrl),
+                }
+              : null,
           );
+
+          this.selectedAssignees.set(
+            task.assignees?.map((a) => ({
+              userId: a.user.id,
+              email: a.user.email,
+              displayName: a.user.displayName,
+              photoUrl: resolvePhotoUrl(a.user.photoUrl),
+            })) ?? [],
+          );
+
+          this.selectedTags.set(task.tags ?? []);
+          if ((task.tags?.length ?? 0) > 0 || (task.assignees?.length ?? 0) > 0) {
+            this.detailsExpanded.set(true);
+          }
+          this.customFieldValues.set(task.customFieldValues ?? []);
+          this.customFieldsTouched.set(new Set());
+        } else {
+          const initialParentTaskId = this.parentTaskId() ?? null;
+          const initialProjectId = this.projectId() ?? null;
+          const requiresDestinationSelection = untracked(() =>
+            this.effectiveDestinationSelectionRequired(),
+          );
+          this.taskForm.reset({
+            priority: 'Medium',
+            status: 'To Do',
+            projectId: initialProjectId,
+            parentTaskId: initialParentTaskId,
+            requestorEmail: '',
+          });
+          if (initialParentTaskId) {
+            this.newTaskDestination.set(initialProjectId ? `project:${initialProjectId}` : '');
+          } else if (requiresDestinationSelection) {
+            this.newTaskDestination.set('');
+          } else {
+            this.newTaskDestination.set(
+              this.projectId() ? `project:${this.projectId()}` : 'personal',
+            );
+          }
+          this.selectedRequestor.set(null);
+          this.selectedAssignees.set([]);
+          this.selectedTags.set([]);
+          this.detailsExpanded.set(false);
+          this.customFieldValues.set([]);
+          this.customFieldsTouched.set(new Set());
+          this.initialTaskSnapshot.set(null);
         }
-        this.selectedAssignees.set([]);
-        this.selectedTags.set([]);
-        this.detailsExpanded.set(false);
-        this.customFieldValues.set([]);
-        this.customFieldsTouched.set(new Set());
-        this.initialTaskSnapshot.set(null);
-      }
+      });
 
       const canChangeProject = untracked(() => this.canChangeProject());
       if (this.readOnly()) {
@@ -933,12 +1198,22 @@ export class TaskForm implements OnDestroy {
       this.taskForm.markAsUntouched();
 
       this.initialTaskSnapshot.set(this.createTaskSnapshot(task));
+      this.persistedImmediateTaskState.set(persistedImmediateTaskState);
 
       if (!task && !initialDraft) {
         setTimeout(() => {
           this.titleInput()?.nativeElement.focus();
         }, 50);
       }
+    });
+
+    effect(() => {
+      const requestor = this.selectedRequestor();
+      const requestorEmail = this.normalizeRequestorEmail(this.formValue()?.requestorEmail);
+      if (!requestor || requestorEmail === requestor.email.toLowerCase()) {
+        return;
+      }
+      this.selectedRequestor.set(null);
     });
   }
 
@@ -987,20 +1262,15 @@ export class TaskForm implements OnDestroy {
     return JSON.stringify({
       title: task.title ?? '',
       description: this.normalizeDescriptionForComparison(this.parseDescription(task.description)),
-      dueDate: normalizeDateOnlyString(task.dueDate),
-      priority: task.priority ?? 'Medium',
       projectId: task.projectId ?? null,
-      status: task.status ?? 'To Do',
       parentTaskId: task.parentTaskId ?? null,
-      assigneeEmails: (task.assignees ?? [])
-        .map((assignee) => assignee.user.email.toLowerCase())
-        .sort(),
-      tagIds: (task.tags ?? []).map((tag) => tag.id).sort((a, b) => a - b),
       customFields: (task.customFieldValues ?? [])
         .map((value) => ({
           id: value.customFieldDefinitionId,
+          employeeId: value.employeeValue?.id ?? null,
           text: value.textValue,
           num: value.numberValue,
+          date: normalizeDateOnlyString(value.dateValue),
           opt: value.optionId,
           bool: value.booleanValue,
         }))
@@ -1011,36 +1281,180 @@ export class TaskForm implements OnDestroy {
   private serializeTaskSnapshot(formValue: {
     title?: string | null;
     description?: JSONContent | string | null;
-    dueDate?: string | null;
-    priority?: string | null;
     projectId?: number | null;
-    status?: string | null;
     parentTaskId?: number | null;
   }): string {
     return JSON.stringify({
       title: formValue.title ?? '',
       description: this.normalizeDescriptionForComparison(formValue.description),
-      dueDate: normalizeDateOnlyString(formValue.dueDate),
-      priority: formValue.priority ?? 'Medium',
       projectId: formValue.projectId ?? null,
-      status: formValue.status ?? 'To Do',
       parentTaskId: formValue.parentTaskId ?? null,
-      assigneeEmails: this.selectedAssignees()
-        .map((assignee) => assignee.email.toLowerCase())
-        .sort(),
-      tagIds: this.selectedTags()
-        .map((tag) => tag.id)
-        .sort((a, b) => a - b),
       customFields: this.customFieldValues()
         .map((value) => ({
           id: value.customFieldDefinitionId,
+          employeeId: value.employeeValue?.id ?? null,
           text: value.textValue,
           num: value.numberValue,
+          date: normalizeDateOnlyString(value.dateValue),
           opt: value.optionId,
           bool: value.booleanValue,
         }))
         .sort((a, b) => a.id - b.id),
     });
+  }
+
+  private createImmediateTaskState(task: Task | null): ImmediateTaskState | null {
+    if (!task) {
+      return null;
+    }
+
+    return {
+      status: task.status ?? 'To Do',
+      priority: task.priority ?? 'Medium',
+      dueDate: normalizeDateOnlyString(task.dueDate),
+      requestor: task.requestor
+        ? {
+            userId: task.requestor.id,
+            email: task.requestor.email,
+            displayName: task.requestor.displayName,
+            photoUrl: resolvePhotoUrl(task.requestor.photoUrl),
+          }
+        : null,
+      requestorEmail: task.requestorEmail ?? task.requestor?.email ?? '',
+      assignees:
+        task.assignees?.map((assignee) => ({
+          userId: assignee.user.id,
+          email: assignee.user.email,
+          displayName: assignee.user.displayName,
+          photoUrl: resolvePhotoUrl(assignee.user.photoUrl),
+        })) ?? [],
+      tags: [...(task.tags ?? [])],
+    };
+  }
+
+  private getCurrentImmediateTaskState(): ImmediateTaskState {
+    return {
+      status: this.taskForm.get('status')?.value ?? 'To Do',
+      priority: this.taskForm.get('priority')?.value ?? 'Medium',
+      dueDate: normalizeDateOnlyString(this.taskForm.get('dueDate')?.value),
+      requestor: this.selectedRequestor(),
+      requestorEmail: this.taskForm.get('requestorEmail')?.value ?? '',
+      assignees: [...this.selectedAssignees()],
+      tags: [...this.selectedTags()],
+    };
+  }
+
+  private serializeImmediateTaskState(state: ImmediateTaskState | null): string {
+    if (!state) {
+      return '';
+    }
+
+    return JSON.stringify({
+      status: state.status,
+      priority: state.priority,
+      dueDate: normalizeDateOnlyString(state.dueDate),
+      requestorEmail: this.normalizeRequestorEmail(state.requestorEmail) ?? '',
+      requestorId: state.requestor?.userId ?? null,
+      assigneeEmails: state.assignees.map((assignee) => assignee.email.toLowerCase()).sort(),
+      tagIds: state.tags.map((tag) => tag.id).sort((a, b) => a - b),
+    });
+  }
+
+  private applyImmediateTaskState(state: ImmediateTaskState) {
+    this.withImmediatePersistenceSuspended(() => {
+      this.taskForm.patchValue({
+        dueDate: state.dueDate,
+        priority: state.priority,
+        requestorEmail: state.requestorEmail,
+        status: state.status,
+      });
+      this.selectedRequestor.set(state.requestor);
+      this.selectedAssignees.set([...state.assignees]);
+      this.selectedTags.set([...state.tags]);
+    });
+  }
+
+  private buildImmediateTaskPatch(state: ImmediateTaskState): Partial<Task> {
+    const projectId = this.taskForm.get('projectId')?.value ?? this.task()?.projectId ?? null;
+
+    return {
+      dueDate: toNoonIsoDateString(state.dueDate) ?? undefined,
+      priority: state.priority as Task['priority'],
+      requestor:
+        state.requestor === null
+          ? null
+          : {
+              id: state.requestor.userId,
+              email: state.requestor.email,
+              displayName: state.requestor.displayName,
+              photoUrl: state.requestor.photoUrl,
+            },
+      requestorEmail: this.normalizeRequestorEmail(state.requestorEmail) ?? null,
+      status: state.status as Task['status'],
+      assignees: projectId
+        ? state.assignees.map(
+            (assignee) =>
+              ({
+                user: {
+                  id: assignee.userId,
+                  email: assignee.email,
+                  displayName: assignee.displayName,
+                },
+              }) as TaskAssignee,
+          )
+        : [],
+      tags: [...state.tags],
+    };
+  }
+
+  private shouldPersistImmediateChanges() {
+    return !!this.task() && !this.readOnly() && this.immediatePersistenceDepth === 0;
+  }
+
+  private withImmediatePersistenceSuspended<T>(callback: () => T): T {
+    this.immediatePersistenceDepth += 1;
+    try {
+      return callback();
+    } finally {
+      this.immediatePersistenceDepth -= 1;
+    }
+  }
+
+  private persistImmediateTaskChanges(successMessage: string, fallbackErrorMessage: string) {
+    const task = this.task();
+    const previousState = this.persistedImmediateTaskState();
+    if (!task || !previousState || !this.shouldPersistImmediateChanges()) {
+      return;
+    }
+
+    const nextState = this.getCurrentImmediateTaskState();
+    const previousSnapshot = this.serializeImmediateTaskState(previousState);
+    const nextSnapshot = this.serializeImmediateTaskState(nextState);
+
+    if (previousSnapshot === nextSnapshot) {
+      return;
+    }
+
+    this.store
+      .updateTask(task.id, this.buildImmediateTaskPatch(nextState))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.persistedImmediateTaskState.set(nextState);
+          this.toastService.success(successMessage);
+        },
+        error: (err) => {
+          const rollbackState = this.persistedImmediateTaskState();
+          if (
+            this.serializeImmediateTaskState(this.getCurrentImmediateTaskState()) === nextSnapshot
+          ) {
+            if (rollbackState) {
+              this.applyImmediateTaskState(rollbackState);
+            }
+          }
+          this.toastService.error('Update Failed', err.error?.error || fallbackErrorMessage);
+        },
+      });
   }
 
   private createDraftSnapshot(): TaskFormDraft {
@@ -1053,6 +1467,8 @@ export class TaskForm implements OnDestroy {
       projectId: formValue.projectId ?? null,
       status: formValue.status ?? 'To Do',
       parentTaskId: formValue.parentTaskId ?? null,
+      requestor: this.selectedRequestor(),
+      requestorEmail: formValue.requestorEmail ?? '',
       assignees: [...this.selectedAssignees()],
       tags: [...this.selectedTags()],
       customFieldValues: [...this.customFieldValues()],
@@ -1070,9 +1486,11 @@ export class TaskForm implements OnDestroy {
       dueDate: draft.dueDate,
       priority: draft.priority,
       projectId: draft.projectId,
+      requestorEmail: draft.requestorEmail,
       status: draft.status,
       parentTaskId: draft.parentTaskId,
     });
+    this.selectedRequestor.set(draft.requestor);
     this.selectedAssignees.set([...draft.assignees]);
     this.selectedTags.set([...draft.tags]);
     this.customFieldValues.set([...draft.customFieldValues]);
@@ -1100,6 +1518,10 @@ export class TaskForm implements OnDestroy {
         photoUrl: resolvePhotoUrl(member.photoUrl),
       },
     ]);
+    this.persistImmediateTaskChanges(
+      'Task assignees updated successfully',
+      'Failed to update task assignees',
+    );
   }
 
   protected onAssigneeRemoved(email: string) {
@@ -1107,6 +1529,43 @@ export class TaskForm implements OnDestroy {
       return;
     }
     this.selectedAssignees.update((assignees) => assignees.filter((a) => a.email !== email));
+    this.persistImmediateTaskChanges(
+      'Task assignees updated successfully',
+      'Failed to update task assignees',
+    );
+  }
+
+  protected onRequestorSelected(user: UserSearchResult) {
+    if (this.readOnly()) {
+      return;
+    }
+    this.selectedRequestor.set({
+      userId: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      photoUrl: resolvePhotoUrl(user.photoUrl),
+    });
+    this.taskForm.patchValue({ requestorEmail: user.email });
+    this.persistImmediateTaskChanges(
+      'Task requestor updated successfully',
+      'Failed to update task requestor',
+    );
+  }
+
+  protected clearRequestorSelection() {
+    if (this.readOnly()) {
+      return;
+    }
+    const hasRequestor = !!this.selectedRequestor() || !!this.externalRequestorEmail();
+    if (hasRequestor && !confirm('Are you sure you want to remove the requestor?')) {
+      return;
+    }
+    this.selectedRequestor.set(null);
+    this.taskForm.patchValue({ requestorEmail: '' });
+    this.persistImmediateTaskChanges(
+      'Task requestor updated successfully',
+      'Failed to update task requestor',
+    );
   }
 
   protected onTagAdded(tag: Tag) {
@@ -1114,6 +1573,10 @@ export class TaskForm implements OnDestroy {
       return;
     }
     this.selectedTags.update((tags) => [...tags, tag]);
+    this.persistImmediateTaskChanges(
+      'Task tags updated successfully',
+      'Failed to update task tags',
+    );
   }
 
   protected onTagRemoved(tagId: number) {
@@ -1121,6 +1584,10 @@ export class TaskForm implements OnDestroy {
       return;
     }
     this.selectedTags.update((tags) => tags.filter((t) => t.id !== tagId));
+    this.persistImmediateTaskChanges(
+      'Task tags updated successfully',
+      'Failed to update task tags',
+    );
   }
 
   protected onTagCreated(name: string) {
@@ -1150,9 +1617,14 @@ export class TaskForm implements OnDestroy {
         color: randomColor,
         projectId: projectId || undefined,
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (newTag) => {
           this.selectedTags.update((tags) => [...tags, newTag]);
+          this.persistImmediateTaskChanges(
+            'Task tags updated successfully',
+            'Failed to update task tags',
+          );
         },
         error: () => {
           this.tagError.set('Failed to create tag. Please try again.');
@@ -1254,12 +1726,14 @@ export class TaskForm implements OnDestroy {
               }),
             );
 
-            forkJoin(additions).subscribe(() => {
-              this.taskForm.patchValue({ projectId });
-              if (this.task()) {
-                this.onSubmit();
-              }
-            });
+            forkJoin(additions)
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe(() => {
+                this.taskForm.patchValue({ projectId });
+                if (this.task()) {
+                  this.onSubmit();
+                }
+              });
           } else {
             this.selectedAssignees.update((assignees) =>
               assignees.filter((a) => !unauthorizedAssignees.some((u) => u.email === a.email)),
@@ -1300,6 +1774,10 @@ export class TaskForm implements OnDestroy {
     }
 
     this.taskForm.patchValue({ status: status.name });
+    this.persistImmediateTaskChanges(
+      'Task status updated successfully',
+      'Failed to update task status',
+    );
   }
 
   protected onCustomFieldValueChange(definitionId: number, value: TaskCustomFieldValue | null) {
@@ -1340,6 +1818,7 @@ export class TaskForm implements OnDestroy {
     const projectId = this.projectIdSignal();
     this.store
       .addCustomFieldOption(definitionId, projectId ? Number(projectId) : null, optionValue)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();
   }
 
@@ -1361,6 +1840,10 @@ export class TaskForm implements OnDestroy {
     switch (field.fieldType) {
       case 'Boolean':
         return true;
+      case 'Date':
+        return !!normalizeDateOnlyString(val.dateValue);
+      case 'Employee':
+        return !!val.employeeValue?.id && !!val.employeeValue.email;
       case 'Text':
         return !!val.textValue?.trim();
       case 'Number':
@@ -1404,6 +1887,8 @@ export class TaskForm implements OnDestroy {
 
     this.isSubmitting.set(true);
     const formValue = this.taskForm.getRawValue();
+    const requestorEmail = formValue.requestorEmail?.trim() || null;
+    const selectedRequestor = this.selectedRequestor();
 
     const result: Partial<Task> = {
       title: formValue.title!,
@@ -1416,6 +1901,16 @@ export class TaskForm implements OnDestroy {
       dueDate: toNoonIsoDateString(formValue.dueDate) ?? undefined,
       priority: formValue.priority as Task['priority'],
       projectId: formValue.projectId ?? undefined,
+      requestor:
+        selectedRequestor === null
+          ? null
+          : {
+              id: selectedRequestor.userId,
+              email: selectedRequestor.email,
+              displayName: selectedRequestor.displayName,
+              photoUrl: selectedRequestor.photoUrl,
+            },
+      requestorEmail,
       status: formValue.status as Task['status'],
       parentTaskId: formValue.parentTaskId ?? undefined,
       assignees: formValue.projectId
@@ -1441,6 +1936,14 @@ export class TaskForm implements OnDestroy {
     this.tagError.set(null);
   }
 
+  protected onAttachmentsChanged(attachments: TaskAttachment[]) {
+    const task = this.task();
+    if (task) {
+      this.store.patchLocalTask(task.id, { attachments });
+    }
+    this.localAttachments.set(attachments);
+  }
+
   protected onTagAddedEvent(event: Tag) {
     this.onTagAdded(event);
   }
@@ -1457,20 +1960,30 @@ export class TaskForm implements OnDestroy {
     if (this.readOnly()) {
       return;
     }
-    this.store.createTag(tag).subscribe((newTag) => {
-      this.selectedTags.update((tags) => [...tags, newTag]);
-    });
+    this.store
+      .createTag(tag)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((newTag) => {
+        this.selectedTags.update((tags) => [...tags, newTag]);
+        this.persistImmediateTaskChanges(
+          'Task tags updated successfully',
+          'Failed to update task tags',
+        );
+      });
   }
 
   protected onTagUpdated(id: number, tag: Partial<Tag>) {
     if (this.readOnly()) {
       return;
     }
-    this.store.updateTag(id, tag).subscribe((updatedTag) => {
-      this.selectedTags.update((tags) =>
-        tags.map((t) => (t.id === updatedTag.id ? updatedTag : t)),
-      );
-    });
+    this.store
+      .updateTag(id, tag)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((updatedTag) => {
+        this.selectedTags.update((tags) =>
+          tags.map((t) => (t.id === updatedTag.id ? updatedTag : t)),
+        );
+      });
   }
 
   protected onTagDeleted(tagId: number) {
@@ -1478,9 +1991,16 @@ export class TaskForm implements OnDestroy {
       return;
     }
     const projectId = this.projectIdSignal();
-    this.store.deleteTag(tagId, projectId ? Number(projectId) : undefined).subscribe(() => {
-      this.selectedTags.update((tags) => tags.filter((t) => t.id !== tagId));
-    });
+    this.store
+      .deleteTag(tagId, projectId ? Number(projectId) : undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.selectedTags.update((tags) => tags.filter((t) => t.id !== tagId));
+        this.persistImmediateTaskChanges(
+          'Task tags updated successfully',
+          'Failed to update task tags',
+        );
+      });
   }
 
   protected onNewTaskDestinationChanged(event: Event) {
@@ -1512,5 +2032,10 @@ export class TaskForm implements OnDestroy {
 
   private getIncompleteSubTaskCount() {
     return this.task()?.subTasks?.filter((subTask) => !subTask.completedAt).length ?? 0;
+  }
+
+  private normalizeRequestorEmail(value: string | null | undefined): string | null {
+    const normalizedValue = value?.trim();
+    return normalizedValue ? normalizedValue.toLowerCase() : null;
   }
 }
