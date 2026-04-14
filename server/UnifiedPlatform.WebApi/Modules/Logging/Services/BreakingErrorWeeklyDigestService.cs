@@ -13,6 +13,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
         private const string DefaultAlertRecipient = "portal@atwell.com";
         private const string WeeklyDigestEnabledConfigKey = "TelemetryAlerts:BreakingWeeklyDigestEnabled";
         private const string DigestStatusFailed = "Failed";
+        private const string DigestStatusQueued = "Queued";
         private const string DigestStatusProcessing = "Processing";
         private const string DigestStatusSent = "Sent";
         private const int TopSignatureLimit = 10;
@@ -26,9 +27,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             @"\b\d{3,}\b",
             RegexOptions.Compiled);
         private static readonly TimeSpan NormalCheckInterval = TimeSpan.FromDays(1);
-        private static readonly TimeSpan RetryCheckInterval = TimeSpan.FromMinutes(15);
         private static readonly TimeSpan WeeklyDigestPeriod = TimeSpan.FromDays(7);
-        private static readonly TimeSpan ProcessingAttemptLockWindow = TimeSpan.FromMinutes(15);
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IConfiguration _configuration;
         private readonly ILogger<BreakingErrorWeeklyDigestService> _logger;
@@ -47,10 +46,9 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var shouldRetrySoon = false;
                 try
                 {
-                    shouldRetrySoon = await ProcessWeeklyDigestAsync(stoppingToken);
+                    await ProcessWeeklyDigestAsync(stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -61,58 +59,48 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
                     _logger.LogError(ex, "Failed while processing weekly breaking-error digest.");
                 }
 
-                var delay = shouldRetrySoon
-                    ? RetryCheckInterval
-                    : GetNormalModeDelay(DateTimeOffset.UtcNow);
+                var delay = GetNormalModeDelay(DateTimeOffset.UtcNow);
                 await Task.Delay(delay, stoppingToken);
             }
         }
 
-        private async Task<bool> ProcessWeeklyDigestAsync(CancellationToken cancellationToken)
+        private async Task ProcessWeeklyDigestAsync(CancellationToken cancellationToken)
         {
             if (!IsWeeklyDigestEnabled())
             {
-                return false;
+                return;
             }
 
             if (!TryResolveAlertEmailAddresses(out var sender, out var recipient))
             {
-                return false;
+                return;
             }
 
             var nowUtc = DateTimeOffset.UtcNow;
-            var nowTimestampUtc = nowUtc.ToUnixTimeMilliseconds();
-            var latestEligibleBoundaryUtc = GetLatestEligibleBoundaryUtc(nowUtc);
-            if (!latestEligibleBoundaryUtc.HasValue)
-            {
-                return false;
-            }
-
-            var targetPeriodEndUtc = latestEligibleBoundaryUtc.Value.ToUnixTimeMilliseconds();
             await using var scope = _scopeFactory.CreateAsyncScope();
             var dataContext = scope.ServiceProvider.GetRequiredService<UnifiedPlatformDataContext>();
-            var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+            var notificationQueueService = scope.ServiceProvider.GetRequiredService<INotificationQueueService>();
+            await ReconcileDigestReportDispatchStatusAsync(dataContext, cancellationToken);
+            var targetPeriodEndUtc = GetTargetPeriodEndUtc(nowUtc);
             var shouldProcessTargetPeriod = await ShouldProcessPeriodAsync(
                 dataContext,
                 targetPeriodEndUtc,
-                nowTimestampUtc,
                 cancellationToken);
+            _logger.LogInformation(
+                "Weekly digest check: NowUtc={NowUtc}, TargetPeriodEndUtc={TargetPeriodEndUtc}, ShouldProcess={ShouldProcess}",
+                nowUtc.ToUnixTimeMilliseconds(),
+                targetPeriodEndUtc,
+                shouldProcessTargetPeriod);
             if (shouldProcessTargetPeriod)
             {
                 await ProcessWeeklyDigestPeriodAsync(
                     dataContext,
-                    emailService,
+                    notificationQueueService,
                     sender,
                     recipient,
                     targetPeriodEndUtc,
                     cancellationToken);
             }
-
-            return await HasRetryableDigestReportForPeriodAsync(
-                dataContext,
-                targetPeriodEndUtc,
-                nowTimestampUtc,
-                cancellationToken);
         }
 
         private bool IsWeeklyDigestEnabled()
@@ -145,16 +133,13 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return true;
         }
 
-        private static DateTimeOffset? GetLatestEligibleBoundaryUtc(DateTimeOffset nowUtc)
+        private static long GetTargetPeriodEndUtc(DateTimeOffset nowUtc)
         {
             var currentBoundaryUtc = GetCurrentWeekBoundaryUtc(nowUtc);
-            if (currentBoundaryUtc <= nowUtc)
-            {
-                return currentBoundaryUtc;
-            }
-
-            var previousBoundaryUtc = currentBoundaryUtc.Add(WeeklyDigestPeriod.Negate());
-            return previousBoundaryUtc <= nowUtc ? previousBoundaryUtc : null;
+            var completedBoundaryUtc = nowUtc < currentBoundaryUtc
+                ? currentBoundaryUtc.Add(-WeeklyDigestPeriod)
+                : currentBoundaryUtc;
+            return completedBoundaryUtc.ToUnixTimeMilliseconds();
         }
 
         private static TimeSpan GetNormalModeDelay(DateTimeOffset nowUtc)
@@ -170,67 +155,31 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             return delay < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : delay;
         }
 
-        private static async Task<bool> HasRetryableDigestReportForPeriodAsync(
-            UnifiedPlatformDataContext dataContext,
-            long periodEndTimestampUtc,
-            long nowTimestampUtc,
-            CancellationToken cancellationToken)
-        {
-            var staleCutoffTimestampUtc = nowTimestampUtc - (long)ProcessingAttemptLockWindow.TotalMilliseconds;
-            return await dataContext.WeeklyErrorsReports
-                .AsNoTracking()
-                .AnyAsync(
-                    x => x.PeriodEndUtc == periodEndTimestampUtc
-                        && (x.Status == DigestStatusFailed
-                        || (x.Status == DigestStatusProcessing
-                            && (!x.LastAttemptUtc.HasValue || x.LastAttemptUtc.Value <= staleCutoffTimestampUtc))),
-                    cancellationToken);
-        }
-
         private static async Task<bool> ShouldProcessPeriodAsync(
             UnifiedPlatformDataContext dataContext,
             long periodEndTimestampUtc,
-            long nowTimestampUtc,
             CancellationToken cancellationToken)
         {
-            var staleCutoffTimestampUtc = nowTimestampUtc - (long)ProcessingAttemptLockWindow.TotalMilliseconds;
             var existingReport = await dataContext.WeeklyErrorsReports
                 .AsNoTracking()
                 .Where(x => x.PeriodEndUtc == periodEndTimestampUtc)
                 .Select(x => new
                 {
                     x.Status,
-                    x.LastAttemptUtc
+                    x.NotificationId
                 })
                 .SingleOrDefaultAsync(cancellationToken);
-
             if (existingReport == null)
             {
                 return true;
             }
 
-            if (existingReport.Status == DigestStatusSent)
-            {
-                return false;
-            }
-
-            if (existingReport.Status == DigestStatusFailed)
-            {
-                return true;
-            }
-
-            if (existingReport.Status == DigestStatusProcessing)
-            {
-                return !existingReport.LastAttemptUtc.HasValue
-                    || existingReport.LastAttemptUtc.Value <= staleCutoffTimestampUtc;
-            }
-
-            return false;
+            return existingReport.Status == DigestStatusFailed && !existingReport.NotificationId.HasValue;
         }
 
         private async Task ProcessWeeklyDigestPeriodAsync(
             UnifiedPlatformDataContext dataContext,
-            IEmailService emailService,
+            INotificationQueueService notificationQueueService,
             string sender,
             string recipient,
             long periodEndTimestampUtc,
@@ -256,21 +205,31 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             var hasTestEntries = digestEntries.Any(x => x.IsTestEvent);
             var windowStartUtc = DateTimeOffset.FromUnixTimeMilliseconds(periodStartTimestampUtc);
             var windowEndUtc = DateTimeOffset.FromUnixTimeMilliseconds(periodEndTimestampUtc);
-            var lines = BuildDigestLines(digestEntries, windowStartUtc, windowEndUtc, hasTestEntries);
             var subject = BuildAlertSubject("Unified Platform Weekly Breaking Error Digest", hasTestEntries);
             var totalOccurrences = digestEntries.Sum(x => x.OccurrenceCount);
+            _logger.LogInformation(
+                "Weekly digest processing: PeriodStartUtc={PeriodStartUtc}, PeriodEndUtc={PeriodEndUtc}, RawLogCount={RawLogCount}, UniqueSignatureCount={UniqueSignatureCount}, TotalOccurrences={TotalOccurrences}",
+                periodStartTimestampUtc,
+                periodEndTimestampUtc,
+                logs.Count,
+                digestEntries.Count,
+                totalOccurrences);
+            var lines = BuildDigestLines(digestEntries, windowStartUtc, windowEndUtc, hasTestEntries);
+            var body = string.Join(Environment.NewLine, lines);
 
             try
             {
-                await emailService.SendEmailAsync(
+                var notificationId = await notificationQueueService.QueueEmailAsync(
                     sender,
                     subject,
-                    string.Join(Environment.NewLine, lines),
+                    body,
                     [recipient],
-                    isHtml: false);
-                await MarkDigestReportSentAsync(
+                    isHtml: false,
+                    priority: NotificationPriority.High);
+                await MarkDigestReportQueuedAsync(
                     dataContext,
                     periodEndTimestampUtc,
+                    notificationId,
                     subject,
                     hasTestEntries,
                     totalOccurrences,
@@ -280,7 +239,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             {
                 _logger.LogError(
                     ex,
-                    "Failed to send weekly breaking-error digest for period ending {PeriodEndUtc}.",
+                    "Failed to queue weekly breaking-error digest for period ending {PeriodEndUtc}.",
                     periodEndTimestampUtc);
                 await MarkDigestReportFailedAsync(
                     dataContext,
@@ -299,22 +258,44 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             CancellationToken cancellationToken)
         {
             var nowTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var staleCutoffTimestampUtc = nowTimestampUtc - (long)ProcessingAttemptLockWindow.TotalMilliseconds;
-            var claimedExistingRowCount = await dataContext.WeeklyErrorsReports
-                .Where(x =>
-                    x.PeriodEndUtc == periodEndTimestampUtc
-                    && x.Status != DigestStatusSent
-                    && (x.Status != DigestStatusProcessing
-                        || !x.LastAttemptUtc.HasValue
-                        || x.LastAttemptUtc.Value <= staleCutoffTimestampUtc))
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(x => x.AttemptCount, x => x.AttemptCount + 1)
-                        .SetProperty(x => x.LastAttemptUtc, x => nowTimestampUtc)
-                        .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc)
-                        .SetProperty(x => x.Status, x => DigestStatusProcessing)
-                        .SetProperty(x => x.ErrorMessage, x => (string?)null),
-                    cancellationToken);
+            if (!dataContext.Database.IsRelational())
+            {
+                var existingRetryableReport = await dataContext.WeeklyErrorsReports
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.PeriodEndUtc == periodEndTimestampUtc
+                            && x.Status == DigestStatusFailed
+                            && x.NotificationId == null,
+                        cancellationToken);
+                if (existingRetryableReport != null)
+                {
+                    existingRetryableReport.AttemptCount++;
+                    existingRetryableReport.LastAttemptUtc = nowTimestampUtc;
+                    existingRetryableReport.ModifiedUtc = nowTimestampUtc;
+                    existingRetryableReport.Status = DigestStatusProcessing;
+                    existingRetryableReport.ErrorMessage = null;
+                    await dataContext.SaveChangesAsync(cancellationToken);
+                    return true;
+                }
+            }
+
+            var claimedExistingRowCount = 0;
+            if (dataContext.Database.IsRelational())
+            {
+                claimedExistingRowCount = await dataContext.WeeklyErrorsReports
+                    .Where(x =>
+                        x.PeriodEndUtc == periodEndTimestampUtc
+                        && x.Status == DigestStatusFailed
+                        && x.NotificationId == null)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(x => x.AttemptCount, x => x.AttemptCount + 1)
+                            .SetProperty(x => x.LastAttemptUtc, x => nowTimestampUtc)
+                            .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc)
+                            .SetProperty(x => x.Status, x => DigestStatusProcessing)
+                            .SetProperty(x => x.ErrorMessage, x => (string?)null),
+                        cancellationToken);
+            }
             if (claimedExistingRowCount > 0)
             {
                 return true;
@@ -347,13 +328,16 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             }
             catch (DbUpdateException)
             {
+                if (!dataContext.Database.IsRelational())
+                {
+                    return false;
+                }
+
                 claimedExistingRowCount = await dataContext.WeeklyErrorsReports
                     .Where(x =>
                         x.PeriodEndUtc == periodEndTimestampUtc
-                        && x.Status != DigestStatusSent
-                        && (x.Status != DigestStatusProcessing
-                            || !x.LastAttemptUtc.HasValue
-                            || x.LastAttemptUtc.Value <= staleCutoffTimestampUtc))
+                        && x.Status == DigestStatusFailed
+                        && x.NotificationId == null)
                     .ExecuteUpdateAsync(
                         setters => setters
                             .SetProperty(x => x.AttemptCount, x => x.AttemptCount + 1)
@@ -366,25 +350,62 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             }
         }
 
-        private static async Task MarkDigestReportSentAsync(
+        private static async Task MarkDigestReportQueuedAsync(
             UnifiedPlatformDataContext dataContext,
             long periodEndTimestampUtc,
+            int notificationId,
             string subject,
             bool isTest,
             int totalOccurrences,
             CancellationToken cancellationToken)
         {
-            var report = await dataContext.WeeklyErrorsReports
-                .SingleAsync(x => x.PeriodEndUtc == periodEndTimestampUtc, cancellationToken);
             var nowTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            report.Status = DigestStatusSent;
-            report.SentUtc = nowTimestampUtc;
-            report.Subject = subject;
-            report.IsTest = isTest;
-            report.TotalOccurrences = totalOccurrences;
-            report.ModifiedUtc = nowTimestampUtc;
-            report.ErrorMessage = null;
-            await dataContext.SaveChangesAsync(cancellationToken);
+            if (!dataContext.Database.IsRelational())
+            {
+                var fallbackReport = await dataContext.WeeklyErrorsReports
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.PeriodEndUtc == periodEndTimestampUtc
+                            && x.Status == DigestStatusProcessing
+                            && x.NotificationId == null,
+                        cancellationToken);
+                if (fallbackReport == null)
+                {
+                    throw new InvalidOperationException(
+                        $"Unable to atomically mark weekly digest as queued for period end {periodEndTimestampUtc}.");
+                }
+
+                fallbackReport.Status = DigestStatusQueued;
+                fallbackReport.NotificationId = notificationId;
+                fallbackReport.Subject = subject;
+                fallbackReport.IsTest = isTest;
+                fallbackReport.TotalOccurrences = totalOccurrences;
+                fallbackReport.ModifiedUtc = nowTimestampUtc;
+                fallbackReport.ErrorMessage = null;
+                await dataContext.SaveChangesAsync(cancellationToken);
+                return;
+            }
+
+            var rowsUpdated = await dataContext.WeeklyErrorsReports
+                .Where(x =>
+                    x.PeriodEndUtc == periodEndTimestampUtc
+                    && x.Status == DigestStatusProcessing
+                    && x.NotificationId == null)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.Status, x => DigestStatusQueued)
+                        .SetProperty(x => x.NotificationId, x => notificationId)
+                        .SetProperty(x => x.Subject, x => subject)
+                        .SetProperty(x => x.IsTest, x => isTest)
+                        .SetProperty(x => x.TotalOccurrences, x => totalOccurrences)
+                        .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc)
+                        .SetProperty(x => x.ErrorMessage, x => (string?)null),
+                    cancellationToken);
+            if (rowsUpdated != 1)
+            {
+                throw new InvalidOperationException(
+                    $"Unable to atomically mark weekly digest as queued for period end {periodEndTimestampUtc}.");
+            }
         }
 
         private static async Task MarkDigestReportFailedAsync(
@@ -395,14 +416,273 @@ namespace UnifiedPlatform.WebApi.Modules.Logging.Services
             int totalOccurrences,
             CancellationToken cancellationToken)
         {
-            var report = await dataContext.WeeklyErrorsReports
-                .SingleAsync(x => x.PeriodEndUtc == periodEndTimestampUtc, cancellationToken);
-            report.Status = DigestStatusFailed;
-            report.ErrorMessage = TruncateForEmail(errorMessage, 4_000);
-            report.IsTest = isTest;
-            report.TotalOccurrences = totalOccurrences;
-            report.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            await dataContext.SaveChangesAsync(cancellationToken);
+            var nowTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var truncatedErrorMessage = TruncateForEmail(errorMessage, 4_000);
+            if (!dataContext.Database.IsRelational())
+            {
+                var fallbackReport = await dataContext.WeeklyErrorsReports
+                    .FirstOrDefaultAsync(
+                        x => x.PeriodEndUtc == periodEndTimestampUtc && x.Status == DigestStatusProcessing,
+                        cancellationToken);
+                if (fallbackReport == null)
+                {
+                    throw new InvalidOperationException(
+                        $"Unable to atomically mark weekly digest as failed for period end {periodEndTimestampUtc}.");
+                }
+
+                fallbackReport.Status = DigestStatusFailed;
+                fallbackReport.ErrorMessage = truncatedErrorMessage;
+                fallbackReport.IsTest = isTest;
+                fallbackReport.TotalOccurrences = totalOccurrences;
+                fallbackReport.ModifiedUtc = nowTimestampUtc;
+                await dataContext.SaveChangesAsync(cancellationToken);
+                return;
+            }
+
+            var rowsUpdated = await dataContext.WeeklyErrorsReports
+                .Where(x => x.PeriodEndUtc == periodEndTimestampUtc && x.Status == DigestStatusProcessing)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.Status, x => DigestStatusFailed)
+                        .SetProperty(x => x.ErrorMessage, x => truncatedErrorMessage)
+                        .SetProperty(x => x.IsTest, x => isTest)
+                        .SetProperty(x => x.TotalOccurrences, x => totalOccurrences)
+                        .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc),
+                    cancellationToken);
+            if (rowsUpdated != 1)
+            {
+                throw new InvalidOperationException(
+                    $"Unable to atomically mark weekly digest as failed for period end {periodEndTimestampUtc}.");
+            }
+        }
+
+        private static async Task ReconcileDigestReportDispatchStatusAsync(
+            UnifiedPlatformDataContext dataContext,
+            CancellationToken cancellationToken)
+        {
+            var activeReports = await dataContext.WeeklyErrorsReports
+                .AsNoTracking()
+                .Where(x => x.Status == DigestStatusQueued || x.Status == DigestStatusProcessing)
+                .ToListAsync(cancellationToken);
+            if (activeReports.Count == 0)
+            {
+                return;
+            }
+
+            var notificationIds = activeReports
+                .Where(x => x.NotificationId.HasValue)
+                .Select(x => x.NotificationId!.Value)
+                .Distinct()
+                .ToList();
+            var notificationsById = notificationIds.Count == 0
+                ? new Dictionary<int, Notification>()
+                : await dataContext.Notifications
+                    .AsNoTracking()
+                    .Where(x => notificationIds.Contains(x.Id))
+                    .ToDictionaryAsync(x => x.Id, cancellationToken);
+            foreach (var report in activeReports)
+            {
+                if (!report.NotificationId.HasValue)
+                {
+                    await TransitionDigestReportToFailedAsync(
+                        dataContext,
+                        report.Id,
+                        report.Status,
+                        "Weekly digest dispatch is missing NotificationId.",
+                        cancellationToken);
+                    continue;
+                }
+
+                if (!notificationsById.TryGetValue(report.NotificationId.Value, out var notification))
+                {
+                    await TransitionDigestReportToFailedAsync(
+                        dataContext,
+                        report.Id,
+                        report.Status,
+                        $"Weekly digest notification {report.NotificationId.Value} was not found.",
+                        cancellationToken);
+                    continue;
+                }
+
+                var targetStatus = ResolveDigestStatusFromNotificationStatus(notification.Status);
+                switch (targetStatus)
+                {
+                    case DigestStatusSent:
+                        await TransitionDigestReportToSentAsync(
+                            dataContext,
+                            report.Id,
+                            report.Status,
+                            notification.SentTimeUtc,
+                            cancellationToken);
+                        break;
+                    case DigestStatusFailed:
+                        await TransitionDigestReportToFailedAsync(
+                            dataContext,
+                            report.Id,
+                            report.Status,
+                            notification.ErrorMessage,
+                            cancellationToken);
+                        break;
+                    case DigestStatusQueued:
+                    case DigestStatusProcessing:
+                        await TransitionDigestReportToInFlightStatusAsync(
+                            dataContext,
+                            report.Id,
+                            report.Status,
+                            targetStatus,
+                            notification.RetryCount + 1,
+                            cancellationToken);
+                        break;
+                }
+            }
+        }
+
+        private static string ResolveDigestStatusFromNotificationStatus(string? notificationStatus)
+        {
+            if (string.Equals(notificationStatus, "Sent", StringComparison.OrdinalIgnoreCase))
+            {
+                return DigestStatusSent;
+            }
+
+            if (string.Equals(notificationStatus, "Abandoned", StringComparison.OrdinalIgnoreCase))
+            {
+                return DigestStatusFailed;
+            }
+
+            if (string.Equals(notificationStatus, "Processing", StringComparison.OrdinalIgnoreCase))
+            {
+                return DigestStatusProcessing;
+            }
+
+            return DigestStatusQueued;
+        }
+
+        private static async Task TransitionDigestReportToSentAsync(
+            UnifiedPlatformDataContext dataContext,
+            long reportId,
+            string expectedStatus,
+            long? sentTimestampUtc,
+            CancellationToken cancellationToken)
+        {
+            if (string.Equals(expectedStatus, DigestStatusSent, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var nowTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!dataContext.Database.IsRelational())
+            {
+                var fallbackReport = await dataContext.WeeklyErrorsReports
+                    .FirstOrDefaultAsync(x => x.Id == reportId && x.Status == expectedStatus, cancellationToken);
+                if (fallbackReport == null)
+                {
+                    return;
+                }
+
+                fallbackReport.Status = DigestStatusSent;
+                fallbackReport.SentUtc = sentTimestampUtc ?? nowTimestampUtc;
+                fallbackReport.ErrorMessage = null;
+                fallbackReport.ModifiedUtc = nowTimestampUtc;
+                await dataContext.SaveChangesAsync(cancellationToken);
+                return;
+            }
+
+            await dataContext.WeeklyErrorsReports
+                .Where(x => x.Id == reportId && x.Status == expectedStatus)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.Status, x => DigestStatusSent)
+                        .SetProperty(x => x.SentUtc, x => sentTimestampUtc ?? nowTimestampUtc)
+                        .SetProperty(x => x.ErrorMessage, x => (string?)null)
+                        .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc),
+                    cancellationToken);
+        }
+
+        private static async Task TransitionDigestReportToFailedAsync(
+            UnifiedPlatformDataContext dataContext,
+            long reportId,
+            string expectedStatus,
+            string? errorMessage,
+            CancellationToken cancellationToken)
+        {
+            if (string.Equals(expectedStatus, DigestStatusFailed, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var nowTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!dataContext.Database.IsRelational())
+            {
+                var fallbackReport = await dataContext.WeeklyErrorsReports
+                    .FirstOrDefaultAsync(x => x.Id == reportId && x.Status == expectedStatus, cancellationToken);
+                if (fallbackReport == null)
+                {
+                    return;
+                }
+
+                fallbackReport.Status = DigestStatusFailed;
+                fallbackReport.NotificationId = null;
+                fallbackReport.SentUtc = null;
+                fallbackReport.ErrorMessage = TruncateForEmail(errorMessage, 4_000);
+                fallbackReport.ModifiedUtc = nowTimestampUtc;
+                await dataContext.SaveChangesAsync(cancellationToken);
+                return;
+            }
+
+            await dataContext.WeeklyErrorsReports
+                .Where(x => x.Id == reportId && x.Status == expectedStatus)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.Status, x => DigestStatusFailed)
+                        .SetProperty(x => x.NotificationId, x => (int?)null)
+                        .SetProperty(x => x.SentUtc, x => (long?)null)
+                        .SetProperty(x => x.ErrorMessage, x => TruncateForEmail(errorMessage, 4_000))
+                        .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc),
+                    cancellationToken);
+        }
+
+        private static async Task TransitionDigestReportToInFlightStatusAsync(
+            UnifiedPlatformDataContext dataContext,
+            long reportId,
+            string expectedStatus,
+            string targetStatus,
+            int attemptCount,
+            CancellationToken cancellationToken)
+        {
+            if (string.Equals(expectedStatus, targetStatus, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var nowTimestampUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!dataContext.Database.IsRelational())
+            {
+                var fallbackReport = await dataContext.WeeklyErrorsReports
+                    .FirstOrDefaultAsync(x => x.Id == reportId && x.Status == expectedStatus, cancellationToken);
+                if (fallbackReport == null)
+                {
+                    return;
+                }
+
+                fallbackReport.Status = targetStatus;
+                fallbackReport.AttemptCount = attemptCount;
+                fallbackReport.LastAttemptUtc = nowTimestampUtc;
+                fallbackReport.ErrorMessage = null;
+                fallbackReport.ModifiedUtc = nowTimestampUtc;
+                await dataContext.SaveChangesAsync(cancellationToken);
+                return;
+            }
+
+            await dataContext.WeeklyErrorsReports
+                .Where(x => x.Id == reportId && x.Status == expectedStatus)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.Status, x => targetStatus)
+                        .SetProperty(x => x.AttemptCount, x => attemptCount)
+                        .SetProperty(x => x.LastAttemptUtc, x => nowTimestampUtc)
+                        .SetProperty(x => x.ErrorMessage, x => (string?)null)
+                        .SetProperty(x => x.ModifiedUtc, x => nowTimestampUtc),
+                    cancellationToken);
         }
 
         private static DateTimeOffset GetCurrentWeekBoundaryUtc(DateTimeOffset nowUtc)

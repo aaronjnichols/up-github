@@ -10,7 +10,8 @@ namespace UnifiedPlatform.Common.Services
             bool isHtml = false,
             long? scheduledTimeUtc = null,
             NotificationPriority priority = NotificationPriority.Normal,
-            List<int>? fileAttachmentIds = null);
+            List<int>? fileAttachmentIds = null,
+            string? metadata = null);
 
         Task<int> QueueSmsAsync(
             string senderPhone,

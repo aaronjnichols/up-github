@@ -15,6 +15,8 @@ public partial class WeeklyErrorsReport
 
     public string Status { get; set; } = null!;
 
+    public int? NotificationId { get; set; }
+
     public int AttemptCount { get; set; }
 
     public long? LastAttemptUtc { get; set; }

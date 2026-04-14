@@ -2074,6 +2074,10 @@ public partial class UnifiedPlatformDataContext : DbContext
 
             entity.HasIndex(e => new { e.Status, e.PeriodEndUtc }, "IX_WeeklyErrorsReport_Status_PeriodEndUtc");
 
+            entity.HasIndex(e => e.NotificationId, "UX_WeeklyErrorsReport_NotificationId")
+                .IsUnique()
+                .HasFilter("([NotificationId] IS NOT NULL)");
+
             entity.HasIndex(e => e.PeriodEndUtc, "UX_WeeklyErrorsReport_PeriodEndUtc").IsUnique();
 
             entity.Property(e => e.Status).HasMaxLength(30);
