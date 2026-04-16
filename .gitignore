@@ -382,6 +382,7 @@ tmp/
 server/.venv/
 
 server/UnifiedPlatform.Service/due-diligence-temp/
+server/_pp_models.xml
 
 # Agent working folders
 .agent/

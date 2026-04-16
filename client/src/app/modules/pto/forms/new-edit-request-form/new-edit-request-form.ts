@@ -8,7 +8,13 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
 import { DateTimeSelect } from 'app/components/date-time-select/date-time-select';
@@ -107,8 +113,8 @@ export class NewEditRequestForm implements OnInit {
   requestRevised = output<PTORequest>();
 
   ptoRequestForm: FormGroup<IPTORequestForm> = this.fb.group({
-    startDate: new FormControl<number>(Date.now()),
-    endDate: new FormControl<number>(Date.now()),
+    startDate: new FormControl<number | null>(Date.now(), Validators.required),
+    endDate: new FormControl<number | null>(Date.now(), Validators.required),
     employeeNotes: new FormControl<string>(''),
     isAllDay: new FormControl<boolean>(false),
     createOutlookEvent: new FormControl<boolean>(true),
@@ -144,15 +150,27 @@ export class NewEditRequestForm implements OnInit {
   }
 
   formDatesChanged(dates: { start: number; end: number; startTime: string; endTime: string }) {
-    this.startDate.set(dates.start);
-    this.endDate.set(dates.end);
+    const startDate = Number.isFinite(dates.start) ? dates.start : null;
+    const endDate = Number.isFinite(dates.end) ? dates.end : null;
+
+    if (startDate != null) {
+      this.startDate.set(startDate);
+    }
+
+    if (endDate != null) {
+      this.endDate.set(endDate);
+    }
+
     this.startTime.set(dates.startTime);
     this.endTime.set(dates.endTime);
 
     this.ptoRequestForm.patchValue({
-      startDate: this.startDate(),
-      endDate: this.endDate(),
+      startDate,
+      endDate,
     });
+
+    this.ptoRequestForm.controls.startDate.updateValueAndValidity();
+    this.ptoRequestForm.controls.endDate.updateValueAndValidity();
   }
 
   convertFileToAttachment(file: File): FileAttachmentViewModel {
@@ -192,6 +210,12 @@ export class NewEditRequestForm implements OnInit {
 
     this.ptoRequestForm.disable();
     const formValue = this.ptoRequestForm.value;
+    if (!Number.isFinite(formValue['startDate']) || !Number.isFinite(formValue['endDate'])) {
+      this.ptoRequestForm.enable();
+      this.toastService.error('Submission Failed', 'Please enter a valid start and end date.');
+      return;
+    }
+
     const request: PTORequest = {
       id: 0,
       employeeNumber: this.store.currentEmployee().employeeNumber,

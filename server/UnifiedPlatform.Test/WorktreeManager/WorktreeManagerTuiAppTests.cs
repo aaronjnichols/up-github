@@ -10,6 +10,7 @@ namespace UnifiedPlatform.Test.WorktreeManager;
 /// event handlers, helper methods, and dialog state management.
 /// </summary>
 [TestClass]
+[DoNotParallelize]
 public class WorktreeManagerTuiAppTests : WorktreeManagerTestBase
 {
     #region Constructor and Initialization Tests

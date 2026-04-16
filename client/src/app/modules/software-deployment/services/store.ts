@@ -61,14 +61,15 @@ export class Store {
   }
 
   performComputerSearch(name: string): void {
-    if (!name) {
+    const normalizedName = name.trim();
+    if (!normalizedName) {
       this.searchComputers.set([]);
       return;
     }
     this.telemetryContextService.recordAction('apply-filter', 'Searched Deployment Computers');
 
     this.isSearchingComputers.set(true);
-    this.deploymentService.searchComputers(name).subscribe({
+    this.deploymentService.searchComputers(normalizedName).subscribe({
       next: (data) => {
         this.searchComputers.set(data);
         this.isSearchingComputers.set(false);

@@ -1007,6 +1007,61 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         }
 
         [TestMethod]
+        public async Task AddPTORequest_WhenStartDateIsNull_ReturnsBadRequest()
+        {
+            SetupMockCurrentUser();
+
+            var form = new FormCollection(
+                new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+                {
+                    { "request", """{"employeeNumber":"12345","startDate":null,"endDate":1735862400000}""" }
+                },
+                new FormFileCollection());
+            var context = new DefaultHttpContext();
+            context.Request.Form = form;
+
+            var result = await PTORequestEndpoints.AddPTORequest(
+                _mockFileService.Object,
+                _mockCalendarService.Object,
+                _mockEmployeesService.Object,
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                _mockHostEnvironment.Object,
+                GetEmailService(),
+                context.Request);
+
+            AssertResultContains(result, "BadRequest");
+            _mockRequestsService.Verify(x => x.AddRequestAsync(It.IsAny<PtoRequest>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdatePTORequest_WhenStartDateIsNull_ReturnsBadRequest()
+        {
+            SetupMockCurrentUser();
+
+            var form = new FormCollection(
+                new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+                {
+                    { "request", """{"id":1,"employeeNumber":"12345","startDate":null,"endDate":1735862400000}""" }
+                },
+                new FormFileCollection());
+            var context = new DefaultHttpContext();
+            context.Request.Form = form;
+
+            var result = await PTORequestEndpoints.UpdatePTORequest(
+                _mockFileService.Object,
+                _mockCalendarService.Object,
+                _mockRequestsService.Object,
+                _mockEmployeesService.Object,
+                _mockCurrentUserService.Object,
+                _mockHostEnvironment.Object,
+                context.Request);
+
+            AssertResultContains(result, "BadRequest");
+            _mockRequestsService.Verify(x => x.GetRequestByIdAsync(It.IsAny<int>()), Times.Never);
+        }
+
+        [TestMethod]
         public async Task SendNewRequestNotification_WhenDelegateExists_IncludesRequestorSupervisorAndDelegateSupervisor()
         {
             _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Production");

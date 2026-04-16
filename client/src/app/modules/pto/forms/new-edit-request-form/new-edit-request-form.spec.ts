@@ -110,4 +110,17 @@ describe('NewEditRequestForm', () => {
     expect(requestsServiceSpy.addPTORequest).toHaveBeenCalledTimes(1);
     expect(requestsServiceSpy.addPTORequest.mock.calls[0][2]).toBe(false);
   });
+
+  it('should not submit when start date is invalid', () => {
+    component.formDatesChanged({
+      start: Number.NaN,
+      end: Date.now(),
+      startTime: '08:00',
+      endTime: '17:00',
+    });
+
+    component.submitRequestForm();
+
+    expect(requestsServiceSpy.addPTORequest).not.toHaveBeenCalled();
+  });
 });

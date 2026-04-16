@@ -8,6 +8,7 @@ namespace UnifiedPlatform.Test.WorktreeManager;
 /// These tests focus on the extractable logic, event handlers, and helper methods.
 /// </summary>
 [TestClass]
+[DoNotParallelize]
 public class ViewComponentTests : WorktreeManagerTestBase
 {
     [TestInitialize]

@@ -116,6 +116,10 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 {
                     return Results.Forbid();
                 }
+                catch (ArgumentException ex)
+                {
+                    return Error.Validation(ex.Message).ToProblemResult();
+                }
             }).WithName("CompleteTask");
 
             group.MapPost("/tasks/{id:int}/uncomplete", async (int id, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>

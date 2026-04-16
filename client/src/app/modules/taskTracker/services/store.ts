@@ -688,6 +688,7 @@ export class TaskTrackerStore {
     this.telemetryContextService.recordAction('save', 'Completed Task');
     const oldTask =
       this.tasks().find((t) => t.id === id) || this.myTasks().find((t) => t.id === id);
+
     if (oldTask) {
       this.updateLocalTask({ ...oldTask, status: 'Completed' });
     }

@@ -5,6 +5,7 @@ using UnifiedPlatform.WorktreeManager;
 namespace UnifiedPlatform.Test.WorktreeManager;
 
 [TestClass]
+[DoNotParallelize]
 public class WorktreeManagerTuiAppSmokeTests
 {
     [TestMethod]

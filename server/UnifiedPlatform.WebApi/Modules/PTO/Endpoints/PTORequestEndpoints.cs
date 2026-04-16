@@ -222,9 +222,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 createOutlookEvent = parsedCreateOutlookEvent;
             }
 
-            var ptoRequest = JsonSerializer.Deserialize<PtoRequest>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var requestResult = TryDeserializeRequest<PtoRequest>(formdata);
+            if (requestResult.IsFailure)
+                return requestResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
+            var ptoRequest = requestResult.Value;
 
-            ptoRequest!.StartDate = requestsService.RoundToNearestHalfHour(ptoRequest.StartDate);
+            ptoRequest.StartDate = requestsService.RoundToNearestHalfHour(ptoRequest.StartDate);
             ptoRequest.EndDate = requestsService.RoundToNearestHalfHour(ptoRequest.EndDate);
 
             var holidaysResult = await requestsService.GetHolidaysAsDateTimeAsync();
@@ -322,9 +325,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (string.IsNullOrEmpty(formdata))
                 return Error.Validation("Request data not provided.").ToProblemResult();
 
-            var newRequest = JsonSerializer.Deserialize<PTORequestViewModel>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var requestResult = TryDeserializeRequest<PTORequestViewModel>(formdata);
+            if (requestResult.IsFailure)
+                return requestResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
+            var newRequest = requestResult.Value;
 
-            var oldRequestResult = await requestsService.GetRequestByIdAsync(newRequest!.Id);
+            var oldRequestResult = await requestsService.GetRequestByIdAsync(newRequest.Id);
             if (oldRequestResult.IsFailure)
                 return oldRequestResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
@@ -758,6 +764,24 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 Attendees = attendees,
                 IsAllDay = isAllDay
             };
+        }
+
+        private static Result<T> TryDeserializeRequest<T>(string serializedRequest) where T : class
+        {
+            try
+            {
+                var request = JsonSerializer.Deserialize<T>(
+                    serializedRequest,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                return request is null
+                    ? Result<T>.Failure(Error.Validation("Request data could not be parsed."))
+                    : Result<T>.Success(request);
+            }
+            catch (JsonException)
+            {
+                return Result<T>.Failure(Error.Validation("Request data is invalid."));
+            }
         }
     }
 }

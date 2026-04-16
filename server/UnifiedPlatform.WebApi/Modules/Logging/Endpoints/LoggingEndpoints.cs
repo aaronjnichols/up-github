@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using UnifiedPlatform.Common.Models;
@@ -413,8 +414,8 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             var timestampUtc = request.Data?.TimestampUtc ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var occurredUtc = DateTimeOffset.FromUnixTimeMilliseconds(timestampUtc).UtcDateTime;
             var subject = $"Unified Platform Alert: Breaking Error {statusCode}";
-            var body = string.Join(Environment.NewLine,
-            [
+            var lines = new List<string>
+            {
                 "A breaking client error with status code >= 500 was recorded.",
                 string.Empty,
                 $"OccurredUtc: {occurredUtc:O}",
@@ -430,7 +431,16 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
                 $"SessionId: {request.Data?.SessionId ?? "unknown"}",
                 $"Source: {request.Data?.Source ?? "unknown"}",
                 $"Message: {request.Message ?? "unknown"}"
-            ]);
+            };
+
+            var serverContextLines = BuildServerErrorContextLines(request.Data);
+            if (serverContextLines.Count > 0)
+            {
+                lines.Add(string.Empty);
+                lines.AddRange(serverContextLines);
+            }
+
+            var body = string.Join(Environment.NewLine, lines);
 
             try
             {
@@ -613,6 +623,105 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
 
             route = string.IsNullOrWhiteSpace(value) ? "/" : value;
             return true;
+        }
+
+        private static List<string> BuildServerErrorContextLines(BreakingClientLogDataRequest? data)
+        {
+            var serverErrorTitle = ResolveAdditionalDataValue(data, "serverErrorTitle");
+            var serverErrorMessage = ResolveAdditionalDataValue(data, "serverErrorMessage");
+            var serverErrorDetail = ResolveAdditionalDataValue(data, "serverErrorDetail");
+            var serverErrorType = ResolveAdditionalDataValue(data, "serverErrorType");
+            var serverErrorTraceId = ResolveAdditionalDataValue(data, "serverErrorTraceId");
+            var serverValidationErrors = ResolveAdditionalDataValue(data, "serverValidationErrors");
+            var serverErrorStackTrace = ResolveAdditionalDataValue(data, "serverErrorStackTrace");
+
+            if (!HasMeaningfulServerErrorContext(
+                serverErrorTitle,
+                serverErrorMessage,
+                serverErrorDetail,
+                serverErrorType,
+                serverErrorTraceId,
+                serverValidationErrors,
+                serverErrorStackTrace))
+            {
+                return [];
+            }
+
+            var lines = new List<string> { "Server Error Context:" };
+            AddServerContextLine(lines, "ServerErrorTitle", serverErrorTitle);
+            AddServerContextLine(lines, "ServerErrorMessage", serverErrorMessage);
+            AddServerContextLine(lines, "ServerErrorDetail", serverErrorDetail);
+            AddServerContextLine(lines, "ServerErrorType", serverErrorType);
+            AddServerContextLine(lines, "ServerErrorTraceId", serverErrorTraceId);
+            AddServerContextLine(lines, "ServerValidationErrors", serverValidationErrors);
+            AddServerContextLine(lines, "ServerErrorStackTrace", TruncateForEmail(serverErrorStackTrace, 1_200));
+            return lines;
+        }
+
+        private static void AddServerContextLine(List<string> lines, string label, string? value)
+        {
+            if (!IsMeaningfulServerErrorValue(value))
+            {
+                return;
+            }
+
+            lines.Add($"{label}: {value!.Trim()}");
+        }
+
+        private static bool HasMeaningfulServerErrorContext(params string?[] values)
+        {
+            return values.Any(IsMeaningfulServerErrorValue);
+        }
+
+        private static bool IsMeaningfulServerErrorValue(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            var normalized = value.Trim().ToLowerInvariant();
+            if (normalized.StartsWith("not-applicable", StringComparison.Ordinal)
+                || normalized.Equals("not applicable", StringComparison.Ordinal)
+                || normalized.Equals("unknown", StringComparison.Ordinal)
+                || normalized.Equals("n/a", StringComparison.Ordinal)
+                || normalized.Equals("na", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string? ResolveAdditionalDataValue(BreakingClientLogDataRequest? data, string key)
+        {
+            if (data?.AdditionalData is null || !data.AdditionalData.TryGetValue(key, out var value))
+            {
+                return null;
+            }
+
+            return value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.ToString(),
+                JsonValueKind.True => bool.TrueString,
+                JsonValueKind.False => bool.FalseString,
+                JsonValueKind.Object => value.GetRawText(),
+                JsonValueKind.Array => value.GetRawText(),
+                _ => null
+            };
+        }
+
+        private static string? TruncateForEmail(string? value, int maxLength)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+
+            return value.Length <= maxLength
+                ? value
+                : $"{value[..maxLength]}...";
         }
 
         private static string ResolveUsername(

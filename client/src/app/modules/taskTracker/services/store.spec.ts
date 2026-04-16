@@ -64,6 +64,7 @@ describe('TaskTrackerStore', () => {
     success: vi.fn(),
   };
   const taskServiceMock = {
+    completeTask: vi.fn(),
     updateTask: vi.fn(),
   };
   const customFieldServiceMock = {
@@ -164,6 +165,7 @@ describe('TaskTrackerStore', () => {
     });
 
     store = TestBed.inject(TaskTrackerStore);
+    taskServiceMock.completeTask.mockReset();
     taskServiceMock.updateTask.mockReset();
   });
 
@@ -185,6 +187,38 @@ describe('TaskTrackerStore', () => {
 
     expect(store.tasks()[0].title).toBe('Updated Title');
     expect(store.myTasks()[0].title).toBe('Updated Title');
+  });
+
+  it('should still call the API when local sub-task summaries are stale and incomplete', async () => {
+    const parentTask = createTask(1, 'Parent task');
+    parentTask.subTasks = [
+      {
+        assignees: [],
+        id: 2,
+        priority: 'Low',
+        status: 'To Do',
+        title: 'Child task',
+      },
+    ];
+    store.tasks.set([parentTask]);
+    store.myTasks.set([parentTask]);
+    taskServiceMock.completeTask.mockReturnValue(of({ ...parentTask, status: 'Completed' }));
+
+    await expect(
+      new Promise((resolve, reject) => {
+        store.completeTask(1).subscribe({
+          next: resolve,
+          error: reject,
+        });
+      }),
+    ).resolves.toMatchObject({
+      id: 1,
+      status: 'Completed',
+    });
+
+    expect(taskServiceMock.completeTask).toHaveBeenCalledWith(1);
+    expect(store.tasks()[0].status).toBe('Completed');
+    expect(store.myTasks()[0].status).toBe('Completed');
   });
 
   it('should apply task title updates broadcast from another tab', () => {

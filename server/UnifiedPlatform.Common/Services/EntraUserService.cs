@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Graph.Models;
@@ -72,7 +73,25 @@ public class EntraUserService : IEntraUserService
                 existingUser.DisplayName = displayName;
                 existingUser.IsDeleted = false;
                 existingUser.ModifiedUtc = now;
-                await _context.SaveChangesAsync(cancellationToken);
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException ex) when (IsDuplicateEntraIdViolation(ex))
+                {
+                    _logger.LogInformation(
+                        ex,
+                        "Concurrent EntraUser update detected for EntraId {EntraId}. Reloading existing record.",
+                        entraId);
+                    _context.Entry(existingUser).State = EntityState.Detached;
+                    var concurrentUser = await FindMatchingUserAsync(entraId, email, cancellationToken);
+                    if (concurrentUser != null)
+                    {
+                        return concurrentUser;
+                    }
+
+                    throw;
+                }
 
                 if (needsSync)
                 {
@@ -112,7 +131,25 @@ public class EntraUserService : IEntraUserService
         };
 
         _context.EntraUsers.Add(newUser);
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsDuplicateEntraIdViolation(ex))
+        {
+            _logger.LogInformation(
+                ex,
+                "Concurrent EntraUser insert detected for EntraId {EntraId}. Returning existing record.",
+                entraId);
+            _context.Entry(newUser).State = EntityState.Detached;
+            var concurrentUser = await FindMatchingUserAsync(entraId, email, cancellationToken);
+            if (concurrentUser != null)
+            {
+                return concurrentUser;
+            }
+
+            throw;
+        }
 
         try
         {
@@ -421,5 +458,21 @@ public class EntraUserService : IEntraUserService
             || code.Contains("ItemNotFound", StringComparison.OrdinalIgnoreCase)
             || message.Contains("ImageNotFoundException", StringComparison.OrdinalIgnoreCase)
             || message.Contains("ImageNotFound", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<EntraUser?> FindMatchingUserAsync(string entraId, string email, CancellationToken cancellationToken)
+    {
+        return await _context.EntraUsers
+            .Where(u => !u.IsDeleted && (u.EntraId == entraId || u.Email == email || u.UserPrincipalName == email))
+            .OrderByDescending(u => u.EntraId == entraId)
+            .ThenByDescending(u => u.Email == email || u.UserPrincipalName == email)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static bool IsDuplicateEntraIdViolation(DbUpdateException exception)
+    {
+        return exception.InnerException is SqlException sqlException
+            && (sqlException.Number == 2601 || sqlException.Number == 2627)
+            && sqlException.Message.Contains("UQ_EntraUsers_EntraId", StringComparison.OrdinalIgnoreCase);
     }
 }

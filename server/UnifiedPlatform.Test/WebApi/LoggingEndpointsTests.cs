@@ -785,8 +785,13 @@ namespace UnifiedPlatform.Test.WebApi
                     It.Is<string>(body =>
                         body.Contains("RequestId: unknown")
                         && body.Contains("StatusCode: 500")
-                        && !body.Contains("ServerErrorTitle:")
-                        && !body.Contains("ServerErrorStackTrace:")),
+                        && body.Contains("Server Error Context:")
+                        && body.Contains("ServerErrorTitle: Server failure")
+                        && body.Contains("ServerErrorMessage: Unhandled server exception")
+                        && body.Contains("ServerErrorDetail: The server failed while loading records.")
+                        && body.Contains("ServerErrorType: System.InvalidOperationException")
+                        && body.Contains("ServerErrorTraceId: 00-cccccccccccccccccccccccccccccccc-dddddddddddddddd-01")
+                        && body.Contains("ServerErrorStackTrace: at Api.Controllers.DemoController.Get() in DemoController.cs:line 42")),
                     It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
                     false,
                     It.IsAny<List<FileAttachmentViewModel>?>()),
@@ -839,7 +844,8 @@ namespace UnifiedPlatform.Test.WebApi
                     It.Is<string>(body =>
                         body.Contains("StatusCode: 500")
                         && body.Contains("RequestId: unknown")
-                        && !body.Contains("ServerErrorDetail:")),
+                        && body.Contains("Server Error Context:")
+                        && body.Contains("ServerErrorDetail: Detail-only backend error payload")),
                     It.Is<List<string>>(recipients => recipients.Count == 1 && recipients[0] == "portal@atwell.com"),
                     false,
                     It.IsAny<List<FileAttachmentViewModel>?>()),

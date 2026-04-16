@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.Modules.SoftwareDeployment.ViewModels;
 
@@ -126,7 +127,42 @@ public class PDQConnectService : IPDQConnectService
         catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "Failed to search devices in PDQ Connect: {DeviceName}", deviceName);
-            throw new InvalidOperationException("Failed to search PDQ devices", ex);
+            throw CreatePdqSearchException(
+                title: "PDQ device search request failed.",
+                detail: "The software deployment service could not reach PDQ Connect for the computer search.",
+                exception: ex);
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger.LogError(ex, "Timed out while searching devices in PDQ Connect: {DeviceName}", deviceName);
+            throw CreatePdqSearchException(
+                title: "PDQ device search timed out.",
+                detail: "The computer search request to PDQ Connect timed out before a response was returned.",
+                exception: ex);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "Received invalid PDQ device search payload for {DeviceName}", deviceName);
+            throw CreatePdqSearchException(
+                title: "PDQ device search returned an invalid response.",
+                detail: "PDQ Connect returned a device search payload that could not be parsed.",
+                exception: ex);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogError(ex, "PDQ device search payload was missing expected data for {DeviceName}", deviceName);
+            throw CreatePdqSearchException(
+                title: "PDQ device search response was incomplete.",
+                detail: "PDQ Connect returned a device search response without the expected data property.",
+                exception: ex);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected PDQ device search failure for {DeviceName}", deviceName);
+            throw CreatePdqSearchException(
+                title: "PDQ device search failed unexpectedly.",
+                detail: "An unexpected server error occurred while searching computers in PDQ Connect.",
+                exception: ex);
         }
     }
 
@@ -152,4 +188,26 @@ public class PDQConnectService : IPDQConnectService
             throw new InvalidOperationException("Failed to search PDQ devices", ex);
         }
     }
+
+    private static ProblemDetailsException CreatePdqSearchException(
+        string title,
+        string detail,
+        Exception exception)
+    {
+        return new ProblemDetailsException(
+            new ProblemDetails
+            {
+                Title = title,
+                Detail = detail,
+                Status = StatusCodes.Status502BadGateway,
+                Type = exception.GetType().FullName
+            },
+            exception);
+    }
+}
+
+public sealed class ProblemDetailsException(ProblemDetails problemDetails, Exception innerException)
+    : Exception(problemDetails.Detail, innerException)
+{
+    public ProblemDetails ProblemDetails { get; } = problemDetails;
 }

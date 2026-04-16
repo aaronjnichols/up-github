@@ -36,8 +36,9 @@ export class SoftwareDeploymentService {
       'SoftwareDeployment.Computer.Search',
       'software-deployment',
     );
+    const normalizedComputerName = computerName.trim();
     return this.http.get<PDQDevice[]>(`${this.apiUrl}/computers/search`, {
-      params: { computerName },
+      params: { computerName: normalizedComputerName },
     });
   }
 
