@@ -16,6 +16,7 @@ import { Button } from 'app/components/button/button';
 import { Checkbox } from 'app/components/checkbox/checkbox';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { Modal } from 'app/components/modal/modal';
+import { ToastService } from 'app/components/toast/toast.service';
 import { EmailSubscriptionService } from 'app/modules/newProjects/services/email-subscription';
 import {
   CreateEmailSubscriptionRequest,
@@ -25,7 +26,7 @@ import {
 } from 'app/modules/newProjects/viewmodels/email-subscription';
 
 type FrequencyOption = {
-  value: 'daily' | 'weekly';
+  value: 'daily' | 'weekly' | 'monthly';
   label: string;
   description: string;
 };
@@ -56,6 +57,7 @@ type NewProjectsFilterConfig = {
 };
 
 type FilterDisplayItem = { label: string; value: string };
+type DayOfMonthOption = { value: number; label: string };
 type TimeOption = { key: string; hour: number; minute: number; label: string };
 type StoredFilterConfig = {
   chargeType: string;
@@ -98,7 +100,7 @@ type FilterComparisonItem = {
             <div class="label">
               <span class="label-text font-semibold">Frequency</span>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid gap-3 md:grid-cols-3">
               @for (option of frequencyOptions; track option.value) {
                 <label
                   class="flex cursor-pointer flex-col gap-1 rounded-lg border p-3 transition-colors"
@@ -142,6 +144,30 @@ type FilterComparisonItem = {
               </div>
             </div>
           </div>
+          @if (form.get('scheduleType')?.value === 'monthly') {
+            <div>
+              <div class="label">
+                <span class="label-text font-semibold">Day of Month</span>
+              </div>
+              <div class="rounded-lg border border-base-300 p-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <app-dropdown
+                    formControlName="dayOfMonth"
+                    [items]="dayOfMonthOptions"
+                    class="w-44"
+                    [controlSize]="36"
+                    [itemSize]="40">
+                    <ng-template #selected let-item>
+                      <span class="block px-1">{{ item.label }}</span>
+                    </ng-template>
+                    <ng-template #item let-item>
+                      <span class="block w-full px-3 py-2">{{ item.label }}</span>
+                    </ng-template>
+                  </app-dropdown>
+                </div>
+              </div>
+            </div>
+          }
           <div>
             <div class="label">
               <span class="label-text font-semibold">
@@ -292,6 +318,7 @@ export class EmailSubscriptionDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly emailSubscriptionService = inject(EmailSubscriptionService);
+  private readonly toastService = inject(ToastService);
 
   readonly visible = model<boolean>(false);
   readonly currentFilterConfig = input.required<unknown>();
@@ -302,6 +329,7 @@ export class EmailSubscriptionDialog {
   readonly saved = output<void>();
 
   protected readonly minutes = [0, 15, 30, 45];
+  protected readonly dayOfMonthOptions = this.buildDayOfMonthOptions();
   protected readonly timeOptions = this.buildTimeOptions();
   protected readonly form = this.createForm();
   protected readonly saving = signal(false);
@@ -327,12 +355,14 @@ export class EmailSubscriptionDialog {
     const selectedTime = this.asTimeOption(formValue['deliveryTime']);
     const hour = selectedTime?.hour ?? 8;
     const minute = selectedTime?.minute ?? 0;
-    const scheduleType = formValue['scheduleType'] as 'daily' | 'weekly';
+    const scheduleType = formValue['scheduleType'] as 'daily' | 'weekly' | 'monthly';
     const isActive = formValue['isActive'] !== false;
+    const dayOfMonth = this.asDayOfMonthOption(formValue['dayOfMonth'])?.value ?? 1;
     return (
       scheduleType !== subscription.schedule.type ||
       hour !== subscription.schedule.hour ||
       minute !== subscription.schedule.minute ||
+      (scheduleType === 'monthly' && dayOfMonth !== (subscription.schedule.dayOfMonth ?? 1)) ||
       isActive !== subscription.isActive
     );
   });
@@ -349,8 +379,13 @@ export class EmailSubscriptionDialog {
       description:
         'Delivered every Monday at the selected time with a summary from the previous week.',
     },
+    {
+      value: 'monthly',
+      label: 'Monthly',
+      description:
+        'Delivered on the selected day each month with a summary from the previous 31 days.',
+    },
   ];
-
   protected readonly savedFilterSummary = computed<FilterDisplayItem[]>(() =>
     this.buildFilterSummary(this.getSavedDisplayFilterConfig()),
   );
@@ -479,7 +514,8 @@ export class EmailSubscriptionDialog {
     this.saveError.set(null);
     const formValue = this.form.getRawValue();
     const schedule = this.buildSchedule(formValue);
-    const rollingWindowDays = formValue.scheduleType === 'weekly' ? 7 : 1;
+    const rollingWindowDays =
+      formValue.scheduleType === 'monthly' ? 31 : formValue.scheduleType === 'weekly' ? 7 : 1;
     const subscription = this.existingSubscription();
     const storedFilterConfig = subscription
       ? this.getUpdatedStoredFilterConfig(subscription)
@@ -541,8 +577,13 @@ export class EmailSubscriptionDialog {
         this.saved.emit();
       },
       error: (err) => {
+        const message = err?.error ?? 'An unexpected error occurred. Please try again.';
         this.saving.set(false);
-        this.saveError.set(err?.error ?? 'An unexpected error occurred. Please try again.');
+        this.saveError.set(message);
+        this.toastService.error(
+          subscription.isActive ? 'Subscription Update Failed' : 'Subscription Activation Failed',
+          message,
+        );
       },
     });
   }
@@ -610,6 +651,7 @@ export class EmailSubscriptionDialog {
     return this.fb.group({
       scheduleType: ['daily', Validators.required],
       deliveryTime: [this.getTimeOption(8, 0), Validators.required],
+      dayOfMonth: [this.getDayOfMonthOption(1), Validators.required],
       isActive: [true],
     });
   }
@@ -618,6 +660,7 @@ export class EmailSubscriptionDialog {
     this.form.reset({
       scheduleType: 'daily',
       deliveryTime: this.getTimeOption(8, 0),
+      dayOfMonth: this.getDayOfMonthOption(1),
       isActive: true,
     });
   }
@@ -649,13 +692,17 @@ export class EmailSubscriptionDialog {
   }
 
   private buildSchedule(formValue: Record<string, unknown>): ScheduleConfig {
-    const type = formValue['scheduleType'] as 'daily' | 'weekly';
+    const type = formValue['scheduleType'] as 'daily' | 'weekly' | 'monthly';
     const selectedTime = this.asTimeOption(formValue['deliveryTime']);
+    const selectedDayOfMonth = this.asDayOfMonthOption(formValue['dayOfMonth']);
     const hour = selectedTime?.hour ?? 8;
     const minute = selectedTime?.minute ?? 0;
 
     if (type === 'weekly') {
       return { type: 'weekly', daysOfWeek: [1], hour, minute };
+    }
+    if (type === 'monthly') {
+      return { type: 'monthly', dayOfMonth: selectedDayOfMonth?.value ?? 1, hour, minute };
     }
 
     return { type: 'daily', hour, minute };
@@ -802,6 +849,7 @@ export class EmailSubscriptionDialog {
     this.form.patchValue({
       scheduleType: subscription.schedule.type,
       deliveryTime: this.getTimeOption(subscription.schedule.hour, subscription.schedule.minute),
+      dayOfMonth: this.getDayOfMonthOption(subscription.schedule.dayOfMonth ?? 1),
       isActive: subscription.isActive,
     });
   }
@@ -856,6 +904,16 @@ export class EmailSubscriptionDialog {
     return options;
   }
 
+  private buildDayOfMonthOptions(): DayOfMonthOption[] {
+    return Array.from({ length: 31 }, (_, index) => {
+      const value = index + 1;
+      return {
+        value,
+        label: this.formatDayOfMonthLabel(value),
+      };
+    });
+  }
+
   private formatTimeLabel(hour: number, minute: number): string {
     const ampm = hour >= 12 ? 'PM' : 'AM';
     const displayHour = hour % 12 || 12;
@@ -866,12 +924,35 @@ export class EmailSubscriptionDialog {
     return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
   }
 
+  private formatDayOfMonthLabel(dayOfMonth: number): string {
+    const mod100 = dayOfMonth % 100;
+    if (mod100 >= 11 && mod100 <= 13) {
+      return `${dayOfMonth}th`;
+    }
+    const suffix =
+      dayOfMonth % 10 === 1
+        ? 'st'
+        : dayOfMonth % 10 === 2
+          ? 'nd'
+          : dayOfMonth % 10 === 3
+            ? 'rd'
+            : 'th';
+    return `${dayOfMonth}${suffix}`;
+  }
+
   private getTimeOption(hour: number, minute: number): TimeOption {
     const key = this.toTimeKey(hour, minute);
     return (
       this.timeOptions.find((option) => option.key === key) ??
       this.timeOptions.find((option) => option.key === this.toTimeKey(8, 0)) ??
       this.timeOptions[0]
+    );
+  }
+
+  private getDayOfMonthOption(dayOfMonth: number): DayOfMonthOption {
+    return (
+      this.dayOfMonthOptions.find((option) => option.value === dayOfMonth) ??
+      this.dayOfMonthOptions[0]
     );
   }
 
@@ -884,6 +965,17 @@ export class EmailSubscriptionDialog {
       return null;
     }
     return this.getTimeOption(option.hour, option.minute);
+  }
+
+  private asDayOfMonthOption(value: unknown): DayOfMonthOption | null {
+    if (!value || typeof value !== 'object') {
+      return null;
+    }
+    const option = value as Partial<DayOfMonthOption>;
+    if (typeof option.value !== 'number') {
+      return null;
+    }
+    return this.getDayOfMonthOption(option.value);
   }
 
   private formatFieldName(field: string): string {

@@ -99,6 +99,30 @@ namespace UnifiedPlatform.Test.WebApi.NewProjects.Services
         }
 
         [TestMethod]
+        public async Task ToggleActiveAsync_WhenReactivationScheduleIsInvalid_ThrowsAndLeavesSubscriptionInactive()
+        {
+            await using var dbContext = CreateDbContext(nameof(ToggleActiveAsync_WhenReactivationScheduleIsInvalid_ThrowsAndLeavesSubscriptionInactive));
+            var service = CreateService(dbContext);
+
+            var subscription = await service.CreateAsync(CreateRequest("R"), Username);
+            await service.ToggleActiveAsync(subscription.Id, Username);
+
+            var stored = await dbContext.EmailSubscriptions.SingleAsync(x => x.Id == subscription.Id);
+            stored.ScheduleConfigJson = """{"type":"weekly","hour":8,"minute":0}""";
+            stored.NextExecutionUtc = null;
+            await dbContext.SaveChangesAsync();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.ToggleActiveAsync(subscription.Id, Username));
+
+            dbContext.ChangeTracker.Clear();
+
+            var reloaded = await dbContext.EmailSubscriptions.SingleAsync(x => x.Id == subscription.Id);
+            Assert.IsFalse(reloaded.IsActive);
+            Assert.IsNull(reloaded.NextExecutionUtc);
+        }
+
+        [TestMethod]
         public async Task DeleteAsync_DeletesOnlyTheTargetSubscription()
         {
             await using var dbContext = CreateDbContext(nameof(DeleteAsync_DeletesOnlyTheTargetSubscription));

@@ -84,6 +84,58 @@ public class ScheduledEmailWorkerTests
     }
 
     [TestMethod]
+    public async Task ProcessDueSubscriptionsAsync_OnSuccessfulSend_SetsNextExecutionUtc()
+    {
+        var queueMock = new Mock<INotificationQueueService>();
+        queueMock
+            .Setup(x => x.QueueEmailAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<bool>(),
+                It.IsAny<long?>(),
+                It.IsAny<NotificationPriority>(),
+                It.IsAny<List<int>?>()))
+            .ReturnsAsync(123);
+
+        var generatorMock = new Mock<ISubscriptionReportGenerator>();
+        generatorMock.SetupGet(x => x.ModuleCode).Returns("NewProjects");
+        generatorMock
+            .Setup(x => x.GenerateReportAsync(
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<long>()))
+            .ReturnsAsync(new SubscriptionReportResult
+            {
+                Subject = "Generated Subject",
+                HtmlBody = "<p>Generated Body</p>",
+                MatchingRecordCount = 1,
+            });
+
+        var databaseName = CreateDatabaseName();
+        await using var seedContext = CreateDbContext(databaseName);
+        await SeedSubscriptionAsync(
+            seedContext,
+            CreateSubscription(scheduleConfigJson: """{"type":"weekly","daysOfWeek":[1],"hour":9,"minute":30}"""));
+        var worker = CreateWorker(databaseName, queueMock.Object, generatorMock.Object);
+        var before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        await InvokeProcessAsync(worker);
+
+        await using var assertContext = CreateDbContext(databaseName);
+        var subscription = await assertContext.EmailSubscriptions.SingleAsync();
+
+        Assert.AreEqual(0, subscription.ConsecutiveFailures);
+        Assert.IsNull(subscription.LastErrorMessage);
+        Assert.IsNotNull(subscription.LastExecutionUtc);
+        Assert.IsNotNull(subscription.NextExecutionUtc);
+        Assert.IsTrue(subscription.NextExecutionUtc > before);
+    }
+
+    [TestMethod]
     public async Task ProcessDueSubscriptionsAsync_WhenQueueingFails_SchedulesRetryInsteadOfNextRegularRun()
     {
         var queueMock = new Mock<INotificationQueueService>();
@@ -134,6 +186,69 @@ public class ScheduledEmailWorkerTests
         Assert.IsNotNull(subscription.NextExecutionUtc);
         Assert.IsTrue(subscription.NextExecutionUtc > before);
         Assert.IsTrue(subscription.NextExecutionUtc < before + (long)TimeSpan.FromHours(2).TotalMilliseconds);
+    }
+
+    [TestMethod]
+    public async Task ProcessDueSubscriptionsAsync_WhenStoredScheduleIsInvalid_DisablesSubscriptionWithoutRetryingEmail()
+    {
+        var queueMock = new Mock<INotificationQueueService>();
+        queueMock
+            .Setup(x => x.QueueEmailAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<bool>(),
+                It.IsAny<long?>(),
+                It.IsAny<NotificationPriority>(),
+                It.IsAny<List<int>?>()))
+            .ReturnsAsync(123);
+
+        var generatorMock = new Mock<ISubscriptionReportGenerator>();
+        generatorMock.SetupGet(x => x.ModuleCode).Returns("NewProjects");
+        generatorMock
+            .Setup(x => x.GenerateReportAsync(
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<long>()))
+            .ReturnsAsync(new SubscriptionReportResult
+            {
+                Subject = "Generated Subject",
+                HtmlBody = "<p>Generated Body</p>",
+                MatchingRecordCount = 1,
+            });
+
+        var databaseName = CreateDatabaseName();
+        await using var seedContext = CreateDbContext(databaseName);
+        await SeedSubscriptionAsync(
+            seedContext,
+            CreateSubscription(scheduleConfigJson: """{"type":"weekly","hour":9,"minute":30}"""));
+        var worker = CreateWorker(databaseName, queueMock.Object, generatorMock.Object);
+
+        await InvokeProcessAsync(worker);
+        await InvokeProcessAsync(worker);
+
+        await using var assertContext = CreateDbContext(databaseName);
+        var subscription = await assertContext.EmailSubscriptions.SingleAsync();
+
+        Assert.AreEqual(1, subscription.ConsecutiveFailures);
+        Assert.AreEqual("Unable to calculate next execution time for the stored schedule and timezone.", subscription.LastErrorMessage);
+        Assert.IsFalse(subscription.IsActive);
+        Assert.IsNull(subscription.NextExecutionUtc);
+        Assert.IsNotNull(subscription.LastExecutionUtc);
+        queueMock.Verify(
+            x => x.QueueEmailAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<bool>(),
+                It.IsAny<long?>(),
+                It.IsAny<NotificationPriority>(),
+                It.IsAny<List<int>?>()),
+            Times.Once);
     }
 
     [TestMethod]

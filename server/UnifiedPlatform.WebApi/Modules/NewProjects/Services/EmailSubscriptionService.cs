@@ -17,6 +17,10 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
         private const string ProposalsChargeType = "P";
         private const string ProjectsSubject = "New Signed Projects";
         private const string ProposalsSubject = "New Proposals";
+        private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
 
         private readonly UnifiedPlatformDataContext _dbContext;
         private readonly IUserService _userService;
@@ -187,16 +191,27 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             }
 
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            subscription.IsActive = !subscription.IsActive;
             subscription.ModifiedUtc = now;
             subscription.ModifiedBy = username;
 
             if (subscription.IsActive)
             {
-                subscription.NextExecutionUtc = ScheduleCalculator.CalculateNextExecutionUtc(
+                subscription.IsActive = false;
+            }
+            else
+            {
+                var nextExecutionUtc = ScheduleCalculator.CalculateNextExecutionUtc(
                     subscription.ScheduleConfigJson,
                     subscription.TimeZoneId,
                     now);
+
+                if (!nextExecutionUtc.HasValue)
+                {
+                    throw new InvalidOperationException("Unable to calculate next execution time for the stored schedule and timezone");
+                }
+
+                subscription.IsActive = true;
+                subscription.NextExecutionUtc = nextExecutionUtc.Value;
             }
 
             await _dbContext.SaveChangesAsync();
@@ -218,10 +233,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
         {
             try
             {
-                var parsedFilterConfig = filterConfig.Deserialize<NewProjectsFilterConfig>(new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
+                var parsedFilterConfig = filterConfig.Deserialize<NewProjectsFilterConfig>(CaseInsensitiveJsonOptions);
 
                 var chargeType = parsedFilterConfig?.ChargeType?.Trim();
                 return string.Equals(chargeType, ProposalsChargeType, StringComparison.OrdinalIgnoreCase)
@@ -284,7 +296,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
 
         private static EmailSubscriptionViewModel MapToViewModel(EmailSubscription subscription)
         {
-            var schedule = JsonSerializer.Deserialize<ScheduleConfig>(subscription.ScheduleConfigJson) ?? new ScheduleConfig
+            var schedule = JsonSerializer.Deserialize<ScheduleConfig>(subscription.ScheduleConfigJson, CaseInsensitiveJsonOptions) ?? new ScheduleConfig
             {
                 Type = "daily",
                 Hour = 8,
@@ -352,10 +364,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects.Services
             NewProjectsFilterConfig? parsedFilterConfig;
             try
             {
-                parsedFilterConfig = filterConfig.Deserialize<NewProjectsFilterConfig>(new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
+                parsedFilterConfig = filterConfig.Deserialize<NewProjectsFilterConfig>(CaseInsensitiveJsonOptions);
             }
             catch (JsonException)
             {

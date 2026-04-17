@@ -28,4 +28,28 @@ public class ScheduleCalculatorTests
             new DateTimeOffset(2026, 3, 31, 8, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
             nextExecutionUtc.Value);
     }
+
+    [TestMethod]
+    public void CalculateNextExecutionUtc_CamelCaseScheduleJson_IsSupported()
+    {
+        var scheduleConfigJson = """
+            {
+              "type": "weekly",
+              "daysOfWeek": [1],
+              "hour": 9,
+              "minute": 30
+            }
+            """;
+        var afterUtcMs = new DateTimeOffset(2026, 3, 9, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+        var nextExecutionUtc = ScheduleCalculator.CalculateNextExecutionUtc(
+            scheduleConfigJson,
+            "Etc/UTC",
+            afterUtcMs);
+
+        Assert.IsNotNull(nextExecutionUtc);
+        Assert.AreEqual(
+            new DateTimeOffset(2026, 3, 16, 9, 30, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
+            nextExecutionUtc.Value);
+    }
 }

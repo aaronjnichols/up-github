@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { ToastService } from 'app/components/toast/toast.service';
+import { of, throwError } from 'rxjs';
 
 import { EmailSubscriptionDialog } from 'app/modules/newProjects/components/email-subscription-dialog';
 import { EmailSubscriptionService } from 'app/modules/newProjects/services/email-subscription';
@@ -9,12 +10,27 @@ import { EmailSubscriptionViewModel } from 'app/modules/newProjects/viewmodels/e
 describe('EmailSubscriptionDialog', () => {
   let component: EmailSubscriptionDialog;
   let fixture: ComponentFixture<EmailSubscriptionDialog>;
+  let existingSubscriptionInput: EmailSubscriptionViewModel | null;
+  let chargeTypeInput = 'R';
+  let currentFilterConfigInput: {
+    agGridFilterModel: Record<string, unknown>;
+    agGridFieldLabels?: Record<string, string>;
+    profitCenters: string[];
+    orgLevels: Record<number, unknown[]>;
+    orgLevelLabels: Record<number, string>;
+  };
 
   const emailSubscriptionServiceMock = {
     create: vi.fn(() => of({})),
     update: vi.fn(() => of({})),
     toggle: vi.fn(() => of({})),
     delete: vi.fn(() => of(undefined)),
+  };
+  const toastServiceMock = {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
   };
 
   const existingSubscription: EmailSubscriptionViewModel = {
@@ -52,8 +68,15 @@ describe('EmailSubscriptionDialog', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: EmailSubscriptionService, useValue: emailSubscriptionServiceMock },
+        { provide: ToastService, useValue: toastServiceMock },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(EmailSubscriptionDialog, {
+        set: {
+          template: '',
+        },
+      })
+      .compileComponents();
   });
 
   function createDialog(
@@ -75,10 +98,13 @@ describe('EmailSubscriptionDialog', () => {
   ): void {
     fixture = TestBed.createComponent(EmailSubscriptionDialog);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('visible', true);
-    fixture.componentRef.setInput('currentFilterConfig', currentFilterConfig);
-    fixture.componentRef.setInput('chargeType', chargeType);
-    fixture.componentRef.setInput('existingSubscription', existing);
+    existingSubscriptionInput = existing;
+    chargeTypeInput = chargeType;
+    currentFilterConfigInput = currentFilterConfig;
+    vi.spyOn(component, 'currentFilterConfig').mockImplementation(() => currentFilterConfigInput);
+    vi.spyOn(component, 'chargeType').mockImplementation(() => chargeTypeInput);
+    vi.spyOn(component, 'existingSubscription').mockImplementation(() => existingSubscriptionInput);
+    component.visible.set(true);
     fixture.detectChanges();
   }
 
@@ -97,7 +123,6 @@ describe('EmailSubscriptionDialog', () => {
 
   it('should deactivate via toggle and emit saved', () => {
     createDialog(existingSubscription);
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
 
     const savedSpy = vi.fn();
     component.saved.subscribe(savedSpy);
@@ -110,9 +135,33 @@ describe('EmailSubscriptionDialog', () => {
     expect(component.visible()).toBe(false);
   });
 
+  it('should show a toast when activation fails', () => {
+    emailSubscriptionServiceMock.toggle.mockReturnValueOnce(
+      throwError(() => ({
+        error: 'Unable to calculate next execution time for the stored schedule and timezone',
+      })),
+    );
+    createDialog({
+      ...existingSubscription,
+      isActive: false,
+      nextExecutionUtc: undefined,
+    });
+
+    (component as unknown as { toggleActive: () => void }).toggleActive();
+    fixture.detectChanges();
+
+    expect(toastServiceMock.error).toHaveBeenCalledWith(
+      'Subscription Activation Failed',
+      'Unable to calculate next execution time for the stored schedule and timezone',
+    );
+    expect((component as unknown as { saveError: () => string | null }).saveError()).toBe(
+      'Unable to calculate next execution time for the stored schedule and timezone',
+    );
+    expect(component.visible()).toBe(true);
+  });
+
   it('should delete subscription and emit saved', () => {
     createDialog(existingSubscription);
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
 
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const savedSpy = vi.fn();
@@ -140,13 +189,6 @@ describe('EmailSubscriptionDialog', () => {
 
   it('should use New Signed Projects subject for project subscription create', () => {
     createDialog(null, 'R');
-    vi.spyOn(component, 'chargeType').mockReturnValue('R');
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
-      agGridFilterModel: {},
-      profitCenters: [],
-      orgLevels: {},
-      orgLevelLabels: {},
-    });
 
     (component as unknown as { save: () => void }).save();
 
@@ -155,16 +197,33 @@ describe('EmailSubscriptionDialog', () => {
     );
   });
 
+  it('should create a monthly subscription with the selected day of month', () => {
+    createDialog(null, 'R');
+
+    const form = (component as unknown as { form: { patchValue: (value: unknown) => void } }).form;
+    form.patchValue({
+      scheduleType: 'monthly',
+      dayOfMonth: { value: 15, label: '15th' },
+    });
+    fixture.detectChanges();
+
+    (component as unknown as { save: () => void }).save();
+
+    expect(emailSubscriptionServiceMock.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rollingWindowDays: 31,
+        schedule: {
+          type: 'monthly',
+          dayOfMonth: 15,
+          hour: 8,
+          minute: 0,
+        },
+      }),
+    );
+  });
+
   it('should use New Proposals subject for proposal subscription update', () => {
     createDialog(existingSubscription, 'P');
-    vi.spyOn(component, 'chargeType').mockReturnValue('P');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
-      agGridFilterModel: {},
-      profitCenters: [],
-      orgLevels: {},
-      orgLevelLabels: {},
-    });
     (
       component as unknown as { toggleChangeSelection: (id: string, selected: boolean) => void }
     ).toggleChangeSelection('profitCenters', true);
@@ -178,9 +237,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should use saved subscription filters in edit mode summary', () => {
-    createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
       },
@@ -198,9 +255,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should not include content type in filter summaries', () => {
-    createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {},
       profitCenters: ['PC-From-Page'],
       orgLevels: {},
@@ -227,15 +282,15 @@ describe('EmailSubscriptionDialog', () => {
           '{"chargeType":"P","agGridFilterModel":{"projectName":{"filterType":"text","type":"contains","filter":"FromJson"}},"profitCenters":["PC-From-Json"],"orgLevels":{}}',
       },
       'R',
-    );
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
-      agGridFilterModel: {
-        projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
+      {
+        agGridFilterModel: {
+          projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
+        },
+        profitCenters: ['PC-From-Page'],
+        orgLevels: {},
+        orgLevelLabels: {},
       },
-      profitCenters: ['PC-From-Page'],
-      orgLevels: {},
-      orgLevelLabels: {},
-    });
+    );
 
     const summary = (
       component as unknown as { savedFilterSummary: () => { label: string; value: string }[] }
@@ -268,11 +323,11 @@ describe('EmailSubscriptionDialog', () => {
   it('should reset the form defaults after closing an existing subscription', () => {
     createDialog(existingSubscription, 'P');
 
-    fixture.componentRef.setInput('visible', false);
+    component.visible.set(false);
     fixture.detectChanges();
-    fixture.componentRef.setInput('existingSubscription', null);
-    fixture.componentRef.setInput('chargeType', 'R');
-    fixture.componentRef.setInput('visible', true);
+    existingSubscriptionInput = null;
+    chargeTypeInput = 'R';
+    component.visible.set(true);
     fixture.detectChanges();
 
     const form = (
@@ -281,6 +336,7 @@ describe('EmailSubscriptionDialog', () => {
           getRawValue: () => {
             scheduleType: string;
             deliveryTime: { hour: number; minute: number };
+            dayOfMonth: { value: number; label: string };
             isActive: boolean;
           };
         };
@@ -291,6 +347,7 @@ describe('EmailSubscriptionDialog', () => {
     expect(formValue.scheduleType).toBe('daily');
     expect(formValue.deliveryTime.hour).toBe(8);
     expect(formValue.deliveryTime.minute).toBe(0);
+    expect(formValue.dayOfMonth.value).toBe(1);
     expect(formValue.isActive).toBe(true);
   });
 
@@ -368,10 +425,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should apply all filter differences by default on update in edit mode', () => {
-    createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'chargeType').mockReturnValue('R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
       },
@@ -398,9 +452,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should expose differences between saved and current filters in edit mode', () => {
-    createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
       },
@@ -418,8 +470,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should classify filter comparisons as added, removed, changed, and unchanged', () => {
-    createDialog(existingSubscription, 'R');
-    fixture.componentRef.setInput('currentFilterConfig', {
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
         office: { filterType: 'text', type: 'equals', filter: 'Southfield' },
@@ -428,7 +479,6 @@ describe('EmailSubscriptionDialog', () => {
       orgLevels: {},
       orgLevelLabels: {},
     });
-    fixture.detectChanges();
 
     const comparisons = (
       component as unknown as {
@@ -442,8 +492,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should include matching filters as unchanged comparisons', () => {
-    createDialog(existingSubscription, 'R');
-    fixture.componentRef.setInput('currentFilterConfig', {
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'Alpha' },
       },
@@ -451,7 +500,6 @@ describe('EmailSubscriptionDialog', () => {
       orgLevels: {},
       orgLevelLabels: {},
     });
-    fixture.detectChanges();
 
     const unchangedComparisons = (
       component as unknown as {
@@ -464,10 +512,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should apply selected filter differences on update in edit mode', () => {
-    createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'chargeType').mockReturnValue('R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
       },
@@ -501,7 +546,6 @@ describe('EmailSubscriptionDialog', () => {
       orgLevels: {},
       orgLevelLabels: {},
     });
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
     const form = (component as unknown as { form: { patchValue: (value: unknown) => void } }).form;
     form.patchValue({
       scheduleType: existingSubscription.schedule.type,
@@ -519,9 +563,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should select all available filter differences by default in edit mode', () => {
-    createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
+    createDialog(existingSubscription, 'R', {
       agGridFilterModel: {
         projectName: { filterType: 'text', type: 'contains', filter: 'FromCurrentPage' },
       },
@@ -529,7 +571,6 @@ describe('EmailSubscriptionDialog', () => {
       orgLevels: {},
       orgLevelLabels: {},
     });
-    fixture.detectChanges();
 
     const selectedChangeIds = (
       component as unknown as { selectedChangeIds: () => Set<string> }
@@ -541,7 +582,6 @@ describe('EmailSubscriptionDialog', () => {
 
   it('should enable save in edit mode when a form value changes', () => {
     createDialog(existingSubscription, 'R');
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
 
     const form = (component as unknown as { form: { patchValue: (value: unknown) => void } }).form;
     form.patchValue({ isActive: false });
@@ -550,6 +590,39 @@ describe('EmailSubscriptionDialog', () => {
     const canSave = (component as unknown as { canSave: () => boolean }).canSave();
 
     expect(canSave).toBe(true);
+  });
+
+  it('should populate the monthly day of month when editing a monthly subscription', () => {
+    createDialog({
+      ...existingSubscription,
+      subject: 'Monthly New Projects',
+      rollingWindowDays: 31,
+      schedule: {
+        type: 'monthly',
+        dayOfMonth: 12,
+        hour: 9,
+        minute: 30,
+      },
+    });
+
+    const form = (
+      component as unknown as {
+        form: {
+          getRawValue: () => {
+            scheduleType: string;
+            deliveryTime: { hour: number; minute: number };
+            dayOfMonth: { value: number; label: string };
+            isActive: boolean;
+          };
+        };
+      }
+    ).form;
+    const formValue = form.getRawValue();
+
+    expect(formValue.scheduleType).toBe('monthly');
+    expect(formValue.deliveryTime.hour).toBe(9);
+    expect(formValue.deliveryTime.minute).toBe(30);
+    expect(formValue.dayOfMonth.value).toBe(12);
   });
 
   it('should keep active toggle change and allow save when there are no filter differences', () => {
@@ -561,7 +634,6 @@ describe('EmailSubscriptionDialog', () => {
       orgLevels: {},
       orgLevelLabels: {},
     });
-    vi.spyOn(component, 'existingSubscription').mockReturnValue(existingSubscription);
 
     const form = (
       component as unknown as {
@@ -573,15 +645,6 @@ describe('EmailSubscriptionDialog', () => {
     ).form;
     form.patchValue({ isActive: false });
     fixture.detectChanges();
-    fixture.componentRef.setInput('currentFilterConfig', {
-      agGridFilterModel: {
-        projectName: { filterType: 'text', type: 'contains', filter: 'Alpha' },
-      },
-      profitCenters: ['PC-From-Subscription'],
-      orgLevels: {},
-      orgLevelLabels: {},
-    });
-    fixture.detectChanges();
 
     const canSave = (component as unknown as { canSave: () => boolean }).canSave();
     const isActive = form.getRawValue().isActive;
@@ -591,14 +654,7 @@ describe('EmailSubscriptionDialog', () => {
   });
 
   it('should normalize lowercase proposal charge type for subject mapping', () => {
-    createDialog(null, 'p');
-    vi.spyOn(component, 'chargeType').mockReturnValue(' p ');
-    vi.spyOn(component, 'currentFilterConfig').mockReturnValue({
-      agGridFilterModel: {},
-      profitCenters: [],
-      orgLevels: {},
-      orgLevelLabels: {},
-    });
+    createDialog(null, ' p ');
 
     (component as unknown as { save: () => void }).save();
 

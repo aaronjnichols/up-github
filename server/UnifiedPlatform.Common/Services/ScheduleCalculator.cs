@@ -8,6 +8,11 @@ namespace UnifiedPlatform.Common.Services
     /// </summary>
     public static class ScheduleCalculator
     {
+        private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
         /// <summary>
         /// Calculates the next execution time for a scheduled subscription.
         /// </summary>
@@ -19,7 +24,7 @@ namespace UnifiedPlatform.Common.Services
         {
             try
             {
-                var config = JsonSerializer.Deserialize<ScheduleConfig>(scheduleConfigJson);
+                var config = JsonSerializer.Deserialize<ScheduleConfig>(scheduleConfigJson, CaseInsensitiveJsonOptions);
                 if (config == null)
                     return null;
 

@@ -187,13 +187,36 @@ namespace UnifiedPlatform.Service.Workers
                         isHtml: true);
                 }
 
-                subscription.LastExecutionUtc = now;
-                subscription.ConsecutiveFailures = 0;
-                subscription.LastErrorMessage = null;
-                subscription.NextExecutionUtc = ScheduleCalculator.CalculateNextExecutionUtc(
+                var nextExecutionUtc = ScheduleCalculator.CalculateNextExecutionUtc(
                     subscription.ScheduleConfigJson,
                     subscription.TimeZoneId,
                     now);
+                if (!nextExecutionUtc.HasValue)
+                {
+                    subscription.ConsecutiveFailures++;
+                    subscription.LastErrorMessage = "Unable to calculate next execution time for the stored schedule and timezone.";
+                    subscription.LastExecutionUtc = now;
+                    subscription.IsActive = false;
+                    subscription.NextExecutionUtc = null;
+                    subscription.ModifiedUtc = now;
+                    subscription.ModifiedBy = WorkerIdentifier;
+
+                    await dbContext.SaveChangesAsync(ct);
+                    if (transaction != null)
+                    {
+                        await transaction.CommitAsync(ct);
+                    }
+
+                    _logger.LogError(
+                        "Disabling subscription {SubscriptionId} because the next execution time could not be calculated from the stored schedule.",
+                        subscription.Id);
+                    return;
+                }
+
+                subscription.LastExecutionUtc = now;
+                subscription.ConsecutiveFailures = 0;
+                subscription.LastErrorMessage = null;
+                subscription.NextExecutionUtc = nextExecutionUtc.Value;
                 subscription.ModifiedUtc = now;
                 subscription.ModifiedBy = WorkerIdentifier;
 
