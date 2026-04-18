@@ -50,6 +50,7 @@ type SectionFormModel = {
   columnOffset: FormControl<number>;
   isCollapsible: FormControl<boolean>;
   isCollapsedByDefault: FormControl<boolean>;
+  constrainDateOptionsToDashboardRange: FormControl<boolean>;
   backgroundColor: FormControl<string>;
   textColor: FormControl<string>;
   borderStyle: FormControl<string>;
@@ -110,16 +111,14 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                 (click)="activeTab.set('styling')">
                 Styling
               </button>
-              @if (isEditing()) {
-                <button
-                  role="tab"
-                  type="button"
-                  class="tab"
-                  [class.tab-active]="activeTab() === 'date-options'"
-                  (click)="activeTab.set('date-options')">
-                  Date Options
-                </button>
-              }
+              <button
+                role="tab"
+                type="button"
+                class="tab"
+                [class.tab-active]="activeTab() === 'date-options'"
+                (click)="activeTab.set('date-options')">
+                Date Options
+              </button>
             </div>
 
             <form
@@ -270,65 +269,86 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
                 <div class="flex flex-col gap-4">
                   <div class="flex items-center justify-between">
                     <h3 class="text-sm font-bold">Section-Specific Date Options</h3>
-                    <app-button
-                      text="Add Option"
-                      icon="add"
-                      classes="btn-sm"
-                      color="Primary"
-                      (click)="openAddDateOptionDialog()" />
+                    @if (isEditing()) {
+                      <app-button
+                        text="Add Option"
+                        icon="add"
+                        classes="btn-sm"
+                        color="Primary"
+                        (click)="openAddDateOptionDialog()" />
+                    }
                   </div>
                   <p class="text-xs opacity-60">
                     If any date options are defined here, they will override the dashboard-level
                     options for this section.
                   </p>
-                  <div
-                    class="flex flex-col gap-2"
-                    cdkDropList
-                    (cdkDropListDropped)="onDrop($event)">
-                    @for (option of sectionDateOptions(); track option.id) {
-                      <div
-                        class="flex items-center justify-between rounded-lg border border-base-300 bg-base-200/30 p-3"
-                        cdkDrag>
-                        <div class="flex items-center gap-3">
-                          <div
-                            class="cursor-grab opacity-40 hover:opacity-100 active:cursor-grabbing"
-                            cdkDragHandle>
-                            <app-icon iconCode="drag_indicator" />
-                          </div>
-                          <div>
-                            <div class="text-sm font-bold">{{ option.label }}</div>
-                            <div class="text-xs opacity-60">
-                              {{ option.dateRangeType }}
-                              @if (option.isDefault) {
-                                (Default)
-                              }
+                  <label class="label cursor-pointer justify-start gap-3">
+                    <input
+                      id="constrain-section-date-options-toggle"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-sm"
+                      [formControl]="sectionForm.controls.constrainDateOptionsToDashboardRange" />
+                    <span class="label-text">
+                      Constrain section date options to the selected dashboard date range
+                    </span>
+                  </label>
+                  @if (isEditing()) {
+                    <div
+                      class="flex flex-col gap-2"
+                      cdkDropList
+                      (cdkDropListDropped)="onDrop($event)">
+                      @for (option of sectionDateOptions(); track option.id) {
+                        <div
+                          class="flex items-center justify-between rounded-lg border border-base-300 bg-base-200/30 p-3"
+                          cdkDrag>
+                          <div class="flex items-center gap-3">
+                            <div
+                              class="cursor-grab opacity-40 hover:opacity-100 active:cursor-grabbing"
+                              cdkDragHandle>
+                              <app-icon iconCode="drag_indicator" />
+                            </div>
+                            <div>
+                              <div class="text-sm font-bold">{{ option.label }}</div>
+                              <div class="text-xs opacity-60">
+                                {{ option.dateRangeType }}
+                                @if (option.isDefault) {
+                                  (Default)
+                                }
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <div class="flex gap-2">
-                          <app-button
-                            text="Edit"
-                            icon="edit"
-                            classes="btn-ghost btn-xs"
-                            (click)="openEditDateOptionDialog(option)" />
-                        </div>
+                          <div class="flex gap-2">
+                            <app-button
+                              text="Edit"
+                              icon="edit"
+                              classes="btn-ghost btn-xs"
+                              (click)="openEditDateOptionDialog(option)" />
+                          </div>
 
+                          <div
+                            class="drag-placeholder rounded-lg bg-base-200/50"
+                            *cdkDragPlaceholder></div>
+                        </div>
+                      }
+                      @if (sectionDateOptions().length === 0) {
                         <div
-                          class="drag-placeholder rounded-lg bg-base-200/50"
-                          *cdkDragPlaceholder></div>
-                      </div>
-                    }
-                    @if (sectionDateOptions().length === 0) {
-                      <div class="rounded-lg border border-dashed border-base-300 p-8 text-center">
-                        <div class="text-sm opacity-60">
-                          No section-specific date options defined.
+                          class="rounded-lg border border-dashed border-base-300 p-8 text-center">
+                          <div class="text-sm opacity-60">
+                            No section-specific date options defined.
+                          </div>
+                          <div class="text-xs opacity-40">
+                            The dashboard-level options will be used.
+                          </div>
                         </div>
-                        <div class="text-xs opacity-40">
-                          The dashboard-level options will be used.
-                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="rounded-lg border border-dashed border-base-300 p-6 text-center">
+                      <div class="text-sm opacity-60">
+                        Save the section before adding section-specific date options.
                       </div>
-                    }
-                  </div>
+                    </div>
+                  }
                 </div>
               }
 
@@ -384,20 +404,20 @@ export type SectionFormValue = Omit<SectionBindingModel, 'dashboardId' | 'displa
           </div>
         </div>
       }
-      <app-date-option-form
-        [isOpen]="isDateOptionDialogOpen()"
-        [isEditing]="isEditingDateOption()"
-        [option]="currentDateOption()"
-        (save)="saveDateOption($event)"
-        (delete)="deleteDateOption($event.id); closeDateOptionDialog()"
-        (closeDialog)="closeDateOptionDialog()" />
     </app-modal>
+    <app-date-option-form
+      [isOpen]="isDateOptionDialogOpen()"
+      [isEditing]="isEditingDateOption()"
+      [option]="currentDateOption()"
+      (save)="saveDateOption($event)"
+      (delete)="deleteDateOption($event.id); closeDateOptionDialog()"
+      (closeDialog)="closeDateOptionDialog()" />
   `,
 })
 export class SectionFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly isOpen = input.required<boolean>();
+  readonly isOpen = input<boolean>(false);
   /** Indicates whether the form is editing an existing section or creating a new one. */
   readonly isEditing = input<boolean>(false);
   /** Section being edited; null when creating a new section. */
@@ -433,6 +453,7 @@ export class SectionFormComponent {
     columnOffset: this.fb.control(0),
     isCollapsible: this.fb.control(false),
     isCollapsedByDefault: this.fb.control(false),
+    constrainDateOptionsToDashboardRange: this.fb.control(false),
     backgroundColor: this.fb.control('bg-base-100'),
     textColor: this.fb.control('text-base-content'),
     borderStyle: this.fb.control('solid'),
@@ -492,6 +513,7 @@ export class SectionFormComponent {
           columnOffset: section.columnOffset || 0,
           isCollapsible: section.isCollapsible,
           isCollapsedByDefault: section.isCollapsedByDefault,
+          constrainDateOptionsToDashboardRange: section.constrainDateOptionsToDashboardRange,
           backgroundColor: section.backgroundColor || 'bg-base-100',
           textColor: section.textColor || 'text-base-content',
           borderStyle: section.borderStyle || 'solid',
@@ -510,6 +532,7 @@ export class SectionFormComponent {
           columnOffset: 0,
           isCollapsible: false,
           isCollapsedByDefault: false,
+          constrainDateOptionsToDashboardRange: false,
           backgroundColor: 'bg-base-100',
           textColor: 'text-base-content',
           borderStyle: 'solid',

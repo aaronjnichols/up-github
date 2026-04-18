@@ -43,7 +43,7 @@ import { Icon } from 'app/components/icon/icon';
 })
 export class ColumnSpanPickerComponent {
   /** Current span value */
-  readonly value = input.required<number>();
+  readonly value = input<number>(1);
   /** Maximum number of columns available */
   readonly maxColumns = input<number>(2);
 

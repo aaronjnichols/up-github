@@ -11,7 +11,9 @@ import { resolveDateOption, ResolvedDateRange } from '../../utils/date-option-re
     <app-dropdown
       [items]="options()"
       [selectedItem]="selectedOption()"
+      [disabled]="disabled()"
       [trackBy]="trackById"
+      [controlSize]="controlSize()"
       (selectionChange)="onSelectionChange($event)"
       [placeholder]="placeholder()"
       [maxItems]="10"
@@ -34,8 +36,10 @@ import { resolveDateOption, ResolvedDateRange } from '../../utils/date-option-re
   `,
 })
 export class DateOptionDropdownComponent {
-  readonly options = input.required<DateOptionViewModel[]>();
+  readonly options = input<DateOptionViewModel[]>([]);
+  readonly disabled = input<boolean>(false);
   readonly placeholder = input<string>('Select date range...');
+  readonly controlSize = input<number>(48);
 
   readonly selectionChange = output<ResolvedDateRange>();
 
@@ -44,11 +48,24 @@ export class DateOptionDropdownComponent {
   constructor() {
     effect(() => {
       const opts = this.options();
-      if (opts.length > 0 && !this.selectedOption()) {
-        const defaultOpt = opts.find((o) => o.isDefault) || opts[0];
-        this.selectedOption.set(defaultOpt);
-        this.emitResolvedRange(defaultOpt);
+      const selectedOption = this.selectedOption();
+
+      if (opts.length === 0) {
+        if (selectedOption) {
+          this.selectedOption.set(null);
+        }
+        return;
       }
+
+      const selectedStillExists =
+        selectedOption !== null && opts.some((option) => option.id === selectedOption.id);
+      if (selectedStillExists) {
+        return;
+      }
+
+      const defaultOpt = opts.find((o) => o.isDefault) || opts[0];
+      this.selectedOption.set(defaultOpt);
+      this.emitResolvedRange(defaultOpt);
     });
   }
 

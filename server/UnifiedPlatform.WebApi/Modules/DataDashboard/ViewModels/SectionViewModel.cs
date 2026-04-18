@@ -13,6 +13,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels
         public int ColumnOffset { get; set; }
         public bool IsCollapsible { get; set; }
         public bool IsCollapsedByDefault { get; set; }
+        public bool ConstrainDateOptionsToDashboardRange { get; set; }
         public string? BackgroundColor { get; set; }
         public string? BorderStyle { get; set; }
         public string? BorderColor { get; set; }

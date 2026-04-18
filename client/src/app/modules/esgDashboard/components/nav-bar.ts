@@ -7,15 +7,15 @@ import { NavBar } from 'app/components/nav-bar/nav-bar';
   imports: [NavBar, NavBarItemInternalLink],
   template: `
     <app-nav-bar
-      pageTitle="ESG Dashboard"
+      pageTitle="Corporate Sustainability Dashboard"
       [showFeedback]="true"
       [showHelp]="true"
       (helpRequested)="helpRequested.emit()">
-      <app-nav-bar-item-internal-link [routerLink]="'/esg-dashboard'">
+      <app-nav-bar-item-internal-link [routerLink]="'/corporate-sustainability-dashboard'">
         Home
       </app-nav-bar-item-internal-link>
       @if (isAdmin()) {
-        <app-nav-bar-item-internal-link [routerLink]="'/esg-dashboard/admin'">
+        <app-nav-bar-item-internal-link [routerLink]="'/corporate-sustainability-dashboard/admin'">
           Admin
         </app-nav-bar-item-internal-link>
       }

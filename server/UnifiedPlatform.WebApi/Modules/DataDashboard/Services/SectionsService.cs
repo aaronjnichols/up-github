@@ -51,6 +51,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
                 ColumnOffset = section.ColumnOffset,
                 IsCollapsible = section.IsCollapsible,
                 IsCollapsedByDefault = section.IsCollapsedByDefault,
+                ConstrainDateOptionsToDashboardRange = section.ConstrainDateOptionsToDashboardRange,
                 BackgroundColor = section.BackgroundColor,
                 BorderStyle = section.BorderStyle,
                 BorderColor = section.BorderColor,
@@ -90,6 +91,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard.Services
             entity.ColumnOffset = section.ColumnOffset;
             entity.IsCollapsible = section.IsCollapsible;
             entity.IsCollapsedByDefault = section.IsCollapsedByDefault;
+            entity.ConstrainDateOptionsToDashboardRange = section.ConstrainDateOptionsToDashboardRange;
             entity.BackgroundColor = section.BackgroundColor;
             entity.BorderStyle = section.BorderStyle;
             entity.BorderColor = section.BorderColor;

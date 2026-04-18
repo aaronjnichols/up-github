@@ -68,6 +68,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
                 Id = 10,
                 DashboardId = 99,
                 IsActive = true,
+                ConstrainDateOptionsToDashboardRange = true,
                 Dashboard = new DataDashboardDashboard { Id = 99, IsPublic = false },
                 DisplayOrder = 0,
                 CreatedUtc = 0,
@@ -87,6 +88,106 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
             var okResult = result as Ok<SectionViewModel>;
             Assert.IsNotNull(okResult);
             Assert.AreEqual(10, okResult.Value!.Id);
+            Assert.IsTrue(okResult.Value!.ConstrainDateOptionsToDashboardRange);
+        }
+
+        [TestMethod]
+        public async Task CreateAsync_WhenSectionConstrainsDateOptions_ReturnsCreatedViewModelWithFlag()
+        {
+            var request = new SectionViewModel
+            {
+                DashboardId = 7,
+                Title = "Section",
+                DisplayOrder = 0,
+                ColumnCount = 2,
+                ColumnSpan = 1,
+                ColumnOffset = 0,
+                IsCollapsible = false,
+                IsCollapsedByDefault = false,
+                ConstrainDateOptionsToDashboardRange = true,
+                ShowBorder = true,
+                IsActive = true
+            };
+
+            _mockSectionsService.Setup(x => x.CreateSection(It.IsAny<SectionViewModel>())).ReturnsAsync(new DataDashboardSection
+            {
+                Id = 22,
+                DashboardId = 7,
+                Title = "Section",
+                DisplayOrder = 0,
+                ColumnCount = 2,
+                ColumnSpan = 1,
+                ColumnOffset = 0,
+                IsCollapsible = false,
+                IsCollapsedByDefault = false,
+                ConstrainDateOptionsToDashboardRange = true,
+                ShowBorder = true,
+                IsActive = true,
+                CreatedUtc = 0,
+                CreatedBy = "admin",
+                ModifiedUtc = 0,
+                ModifiedBy = "admin"
+            });
+
+            var result = await EndpointTestHelper.InvokeEndpointAsync(
+                typeof(SectionsEndpoints),
+                "CreateAsync",
+                request,
+                _mockSectionsService.Object);
+
+            var createdResult = result as Created<SectionViewModel>;
+            Assert.IsNotNull(createdResult);
+            Assert.IsTrue(createdResult.Value!.ConstrainDateOptionsToDashboardRange);
+        }
+
+        [TestMethod]
+        public async Task UpdateAsync_WhenSectionConstrainsDateOptions_ReturnsUpdatedViewModelWithFlag()
+        {
+            var request = new SectionViewModel
+            {
+                DashboardId = 7,
+                Title = "Section",
+                DisplayOrder = 0,
+                ColumnCount = 2,
+                ColumnSpan = 1,
+                ColumnOffset = 0,
+                IsCollapsible = false,
+                IsCollapsedByDefault = false,
+                ConstrainDateOptionsToDashboardRange = true,
+                ShowBorder = true,
+                IsActive = true
+            };
+
+            _mockSectionsService.Setup(x => x.UpdateSection(It.IsAny<SectionViewModel>())).ReturnsAsync(new DataDashboardSection
+            {
+                Id = 22,
+                DashboardId = 7,
+                Title = "Section",
+                DisplayOrder = 0,
+                ColumnCount = 2,
+                ColumnSpan = 1,
+                ColumnOffset = 0,
+                IsCollapsible = false,
+                IsCollapsedByDefault = false,
+                ConstrainDateOptionsToDashboardRange = true,
+                ShowBorder = true,
+                IsActive = true,
+                CreatedUtc = 0,
+                CreatedBy = "admin",
+                ModifiedUtc = 0,
+                ModifiedBy = "admin"
+            });
+
+            var result = await EndpointTestHelper.InvokeEndpointAsync(
+                typeof(SectionsEndpoints),
+                "UpdateAsync",
+                22,
+                request,
+                _mockSectionsService.Object);
+
+            var okResult = result as Ok<SectionViewModel>;
+            Assert.IsNotNull(okResult);
+            Assert.IsTrue(okResult.Value!.ConstrainDateOptionsToDashboardRange);
         }
 
         [TestMethod]

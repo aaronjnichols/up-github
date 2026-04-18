@@ -159,6 +159,7 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 ColumnOffset = item.ColumnOffset,
                 IsCollapsible = item.IsCollapsible,
                 IsCollapsedByDefault = item.IsCollapsedByDefault,
+                ConstrainDateOptionsToDashboardRange = item.ConstrainDateOptionsToDashboardRange,
                 BackgroundColor = item.BackgroundColor,
                 BorderStyle = item.BorderStyle,
                 BorderColor = item.BorderColor,

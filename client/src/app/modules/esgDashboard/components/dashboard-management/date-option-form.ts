@@ -290,7 +290,7 @@ export type DateOptionFormValue = {
 export class DateOptionFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly isOpen = input.required<boolean>();
+  readonly isOpen = input<boolean>(false);
   readonly isEditing = input<boolean>(false);
   readonly option = input<DateOptionViewModel | null>(null);
 

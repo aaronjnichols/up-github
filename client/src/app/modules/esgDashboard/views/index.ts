@@ -32,7 +32,7 @@ import { DateOptionDropdownComponent } from '../components/date-option-dropdown/
 import { EsgDashboardNavBar } from '../components/nav-bar';
 import { SectionPreviewComponent } from '../components/section-preview/section-preview';
 import { TablePreviewComponent } from '../components/table-preview/table-preview';
-import { ResolvedDateRange } from '../utils/date-option-resolver';
+import { parseDateOnly, ResolvedDateRange } from '../utils/date-option-resolver';
 
 @Component({
   selector: 'app-esg-dashboard',
@@ -74,7 +74,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                   }
                 </p>
                 @if (isAdmin()) {
-                  <a [routerLink]="['/esg-dashboard/admin']">
+                  <a [routerLink]="['/corporate-sustainability-dashboard/admin']">
                     <app-button text="Go to Admin" color="Primary" />
                   </a>
                 }
@@ -134,7 +134,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                       }
                     </p>
                     @if (isAdmin()) {
-                      <a [routerLink]="['/esg-dashboard/admin']">
+                      <a [routerLink]="['/corporate-sustainability-dashboard/admin']">
                         <app-button text="Go to Admin" color="Primary" />
                       </a>
                     }
@@ -170,6 +170,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                           [chartMetrics]="chartMetrics()"
                           [cardAggregations]="cardAggregations()"
                           [dataPoints]="dataPoints()"
+                          [dashboardRange]="sectionDashboardRange()"
                           [metricNamesMap]="metricNamesMap()"
                           [unitOfMeasuresMap]="unitOfMeasuresMap()"
                           (cardDownload)="downloadCardCsv($event)"
@@ -326,6 +327,19 @@ export class EsgDashboardIndex implements OnInit {
     return this.dashboards().find((d) => d.id === id) || null;
   });
 
+  protected readonly activeDashboardRange = computed<ResolvedDateRange>(() => ({
+    startDate: parseDateOnly(this.selectedStartDate()),
+    endDate: parseDateOnly(this.selectedEndDate()),
+  }));
+
+  protected readonly sectionDashboardRange = computed<ResolvedDateRange | null>(() => {
+    if (this.dashboardDateOptions().length > 0 || this.selectedDashboard()?.showDateRangePicker) {
+      return this.activeDashboardRange();
+    }
+
+    return null;
+  });
+
   protected readonly dashboardItems = computed(() => {
     const charts = this.charts();
     const cards = this.cards();
@@ -382,7 +396,7 @@ export class EsgDashboardIndex implements OnInit {
       const startDate = this.selectedStartDate();
       const endDate = this.selectedEndDate();
       this.dataDashboardService
-        .getDataPoints('ESG', new Date(startDate), new Date(endDate))
+        .getDataPoints('ESG', parseDateOnly(startDate), parseDateOnly(endDate))
         .subscribe((dataPoints) => {
           this.dataPoints.set(dataPoints);
         });

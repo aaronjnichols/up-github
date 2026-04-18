@@ -289,6 +289,7 @@ describe('EsgDashboardIndex', () => {
         columnOffset: 0,
         isCollapsible: false,
         isCollapsedByDefault: false,
+        constrainDateOptionsToDashboardRange: false,
         isActive: true,
         createdUtc: 0,
         createdBy: '',
@@ -307,6 +308,7 @@ describe('EsgDashboardIndex', () => {
         columnOffset: 0,
         isCollapsible: false,
         isCollapsedByDefault: false,
+        constrainDateOptionsToDashboardRange: false,
         isActive: false,
         createdUtc: 0,
         createdBy: '',
@@ -321,6 +323,94 @@ describe('EsgDashboardIndex', () => {
 
     expect((component as any).sections()).toEqual([mockSections[0], mockSections[1]]);
     expect((component as any).allDashboardContent()).toEqual([mockSections[0], mockSections[1]]);
+  });
+
+  it('should resolve the active dashboard range from the dashboard dropdown selection', () => {
+    (component as any).onDateRangeChange({
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 2, 31),
+    });
+
+    expect((component as any).activeDashboardRange()).toEqual({
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 2, 31),
+    });
+  });
+
+  it('should resolve the active dashboard range from the manual dashboard picker', () => {
+    (component as any).selectedStartDate.set('2026-04-01');
+    (component as any).selectedEndDate.set('2026-06-30');
+
+    expect((component as any).activeDashboardRange()).toEqual({
+      startDate: new Date(2026, 3, 1),
+      endDate: new Date(2026, 5, 30),
+    });
+  });
+
+  it('should not constrain section date options when the dashboard has no range selector', () => {
+    (component as any).selectedDashboardId.set(7);
+    (component as any).dashboards.set([
+      {
+        id: 7,
+        name: 'ESG Overview',
+        description: null,
+        isPublic: true,
+        displayOrder: 0,
+        columnCount: 2,
+        showDateRangePicker: false,
+        createdUtc: 0,
+        createdBy: '',
+        modifiedUtc: 0,
+        modifiedBy: '',
+      },
+    ] as DashboardViewModel[]);
+    (component as any).dashboardDateOptions.set([]);
+
+    expect((component as any).sectionDashboardRange()).toBeNull();
+  });
+
+  it('should constrain section date options when the dashboard has date options', () => {
+    (component as any).selectedDashboardId.set(7);
+    (component as any).dashboards.set([
+      {
+        id: 7,
+        name: 'ESG Overview',
+        description: null,
+        isPublic: true,
+        displayOrder: 0,
+        columnCount: 2,
+        showDateRangePicker: false,
+        createdUtc: 0,
+        createdBy: '',
+        modifiedUtc: 0,
+        modifiedBy: '',
+      },
+    ] as DashboardViewModel[]);
+    (component as any).dashboardDateOptions.set([
+      {
+        id: 1,
+        dashboardId: 7,
+        sectionId: null,
+        label: '2026 - Q1',
+        dateRangeType: 'Quarterly',
+        relativeCode: null,
+        year: 2026,
+        month: null,
+        quarter: 1,
+        customStartDate: '2026-01-01',
+        customEndDate: '2026-03-31',
+        displayOrder: 0,
+        isDefault: true,
+        createdUtc: 0,
+        createdBy: '',
+        modifiedUtc: 0,
+        modifiedBy: '',
+      },
+    ]);
+
+    expect((component as any).sectionDashboardRange()).toEqual(
+      (component as any).activeDashboardRange(),
+    );
   });
 
   it('should keep backend-provided cards and sort them by display order', () => {

@@ -5,6 +5,33 @@ export type ResolvedDateRange = {
   endDate: Date;
 };
 
+export function parseDateOnly(value: string): Date {
+  const [year, month, day] = value.split('-').map((part) => Number(part));
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return new Date(value);
+  }
+
+  return new Date(year, month - 1, day);
+}
+
+export function isDateRangeWithinRange(
+  range: ResolvedDateRange,
+  parentRange: ResolvedDateRange,
+): boolean {
+  return (
+    range.startDate.getTime() >= parentRange.startDate.getTime() &&
+    range.endDate.getTime() <= parentRange.endDate.getTime()
+  );
+}
+
 export function resolveDateOption(option: DateOptionViewModel): ResolvedDateRange {
   switch (option.dateRangeType) {
     case 'Relative':
@@ -93,7 +120,7 @@ function resolveAnnual(year: number): ResolvedDateRange {
 
 function resolveCustom(startDate: string, endDate: string): ResolvedDateRange {
   return {
-    startDate: new Date(startDate),
-    endDate: new Date(endDate),
+    startDate: parseDateOnly(startDate),
+    endDate: parseDateOnly(endDate),
   };
 }

@@ -1175,6 +1175,7 @@ export class EsgDashboardManagementComponent {
           columnOffset: section.columnOffset,
           isCollapsible: section.isCollapsible,
           isCollapsedByDefault: section.isCollapsedByDefault,
+          constrainDateOptionsToDashboardRange: section.constrainDateOptionsToDashboardRange,
           backgroundColor: section.backgroundColor,
           borderStyle: section.borderStyle,
           borderColor: section.borderColor,

@@ -198,29 +198,40 @@ export class EsgMetricManagementComponent {
 
   protected readonly columnDefs = computed<ColDef<MetricViewModel>[]>(() => {
     const categoryMap = new Map(this.categories().map((c) => [c.id, c.name]));
+    const unitOfMeasureMap = new Map(this.unitOfMeasures().map((u) => [u.id, u.name]));
+    const getCategoryLabel = (value: number | string | null | undefined) =>
+      this.formatLookupLabel(value, categoryMap);
+    const getUnitOfMeasureLabel = (value: number | string | null | undefined) =>
+      this.formatUnitOfMeasureLabel(value, unitOfMeasureMap);
+
     return [
       { field: 'name', headerName: 'Name' },
       { field: 'dataType', headerName: 'Data Type', width: 110 },
       {
         field: 'categoryId',
         headerName: 'Category',
-        valueFormatter: (params: { value: number }) => categoryMap.get(params.value) || 'Unknown',
+        valueFormatter: (params: { value: number | string | null | undefined }) =>
+          getCategoryLabel(params.value),
         filterValueGetter: (params: { data: MetricViewModel | undefined }) =>
           (params.data ? categoryMap.get(params.data.categoryId) : undefined) || 'Unknown',
+        filterParams: {
+          valueFormatter: (params: { value: number | string | null | undefined }) =>
+            getCategoryLabel(params.value),
+        },
       },
       {
         field: 'unitOfMeasureId',
         headerName: 'Unit of Measure',
         width: 140,
-        valueFormatter: (params: { value: number | null }) => {
-          if (params.value == null) return '';
-          const uom = this.unitOfMeasures().find((u) => u.id === params.value);
-          return uom ? uom.name : 'Unknown';
-        },
+        valueFormatter: (params: { value: number | string | null | undefined }) =>
+          getUnitOfMeasureLabel(params.value),
         filterValueGetter: (params: { data: MetricViewModel | undefined }) => {
           if (!params.data || params.data.unitOfMeasureId == null) return '';
-          const uom = this.unitOfMeasures().find((u) => u.id === params.data?.unitOfMeasureId);
-          return uom ? uom.name : 'Unknown';
+          return unitOfMeasureMap.get(params.data.unitOfMeasureId) || 'Unknown';
+        },
+        filterParams: {
+          valueFormatter: (params: { value: number | string | null | undefined }) =>
+            getUnitOfMeasureLabel(params.value),
         },
       },
       { field: 'createdBy', headerName: 'Created By', width: 120 },
@@ -354,5 +365,31 @@ export class EsgMetricManagementComponent {
         console.error('Failed to save unit of measure', error);
       },
     });
+  }
+
+  private formatLookupLabel(
+    value: number | string | null | undefined,
+    lookupMap: ReadonlyMap<number, string>,
+  ): string {
+    if (typeof value === 'string') {
+      return value.trim() ? value : 'Unknown';
+    }
+    if (typeof value !== 'number') {
+      return 'Unknown';
+    }
+    return lookupMap.get(value) || 'Unknown';
+  }
+
+  private formatUnitOfMeasureLabel(
+    value: number | string | null | undefined,
+    unitOfMeasureMap: ReadonlyMap<number, string>,
+  ): string {
+    if (value == null || value === '') {
+      return '';
+    }
+    if (typeof value === 'string') {
+      return value;
+    }
+    return unitOfMeasureMap.get(value) || 'Unknown';
   }
 }

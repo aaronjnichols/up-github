@@ -43,7 +43,7 @@ import { Icon } from 'app/components/icon/icon';
 })
 export class ColumnOffsetPickerComponent {
   /** Current offset value */
-  readonly value = input.required<number>();
+  readonly value = input<number>(0);
   /** Maximum number of columns available */
   readonly maxColumns = input<number>(2);
 
