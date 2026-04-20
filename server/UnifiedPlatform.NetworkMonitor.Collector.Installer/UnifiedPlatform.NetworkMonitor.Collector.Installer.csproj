@@ -1,0 +1,26 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
+    <UpgradeCode Condition="'$(UpgradeCode)' == ''">A1B2C3D4-1234-5678-9ABC-DEF012345678</UpgradeCode>
+    <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\UnifiedPlatform.NetworkMonitor.Collector\bin\$(Configuration)\net10.0\</PublishDir>
+    <CustomActionsPath Condition="'$(CustomActionsPath)' == ''">$(MSBuildThisFileDirectory)..\UnifiedPlatform.NetworkMonitor.Collector.Installer.CustomActions\bin\$(Configuration)\net472\UnifiedPlatform.NetworkMonitor.Collector.Installer.CustomActions.CA.dll</CustomActionsPath>
+    <DefineConstants>$(DefineConstants);ProductVersion=$(ProductVersion);UpgradeCode=$(UpgradeCode);PublishDir=$(PublishDir);CustomActionsPath=$(CustomActionsPath)</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" />
+    <PackageReference Include="WixToolset.UI.wixext" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\UnifiedPlatform.NetworkMonitor.Collector.Installer.CustomActions\UnifiedPlatform.NetworkMonitor.Collector.Installer.CustomActions.csproj" />
+  </ItemGroup>
+</Project>

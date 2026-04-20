@@ -61,6 +61,13 @@ public class TitleResearchRequestsServiceTests
             WebApiBaseUrl = "https://localhost:7188",
             RequestTimeoutSeconds = 30
         };
+        public NetworkMonitorConfig NetworkMonitorConfig => new()
+        {
+            CollectorBootstrapKey = string.Empty,
+            DefaultHeartbeatIntervalSeconds = 60,
+            DefaultOfflineThresholdSeconds = 300,
+            CollectorEndpointsEnabled = true
+        };
     }
 
     private sealed class FakeBlobStorage : ITitleResearchBlobStorage

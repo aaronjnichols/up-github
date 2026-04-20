@@ -1,0 +1,101 @@
+<? xml version = "1.0" encoding = "UTF-8" ?>
+< Wix xmlns = "http://wixtoolset.org/schemas/v4/wxs" >
+
+  < Package Name = "Atwell Unified Platform Network Monitor Collector"
+           Manufacturer = "Atwell"
+           Version = "$(var.ProductVersion)"
+           UpgradeCode = "$(var.UpgradeCode)"
+           Scope = "perMachine" >
+
+    < MajorUpgrade DowngradeErrorMessage = "A newer version of [ProductName] is already installed." />
+
+    < MediaTemplate EmbedCab = "yes" />
+
+    < Feature Id = "ProductFeature" Title = "Network Monitor Collector" Level = "1" >
+      < ComponentGroupRef Id = "ProductComponents" />
+      < ComponentRef Id = "ServiceComponent" />
+    </ Feature >
+
+    < StandardDirectory Id = "ProgramFiles64Folder" >
+      < Directory Id = "AtwellFolder" Name = "Atwell" >
+        < Directory Id = "UnifiedPlatformFolder" Name = "UnifiedPlatform" >
+          < Directory Id = "INSTALLFOLDER" Name = "NetworkMonitorCollector" />
+        </ Directory >
+      </ Directory >
+    </ StandardDirectory >
+
+    < StandardDirectory Id = "CommonAppDataFolder" >
+      < Directory Id = "AtwellDataFolder" Name = "Atwell" >
+        < Directory Id = "UnifiedPlatformDataFolder" Name = "UnifiedPlatform" >
+          < Directory Id = "ProgramDataFolder" Name = "NetworkMonitorCollector" />
+        </ Directory >
+      </ Directory >
+    </ StandardDirectory >
+
+    < ComponentGroup Id = "ProductComponents" Directory = "INSTALLFOLDER" >
+      < Files Include = "$(var.PublishDir)\**" >
+        < Exclude Files = "$(var.PublishDir)\UnifiedPlatform.NetworkMonitor.Collector.exe" />
+      </ Files >
+    </ ComponentGroup >
+
+    < Component Id = "ServiceComponent" Directory = "INSTALLFOLDER" Guid = "*" >
+      < File Id = "CollectorExe"
+            Source = "$(var.PublishDir)\UnifiedPlatform.NetworkMonitor.Collector.exe"
+            KeyPath = "yes" />
+      < ServiceInstall Id = "CollectorServiceInstall"
+                      Type = "ownProcess"
+                      Name = "UnifiedPlatformNetworkMonitorCollector"
+                      DisplayName = "Unified Platform Network Monitor Collector"
+                      Description = "Atwell Unified Platform Network Monitor Collector Service"
+                      Start = "auto"
+                      ErrorControl = "normal"
+                      Account = "LocalSystem" />
+      < ServiceControl Id = "CollectorServiceControl"
+                      Name = "UnifiedPlatformNetworkMonitorCollector"
+                      Start = "install"
+                      Stop = "both"
+                      Remove = "uninstall"
+                      Wait = "yes" />
+    </ Component >
+
+    < Property Id = "WEBAPIBASEURL" Secure = "yes" />
+    < Property Id = "BOOTSTRAPKEY" Secure = "yes" />
+    < Property Id = "DISPLAYNAME" Secure = "yes" />
+    < Property Id = "COLLECTOR_ALREADY_CONFIGURED" Secure = "yes" >
+      < RegistrySearch Id = "CheckExistingConfig"
+                      Root = "HKLM"
+                      Key = "SOFTWARE\Atwell\UnifiedPlatform\NetworkMonitorCollector"
+                      Name = "Configured"
+                      Type = "raw" />
+    </ Property >
+
+    < Launch Condition = "Installed OR COLLECTOR_ALREADY_CONFIGURED OR WEBAPIBASEURL"
+            Message = "WEBAPIBASEURL is required for fresh installations." />
+
+    < Launch Condition = "Installed OR COLLECTOR_ALREADY_CONFIGURED OR BOOTSTRAPKEY"
+            Message = "BOOTSTRAPKEY is required for fresh installations." />
+
+    < SetProperty Id = "WriteConfigFile"
+                 Value = "WEBAPIBASEURL=[WEBAPIBASEURL];BOOTSTRAPKEY=[BOOTSTRAPKEY];DISPLAYNAME=[DISPLAYNAME]"
+                 Before = "WriteConfigFile"
+                 Sequence = "execute"
+                 Condition = "NOT Installed OR REINSTALL" />
+
+    < CustomAction Id = "WriteConfigFile"
+                  BinaryRef = "CustomActionBin"
+                  DllEntry = "WriteConfigFile"
+                  Execute = "deferred"
+                  Return = "check"
+                  Impersonate = "no" />
+
+    < InstallExecuteSequence >
+      < Custom Action = "WriteConfigFile" After = "InstallFiles" Condition = "NOT Installed OR REINSTALL" />
+    </ InstallExecuteSequence >
+
+  </ Package >
+
+  < Fragment >
+    < Binary Id = "CustomActionBin" SourceFile = "$(var.CustomActionsPath)" />
+  </ Fragment >
+
+</ Wix >

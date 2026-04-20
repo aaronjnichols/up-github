@@ -8,6 +8,7 @@ using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Models.DocumentProcessingSchema;
 using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.Models.SupportSchema;
+using UnifiedPlatform.Models.NetworkMonitorSchema;
 using UnifiedPlatform.Models.ObservatorySchema;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.ProjectLocatorSchema;
@@ -103,6 +104,10 @@ public partial class UnifiedPlatformDataContext : DbContext
     public virtual DbSet<ModuleSecurityGroup> ModuleSecurityGroups { get; set; }
 
     public virtual DbSet<NavigationRoute> NavigationRoutes { get; set; }
+
+    public virtual DbSet<NetworkMonitorCollector> NetworkMonitorCollectors { get; set; }
+
+    public virtual DbSet<NetworkMonitorCollectorHeartbeat> NetworkMonitorCollectorHeartbeats { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
@@ -1039,6 +1044,50 @@ public partial class UnifiedPlatformDataContext : DbContext
                         j.HasKey("NavigationRouteId", "RoleId");
                         j.ToTable("NavigationRoutesRoles");
                     });
+        });
+
+        modelBuilder.Entity<NetworkMonitorCollector>(entity =>
+        {
+            entity.ToTable("Collectors", "NetworkMonitor");
+
+            entity.HasIndex(e => e.LastHeartbeatUtc, "IX_Collectors_LastHeartbeatUtc")
+                .IsDescending()
+                .HasFilter("[IsDeleted] = 0");
+
+            entity.HasIndex(e => e.CollectorIdentifier, "UQ_Collectors_CollectorIdentifier")
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
+
+            entity.Property(e => e.CollectorAuthTokenHash).HasMaxLength(64);
+            entity.Property(e => e.CollectorIdentifier).HasMaxLength(100);
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.DisplayName).HasMaxLength(200);
+            entity.Property(e => e.HeartbeatIntervalSeconds).HasDefaultValue(60, "DF_Collectors_HeartbeatIntervalSeconds");
+            entity.Property(e => e.HostName).HasMaxLength(200);
+            entity.Property(e => e.LastHeartbeatAddress).HasMaxLength(45);
+            entity.Property(e => e.LastHeartbeatVersion).HasMaxLength(50);
+            entity.Property(e => e.LastRegistrationAddress).HasMaxLength(45);
+            entity.Property(e => e.LastRegistrationVersion).HasMaxLength(50);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(100);
+            entity.Property(e => e.OfflineThresholdSeconds).HasDefaultValue(300, "DF_Collectors_OfflineThresholdSeconds");
+        });
+
+        modelBuilder.Entity<NetworkMonitorCollectorHeartbeat>(entity =>
+        {
+            entity.ToTable("CollectorHeartbeats", "NetworkMonitor");
+
+            entity.HasIndex(e => new { e.CollectorId, e.ReceivedUtc }, "IX_CollectorHeartbeats_CollectorId_ReceivedUtc").IsDescending(false, true);
+
+            entity.HasIndex(e => new { e.CollectorId, e.HeartbeatId }, "UQ_CollectorHeartbeats_CollectorId_HeartbeatId").IsUnique();
+
+            entity.Property(e => e.CollectorVersion).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.RemoteAddress).HasMaxLength(45);
+
+            entity.HasOne(d => d.Collector).WithMany(p => p.NetworkMonitorCollectorHeartbeats)
+                .HasForeignKey(d => d.CollectorId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CollectorHeartbeats_Collectors");
         });
 
         modelBuilder.Entity<Notification>(entity =>

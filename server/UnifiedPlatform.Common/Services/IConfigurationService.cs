@@ -22,5 +22,6 @@ namespace UnifiedPlatform.Common.Services
         NotificationConfig NotificationConfig { get; }
         EntraUserConfig EntraUserConfig { get; }
         TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig { get; }
+        NetworkMonitorConfig NetworkMonitorConfig { get; }
     }
 }

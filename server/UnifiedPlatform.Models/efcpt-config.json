@@ -170,6 +170,12 @@
       "name": "[DueDiligence].[Services]"
     },
     {
+      "name": "[NetworkMonitor].[CollectorHeartbeats]"
+    },
+    {
+      "name": "[NetworkMonitor].[Collectors]"
+    },
+    {
       "name": "[Observatory].[ObservatoryActivity]"
     },
     {

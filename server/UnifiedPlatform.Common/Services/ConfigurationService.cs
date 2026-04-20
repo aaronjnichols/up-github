@@ -30,6 +30,7 @@ namespace UnifiedPlatform.Common.Services
 
         public EntraUserConfig EntraUserConfig { get; init; }
         public TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig { get; init; }
+        public NetworkMonitorConfig NetworkMonitorConfig { get; init; }
 
         public ConfigurationService(IConfiguration config)
         {
@@ -105,6 +106,14 @@ namespace UnifiedPlatform.Common.Services
                 ApiKey = config["TaskTrackerRealtime:ApiKey"] ?? string.Empty,
                 WebApiBaseUrl = config["TaskTrackerRealtime:WebApiBaseUrl"] ?? "https://portal.atwell.com/api",
                 RequestTimeoutSeconds = int.Parse(config["TaskTrackerRealtime:RequestTimeoutSeconds"] ?? "30")
+            };
+
+            this.NetworkMonitorConfig = new NetworkMonitorConfig
+            {
+                CollectorBootstrapKey = config["NetworkMonitor:CollectorBootstrapKey"] ?? string.Empty,
+                DefaultHeartbeatIntervalSeconds = int.Parse(config["NetworkMonitor:DefaultHeartbeatIntervalSeconds"] ?? "60"),
+                DefaultOfflineThresholdSeconds = int.Parse(config["NetworkMonitor:DefaultOfflineThresholdSeconds"] ?? "300"),
+                CollectorEndpointsEnabled = bool.Parse(config["NetworkMonitor:CollectorEndpointsEnabled"] ?? "true")
             };
         }
     }

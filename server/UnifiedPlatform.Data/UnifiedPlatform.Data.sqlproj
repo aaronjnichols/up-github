@@ -24,6 +24,7 @@
     <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
     <Build Include="Security\Schemas\ProjectLocator.sql" />
     <Build Include="Security\Schemas\PTO.sql" />
+    <Build Include="Security\Schemas\NetworkMonitor.sql" />
     <Build Include="Security\Schemas\SoftwareDeployment.sql" />
     <Build Include="Security\Schemas\TaskTracker.sql" />
     <Build Include="Security\Schemas\Whiteboard.sql" />
@@ -57,6 +58,8 @@
     <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
     <Build Include="Tables\DocumentProcessing\Documents.sql" />
+    <Build Include="Tables\NetworkMonitor\Collectors.sql" />
+    <Build Include="Tables\NetworkMonitor\CollectorHeartbeats.sql" />
     <Build Include="Tables\ProjectFolderCreator\Files.sql" />
     <Build Include="Tables\ProjectFolderCreator\Folders.sql" />
     <Build Include="Tables\ProjectFolderCreator\Offices.sql" />
@@ -134,6 +137,7 @@
     <Folder Include="Tables\dbo" />
     <Folder Include="Tables\DocumentProcessing" />
     <Folder Include="Tables\DueDiligence" />
+    <Folder Include="Tables\NetworkMonitor" />
     <Folder Include="Tables\ProjectFolderCreator" />
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />
