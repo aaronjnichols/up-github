@@ -385,8 +385,11 @@ server/UnifiedPlatform.Service/due-diligence-temp/
 
 # Agent working folders
 .agent/
+.agents
 
 # LLM eval local outputs
 .llm-eval-runs/
 server/UnifiedPlatform.LlmEval/Assets/**/dataset.local.json
 /_codex_test_outDebug/net10.0
+
+.local-dev/
