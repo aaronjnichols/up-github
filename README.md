@@ -250,7 +250,7 @@ dotnet build UnifiedPlatform.sln
 
 ```bash
 cd server
-msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+dotnet build "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj" -c Release
 ```
 
 ### Testing
@@ -325,7 +325,7 @@ See `server/AGENTS.md` for detailed conventions. `server/CLAUDE.md` is a compati
 2. Build the DACPAC:
    ```bash
    cd server
-   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+   dotnet build "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj" -c Release
    ```
 3. Regenerate EF Core models with the canonical script:
    ```bash

@@ -22,7 +22,8 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: "sdk"
-              version: "10.x"
+              useGlobalJson: true
+              workingDirectory: "$(Build.SourcesDirectory)/server"
 
           - script: |
               dotnet format style server/UnifiedPlatform.sln --severity warn --verify-no-changes
@@ -73,11 +74,11 @@ stages:
                 Get-ChildItem -Path '$(Build.ArtifactStagingDirectory)' -Exclude 'UnifiedPlatform.WebApi.zip' | Remove-Item -Recurse -Force
                 Write-Host "Cleaned up loose files, only UnifiedPlatform.WebApi.zip remains."
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Artifact: API Server"
             inputs:
-              ArtifactName: "api"
-              PathtoPublish: "$(Build.ArtifactStagingDirectory)"
+              artifact: "api"
+              targetPath: "$(Build.ArtifactStagingDirectory)"
 
   - stage: Database
     displayName: "Build Database"
@@ -90,7 +91,8 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: "sdk"
-              version: "10.x"
+              useGlobalJson: true
+              workingDirectory: "$(Build.SourcesDirectory)/server"
 
           - task: DotNetCoreCLI@2
             displayName: "Build DACPAC"
@@ -99,10 +101,11 @@ stages:
               projects: "**/UnifiedPlatform.Data.sqlproj"
               arguments: "--configuration Release --output $(Build.ArtifactStagingDirectory)"
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Artifact: Database"
             inputs:
-              ArtifactName: "database"
+              artifact: "database"
+              targetPath: "$(Build.ArtifactStagingDirectory)"
 
   - stage: Client
     displayName: "Build Client"
@@ -111,10 +114,10 @@ stages:
         pool:
           name: Default
         steps:
-          - task: NodeTool@0
+          - task: UseNode@1
             displayName: "Use Node"
             inputs:
-              versionSpec: 24.x
+              version: "24.x"
 
           - task: Npm@1
             displayName: "npm install"
@@ -203,7 +206,8 @@ stages:
               Contents: "**"
               TargetFolder: "$(Build.ArtifactStagingDirectory)"
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Client Artifact"
             inputs:
-              ArtifactName: "client"
+              artifact: "client"
+              targetPath: "$(Build.ArtifactStagingDirectory)"

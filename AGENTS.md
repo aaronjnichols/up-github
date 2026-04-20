@@ -50,7 +50,7 @@ dotnet build UnifiedPlatform.sln
 
 # Build database
 cd server
-msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+dotnet build "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj" -c Release
 ```
 
 ### Running Tests

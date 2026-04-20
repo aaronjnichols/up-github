@@ -145,7 +145,7 @@ The database is managed through the `UnifiedPlatform.Data` SQL Server Database P
 
 ```bash
 # Build the database project
-msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+dotnet build "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj" -c Release
 
 # Deploy to local database
 # Use Visual Studio SQL Server Object Explorer to publish the .dacpac

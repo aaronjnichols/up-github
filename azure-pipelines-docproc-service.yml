@@ -27,7 +27,8 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: "sdk"
-              version: "10.x"
+              useGlobalJson: true
+              workingDirectory: "$(Build.SourcesDirectory)/server"
 
           - task: DotNetCoreCLI@2
             displayName: "dotnet publish"

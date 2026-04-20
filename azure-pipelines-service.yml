@@ -27,7 +27,8 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: "sdk"
-              version: "10.x"
+              useGlobalJson: true
+              workingDirectory: "$(Build.SourcesDirectory)/server"
 
           - task: DotNetCoreCLI@2
             displayName: "dotnet publish"
@@ -64,8 +65,8 @@ stages:
                 Get-ChildItem -Path '$(Build.ArtifactStagingDirectory)' -Exclude 'UnifiedPlatform.Service.zip' | Remove-Item -Recurse -Force
                 Write-Host "Cleaned up loose files, only UnifiedPlatform.Service.zip remains."
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Artifact: Service"
             inputs:
-              ArtifactName: "service"
-              PathtoPublish: "$(Build.ArtifactStagingDirectory)"
+              artifact: "service"
+              targetPath: "$(Build.ArtifactStagingDirectory)"
