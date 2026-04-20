@@ -82,6 +82,11 @@ def _load_and_reproject_nlcd(
         return _build_rgb_image(raster_array, nodata_value), raster_extent
 
 
+def _get_imshow_extent(bounds: Tuple[float, float, float, float]) -> Tuple[float, float, float, float]:
+    """Convert raster bounds from (minx, miny, maxx, maxy) to imshow extent order."""
+    return bounds[0], bounds[2], bounds[1], bounds[3]
+
+
 @register_exhibit(
     id="NLCD_LAND_COVER_MAP",
     name="Annual NLCD Land Cover Map",
@@ -140,7 +145,13 @@ def generate_nlcd_exhibit(
     ax.set_ylim(miny, maxy)
 
     _add_basemap(ax, aoi_gdf.crs, source=ctx.providers.Esri.WorldImagery, alpha=0.65)
-    ax.imshow(raster_rgb, extent=raster_extent, origin="upper", zorder=5)
+    ax.imshow(
+        raster_rgb,
+        extent=_get_imshow_extent(raster_extent),
+        origin="upper",
+        interpolation="nearest",
+        zorder=5,
+    )
     aoi_gdf.plot(ax=ax, facecolor="none", edgecolor="#FF0000", linewidth=2.5, zorder=10)
 
     _add_scale_bar(ax, eng_scale, scale_factor)

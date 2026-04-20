@@ -8,6 +8,7 @@ import geopandas as gpd
 import numpy as np
 import pytest
 import rasterio
+from matplotlib.axes import Axes
 from rasterio.transform import from_origin
 from rasterio.warp import transform_bounds
 from shapely.geometry import LineString, box
@@ -301,6 +302,50 @@ def test_generate_nlcd_exhibit_smoke(tmp_path, monkeypatch):
     )
 
     assert os.path.exists(result)
+
+
+def test_generate_nlcd_exhibit_uses_imshow_extent_order(tmp_path, monkeypatch):
+    aoi_path = _make_aoi(tmp_path)
+    raster_path = os.path.join(str(tmp_path), "nlcd_extent.tif")
+    output_path = os.path.join(str(tmp_path), "nlcd_extent.pdf")
+    data = np.array([[21, 21], [82, 90]], dtype=np.uint8)
+    transform = from_origin(0, 2, 1, 1)
+    captured = {}
+
+    with rasterio.open(
+        raster_path,
+        "w",
+        driver="GTiff",
+        height=data.shape[0],
+        width=data.shape[1],
+        count=1,
+        dtype=data.dtype,
+        crs="EPSG:3857",
+        transform=transform,
+        nodata=250,
+    ) as destination:
+        destination.write(data, 1)
+
+    _patch_exhibit_base(monkeypatch, nlcd_exhibit)
+    original_imshow = Axes.imshow
+
+    def _capture_imshow(self, *args, **kwargs):
+        captured["extent"] = kwargs.get("extent")
+        captured["interpolation"] = kwargs.get("interpolation")
+        return original_imshow(self, *args, **kwargs)
+
+    monkeypatch.setattr(Axes, "imshow", _capture_imshow)
+
+    result = nlcd_exhibit.generate_nlcd_exhibit(
+        aoi_path,
+        raster_path,
+        output_path,
+        nlcd_summary={"classes": [{"code": 21, "label": "Developed, Open Space", "acres": 1.0, "pct": 100.0}]},
+    )
+
+    assert os.path.exists(result)
+    assert captured["extent"] == (0.0, 2.0, 0.0, 2.0)
+    assert captured["interpolation"] == "nearest"
 
 
 def test_load_and_reproject_nlcd_projects_5070_raster_to_web_mercator(tmp_path):
