@@ -125,7 +125,7 @@ public class TitleResearchWorkerTests
     }
 
     [TestMethod]
-    public void MergeBatchResults_WhenLaterBatchConflictsOnIdentifiers_KeepsFirstDetectedValuesAndBboxes()
+    public void MergeBatchResults_WhenLaterBatchHasUnrelatedPreferredFieldConflicts_KeepsFirstDetectedValuesAndBboxes()
     {
         var first = new ParcelData
         {
@@ -188,6 +188,89 @@ public class TitleResearchWorkerTests
     }
 
     [TestMethod]
+    public void MergeBatchResults_WhenLaterBatchExtendsPreferredField_UsesLaterValueAndBbox()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Grantor = "Alice",
+                    Reception = "123",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantor = new Bbox { Page = 2, X = 0.1f, Y = 0.2f, Width = 0.3f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Grantor = "Alice Smith",
+                    Reception = "123456",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantor = new Bbox { Page = 8, X = 0.4f, Y = 0.2f, Width = 0.3f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+        var record = merged.Records?.Single();
+
+        Assert.IsNotNull(record);
+        Assert.AreEqual("Alice Smith", record.Grantor);
+        Assert.AreEqual("123456", record.Reception);
+        Assert.AreEqual(8, record.FieldBboxes?.Grantor?.Page);
+    }
+
+    [TestMethod]
+    public void MergeBatchResults_WhenLaterBatchExtendsPreferredFieldWithoutBbox_RetainsEarlierBbox()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Grantor = "Alice",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantor = new Bbox { Page = 3, X = 0.1f, Y = 0.2f, Width = 0.3f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Grantor = "Alice Smith"
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+        var record = merged.Records?.Single();
+
+        Assert.IsNotNull(record);
+        Assert.AreEqual("Alice Smith", record.Grantor);
+        Assert.AreEqual(3, record.FieldBboxes?.Grantor?.Page);
+    }
+
+    [TestMethod]
     public void MergeBatchResults_WhenLaterBatchMatchesWinningValueAndAddsBbox_UsesThatBbox()
     {
         var first = new ParcelData
@@ -225,6 +308,85 @@ public class TitleResearchWorkerTests
         Assert.AreEqual("Alice", merged.Records?.Single().Grantor);
         Assert.IsNotNull(merged.Records?.Single().FieldBboxes?.Grantor);
         Assert.AreEqual(8, merged.Records?.Single().FieldBboxes?.Grantor?.Page);
+    }
+
+    [TestMethod]
+    public void MergeBatchResults_WhenLaterBatchMatchesWinningValueAndExistingBboxPresent_KeepsExistingBbox()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Grantor = "Alice",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantor = new Bbox { Page = 4, X = 0.1f, Y = 0.2f, Width = 0.3f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Grantor = "Alice",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Grantor = new Bbox { Page = 9, X = 0.4f, Y = 0.2f, Width = 0.3f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+
+        Assert.AreEqual(1, merged.Records?.Count);
+        Assert.AreEqual("Alice", merged.Records?.Single().Grantor);
+        Assert.AreEqual(4, merged.Records?.Single().FieldBboxes?.Grantor?.Page);
+    }
+
+    [TestMethod]
+    public void MergeBatchResults_WhenExistingLegalDescriptionContainsLaterFragmentAndLacksBbox_BorrowsLaterBbox()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    LegalDescription = "LOT 1, BLOCK 2, SUNSET ESTATES"
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    LegalDescription = "LOT 1, BLOCK 2",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        LegalDescription = new Bbox { Page = 7, X = 0.5f, Y = 0.4f, Width = 0.3f, Height = 0.2f }
+                    }
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+        var record = merged.Records?.Single();
+
+        Assert.IsNotNull(record);
+        Assert.AreEqual("LOT 1, BLOCK 2, SUNSET ESTATES", record.LegalDescription);
+        Assert.AreEqual(7, record.FieldBboxes?.LegalDescription?.Page);
     }
 
     [TestMethod]

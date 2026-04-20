@@ -655,12 +655,27 @@ namespace UnifiedPlatform.Service.Workers
                 return (existingValue, CloneBoundingBox(existingBbox) ?? CloneBoundingBox(candidateBbox));
             }
 
+            if (CandidateExtendsPreferredField(existingValue, candidateValue))
+            {
+                return (candidateValue, CloneBoundingBox(candidateBbox) ?? CloneBoundingBox(existingBbox));
+            }
+
             return (existingValue, CloneBoundingBox(existingBbox));
         }
 
         private static string? MergePreferredField(string? existingValue, string? candidateValue)
         {
             if (!HasValue(existingValue))
+            {
+                return candidateValue;
+            }
+
+            if (KeyPartsMatch(existingValue, candidateValue))
+            {
+                return existingValue;
+            }
+
+            if (CandidateExtendsPreferredField(existingValue, candidateValue))
             {
                 return candidateValue;
             }
@@ -682,7 +697,7 @@ namespace UnifiedPlatform.Service.Workers
 
             if (string.Equals(mergedValue, existingValue, StringComparison.Ordinal))
             {
-                return (mergedValue, CloneBoundingBox(existingBbox) ?? (KeyPartsMatch(existingValue, candidateValue) ? CloneBoundingBox(candidateBbox) : null));
+                return (mergedValue, CloneBoundingBox(existingBbox) ?? (ContainsNormalizedText(mergedValue, candidateValue) ? CloneBoundingBox(candidateBbox) : null));
             }
 
             if (string.Equals(mergedValue, candidateValue, StringComparison.Ordinal))
@@ -731,6 +746,10 @@ namespace UnifiedPlatform.Service.Workers
                 && normalizedContent is not null
                 && normalizedContainer.Contains(normalizedContent, StringComparison.Ordinal);
         }
+
+        private static bool CandidateExtendsPreferredField(string? existingValue, string? candidateValue)
+            => ContainsNormalizedText(candidateValue, existingValue)
+            && !ContainsNormalizedText(existingValue, candidateValue);
 
         private static FieldBboxes? CreateFieldBboxes(
             Bbox? instrument,
