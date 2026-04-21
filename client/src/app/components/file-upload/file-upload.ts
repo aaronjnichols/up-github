@@ -371,6 +371,10 @@ export class FileUpload {
     this.emitQueueChanged();
   }
 
+  public resetQueue(): void {
+    this.clearFiles();
+  }
+
   protected startUpload(): void {
     if (this.disabled() || this.isUploading() || !this.canUpload()) {
       return;

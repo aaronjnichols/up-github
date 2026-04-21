@@ -33,6 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
 
         public override void Configure(WebApplication app)
         {
+            DueDiligenceAoiSearchEndpoints.AddDueDiligenceAoiSearchEndpoints(app, this);
             DueDiligenceServicesEndpoints.AddDueDiligenceServicesEndpoints(app, this);
             DueDiligenceServiceOutputsEndpoints.AddDueDiligenceServiceOutputsEndpoints(app, this);
             DueDiligenceReportRequestsEndpoints.AddDueDiligenceReportRequestsEndpoints(app, this);

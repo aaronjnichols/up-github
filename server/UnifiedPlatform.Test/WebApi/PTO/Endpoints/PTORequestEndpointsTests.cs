@@ -56,6 +56,10 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 .Returns(Task.CompletedTask);
             _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
                 .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(Enumerable.Empty<PTODelegate>()));
+            _mockEmployeesService.Setup(x => x.GetAssociationSupervisorNumbersAsync(It.IsAny<string>()))
+                .ReturnsAsync(Result<IEnumerable<string>>.Success(Enumerable.Empty<string>()));
+            _mockEmployeesService.Setup(x => x.GetDirectlySupervisedEmployeesAsync(It.IsAny<string>()))
+                .ReturnsAsync(Result<IEnumerable<PTOEmployee>>.Success(Enumerable.Empty<PTOEmployee>()));
             _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Development");
             _mockUserService.Setup(x => x.GetUserIdAsync(It.IsAny<string>())).ReturnsAsync((string?)null);
             _mockGraphServiceClientWrapper.Setup(x => x.GetMailboxSettingsAsync(It.IsAny<string>())).ReturnsAsync((MailboxSettings?)null);
@@ -96,7 +100,6 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                 SupervisorFirstName = "Jane",
                 SupervisorLastName = "Smith",
                 Status = "Active",
-                Office = "Main",
                 PTOAccrualRate = 0.0f,
                 PTOBalance = 80.0f,
                 YTDPTOTaken = 20.0f,
@@ -125,9 +128,42 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         {
             Assert.IsNotNull(result);
             Assert.IsInstanceOfType(result, typeof(IResult));
+            var statusCodeResult = result as IStatusCodeHttpResult;
+            var expectedStatusCodes = expectedSubstrings
+                .Select(ToExpectedStatusCode)
+                .Where(code => code.HasValue)
+                .Select(code => code!.Value)
+                .Distinct()
+                .ToList();
+
+            if (statusCodeResult is not null && expectedStatusCodes.Count > 0)
+            {
+                var statusCode = statusCodeResult.StatusCode ?? 0;
+                Assert.IsTrue(
+                    expectedStatusCodes.Contains(statusCode),
+                    $"Expected status code to be one of [{string.Join(", ", expectedStatusCodes)}], got {statusCode} ({result.GetType().Name}).");
+                return;
+            }
+
             var resultString = result.GetType().Name;
-            var containsAny = expectedSubstrings.Any(s => resultString.Contains(s));
+            var containsAny = expectedSubstrings.Any(s => resultString.Contains(s, StringComparison.Ordinal));
             Assert.IsTrue(containsAny, $"Expected result type to contain one of [{string.Join(", ", expectedSubstrings)}], got {resultString}");
+        }
+
+        private static int? ToExpectedStatusCode(string keyword)
+        {
+            return keyword switch
+            {
+                "Ok" => StatusCodes.Status200OK,
+                "Created" => StatusCodes.Status201Created,
+                "NoContent" => StatusCodes.Status204NoContent,
+                "BadRequest" => StatusCodes.Status400BadRequest,
+                "Unauthorized" => StatusCodes.Status401Unauthorized,
+                "Forbid" => StatusCodes.Status403Forbidden,
+                "NotFound" => StatusCodes.Status404NotFound,
+                "Conflict" => StatusCodes.Status409Conflict,
+                _ => null
+            };
         }
 
         [TestMethod]
@@ -520,6 +556,92 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
         }
 
         [TestMethod]
+        public async Task AddAttendeeToEvent_WhenEventMappingExists_AddsAttendeeAndReturnsOk()
+        {
+            SetupMockCurrentUser();
+            var request = CreateTestPTORequest(7);
+            var currentUser = CreateTestPTOEmployee("77777");
+            var requestOwner = CreateTestPTOEmployee(request.EmployeeNumber);
+            var eventId = "event-123";
+
+            _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(true));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("testuser"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(currentUser));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber))
+                .ReturnsAsync(Result<PTOEmployee>.Success(requestOwner));
+            _mockRequestsService.Setup(x => x.GetEventIdByRequestIdAsync(request.Id))
+                .ReturnsAsync(Result<string>.Success(eventId));
+            _mockCalendarService.Setup(x => x.AddAttendeeToEventAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(Result.Success());
+
+            var result = await PTORequestEndpoints.AddAttendeeToEvent(
+                _mockRequestsService.Object,
+                _mockEmployeesService.Object,
+                _mockCalendarService.Object,
+                _mockCurrentUserService.Object,
+                request);
+
+            AssertResultContains(result, "Ok");
+            _mockCalendarService.Verify(
+                x => x.AddAttendeeToEventAsync("testuser", eventId, currentUser.Email),
+                Times.Once);
+            _mockCalendarService.Verify(
+                x => x.CreateEventAsync(It.IsAny<string>(), It.IsAny<CalendarEvent>()),
+                Times.Never);
+            _mockRequestsService.Verify(
+                x => x.AddEventToRequestAsync(It.IsAny<string>(), It.IsAny<int>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task AddAttendeeToEvent_WhenEventMappingMissing_CreatesAndMapsEventThenAddsAttendee()
+        {
+            SetupMockCurrentUser();
+            var request = CreateTestPTORequest(11);
+            request.IsApproved = true;
+            var currentUser = CreateTestPTOEmployee("88888");
+            var requestOwner = CreateTestPTOEmployee(request.EmployeeNumber);
+            var createdEventId = "event-created";
+
+            _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(true));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("testuser"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(currentUser));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber))
+                .ReturnsAsync(Result<PTOEmployee>.Success(requestOwner));
+            _mockRequestsService.Setup(x => x.GetEventIdByRequestIdAsync(request.Id))
+                .ReturnsAsync(Result<string>.Failure(Error.NotFound("Calendar Event for PTO Request", request.Id)));
+            _mockRequestsService.Setup(x => x.IsEventAllDay(It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>()))
+                .Returns(false);
+            _mockCalendarService.Setup(x => x.CreateEventAsync(It.IsAny<string>(), It.IsAny<CalendarEvent>()))
+                .ReturnsAsync(createdEventId);
+            _mockRequestsService.Setup(x => x.AddEventToRequestAsync(createdEventId, request.Id))
+                .ReturnsAsync(Result.Success());
+
+            var result = await PTORequestEndpoints.AddAttendeeToEvent(
+                _mockRequestsService.Object,
+                _mockEmployeesService.Object,
+                _mockCalendarService.Object,
+                _mockCurrentUserService.Object,
+                request);
+
+            AssertResultContains(result, "Ok");
+            _mockCalendarService.Verify(
+                x => x.CreateEventAsync(
+                    requestOwner.Email.Split("@")[0],
+                    It.Is<CalendarEvent>(evt =>
+                        evt.Attendees != null && evt.Attendees.Contains(currentUser.Email))),
+                Times.Once);
+            _mockRequestsService.Verify(
+                x => x.AddEventToRequestAsync(createdEventId, request.Id),
+                Times.Once);
+            _mockCalendarService.Verify(
+                x => x.AddAttendeeToEventAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+        }
+
+        [TestMethod]
         public async Task GetHolidays_ReturnsAllHolidays()
         {
             // Arrange
@@ -643,6 +765,9 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             SetupMockCurrentUserUnauthenticated();
             var request = CreateTestPTORequest();
             _mockRequestsService
+                .Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(request));
+            _mockRequestsService
                 .Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
                 .ReturnsAsync(Result<bool>.Failure(Error.Validation("Username is required.")));
 
@@ -668,6 +793,8 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             var currentUser = CreateTestPTOEmployee();
             var eventId = "test-event-id";
 
+            _mockRequestsService.Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(request));
             _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
                 .ReturnsAsync(Result<bool>.Success(true));
             _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
@@ -702,6 +829,38 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
             _mockRequestsService.Verify(x => x.RemoveEventFromRequestAsync(
                 It.IsAny<string>(),
                 It.IsAny<int>()), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task DenyPTORequest_WhenApprovedDeleteRequestedByNonRequester_ReturnsForbidden()
+        {
+            SetupMockCurrentUser();
+            var request = CreateTestPTORequest();
+            request.IsApproved = true;
+            request.DeletedNotes = "Deleted";
+            var currentUser = CreateTestPTOEmployee("99999");
+            _mockRequestsService.Setup(x => x.GetRequestByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(request));
+            _mockRequestsService.Setup(x => x.CanUserAccessRequestAsync(It.IsAny<PTORequestViewModel>(), It.IsAny<string>()))
+                .ReturnsAsync(Result<bool>.Success(true));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
+                .ReturnsAsync(Result<PTOEmployee>.Success(currentUser));
+
+            var result = await PTORequestEndpoints.DenyPTORequest(
+                _mockRequestsService.Object,
+                _mockCalendarService.Object,
+                _mockEmployeesService.Object,
+                _mockCurrentUserService.Object,
+                GetEmailService(),
+                request);
+
+            AssertResultContains(result, "Forbid");
+            _mockRequestsService.Verify(
+                x => x.DenyRequestAsync(
+                    It.IsAny<PTORequestViewModel>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>()),
+                Times.Never);
         }
 
         [TestMethod]
@@ -776,6 +935,310 @@ namespace UnifiedPlatform.Test.WebApi.PTO.Endpoints
                     It.IsAny<string>(),
                     It.Is<CalendarEvent>(evt => evt.IsAllDay)),
                 Times.Once);
+        }
+
+        [TestMethod]
+        public async Task AddPTORequest_WhenCreateOutlookEventIsFalse_ShouldNotCreateCalendarEvent()
+        {
+            SetupMockCurrentUser();
+
+            var requestModel = new PtoRequest
+            {
+                Id = 42,
+                EmployeeNumber = "12345",
+                FirstName = "John",
+                LastName = "Doe",
+                SupervisorNumber = "67890",
+                RequestDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                StartDate = DateTimeOffset.UtcNow.AddDays(5).ToUnixTimeMilliseconds(),
+                EndDate = DateTimeOffset.UtcNow.AddDays(5).AddHours(8).ToUnixTimeMilliseconds(),
+                TotalHours = 8,
+                EmployeeNotes = "No event requested",
+                IsApproved = false,
+                ApprovedBy = string.Empty,
+                DeletedBy = string.Empty
+            };
+
+            var serializedRequest = JsonSerializer.Serialize(requestModel);
+            var form = new FormCollection(
+                new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+                {
+                    { "request", serializedRequest },
+                    { "createOutlookEvent", "false" }
+                },
+                new FormFileCollection());
+            var context = new DefaultHttpContext();
+            context.Request.Form = form;
+
+            var requestor = CreateTestPTOEmployee("12345");
+            var supervisor = CreateTestPTOEmployee("67890");
+            _mockRequestsService.Setup(x => x.RoundToNearestHalfHour(It.IsAny<long>())).Returns<long>(x => x);
+            _mockRequestsService.Setup(x => x.GetHolidaysAsDateTimeAsync()).ReturnsAsync(Result<HashSet<DateTime>>.Success([]));
+            _mockRequestsService.Setup(x => x.CalculateWorkHoursAsync(It.IsAny<long>(), It.IsAny<long>(), It.IsAny<HashSet<DateTime>>()))
+                .ReturnsAsync(Result<float>.Success(8));
+            _mockRequestsService.Setup(x => x.AddRequestAsync(It.IsAny<PtoRequest>())).ReturnsAsync(Result<PtoRequest>.Success(requestModel));
+            _mockRequestsService.Setup(x => x.GetRequestByIdAsync(requestModel.Id))
+                .ReturnsAsync(Result<PTORequestViewModel>.Success(CreateTestPTORequest(requestModel.Id)));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("testuser"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(requestor));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("67890"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(supervisor));
+
+            await PTORequestEndpoints.AddPTORequest(
+                _mockFileService.Object,
+                _mockCalendarService.Object,
+                _mockEmployeesService.Object,
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                _mockHostEnvironment.Object,
+                GetEmailService(),
+                context.Request);
+
+            _mockCalendarService.Verify(
+                x => x.CreateEventAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<CalendarEvent>()),
+                Times.Never);
+            _mockRequestsService.Verify(
+                x => x.AddEventToRequestAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<int>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task AddPTORequest_WhenStartDateIsNull_ReturnsBadRequest()
+        {
+            SetupMockCurrentUser();
+
+            var form = new FormCollection(
+                new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+                {
+                    { "request", """{"employeeNumber":"12345","startDate":null,"endDate":1735862400000}""" }
+                },
+                new FormFileCollection());
+            var context = new DefaultHttpContext();
+            context.Request.Form = form;
+
+            var result = await PTORequestEndpoints.AddPTORequest(
+                _mockFileService.Object,
+                _mockCalendarService.Object,
+                _mockEmployeesService.Object,
+                _mockRequestsService.Object,
+                _mockCurrentUserService.Object,
+                _mockHostEnvironment.Object,
+                GetEmailService(),
+                context.Request);
+
+            AssertResultContains(result, "BadRequest");
+            _mockRequestsService.Verify(x => x.AddRequestAsync(It.IsAny<PtoRequest>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdatePTORequest_WhenStartDateIsNull_ReturnsBadRequest()
+        {
+            SetupMockCurrentUser();
+
+            var form = new FormCollection(
+                new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+                {
+                    { "request", """{"id":1,"employeeNumber":"12345","startDate":null,"endDate":1735862400000}""" }
+                },
+                new FormFileCollection());
+            var context = new DefaultHttpContext();
+            context.Request.Form = form;
+
+            var result = await PTORequestEndpoints.UpdatePTORequest(
+                _mockFileService.Object,
+                _mockCalendarService.Object,
+                _mockRequestsService.Object,
+                _mockEmployeesService.Object,
+                _mockCurrentUserService.Object,
+                _mockHostEnvironment.Object,
+                context.Request);
+
+            AssertResultContains(result, "BadRequest");
+            _mockRequestsService.Verify(x => x.GetRequestByIdAsync(It.IsAny<int>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task SendNewRequestNotification_WhenDelegateExists_IncludesRequestorSupervisorAndDelegateSupervisor()
+        {
+            _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Production");
+
+            var requestor = CreateTestPTOEmployee("12345");
+            requestor.Email = "requestor@atwell.com";
+            requestor.SupervisorNumber = "67890";
+            var supervisor = CreateTestPTOEmployee("67890");
+            supervisor.Email = "supervisor@atwell.com";
+            var delegatedSupervisor = CreateTestPTOEmployee("24680");
+            delegatedSupervisor.Email = "delegated.supervisor@atwell.com";
+
+            _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
+                .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(
+                [
+                    new PTODelegate
+                    {
+                        Id = 1,
+                        EmployeeNumber = "12345 ",
+                        SupervisorNumber = "24680",
+                        CreatedBy = "test",
+                        IsCalendar = false,
+                        IsNotified = true
+                    }
+                ]));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync("24680"))
+                .ReturnsAsync(Result<PTOEmployee>.Success(delegatedSupervisor));
+            _mockEmployeesService.Setup(x => x.GetDirectlySupervisedEmployeesAsync("24680"))
+                .ReturnsAsync(Result<IEnumerable<PTOEmployee>>.Success(
+                [
+                    requestor
+                ]));
+
+            var newRequest = new PtoRequest
+            {
+                Id = 42,
+                EmployeeNumber = requestor.EmployeeNumber,
+                FirstName = requestor.FirstName,
+                LastName = requestor.LastName,
+                SupervisorNumber = requestor.SupervisorNumber,
+                RequestDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                StartDate = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeMilliseconds(),
+                EndDate = DateTimeOffset.UtcNow.AddDays(2).ToUnixTimeMilliseconds(),
+                TotalHours = 8,
+                EmployeeNotes = "Test request",
+                IsApproved = false,
+                ApprovedBy = string.Empty,
+                DeletedBy = string.Empty
+            };
+
+            await GetEmailService().SendNewRequestNotification("testuser", "portal-pto", newRequest, requestor, supervisor);
+
+            _mockEmailService.Verify(x => x.SendEmailAsync(
+                "testuser",
+                It.IsAny<Message>(),
+                It.Is<List<string>>(recipients =>
+                    recipients.Count == 3 &&
+                    recipients.Contains(requestor.Email) &&
+                    recipients.Contains(supervisor.Email) &&
+                    recipients.Contains(delegatedSupervisor.Email))),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task SendApprovedRequestNotification_WhenApproverIsDelegate_IncludesRequestorOriginalSupervisorAndDelegate()
+        {
+            _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Production");
+
+            var approvedRequest = CreateTestPTORequest(77);
+            approvedRequest.EmployeeNumber = "12345";
+            approvedRequest.SupervisorNumber = "67890";
+            approvedRequest.ApprovedDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            var requestor = CreateTestPTOEmployee("12345");
+            requestor.Email = "requestor@atwell.com";
+            requestor.SupervisorNumber = "67890";
+            var supervisor = CreateTestPTOEmployee("67890");
+            supervisor.Email = "supervisor@atwell.com";
+            var delegatedSupervisor = CreateTestPTOEmployee("24680");
+            delegatedSupervisor.Email = "delegated.supervisor@atwell.com";
+
+            _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
+                .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(
+                [
+                    new PTODelegate
+                    {
+                        Id = 1,
+                        EmployeeNumber = "12345",
+                        SupervisorNumber = "24680",
+                        CreatedBy = "test",
+                        IsCalendar = false,
+                        IsNotified = true
+                    }
+                ]));
+            _mockEmployeesService.Setup(x => x.GetEmployeeByIdOrUsernameAsync(It.IsAny<string>()))
+                .ReturnsAsync((string id) =>
+                {
+                    return id switch
+                    {
+                        "12345" => Result<PTOEmployee>.Success(requestor),
+                        "67890" => Result<PTOEmployee>.Success(supervisor),
+                        "24680" => Result<PTOEmployee>.Success(delegatedSupervisor),
+                        _ => Result<PTOEmployee>.Failure(Error.NotFound("Employee", id))
+                    };
+                });
+            _mockEmployeesService.Setup(x => x.GetDirectlySupervisedEmployeesAsync("24680"))
+                .ReturnsAsync(Result<IEnumerable<PTOEmployee>>.Success(
+                [
+                    requestor
+                ]));
+
+            await GetEmailService().SendApprovedRequestNotification("testuser", "portal-pto", approvedRequest, delegatedSupervisor);
+
+            _mockEmailService.Verify(x => x.SendEmailAsync(
+                "testuser",
+                It.IsAny<Message>(),
+                It.Is<List<string>>(recipients =>
+                    recipients.Count == 3 &&
+                    recipients.Contains(requestor.Email) &&
+                    recipients.Contains(supervisor.Email) &&
+                    recipients.Contains(delegatedSupervisor.Email))),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task SendNewRequestNotification_WhenDelegateIsNotNotified_ExcludesDelegateSupervisor()
+        {
+            _mockHostEnvironment.Setup(x => x.EnvironmentName).Returns("Production");
+
+            var requestor = CreateTestPTOEmployee("12345");
+            requestor.Email = "requestor@atwell.com";
+            requestor.SupervisorNumber = "67890";
+            var supervisor = CreateTestPTOEmployee("67890");
+            supervisor.Email = "supervisor@atwell.com";
+
+            _mockEmployeesService.Setup(x => x.GetDelegatesAsync())
+                .ReturnsAsync(Result<IEnumerable<PTODelegate>>.Success(
+                [
+                    new PTODelegate
+                    {
+                        Id = 1,
+                        EmployeeNumber = "12345",
+                        SupervisorNumber = "24680",
+                        CreatedBy = "test",
+                        IsCalendar = false,
+                        IsNotified = false
+                    }
+                ]));
+
+            var newRequest = new PtoRequest
+            {
+                Id = 78,
+                EmployeeNumber = requestor.EmployeeNumber,
+                FirstName = requestor.FirstName,
+                LastName = requestor.LastName,
+                SupervisorNumber = requestor.SupervisorNumber,
+                RequestDate = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                StartDate = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeMilliseconds(),
+                EndDate = DateTimeOffset.UtcNow.AddDays(2).ToUnixTimeMilliseconds(),
+                TotalHours = 8,
+                EmployeeNotes = "Test request",
+                IsApproved = false,
+                ApprovedBy = string.Empty,
+                DeletedBy = string.Empty
+            };
+
+            await GetEmailService().SendNewRequestNotification("testuser", "portal-pto", newRequest, requestor, supervisor);
+
+            _mockEmailService.Verify(x => x.SendEmailAsync(
+                "testuser",
+                It.IsAny<Message>(),
+                It.Is<List<string>>(recipients =>
+                    recipients.Count == 2 &&
+                    recipients.Contains(requestor.Email) &&
+                    recipients.Contains(supervisor.Email))),
+                Times.Once);
+            _mockEmployeesService.Verify(x => x.GetEmployeeByIdOrUsernameAsync("24680"), Times.Never);
         }
 
         private EmailService GetEmailService()

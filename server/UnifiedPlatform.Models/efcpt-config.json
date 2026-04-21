@@ -98,6 +98,9 @@
       "name": "[dbo].[ClientLogs]"
     },
     {
+      "name": "[dbo].[EmailSubscriptions]"
+    },
+    {
       "name": "[dbo].[EntraUsers]"
     },
     {
@@ -123,6 +126,9 @@
     },
     {
       "name": "[dbo].[Roles]"
+    },
+    {
+      "name": "[dbo].[WeeklyErrorsReport]"
     },
     {
       "excludedColumns": [
@@ -162,6 +168,12 @@
     },
     {
       "name": "[DueDiligence].[Services]"
+    },
+    {
+      "name": "[NetworkMonitor].[CollectorHeartbeats]"
+    },
+    {
+      "name": "[NetworkMonitor].[Collectors]"
     },
     {
       "name": "[Observatory].[ObservatoryActivity]"
@@ -227,7 +239,16 @@
       "name": "[TaskTracker].[CustomFieldOptions]"
     },
     {
+      "name": "[TaskTracker].[ProcessedEmails]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectMailboxConnections]"
+    },
+    {
       "name": "[TaskTracker].[ProjectMembers]"
+    },
+    {
+      "name": "[TaskTracker].[ProjectNotificationSettings]"
     },
     {
       "name": "[TaskTracker].[Projects]"
@@ -252,6 +273,9 @@
     },
     {
       "name": "[TaskTracker].[TaskAssignees]"
+    },
+    {
+      "name": "[TaskTracker].[TaskAttachments]"
     },
     {
       "name": "[TaskTracker].[TaskComments]"

@@ -61,6 +61,12 @@ public partial class DataDashboardCard
 
     public string? ContentVerticalAlign { get; set; }
 
+    public bool RoundEnabled { get; set; }
+
+    public string? RoundMode { get; set; }
+
+    public int? RoundDecimalPlaces { get; set; }
+
     public int? SectionId { get; set; }
 
     public virtual DataDashboardCardType CardType { get; set; } = null!;

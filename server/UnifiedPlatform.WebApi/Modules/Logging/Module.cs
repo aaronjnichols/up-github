@@ -1,4 +1,5 @@
-﻿using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.WebApi.Modules.Logging.Services;
 
 namespace UnifiedPlatform.WebApi.Modules.Logging
 {
@@ -14,7 +15,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
 
         public override void Configure(WebApplication app)
         {
-            Endpoints.AddLoggingEndpoints(app, this);
+            LoggingEndpoints.AddLoggingEndpoints(app, this);
         }
 
         public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
@@ -22,6 +23,7 @@ namespace UnifiedPlatform.WebApi.Modules.Logging
             base.Initialize(builder, configurationService, moduleSecurityService);
 
             builder.Services.AddScoped<ILoggingService, LoggingService>();
+            builder.Services.AddHostedService<BreakingErrorWeeklyDigestService>();
         }
     }
 }

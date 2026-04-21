@@ -16,6 +16,7 @@ import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { isEditableElement } from 'app/utils/dom-utils';
 import { CanvasRenderer } from '../../components/canvas-renderer/canvas-renderer';
 import { HistoryPanel } from '../../components/history-panel/history-panel';
@@ -331,6 +332,7 @@ export class BoardCanvas implements OnInit, OnDestroy {
   private readonly clipboardService = inject(ClipboardService);
   private readonly currentUserService = inject(CurrentUserService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly eventHandler = inject(CanvasEventHandlerService);
 
@@ -413,6 +415,8 @@ export class BoardCanvas implements OnInit, OnDestroy {
   }
 
   private loadBoard(id: number): void {
+    this.telemetryContextService.setOperationContext('Whiteboard.Board.Load', 'whiteboard');
+    this.telemetryContextService.recordAction('submit', 'Loaded Whiteboard Board');
     this.apiService.getBoard(id).subscribe({
       next: (board) => {
         this.stateService.setBoard(board);
@@ -791,6 +795,8 @@ export class BoardCanvas implements OnInit, OnDestroy {
   protected onUpdateName(name: string): void {
     const board = this.currentBoard();
     if (board && name && name !== board.name) {
+      this.telemetryContextService.setOperationContext('Whiteboard.Board.Save', 'whiteboard');
+      this.telemetryContextService.recordAction('save', 'Updated Whiteboard Board Name');
       this.apiService.updateBoard(board.id, { ...board, name }).subscribe(() => {
         this.stateService.updateBoardName(name);
       });
@@ -800,6 +806,8 @@ export class BoardCanvas implements OnInit, OnDestroy {
   protected onDeleteBoard(): void {
     const board = this.currentBoard();
     if (board && confirm(`Are you sure you want to delete "${board.name}"?`)) {
+      this.telemetryContextService.setOperationContext('Whiteboard.Board.Delete', 'whiteboard');
+      this.telemetryContextService.recordAction('submit', 'Deleted Whiteboard Board');
       this.apiService.deleteBoard(board.id).subscribe(() => {
         this.router.navigate(['/whiteboard']);
       });
@@ -814,6 +822,8 @@ export class BoardCanvas implements OnInit, OnDestroy {
   }): void {
     const board = this.currentBoard();
     if (board) {
+      this.telemetryContextService.setOperationContext('Whiteboard.Board.AddMember', 'whiteboard');
+      this.telemetryContextService.recordAction('submit', 'Added Whiteboard Collaborator');
       this.apiService
         .addMember(board.id, {
           role: member.role,
@@ -832,6 +842,11 @@ export class BoardCanvas implements OnInit, OnDestroy {
   protected onMemberRemoved(email: string): void {
     const board = this.currentBoard();
     if (board) {
+      this.telemetryContextService.setOperationContext(
+        'Whiteboard.Board.RemoveMember',
+        'whiteboard',
+      );
+      this.telemetryContextService.recordAction('submit', 'Removed Whiteboard Collaborator');
       this.apiService.removeMember(board.id, email).subscribe(() => {
         this.stateService.removeMemberFromState(email);
       });
@@ -841,6 +856,11 @@ export class BoardCanvas implements OnInit, OnDestroy {
   protected onRoleChanged(email: string, role: string): void {
     const board = this.currentBoard();
     if (board) {
+      this.telemetryContextService.setOperationContext(
+        'Whiteboard.Board.UpdateMemberRole',
+        'whiteboard',
+      );
+      this.telemetryContextService.recordAction('save', 'Updated Whiteboard Collaborator Role');
       this.apiService.updateMemberRole(board.id, email, role).subscribe(() => {
         this.stateService.updateMemberRoleInState(email, role);
       });

@@ -12,7 +12,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODELS = {
-    "openai": "gpt-5-nano",
+    "openai": "gpt-5.4-mini",
 }
 
 
@@ -21,8 +21,9 @@ def call_llm(
     model: Optional[str],
     system_prompt: str,
     user_message: str,
-    temperature: float = 0.3,
-    max_tokens: int = 16000
+    temperature: float = 0,
+    max_tokens: int = 48000,
+    reasoning_effort: Optional[str] = None,
 ) -> str:
     """
     Call LLM provider and return generated text.
@@ -34,6 +35,7 @@ def call_llm(
         user_message: User message with analysis data.
         temperature: Sampling temperature (lower = more focused).
         max_tokens: Maximum tokens to generate.
+        reasoning_effort: GPT-5 reasoning effort level, if supported.
 
     Returns:
         Generated markdown report content.
@@ -45,7 +47,14 @@ def call_llm(
     model = model or DEFAULT_MODELS.get(provider)
 
     if provider == "openai":
-        return _call_openai(model, system_prompt, user_message, temperature, max_tokens)
+        return _call_openai(
+            model,
+            system_prompt,
+            user_message,
+            temperature,
+            max_tokens,
+            reasoning_effort,
+        )
 
     raise ValueError(
         f"Unknown provider: {provider}. "
@@ -58,12 +67,20 @@ def _call_openai(
     system: str,
     user: str,
     temp: float,
-    max_tokens: int
+    max_tokens: int,
+    reasoning_effort: Optional[str],
 ) -> str:
     """Call OpenAI API (also works with Azure OpenAI and local compatible APIs)."""
     azure_endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT")
     if azure_endpoint:
-        return _call_azure_openai_sdk(model, system, user, temp, max_tokens)
+        return _call_azure_openai_sdk(
+            model,
+            system,
+            user,
+            temp,
+            max_tokens,
+            reasoning_effort,
+        )
 
     try:
         import openai
@@ -96,7 +113,8 @@ def _call_openai(
         system=system,
         user=user,
         temp=temp,
-        max_tokens=max_tokens
+        max_tokens=max_tokens,
+        reasoning_effort=reasoning_effort,
     )
 
     if response.usage:
@@ -113,7 +131,8 @@ def _call_azure_openai_sdk(
     system: str,
     user: str,
     temp: float,
-    max_tokens: int
+    max_tokens: int,
+    reasoning_effort: Optional[str],
 ) -> str:
     """Call Azure OpenAI chat completions using the OpenAI SDK."""
     try:
@@ -145,7 +164,8 @@ def _call_azure_openai_sdk(
         system=system,
         user=user,
         temp=temp,
-        max_tokens=max_tokens
+        max_tokens=max_tokens,
+        reasoning_effort=reasoning_effort,
     )
 
     if response.usage:
@@ -183,6 +203,17 @@ def _normalize_azure_base_url(endpoint: str) -> str:
     if marker_index >= 0:
         cleaned = cleaned[:marker_index]
         lower = cleaned.lower()
+    trailing_operation_suffixes = (
+        "/responses",
+        "/chat/completions",
+        "/completions",
+        "/embeddings",
+    )
+    for suffix in trailing_operation_suffixes:
+        if lower.endswith(suffix):
+            cleaned = cleaned[:-len(suffix)].rstrip("/")
+            lower = cleaned.lower()
+            break
     if lower.endswith("/openai/v1"):
         return f"{cleaned}/"
     if lower.endswith("/openai"):
@@ -190,7 +221,15 @@ def _normalize_azure_base_url(endpoint: str) -> str:
     return f"{cleaned}/openai/v1/"
 
 
-def _create_chat_completion(client, model: str, system: str, user: str, temp: float, max_tokens: int):
+def _create_chat_completion(
+    client,
+    model: str,
+    system: str,
+    user: str,
+    temp: float,
+    max_tokens: int,
+    reasoning_effort: Optional[str],
+):
     """Create chat completion with compatibility fallbacks for model-specific parameter constraints."""
     messages = [
         {"role": "system", "content": system},
@@ -201,6 +240,7 @@ def _create_chat_completion(client, model: str, system: str, user: str, temp: fl
     force_default_temperature = False
     token_budget = max_tokens
     length_retry_used = False
+    requested_reasoning_effort = reasoning_effort
 
     for _ in range(5):
         payload = {
@@ -208,6 +248,8 @@ def _create_chat_completion(client, model: str, system: str, user: str, temp: fl
             "messages": messages,
             "temperature": 1 if force_default_temperature else temp
         }
+        if requested_reasoning_effort:
+            payload["reasoning_effort"] = requested_reasoning_effort
         if use_max_completion_tokens:
             payload["max_completion_tokens"] = token_budget
         else:
@@ -236,11 +278,27 @@ def _create_chat_completion(client, model: str, system: str, user: str, temp: fl
             return response
         except Exception as exc:
             error_text = str(exc)
+            error_lower = error_text.lower()
             handled = False
 
             if not use_max_completion_tokens and "Unsupported parameter" in error_text and "'max_tokens'" in error_text:
                 logger.info("Retrying chat completion with max_completion_tokens parameter")
                 use_max_completion_tokens = True
+                handled = True
+
+            if (
+                not handled
+                and requested_reasoning_effort
+                and "reasoning_effort" in error_lower
+                and (
+                    "unsupported parameter" in error_lower
+                    or "unknown parameter" in error_lower
+                    or "extra inputs are not permitted" in error_lower
+                    or "not support" in error_lower
+                )
+            ):
+                logger.info("Retrying chat completion without reasoning_effort parameter")
+                requested_reasoning_effort = None
                 handled = True
 
             if (
@@ -289,7 +347,7 @@ def _extract_message_content(choice) -> Optional[str]:
 
 def _get_length_retry_budget(current_budget: int) -> int:
     """Return an increased token budget for one retry after empty length responses."""
-    retry_cap = int(os.environ.get("LLM_LENGTH_RETRY_TOKEN_CAP", "32000"))
+    retry_cap = int(os.environ.get("LLM_LENGTH_RETRY_TOKEN_CAP", "64000"))
     growth = max(current_budget, 4000)
     return min(retry_cap, current_budget + growth)
 

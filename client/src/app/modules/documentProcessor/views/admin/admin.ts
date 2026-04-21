@@ -13,6 +13,7 @@ import { DocumentProcessorNavBar } from 'app/modules/documentProcessor/component
 import { DocumentProcessorService } from 'app/modules/documentProcessor/services/document-processor.service';
 import { DocumentGroupResponse } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-document-processor-admin',
@@ -104,6 +105,7 @@ import { CurrentUserService } from 'app/services/current-user/current-user-servi
 export class DocumentProcessorAdmin implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly documentProcessorService = inject(DocumentProcessorService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
   protected readonly router = inject(Router);
 
   protected readonly documentGroups = signal<DocumentGroupResponse[]>([]);
@@ -155,6 +157,7 @@ export class DocumentProcessorAdmin implements OnInit {
   }
 
   protected loadGroups() {
+    this.telemetryContextService.recordAction('submit', 'Loaded Document Groups');
     this.onProcessingChanged(true);
     this.documentProcessorService.getDocumentGroups().subscribe({
       next: (groups) => {
@@ -173,6 +176,7 @@ export class DocumentProcessorAdmin implements OnInit {
   }
 
   protected onGroupCreated(group: DocumentGroupResponse) {
+    this.telemetryContextService.recordAction('save', 'Created Document Group');
     this.showCreateForm.set(false);
     this.loadGroups();
     this.currentGroup.set(group);
@@ -180,11 +184,13 @@ export class DocumentProcessorAdmin implements OnInit {
   }
 
   protected onGroupDeleted() {
+    this.telemetryContextService.recordAction('submit', 'Deleted Document Group');
     this.currentGroup.set(null);
     this.loadGroups();
   }
 
   protected onGroupUpdated(group: DocumentGroupResponse) {
+    this.telemetryContextService.recordAction('save', 'Saved Document Group');
     this.currentGroup.set(group);
     this.loadGroups();
   }

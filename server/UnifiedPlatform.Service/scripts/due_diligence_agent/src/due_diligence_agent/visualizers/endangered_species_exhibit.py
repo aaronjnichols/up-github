@@ -12,6 +12,12 @@ import contextily as ctx
 import geopandas as gpd
 import matplotlib.pyplot as plt
 
+from ..utils.geo import validate_aoi
+from ..utils.endangered_species import (
+    find_common_name_column,
+    find_listing_status_column,
+    find_status_column,
+)
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -144,7 +150,7 @@ def generate_endangered_species_exhibit(
     metadata.setdefault("exhibit_name", "EXHIBIT - CRITICAL HABITAT MAP")
 
     # 1. Load Data
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     habitat_gdf = gpd.read_file(habitat_path)
 
     # Reproject to Web Mercator
@@ -153,34 +159,16 @@ def generate_endangered_species_exhibit(
     if habitat_gdf.crs.to_epsg() != 3857:
         habitat_gdf = habitat_gdf.to_crs(epsg=3857)
 
-    # Handle listing status column - check various possible names
-    # Prefer 'listing_status' over 'status' since 'status' often contains "Final"/"Proposed" (designation status)
-    # while 'listing_status' contains "Endangered"/"Threatened" (ESA listing status)
-    status_col = None
-    for col in ['listing_status', 'LISTING_STATUS', 'listing_st', 'LISTING_ST']:
-        if col in habitat_gdf.columns:
-            status_col = col
-            break
-
-    # Fall back to 'status' only if listing_status not found
+    status_col = find_listing_status_column(habitat_gdf.columns)
     if status_col is None:
-        for col in ['status', 'STATUS']:
-            if col in habitat_gdf.columns:
-                status_col = col
-                break
+        status_col = find_status_column(habitat_gdf.columns)
 
     if status_col:
         habitat_gdf["status_clean"] = habitat_gdf[status_col].fillna("Other").astype(str).str.strip()
     else:
         habitat_gdf["status_clean"] = "Other"
 
-    # Handle common name column
-    comname_col = None
-    for col in ['comname', 'COMNAME', 'common_name', 'COMMON_NAME']:
-        if col in habitat_gdf.columns:
-            comname_col = col
-            break
-
+    comname_col = find_common_name_column(habitat_gdf.columns)
     if comname_col:
         habitat_gdf["species_name"] = habitat_gdf[comname_col].fillna("Unknown").astype(str).str.strip()
     else:

@@ -44,6 +44,7 @@ describe('EsgDashboardManagementComponent', () => {
     const spy = {
       getChartTypes: vi.fn(),
       getChartsByDashboard: vi.fn(),
+      getChartById: vi.fn(),
       addChart: vi.fn(),
       updateChart: vi.fn(),
       removeChart: vi.fn(),
@@ -57,8 +58,12 @@ describe('EsgDashboardManagementComponent', () => {
       addSection: vi.fn().mockReturnValue(of({})),
       updateSection: vi.fn().mockReturnValue(of({})),
       getCardsByDashboard: vi.fn().mockReturnValue(of([])),
+      getCardById: vi.fn().mockReturnValue(of(null)),
       getDateOptionsByDashboard: vi.fn().mockReturnValue(of([])),
       getDateOptionsBySection: vi.fn().mockReturnValue(of([])),
+      getTableById: vi.fn().mockReturnValue(of(null)),
+      getTablesByDashboard: vi.fn().mockReturnValue(of([])),
+      getCardTypes: vi.fn().mockReturnValue(of([])),
     };
 
     spy.getChartMetrics.mockReturnValue(of([]));
@@ -112,5 +117,17 @@ describe('EsgDashboardManagementComponent', () => {
         textColor: 'text-error',
       }),
     );
+  });
+
+  it('should request inactive dashboard content explicitly for admin management', () => {
+    const service = TestBed.inject(DataDashboardService);
+
+    (
+      component as unknown as { openChartsDialog: (v: DashboardViewModel) => void }
+    ).openChartsDialog(mockDashboards[0]);
+
+    expect(service.getCardsByDashboard).toHaveBeenCalledWith(mockDashboards[0].id, true);
+    expect(service.getChartsByDashboard).toHaveBeenCalledWith(mockDashboards[0].id, true);
+    expect(service.getTablesByDashboard).toHaveBeenCalledWith(mockDashboards[0].id, true);
   });
 });

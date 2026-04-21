@@ -57,6 +57,7 @@ class ManifestWriter:
             aoi_path: Path to the input AOI file.
         """
         self._output_dir = output_dir
+        self._logs_dir = os.path.join(output_dir, "logs")
         self._aoi_path = aoi_path
         self._entries: List[ManifestEntry] = []
         self._errors: List[ManifestError] = []
@@ -214,7 +215,8 @@ class ManifestWriter:
         }
 
         # Write to file
-        manifest_path = os.path.join(self._output_dir, "manifest.json")
+        os.makedirs(self._logs_dir, exist_ok=True)
+        manifest_path = os.path.join(self._logs_dir, "manifest.json")
         with open(manifest_path, "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=2)
 

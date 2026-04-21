@@ -378,10 +378,10 @@ class TestGenerateReport:
         assert call_kwargs["provider"] == "openai"
         assert call_kwargs["model"] == "gpt-4o"
 
-    def test_passes_temperature_and_max_tokens(
+    def test_passes_temperature_max_tokens_and_reasoning_effort(
         self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
     ):
-        """Test that temperature and max_tokens are passed to LLM."""
+        """Test that report generation passes tuning parameters to the LLM."""
         mock_call_llm = mocker.patch(
             "due_diligence_agent.reporters.call_llm",
             return_value=mock_llm_response
@@ -396,11 +396,34 @@ class TestGenerateReport:
             formats=["markdown"],
             temperature=0.7,
             max_tokens=4000,
+            reasoning_effort="medium",
         )
 
         call_kwargs = mock_call_llm.call_args[1]
         assert call_kwargs["temperature"] == 0.7
         assert call_kwargs["max_tokens"] == 4000
+        assert call_kwargs["reasoning_effort"] == "medium"
+
+    def test_defaults_reasoning_effort_to_high(
+        self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
+    ):
+        """Test that report generation defaults GPT-5 reasoning effort to high."""
+        mock_call_llm = mocker.patch(
+            "due_diligence_agent.reporters.call_llm",
+            return_value=mock_llm_response
+        )
+
+        generate_report(
+            provider="openai",
+            model="gpt-5.4-mini",
+            results=sample_results,
+            metadata=sample_metadata,
+            output_dir=temp_dir,
+            formats=["markdown"],
+        )
+
+        call_kwargs = mock_call_llm.call_args[1]
+        assert call_kwargs["reasoning_effort"] == "high"
 
     def test_loads_prompts_correctly(
         self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
@@ -466,6 +489,13 @@ class TestBuildUserMessage:
 
         # Should mention exhibits in the instructions
         assert "exhibit" in message.lower()
+
+    def test_instructs_llm_to_omit_empty_sections(self, sample_results, sample_metadata):
+        """Test that user message tells the LLM to skip unsupported sections."""
+        message = _build_user_message(sample_results, sample_metadata)
+
+        assert "Write only the sections supported by the JSON data above." in message
+        assert "Omit any section whose data is missing, empty, or has no site-specific values." in message
 
 
 # ============================================================================

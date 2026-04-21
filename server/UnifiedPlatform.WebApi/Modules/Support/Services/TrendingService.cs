@@ -12,13 +12,26 @@ namespace UnifiedPlatform.WebApi.Modules.Support.Services;
 
 public class TrendingService : ITrendingService
 {
-    private static readonly DefaultAzureCredential SharedCredential = new();
-    private static readonly LogsQueryClient SharedLogsQueryClient = new(SharedCredential);
     private const byte ArchivedArticleStatus = 1;
 
     private readonly UnifiedPlatformDataContext _context;
     private readonly IConfiguration _configuration;
     private readonly ILogger<TrendingService> _logger;
+    private readonly LogsQueryClient _logsQueryClient;
+
+    private sealed record BreakingLogDataProjection(
+        string? Category,
+        string? ErrorCode,
+        string? Feature,
+        string? NormalizedRoute,
+        string? OperationName,
+        string? RequestId,
+        string? RequestIdSource,
+        string? Source,
+        string? TraceId,
+        string? UserId,
+        string? DisplayName
+    );
 
     public TrendingService(
         UnifiedPlatformDataContext context,
@@ -28,6 +41,14 @@ public class TrendingService : ITrendingService
         _context = context;
         _configuration = configuration;
         _logger = logger;
+        _logsQueryClient = CreateLogsQueryClient();
+    }
+
+    private static LogsQueryClient CreateLogsQueryClient()
+    {
+        var credential = new ManagedIdentityCredential();
+
+        return new LogsQueryClient(credential);
     }
 
     private static DateTimeOffset ParseTimestamp(JsonElement item)
@@ -56,6 +77,78 @@ public class TrendingService : ITrendingService
             return null;
 
         return value.ValueKind == JsonValueKind.String ? value.GetString() : value.ToString();
+    }
+
+    private static BreakingLogDataProjection ParseBreakingLogData(string? serializedData)
+    {
+        if (string.IsNullOrWhiteSpace(serializedData))
+        {
+            return new BreakingLogDataProjection(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            );
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(serializedData);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return new BreakingLogDataProjection(
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                );
+            }
+
+            return new BreakingLogDataProjection(
+                ParseStringProperty(root, "category"),
+                ParseStringProperty(root, "errorCode"),
+                ParseStringProperty(root, "feature"),
+                ParseStringProperty(root, "normalizedRoute"),
+                ParseStringProperty(root, "operationName"),
+                ParseStringProperty(root, "requestId"),
+                ParseStringProperty(root, "requestIdSource"),
+                ParseStringProperty(root, "source"),
+                ParseStringProperty(root, "traceId"),
+                ParseStringProperty(root, "userId"),
+                ParseStringProperty(root, "displayName")
+            );
+        }
+        catch
+        {
+            return new BreakingLogDataProjection(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            );
+        }
     }
 
     private static bool TryGetRecentErrorsArray(string recentErrorsJson, out JsonElement array)
@@ -91,6 +184,15 @@ public class TrendingService : ITrendingService
         {
             return false;
         }
+    }
+
+    private static string ExtractBaseErrorCode(string errorCode)
+    {
+        if (string.IsNullOrWhiteSpace(errorCode))
+            return string.Empty;
+
+        var separatorIndex = errorCode.IndexOf('|');
+        return separatorIndex > 0 ? errorCode[..separatorIndex] : errorCode;
     }
 
     private static DateTimeOffset ParseDateTimeOffset(object? value)
@@ -132,7 +234,7 @@ public class TrendingService : ITrendingService
         };
         try
         {
-            return await SharedLogsQueryClient.QueryWorkspaceAsync(
+            return await _logsQueryClient.QueryWorkspaceAsync(
                 workspaceId,
                 query,
                 new LogsQueryTimeRange(TimeSpan.FromDays(7)),
@@ -168,11 +270,22 @@ public class TrendingService : ITrendingService
             .ToListAsync();
         var snapshotErrorCodes = snapshots
             .Select(snapshot => snapshot.ErrorCode)
+            .Where(errorCode => !string.IsNullOrWhiteSpace(errorCode))
+            .Distinct()
+            .ToList();
+        var mappingLookupCodes = snapshotErrorCodes
+            .SelectMany(errorCode =>
+            {
+                var baseErrorCode = ExtractBaseErrorCode(errorCode);
+                return string.Equals(baseErrorCode, errorCode, StringComparison.OrdinalIgnoreCase)
+                    ? new[] { errorCode }
+                    : new[] { errorCode, baseErrorCode };
+            })
             .Distinct()
             .ToList();
         var mappings = await _context.ErrorCodeMappings
             .Where(mapping =>
-                snapshotErrorCodes.Contains(mapping.ErrorCode)
+                mappingLookupCodes.Contains(mapping.ErrorCode)
                 && mapping.IsActive
                 && mapping.Article.Status != ArchivedArticleStatus)
             .Include(mapping => mapping.Article)
@@ -186,6 +299,15 @@ public class TrendingService : ITrendingService
         foreach (var snapshot in snapshots)
         {
             var issueMappings = mappingsByErrorCode.GetValueOrDefault(snapshot.ErrorCode) ?? [];
+            if (issueMappings.Count == 0)
+            {
+                var baseErrorCode = ExtractBaseErrorCode(snapshot.ErrorCode);
+                if (!string.IsNullOrWhiteSpace(baseErrorCode)
+                    && !string.Equals(baseErrorCode, snapshot.ErrorCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    issueMappings = mappingsByErrorCode.GetValueOrDefault(baseErrorCode) ?? [];
+                }
+            }
             var primaryMapping = issueMappings.FirstOrDefault();
             var hasArticle = issueMappings.Count > 0;
             var articleId = primaryMapping?.ArticleId;
@@ -247,18 +369,49 @@ public class TrendingService : ITrendingService
                 let timeRange = 7d;
                 let customEventUsers = AppEvents
                 | where TimeGenerated > ago(timeRange)
+                | extend Dims=coalesce(
+                            column_ifexists('Properties', dynamic({{}})),
+                            column_ifexists('CustomDimensions', dynamic({{}}))
+                         )
                 | extend OperationId=tostring(coalesce(
                             column_ifexists('OperationId', ''),
                             column_ifexists('operation_Id', '')
                          )),
-                         Username=tostring(coalesce(
-                            column_ifexists('Properties', dynamic({{}}))['Username'],
-                            column_ifexists('CustomDimensions', dynamic({{}}))['Username']
+                         UserDisplay=tostring(coalesce(
+                            Dims.displayName,
+                            Dims.DisplayName,
+                            Dims.userId,
+                            Dims.UserId,
+                            Dims.Username,
+                            Dims.username,
+                            Dims.UserName
+                         )),
+                         NormalizedRoute=tostring(coalesce(
+                            Dims.normalizedRoute,
+                            Dims.NormalizedRoute,
+                            Dims.route,
+                            Dims.Route
+                         )),
+                         Feature=tostring(coalesce(
+                            Dims.feature,
+                            Dims.Feature
+                         )),
+                         TraceId=tostring(coalesce(
+                            Dims.traceId,
+                            Dims.TraceId
+                         )),
+                         RequestId=tostring(coalesce(
+                            Dims.requestId,
+                            Dims.RequestId
                          ))
-                | where isnotempty(OperationId) and isnotempty(Username)
-                | summarize arg_max(TimeGenerated, Username) by OperationId;
+                | where isnotempty(OperationId) and isnotempty(UserDisplay)
+                | summarize arg_max(TimeGenerated, UserDisplay, NormalizedRoute, Feature, TraceId, RequestId) by OperationId;
                 let exceptionBase = AppExceptions
                 | where TimeGenerated > ago(timeRange)
+                | extend Dims=coalesce(
+                            column_ifexists('Properties', dynamic({{}})),
+                            column_ifexists('CustomDimensions', dynamic({{}}))
+                         )
                 | extend OperationName=tostring(coalesce(column_ifexists('OperationName', ''), column_ifexists('operation_Name', ''))),
                          OperationId=tostring(coalesce(column_ifexists('OperationId', ''), column_ifexists('operation_Id', ''))),
                          SessionId=tostring(coalesce(column_ifexists('SessionId', ''), column_ifexists('session_Id', '')))
@@ -266,20 +419,91 @@ public class TrendingService : ITrendingService
                 | project Timestamp=TimeGenerated, Source='Exception',
                          ErrorCode=tostring(coalesce(ProblemId, Type, 'UnknownException')),
                          OperationName=tostring(OperationName), ExceptionType=tostring(Type),
-                         Message=tostring(OuterMessage), Username;
+                         NormalizedRoute=tostring(coalesce(
+                            Dims.normalizedRoute,
+                            Dims.NormalizedRoute,
+                            NormalizedRoute,
+                            Dims.route,
+                            Dims.Route
+                         )),
+                         Feature=tostring(coalesce(
+                            Dims.feature,
+                            Dims.Feature,
+                            Feature
+                         )),
+                         TraceId=tostring(coalesce(
+                            Dims.traceId,
+                            Dims.TraceId,
+                            TraceId,
+                            OperationId
+                         )),
+                         RequestId=tostring(coalesce(
+                            Dims.requestId,
+                            Dims.RequestId,
+                            RequestId
+                         )),
+                         Message=tostring(OuterMessage),
+                         UserDisplay=tostring(coalesce(
+                            Dims.displayName,
+                            Dims.DisplayName,
+                            Dims.userId,
+                            Dims.UserId,
+                            Dims.Username,
+                            Dims.username,
+                            Dims.UserName,
+                            UserDisplay
+                         ));
                 let requestBase = AppRequests
                 | where TimeGenerated > ago(timeRange)
                 | where Success == false
+                | extend Dims=coalesce(
+                            column_ifexists('Properties', dynamic({{}})),
+                            column_ifexists('CustomDimensions', dynamic({{}}))
+                         )
                 | extend OperationName=tostring(Name),
                          OperationId=tostring(coalesce(column_ifexists('OperationId', ''), column_ifexists('operation_Id', ''))),
                          SessionId=tostring(coalesce(column_ifexists('SessionId', ''), column_ifexists('session_Id', '')))
                 | join kind=leftouter customEventUsers on OperationId
                 | project Timestamp=TimeGenerated, Source='RequestFailure',
                          ErrorCode=tostring(ResultCode), OperationName=tostring(Name),
-                         ExceptionType='RequestFailure', Message=tostring(Name), Username;
+                         ExceptionType='RequestFailure',
+                         NormalizedRoute=tostring(coalesce(
+                            Dims.normalizedRoute,
+                            Dims.NormalizedRoute,
+                            NormalizedRoute,
+                            Dims.route,
+                            Dims.Route
+                         )),
+                         Feature=tostring(coalesce(
+                            Dims.feature,
+                            Dims.Feature,
+                            Feature
+                         )),
+                         TraceId=tostring(coalesce(
+                            Dims.traceId,
+                            Dims.TraceId,
+                            TraceId,
+                            OperationId
+                         )),
+                         RequestId=tostring(coalesce(
+                            Dims.requestId,
+                            Dims.RequestId,
+                            RequestId
+                         )),
+                         Message=tostring(Name),
+                         UserDisplay=tostring(coalesce(
+                            Dims.displayName,
+                            Dims.DisplayName,
+                            Dims.userId,
+                            Dims.UserId,
+                            Dims.Username,
+                            Dims.username,
+                            Dims.UserName,
+                            UserDisplay
+                         ));
                 union exceptionBase, requestBase
                 | top 500 by Timestamp desc
-                | project Timestamp, Source, ErrorCode, OperationName, ExceptionType, Message, Username
+                | project Timestamp, Source, ErrorCode, OperationName, NormalizedRoute, Feature, TraceId, RequestId, ExceptionType, Message, UserDisplay
             ";
 
         try
@@ -299,9 +523,13 @@ public class TrendingService : ITrendingService
                 ParseStringValue(row["Source"]) ?? "Unknown",
                 ParseStringValue(row["ErrorCode"]),
                 ParseStringValue(row["OperationName"]),
+                ParseStringValue(row["NormalizedRoute"]),
+                ParseStringValue(row["Feature"]),
+                ParseStringValue(row["TraceId"]),
+                ParseStringValue(row["RequestId"]),
                 ParseStringValue(row["ExceptionType"]),
                 ParseStringValue(row["Message"]),
-                ParseStringValue(row["Username"])
+                ParseStringValue(row["UserDisplay"])
             )).ToList();
 
             return result;
@@ -318,19 +546,34 @@ public class TrendingService : ITrendingService
     {
         try
         {
-            var result = await _context.ClientLogs
+            var logs = await _context.ClientLogs
                 .Where(log => log.LogLevel.ToLower() == "error")
                 .OrderByDescending(log => log.TimestampUtc)
                 .Take(10)
-                .Select(log => new RecentBreakingClientLogDto(
+                .ToListAsync();
+
+            var result = logs.Select(log =>
+            {
+                var logData = ParseBreakingLogData(log.Data);
+
+                return new RecentBreakingClientLogDto(
                     log.Id,
                     log.TimestampUtc,
                     log.LogLevel,
                     log.LogMessage,
-                    log.UserName,
-                    log.Source
-                ))
-                .ToListAsync();
+                    logData.Source ?? log.Source,
+                    logData.Category,
+                    logData.NormalizedRoute,
+                    logData.OperationName,
+                    logData.Feature,
+                    logData.TraceId,
+                    logData.RequestId,
+                    logData.RequestIdSource,
+                    logData.ErrorCode,
+                    logData.UserId,
+                    logData.DisplayName ?? log.UserName
+                );
+            }).ToList();
 
             return result;
         }
@@ -357,8 +600,13 @@ public class TrendingService : ITrendingService
                             column_ifexists('Properties', dynamic({{}})),
                             column_ifexists('CustomDimensions', dynamic({{}}))
                          )
-                | extend Username=tostring(coalesce(
+                | extend UserDisplay=tostring(coalesce(
+                            Dims.displayName,
+                            Dims.DisplayName,
+                            Dims.userId,
+                            Dims.UserId,
                             Dims.Username,
+                            Dims.username,
                             Dims.userName,
                             Dims.UserName
                          )),
@@ -381,7 +629,7 @@ public class TrendingService : ITrendingService
                             column_ifexists('session_Id', '')
                          ))
                 | top 500 by TimeGenerated desc
-                | project Timestamp=TimeGenerated, EventName, Username, Page, OperationId, SessionId
+                | project Timestamp=TimeGenerated, EventName, UserDisplay, Page, OperationId, SessionId
             ";
 
         try
@@ -399,7 +647,7 @@ public class TrendingService : ITrendingService
             var result = rows.Select(row => new RecentPageUsageEventDto(
                 ParseDateTimeOffset(row["Timestamp"]),
                 ParseStringValue(row["EventName"]) ?? "Unknown",
-                ParseStringValue(row["Username"]),
+                ParseStringValue(row["UserDisplay"]),
                 ParseStringValue(row["Page"]),
                 ParseStringValue(row["OperationId"]),
                 ParseStringValue(row["SessionId"])
@@ -421,24 +669,48 @@ public class TrendingService : ITrendingService
         {
             var recentErrorsTask = GetMostRecentApplicationInsightsErrorsAsync();
             var recentPageUsageTask = GetMostRecentPageUsageEventsAsync();
+            var recentBreakingLogsTask = GetMostRecentBreakingLogsAsync();
 
-            await Task.WhenAll(recentErrorsTask, recentPageUsageTask);
+            await Task.WhenAll(recentErrorsTask, recentPageUsageTask, recentBreakingLogsTask);
 
             var recentErrors = await recentErrorsTask;
-            if (recentErrors.IsFailure)
+            if (recentErrors.IsFailure && recentErrors.Error != null)
             {
-                return Result.Failure<RecentDiagnosticsDto>(recentErrors.Error!);
+                _logger.LogWarning("Failed to retrieve recent App Insights diagnostics for support dashboard. {ErrorCode}: {ErrorDescription}",
+                    recentErrors.Error.Code,
+                    recentErrors.Error.Description);
             }
 
             var recentPageUsage = await recentPageUsageTask;
-            if (recentPageUsage.IsFailure)
+            if (recentPageUsage.IsFailure && recentPageUsage.Error != null)
             {
-                return Result.Failure<RecentDiagnosticsDto>(recentPageUsage.Error!);
+                _logger.LogWarning("Failed to retrieve recent page-usage diagnostics for support dashboard. {ErrorCode}: {ErrorDescription}",
+                    recentPageUsage.Error.Code,
+                    recentPageUsage.Error.Description);
             }
 
+            var recentBreakingLogs = await recentBreakingLogsTask;
+            if (recentBreakingLogs.IsFailure && recentBreakingLogs.Error != null)
+            {
+                _logger.LogWarning("Failed to retrieve recent breaking client logs for support dashboard. {ErrorCode}: {ErrorDescription}",
+                    recentBreakingLogs.Error.Code,
+                    recentBreakingLogs.Error.Description);
+            }
+
+            var applicationInsightsErrors = recentErrors.IsSuccess
+                ? recentErrors.Value?.ToList() ?? []
+                : [];
+            var pageUsageEvents = recentPageUsage.IsSuccess
+                ? recentPageUsage.Value?.ToList() ?? []
+                : [];
+            var breakingClientLogs = recentBreakingLogs.IsSuccess
+                ? recentBreakingLogs.Value?.ToList() ?? []
+                : [];
+
             return new RecentDiagnosticsDto(
-                recentErrors.Value?.ToList() ?? [],
-                recentPageUsage.Value?.ToList() ?? []
+                applicationInsightsErrors,
+                pageUsageEvents,
+                breakingClientLogs
             );
         }
         catch (Exception ex)

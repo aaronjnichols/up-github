@@ -8,6 +8,7 @@ import { PageComponent } from 'app/components/page/page';
 import { TiptapUtils } from 'app/components/rich-text-editor/tiptap-utils';
 import { DataDashboardService } from 'app/modules/dataDashboards/services/data-dashboard.service';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, finalize, switchMap } from 'rxjs/operators';
 import {
@@ -31,7 +32,7 @@ import { DateOptionDropdownComponent } from '../components/date-option-dropdown/
 import { EsgDashboardNavBar } from '../components/nav-bar';
 import { SectionPreviewComponent } from '../components/section-preview/section-preview';
 import { TablePreviewComponent } from '../components/table-preview/table-preview';
-import { ResolvedDateRange } from '../utils/date-option-resolver';
+import { parseDateOnly, ResolvedDateRange } from '../utils/date-option-resolver';
 
 @Component({
   selector: 'app-esg-dashboard',
@@ -73,7 +74,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                   }
                 </p>
                 @if (isAdmin()) {
-                  <a [routerLink]="['/esg-dashboard/admin']">
+                  <a [routerLink]="['/corporate-sustainability-dashboard/admin']">
                     <app-button text="Go to Admin" color="Primary" />
                   </a>
                 }
@@ -133,7 +134,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                       }
                     </p>
                     @if (isAdmin()) {
-                      <a [routerLink]="['/esg-dashboard/admin']">
+                      <a [routerLink]="['/corporate-sustainability-dashboard/admin']">
                         <app-button text="Go to Admin" color="Primary" />
                       </a>
                     }
@@ -169,6 +170,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                           [chartMetrics]="chartMetrics()"
                           [cardAggregations]="cardAggregations()"
                           [dataPoints]="dataPoints()"
+                          [dashboardRange]="sectionDashboardRange()"
                           [metricNamesMap]="metricNamesMap()"
                           [unitOfMeasuresMap]="unitOfMeasuresMap()"
                           (cardDownload)="downloadCardCsv($event)"
@@ -274,6 +276,9 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
                           [metricTextSize]="item.metricTextSize || 'text-4xl'"
                           [metricTextColor]="item.metricTextColor || 'text-base-content'"
                           [metricContentJustify]="item.metricContentJustify"
+                          [roundEnabled]="item.roundEnabled ?? false"
+                          [roundMode]="item.roundMode ?? null"
+                          [roundDecimalPlaces]="item.roundDecimalPlaces ?? null"
                           [showDownload]="getIsMetric(item.cardTypeId)"
                           (download)="downloadCardCsv(item)" />
                       </div>
@@ -291,6 +296,7 @@ import { ResolvedDateRange } from '../utils/date-option-resolver';
 export class EsgDashboardIndex implements OnInit {
   private readonly currentUserService = inject(CurrentUserService);
   private readonly dataDashboardService = inject(DataDashboardService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly isAdmin = signal(false);
   protected readonly isLoading = signal(true);
@@ -319,6 +325,19 @@ export class EsgDashboardIndex implements OnInit {
   protected readonly selectedDashboard = computed(() => {
     const id = this.selectedDashboardId();
     return this.dashboards().find((d) => d.id === id) || null;
+  });
+
+  protected readonly activeDashboardRange = computed<ResolvedDateRange>(() => ({
+    startDate: parseDateOnly(this.selectedStartDate()),
+    endDate: parseDateOnly(this.selectedEndDate()),
+  }));
+
+  protected readonly sectionDashboardRange = computed<ResolvedDateRange | null>(() => {
+    if (this.dashboardDateOptions().length > 0 || this.selectedDashboard()?.showDateRangePicker) {
+      return this.activeDashboardRange();
+    }
+
+    return null;
   });
 
   protected readonly dashboardItems = computed(() => {
@@ -377,7 +396,7 @@ export class EsgDashboardIndex implements OnInit {
       const startDate = this.selectedStartDate();
       const endDate = this.selectedEndDate();
       this.dataDashboardService
-        .getDataPoints('ESG', new Date(startDate), new Date(endDate))
+        .getDataPoints('ESG', parseDateOnly(startDate), parseDateOnly(endDate))
         .subscribe((dataPoints) => {
           this.dataPoints.set(dataPoints);
         });
@@ -385,6 +404,7 @@ export class EsgDashboardIndex implements OnInit {
   }
 
   ngOnInit() {
+    this.telemetryContextService.recordAction('submit', 'Loaded ESG Dashboard View');
     this.currentUserService.getUser().subscribe((user) => {
       this.isAdmin.set(user.claims.includes('ESGDASHBOARD_ADMIN'));
       this.loadDashboards();
@@ -392,6 +412,11 @@ export class EsgDashboardIndex implements OnInit {
   }
 
   protected loadDashboards(): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.Dashboard.LoadAll',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded ESG Dashboards');
     this.isLoading.set(true);
     forkJoin([
       this.dataDashboardService.getDashboards('ESG'),
@@ -413,8 +438,7 @@ export class EsgDashboardIndex implements OnInit {
         finalize(() => this.isLoading.set(false)),
       )
       .subscribe(([dashboards, chartTypes, cardTypes, metrics, unitOfMeasures, dataPoints]) => {
-        const publicDashboards = dashboards.filter((d) => d.isPublic);
-        this.dashboards.set(publicDashboards.sort((a, b) => a.displayOrder - b.displayOrder));
+        this.dashboards.set([...dashboards].sort((a, b) => a.displayOrder - b.displayOrder));
         this.chartTypes.set(chartTypes);
         this.cardTypes.set(cardTypes);
         this.metrics.set(metrics);
@@ -429,6 +453,11 @@ export class EsgDashboardIndex implements OnInit {
   }
 
   protected loadDashboardItems(dashboardId: number): void {
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.Dashboard.LoadItems',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded ESG Dashboard Items');
     this.isLoadingCharts.set(true);
     forkJoin({
       charts: this.dataDashboardService
@@ -449,30 +478,28 @@ export class EsgDashboardIndex implements OnInit {
     })
       .pipe(
         switchMap(({ charts, cards, tables, sections, dateOptions }) => {
-          const activeCharts = (charts || [])
-            .filter((c) => c.isActive)
-            .sort((a, b) => a.displayOrder - b.displayOrder);
-          const activeSections = (sections || [])
-            .filter((s) => s.isActive)
-            .sort((a, b) => a.displayOrder - b.displayOrder);
-          this.charts.set(activeCharts);
-          this.cards.set(cards || []);
-          this.tables.set(tables || []);
-          this.sections.set(activeSections);
+          const sortedCharts = (charts || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          const sortedCards = (cards || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          const sortedTables = (tables || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          const sortedSections = (sections || []).sort((a, b) => a.displayOrder - b.displayOrder);
+          this.charts.set(sortedCharts);
+          this.cards.set(sortedCards);
+          this.tables.set(sortedTables);
+          this.sections.set(sortedSections);
           this.dashboardDateOptions.set(dateOptions || []);
 
           const requests: Observable<ChartMetricViewModel[] | CardAggregationViewModel | null>[] =
             [];
 
-          if (activeCharts.length > 0) {
-            const metricRequests = activeCharts.map((chart) =>
+          if (sortedCharts.length > 0) {
+            const metricRequests = sortedCharts.map((chart) =>
               this.dataDashboardService.getChartMetrics(chart.id).pipe(catchError(() => of([]))),
             );
             requests.push(...metricRequests);
           }
 
-          if ((cards || []).length > 0) {
-            const aggregationRequests = (cards || []).map((card) =>
+          if (sortedCards.length > 0) {
+            const aggregationRequests = sortedCards.map((card) =>
               this.dataDashboardService
                 .getCardAggregation(card.id)
                 .pipe(catchError(() => of(null))),
@@ -512,12 +539,14 @@ export class EsgDashboardIndex implements OnInit {
   }
 
   protected selectDashboard(dashboardId: number): void {
+    this.telemetryContextService.recordAction('click', 'Selected ESG Dashboard');
     this.selectedDashboardId.set(dashboardId);
     this.dashboardDateOptions.set([]); // Reset date options until loaded
     this.loadDashboardItems(dashboardId);
   }
 
   protected onDateRangeChange(range: ResolvedDateRange): void {
+    this.telemetryContextService.recordAction('apply-filter', 'Updated ESG Dashboard Date Range');
     this.selectedStartDate.set(this.formatDateToISO(range.startDate));
     this.selectedEndDate.set(this.formatDateToISO(range.endDate));
   }
@@ -562,14 +591,16 @@ export class EsgDashboardIndex implements OnInit {
   protected getColumnClasses(item: ChartViewModel | CardViewModel | TableViewModel): string {
     const isChart = 'chartTypeId' in item;
     const isCard = 'cardTypeId' in item;
+    const maxColumns = this.getDashboardColumnCount();
     const columnSpan = isChart
       ? (item as ChartViewModel).columnSpan
       : isCard
         ? (item as CardViewModel).columnSpan
         : (item as TableViewModel).columnSpan;
+    const effectiveColumnSpan = Math.min(Math.max(columnSpan || 1, 1), maxColumns);
     const classes: string[] = [];
 
-    if (columnSpan && columnSpan > 1) {
+    if (effectiveColumnSpan > 1) {
       const lgSpanClasses: Record<number, string> = {
         2: 'lg:col-span-2',
         3: 'lg:col-span-3',
@@ -577,12 +608,12 @@ export class EsgDashboardIndex implements OnInit {
         5: 'lg:col-span-5',
         6: 'lg:col-span-6',
       };
-      if (lgSpanClasses[columnSpan]) {
-        classes.push(lgSpanClasses[columnSpan]);
+      if (lgSpanClasses[effectiveColumnSpan]) {
+        classes.push(lgSpanClasses[effectiveColumnSpan]);
       }
 
-      // Also add md: spans (capped at 2 since md is usually grid-cols-2)
-      if (columnSpan >= 2) {
+      const effectiveMdSpan = Math.min(effectiveColumnSpan, 2);
+      if (effectiveMdSpan === 2) {
         classes.push('md:col-span-2');
       }
     }
@@ -593,10 +624,10 @@ export class EsgDashboardIndex implements OnInit {
   protected getOffsetSpacerClass(
     item: ChartViewModel | CardViewModel | SectionViewModel | TableViewModel,
   ): string {
-    const offset = item.columnOffset;
-    if (!offset || offset <= 0) return 'hidden';
+    const maxColumns = this.getDashboardColumnCount();
+    const offset = Math.min(Math.max(item.columnOffset || 0, 0), Math.max(maxColumns - 1, 0));
+    if (offset <= 0) return 'hidden';
 
-    // Same breakpoints as getColumnClasses
     const offsetClasses: Record<number, string> = {
       1: 'md:col-span-1 lg:col-span-1',
       2: 'md:col-span-2 lg:col-span-2',
@@ -606,6 +637,10 @@ export class EsgDashboardIndex implements OnInit {
     };
 
     return `hidden md:block ${offsetClasses[offset] || ''}`;
+  }
+
+  private getDashboardColumnCount(): number {
+    return Math.min(Math.max(this.selectedDashboard()?.columnCount || 2, 1), 6);
   }
 
   protected getCardTypeCode(cardTypeId: number): string {
@@ -653,6 +688,11 @@ export class EsgDashboardIndex implements OnInit {
     if (typeof window === 'undefined') {
       return;
     }
+    this.telemetryContextService.setOperationContext(
+      'EsgDashboard.Chart.ExportCsv',
+      'esgDashboard',
+    );
+    this.telemetryContextService.recordAction('submit', 'Exported ESG Chart CSV');
     const chartType = this.getChartTypeCode(chart.chartTypeId);
     const chartMetrics = this.getChartMetrics(chart.id);
     const metricNames = this.metricNamesMap();
@@ -678,6 +718,8 @@ export class EsgDashboardIndex implements OnInit {
     if (typeof window === 'undefined' || card.metricId === null) {
       return;
     }
+    this.telemetryContextService.setOperationContext('EsgDashboard.Card.ExportCsv', 'esgDashboard');
+    this.telemetryContextService.recordAction('submit', 'Exported ESG Card CSV');
     const metricNames = this.metricNamesMap();
     const unitOfMeasures = this.unitOfMeasuresMap();
     const cardDataPoints = this.getCardDataPoints(card.metricId);

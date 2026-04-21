@@ -5,10 +5,11 @@ This module contains constants and helper functions used across all exhibit type
 (Location Map, Soils, Wetlands, etc.) to ensure consistent styling and layout.
 """
 
-import io
 import os
+import io
 from datetime import datetime
 from typing import Optional, Dict, Any, List, Tuple
+from urllib.parse import urlparse
 
 import contextily as ctx
 import geopandas as gpd
@@ -17,6 +18,7 @@ import matplotlib.image as mpimg
 from matplotlib.patches import Rectangle
 from matplotlib_scalebar.scalebar import ScaleBar
 import numpy as np
+import requests
 
 # SVG rendering imports (optional - falls back to vector if not available)
 try:
@@ -56,6 +58,12 @@ SVG_NORTH_ARROW_PATH = os.path.join(
     os.path.dirname(os.path.dirname(__file__)),
     "assets",
     "north_arrow_qgis.svg"
+)
+
+PNG_NORTH_ARROW_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)),
+    "assets",
+    "north_arrow_qgis_test.png"
 )
 
 # North arrow style: 'svg' for QGIS-style SVG, 'vector' for original matplotlib vector
@@ -250,87 +258,105 @@ def _add_north_arrow_vector(ax) -> None:
     )
 
 
+def _draw_north_arrow_image(ax, img_array: np.ndarray) -> None:
+    """Draw a pre-rendered north arrow image in the bottom-right corner."""
+    arrow_size = 0.12
+    img_height, img_width = img_array.shape[:2]
+    aspect = img_width / img_height
+    arrow_width = arrow_size * aspect * (MAP_HEIGHT / MAP_WIDTH)
+    arrow_height = arrow_size
+
+    x_right = 0.98
+    y_bottom = 0.02
+    x_left = x_right - arrow_width
+    y_top = y_bottom + arrow_height
+
+    ax.imshow(
+        img_array,
+        extent=[x_left, x_right, y_bottom, y_top],
+        transform=ax.transAxes,
+        zorder=20,
+        aspect='auto'
+    )
+
+
 def _add_north_arrow_svg(ax) -> None:
     """
     Draw a QGIS-style SVG North Arrow in the bottom right corner.
     Uses svglib to render the SVG to an image, then embeds it in the axes.
     The background is made transparent using chroma key technique.
     """
-    if not SVG_SUPPORT or not os.path.exists(SVG_NORTH_ARROW_PATH):
-        # Fall back to vector arrow if SVG support unavailable
-        _add_north_arrow_vector(ax)
-        return
+    img_array = None
 
     try:
         from PIL import Image
 
-        # Load and render SVG
-        drawing = svg2rlg(SVG_NORTH_ARROW_PATH)
+        if SVG_SUPPORT and os.path.exists(SVG_NORTH_ARROW_PATH):
+            drawing = svg2rlg(SVG_NORTH_ARROW_PATH)
 
-        # Scale up for quality
-        scale_factor = 4
-        drawing.width *= scale_factor
-        drawing.height *= scale_factor
-        drawing.scale(scale_factor, scale_factor)
+            if drawing is None:
+                raise ValueError(f"Could not parse SVG north arrow: {SVG_NORTH_ARROW_PATH}")
 
-        # Render with dark gray background (chroma key) - #646464
-        # Dark gray is chosen because:
-        # 1. Distinct from white (arrow fill) and black (lines)
-        # 2. Any anti-aliased remnants look like natural line smoothing
-        # 3. Less visually jarring than magenta if filtering is imperfect
-        CHROMA_GRAY = 100  # RGB (100, 100, 100)
-        chroma_hex = (CHROMA_GRAY << 16) | (CHROMA_GRAY << 8) | CHROMA_GRAY
-        img = renderPM.drawToPIL(drawing, bg=chroma_hex)
+            scale_factor = 4
+            drawing.width *= scale_factor
+            drawing.height *= scale_factor
+            drawing.scale(scale_factor, scale_factor)
 
-        # Convert to RGBA and make gray/near-gray pixels transparent
-        img = img.convert('RGBA')
-        pixels = img.load()
-        width, height = img.size
+            chroma_gray = 100
+            chroma_hex = (chroma_gray << 16) | (chroma_gray << 8) | chroma_gray
+            img = renderPM.drawToPIL(drawing, bg=chroma_hex)
+            img = img.convert('RGBA')
+            pixels = img.load()
+            width, height = img.size
 
-        for y in range(height):
-            for x in range(width):
-                r, g, b, a = pixels[x, y]
-                # Check if pixel is the chroma gray or near it
-                # Gray pixels have R ≈ G ≈ B
-                is_gray = (abs(r - g) < 15 and abs(g - b) < 15 and abs(r - b) < 15)
+            for y in range(height):
+                for x in range(width):
+                    r, g, b, a = pixels[x, y]
+                    is_gray = (abs(r - g) < 15 and abs(g - b) < 15 and abs(r - b) < 15)
+                    gray_distance = ((r - chroma_gray)**2 + (g - chroma_gray)**2 + (b - chroma_gray)**2) ** 0.5
+                    is_near_chroma = gray_distance < 80
+                    is_mid_gray = (is_gray and 40 < r < 160 and 40 < g < 160 and 40 < b < 160)
 
-                # Check distance from chroma key gray
-                gray_distance = ((r - CHROMA_GRAY)**2 + (g - CHROMA_GRAY)**2 + (b - CHROMA_GRAY)**2) ** 0.5
-                is_near_chroma = gray_distance < 80
+                    if is_near_chroma or is_mid_gray:
+                        pixels[x, y] = (0, 0, 0, 0)
 
-                # Also catch darker grays from anti-aliasing with black lines
-                # but not pure black (the actual lines) or near-white
-                is_mid_gray = (is_gray and 40 < r < 160 and 40 < g < 160 and 40 < b < 160)
+            img_array = np.array(img)
 
-                if is_near_chroma or is_mid_gray:
-                    pixels[x, y] = (0, 0, 0, 0)
+        elif os.path.exists(PNG_NORTH_ARROW_PATH):
+            with Image.open(PNG_NORTH_ARROW_PATH) as png_img:
+                img_array = np.array(png_img.convert('RGBA'))
+        else:
+            _add_north_arrow_vector(ax)
+            return
 
-        img_array = np.array(img)
-
-        # Position in bottom right corner
-        # The SVG is roughly 61x79, so aspect ratio ~0.77
-        arrow_size = 0.12  # Size as fraction of axes height
-        aspect = drawing.width / drawing.height
-        arrow_width = arrow_size * aspect * (MAP_HEIGHT / MAP_WIDTH)
-        arrow_height = arrow_size
-
-        # Position (bottom right with padding)
-        x_right = 0.98
-        y_bottom = 0.02
-        x_left = x_right - arrow_width
-        y_top = y_bottom + arrow_height
-
-        # Add the image to the axes
-        ax.imshow(
-            img_array,
-            extent=[x_left, x_right, y_bottom, y_top],
-            transform=ax.transAxes,
-            zorder=20,
-            aspect='auto'
-        )
+        _draw_north_arrow_image(ax, img_array)
 
     except Exception as e:
-        print(f"Warning: Could not load SVG north arrow: {e}")
+        if os.path.exists(PNG_NORTH_ARROW_PATH):
+            try:
+                from PIL import Image
+
+                with Image.open(PNG_NORTH_ARROW_PATH) as png_img:
+                    img_array = np.array(png_img.convert('RGBA'))
+
+                _draw_north_arrow_image(ax, img_array)
+                print(
+                    "Warning: Could not render SVG north arrow "
+                    f"({SVG_NORTH_ARROW_PATH}): {e}. Using bundled PNG fallback."
+                )
+                return
+            except Exception as png_error:
+                print(
+                    "Warning: Could not render SVG north arrow "
+                    f"({SVG_NORTH_ARROW_PATH}): {e}. "
+                    f"PNG fallback also failed ({PNG_NORTH_ARROW_PATH}): {png_error}"
+                )
+        else:
+            print(
+                "Warning: Could not render SVG north arrow "
+                f"({SVG_NORTH_ARROW_PATH}): {e}. "
+                f"PNG fallback not found ({PNG_NORTH_ARROW_PATH})."
+            )
         _add_north_arrow_vector(ax)
 
 
@@ -344,7 +370,7 @@ def _add_north_arrow(ax) -> None:
 
     To revert to the original arrow, change NORTH_ARROW_STYLE to 'vector'.
     """
-    if NORTH_ARROW_STYLE == 'svg' and SVG_SUPPORT:
+    if NORTH_ARROW_STYLE == 'svg':
         _add_north_arrow_svg(ax)
     else:
         _add_north_arrow_vector(ax)
@@ -497,50 +523,98 @@ def _add_logo_image(
     logo_left = MARGIN / PAGE_WIDTH
     logo_bottom = MARGIN / PAGE_HEIGHT
 
-    # Determine logo path
-    path = logo_path if logo_path else DEFAULT_LOGO_PATH
+    img = _load_logo_image_with_fallback(logo_path)
 
-    if path and os.path.exists(path):
-        try:
-            # Load image to get dimensions
-            img = mpimg.imread(path)
-            img_height, img_width = img.shape[:2]
-            img_aspect = img_width / img_height
-
-            # Available space in figure coordinates (with padding)
-            padding = 0.01
-            avail_width = logo_width_norm - (2 * padding)
-            avail_height = logo_height_norm - (2 * padding)
-
-            # Convert to inches for aspect ratio calculation
-            avail_width_in = avail_width * PAGE_WIDTH
-            avail_height_in = avail_height * PAGE_HEIGHT
-            avail_aspect = avail_width_in / avail_height_in
-
-            # Calculate axes size to fit image while preserving aspect ratio
-            if img_aspect > avail_aspect:
-                # Image is wider than available space - fit to width
-                ax_width = avail_width
-                ax_height = (avail_width * PAGE_WIDTH / img_aspect) / PAGE_HEIGHT
-            else:
-                # Image is taller than available space - fit to height
-                ax_height = avail_height
-                ax_width = (avail_height * PAGE_HEIGHT * img_aspect) / PAGE_WIDTH
-
-            # Center the logo within the available space
-            ax_left = logo_left + padding + (avail_width - ax_width) / 2
-            ax_bottom = logo_bottom + padding + (avail_height - ax_height) / 2
-
-            # Create axes and display image
-            logo_ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
-            logo_ax.imshow(img)
-            logo_ax.set_axis_off()
-
-        except Exception as e:
-            print(f"Warning: Could not load logo image: {e}")
-            _add_logo_text_fallback(fig, fallback_text, logo_width_norm, logo_left, logo_bottom, logo_height_norm)
-    else:
+    if img is None:
         _add_logo_text_fallback(fig, fallback_text, logo_width_norm, logo_left, logo_bottom, logo_height_norm)
+        return
+
+    img_height, img_width = img.shape[:2]
+    img_aspect = img_width / img_height
+
+    padding = 0.01
+    avail_width = logo_width_norm - (2 * padding)
+    avail_height = logo_height_norm - (2 * padding)
+
+    avail_width_in = avail_width * PAGE_WIDTH
+    avail_height_in = avail_height * PAGE_HEIGHT
+    avail_aspect = avail_width_in / avail_height_in
+
+    if img_aspect > avail_aspect:
+        ax_width = avail_width
+        ax_height = (avail_width * PAGE_WIDTH / img_aspect) / PAGE_HEIGHT
+    else:
+        ax_height = avail_height
+        ax_width = (avail_height * PAGE_HEIGHT * img_aspect) / PAGE_WIDTH
+
+    ax_left = logo_left + padding + (avail_width - ax_width) / 2
+    ax_bottom = logo_bottom + padding + (avail_height - ax_height) / 2
+
+    logo_ax = fig.add_axes([ax_left, ax_bottom, ax_width, ax_height])
+    logo_ax.imshow(img)
+    logo_ax.set_axis_off()
+
+
+def _iter_logo_sources(logo_path: Optional[str]) -> List[str]:
+    """Return candidate logo sources in priority order."""
+    sources: List[str] = []
+
+    if logo_path and str(logo_path).strip():
+        sources.append(str(logo_path).strip())
+
+    default_path = os.path.normcase(os.path.abspath(DEFAULT_LOGO_PATH))
+    if not sources:
+        sources.append(DEFAULT_LOGO_PATH)
+        return sources
+
+    first_path = sources[0]
+    if not _is_url(first_path):
+        first_normalized = os.path.normcase(os.path.abspath(first_path))
+        if first_normalized == default_path:
+            return sources
+
+    sources.append(DEFAULT_LOGO_PATH)
+    return sources
+
+
+def _is_url(path: str) -> bool:
+    """Return whether a string looks like an HTTP(S) URL."""
+    parsed = urlparse(path)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def _read_image_from_response(content: bytes, source: str) -> np.ndarray:
+    """Read an image from HTTP response bytes using a format hint when available."""
+    parsed = urlparse(source)
+    ext = os.path.splitext(parsed.path)[1].lstrip(".").lower()
+    format_hint = ext if ext in {"png", "jpg", "jpeg"} else None
+    return mpimg.imread(io.BytesIO(content), format=format_hint)
+
+
+def _load_logo_image(source: str) -> Optional[np.ndarray]:
+    """Load a logo image from a local path or URL."""
+    try:
+        if _is_url(source):
+            response = requests.get(source, timeout=30)
+            response.raise_for_status()
+            return _read_image_from_response(response.content, source)
+
+        if os.path.exists(source):
+            return mpimg.imread(source)
+    except Exception as e:
+        print(f"Warning: Could not load logo image from {source}: {e}")
+
+    return None
+
+
+def _load_logo_image_with_fallback(logo_path: Optional[str]) -> Optional[np.ndarray]:
+    """Load the requested logo and fall back to the bundled logo before text."""
+    for source in _iter_logo_sources(logo_path):
+        img = _load_logo_image(source)
+        if img is not None:
+            return img
+
+    return None
 
 
 def _add_logo_text_fallback(

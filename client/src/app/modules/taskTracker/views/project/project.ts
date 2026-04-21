@@ -18,19 +18,21 @@ import { Button } from 'app/components/button/button';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { UserClaims } from 'app/services/current-user/viewmodels/user-viewmodel';
 
 import { ToastService } from 'app/components/toast/toast.service';
 import { MemberPicker } from 'app/components/user/member-picker/member-picker';
-import { forkJoin } from 'rxjs';
 import { BoardCardSettings } from '../../components/board-card-settings/board-card-settings';
 import { CustomFieldManager } from '../../components/custom-field-manager/custom-field-manager';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
+import { MailboxConnectionManager } from '../../components/mailbox-connection-manager/mailbox-connection-manager';
 import { ProjectForm } from '../../components/project-form/project-form';
 import { StatusManager } from '../../components/status-manager/status-manager';
 import { TagManager } from '../../components/tag-manager/tag-manager';
 import { TaskBoard } from '../../components/task-board/task-board';
 import { TaskEditorShell } from '../../components/task-editor-shell/task-editor-shell';
 import { TaskFilterPanel } from '../../components/task-filter-panel/task-filter-panel';
+import { TaskEditorDraftStore } from '../../components/task-form/task-editor-draft-store';
 import { TaskForm } from '../../components/task-form/task-form';
 import { TaskListColumnSettingsModal } from '../../components/task-list-column-settings-modal/task-list-column-settings-modal';
 import { TaskList } from '../../components/task-list/task-list';
@@ -42,11 +44,30 @@ import {
 import { TaskTrackerStore } from '../../services/store';
 import { toAssigneeEmailKey } from '../../utils/assignee-email-key';
 import { BoardCardField, DEFAULT_BOARD_CARD_FIELDS } from '../../viewmodels/board-config';
-import { CreateCustomFieldRequest, UpdateCustomFieldRequest } from '../../viewmodels/custom-field';
-import { Project, Tag, Task, TaskAssignee } from '../../viewmodels/task';
+import {
+  CreateCustomFieldRequest,
+  TaskCustomFieldValue,
+  UpdateCustomFieldRequest,
+} from '../../viewmodels/custom-field';
+import {
+  Project,
+  ProjectNotificationSettings,
+  Tag,
+  Task,
+  TaskAssignee,
+} from '../../viewmodels/task';
 import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
 
-type ProjectSettingsTab = 'board' | 'columns' | 'details' | 'fields' | 'statuses' | 'tags' | 'team';
+type ProjectSettingsTab =
+  | 'board'
+  | 'columns'
+  | 'details'
+  | 'email'
+  | 'fields'
+  | 'notifications'
+  | 'statuses'
+  | 'tags'
+  | 'team';
 type ProjectViewTab = 'list' | 'board';
 
 const PROJECT_VIEW_TABS = [
@@ -56,17 +77,22 @@ const PROJECT_VIEW_TABS = [
 
 const PROJECT_MEMBER_SETTINGS_TABS = [
   { value: 'details', label: 'General' },
-  { value: 'columns', label: 'Layout & Columns' },
+  { value: 'notifications', label: 'Notifications' },
 ] satisfies readonly TaskTrackerTabOption[];
 
 const PROJECT_ADMIN_SETTINGS_TABS = [
   { value: 'details', label: 'General' },
   { value: 'columns', label: 'Layout & Columns' },
+  { value: 'notifications', label: 'Notifications' },
   { value: 'team', label: 'Team Members' },
   { value: 'fields', label: 'Custom Fields' },
   { value: 'statuses', label: 'Statuses' },
   { value: 'tags', label: 'Tags' },
   { value: 'board', label: 'Board' },
+] satisfies readonly TaskTrackerTabOption[];
+
+const PROJECT_EXCHANGE_ADMIN_SETTINGS_TABS = [
+  { value: 'email', label: 'Email Integration' },
 ] satisfies readonly TaskTrackerTabOption[];
 
 @Component({
@@ -79,6 +105,7 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
     FormsModule,
     Icon,
     KeyboardShortcutsHelp,
+    MailboxConnectionManager,
     MemberPicker,
     Modal,
     ProjectForm,
@@ -178,10 +205,13 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
                       [projectSubTasksEnabled]="projectSubTasksEnabled()"
                       [projectSubTaskAssigneesEnabled]="projectSubTaskAssigneesEnabled()"
                       [visibleColumns]="store.visibleColumns()"
+                      [customFieldDefinitions]="projectCustomFields()"
                       [statusDefinitions]="store.currentStatuses()"
+                      [projectStatuses]="store.projectStatuses()"
                       [assigneeOptions]="projectAssigneeOptions()"
                       (toggleComplete)="onToggleTaskStatus($event)"
                       (assigneesChanged)="onListTaskAssigneesChanged($event)"
+                      (customFieldValuesChanged)="onListTaskCustomFieldValuesChanged($event)"
                       (edit)="onEditTask($event)"
                       (priorityChanged)="onListTaskPriorityChanged($event)"
                       (dueDateChanged)="onListTaskDueDateChanged($event)"
@@ -255,7 +285,9 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
                         <app-project-form
                           [project]="project()!"
                           [showActions]="false"
+                          [showManagementActions]="isAdmin()"
                           (submitted)="onProjectFormSubmit($event)"
+                          (archiveRequested)="onArchiveProject()"
                           (cancelled)="showSettingsModal.set(false)"
                           (deleted)="onDeleteProject()" />
 
@@ -325,8 +357,35 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
                         (fieldCreated)="onFieldCreated($event)"
                         (fieldUpdated)="onFieldUpdated($event.id, $event.field)"
                         (fieldDeleted)="onFieldDeleted($event)"
+                        (fieldsReordered)="onFieldsReordered($event)"
                         (optionAdded)="onOptionAdded($event.fieldId, $event.value)"
                         (optionDeleted)="onOptionDeleted($event)" />
+                    </div>
+                  }
+                  @case ('notifications') {
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Choose whether Task Tracker should email you when you are assigned to a
+                          task in this project.
+                        </p>
+                      </div>
+                      <div class="rounded-xl border border-base-300 bg-base-200/40 p-5">
+                        <label class="flex cursor-pointer items-start gap-4">
+                          <input
+                            type="checkbox"
+                            class="toggle mt-1 toggle-primary"
+                            [checked]="taskAssignmentEmailEnabled()"
+                            (change)="onTaskAssignmentEmailChanged($event)" />
+                          <div class="space-y-1">
+                            <div class="font-semibold">Email me when I’m assigned a task</div>
+                            <p class="text-sm text-base-content/60">
+                              This applies only to this project and only when you are newly assigned
+                              directly to a task.
+                            </p>
+                          </div>
+                        </label>
+                      </div>
                     </div>
                   }
                   @case ('tags') {
@@ -360,6 +419,20 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
                         (hideSubTasksChanged)="onHideSubTasksChanged($event)" />
                     </div>
                   }
+                  @case ('email') {
+                    <div class="space-y-4">
+                      <div>
+                        <p class="text-xs text-base-content/50">
+                          Connect a shared mailbox to automatically create tasks from incoming
+                          emails. Replies to email threads will be added as comments on the original
+                          task.
+                        </p>
+                      </div>
+                      <app-mailbox-connection-manager
+                        [projectId]="project()!.id"
+                        [canManageMailbox]="isExchangeAdmin()" />
+                    </div>
+                  }
                   @case ('statuses') {
                     <div class="space-y-4">
                       <div>
@@ -383,28 +456,20 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
           <ng-template #footer>
             @if (settingsTab() === 'details') {
               <div
-                class="flex flex-col gap-3 border-t border-base-200 px-4 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  @if (project()) {
-                    <app-button
-                      color="Error"
-                      size="Small"
-                      text="Delete Project"
-                      classes="btn-outline border-error/40 bg-error/5 hover:bg-error/10"
-                      (click)="onDeleteProject()" />
-                  }
-                </div>
+                class="flex flex-col gap-3 border-t border-base-200 px-4 pt-4 sm:flex-row sm:items-center sm:justify-end">
                 <div class="flex justify-end gap-3">
                   <app-button
                     color="Ghost"
                     text="Cancel"
                     classes="font-bold"
                     (click)="showSettingsModal.set(false)" />
-                  <app-button
-                    text="Update Project"
-                    classes="px-8 font-black tracking-wide shadow-lg shadow-primary/30"
-                    [disabled]="projectFormComponent()?.submitDisabled() ?? true"
-                    (click)="projectFormComponent()?.submit()" />
+                  @if (isAdmin()) {
+                    <app-button
+                      text="Update Project"
+                      classes="px-8"
+                      [disabled]="projectFormComponent()?.submitDisabled() ?? true"
+                      (click)="projectFormComponent()?.submit()" />
+                  }
                 </div>
               </div>
             }
@@ -544,6 +609,7 @@ const PROJECT_ADMIN_SETTINGS_TABS = [
     class: 'block h-full pt-2',
     '(document:keydown)': 'onGlobalKeyDown($event)',
   },
+  providers: [TaskEditorDraftStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectView implements OnInit {
@@ -552,6 +618,7 @@ export class ProjectView implements OnInit {
   protected readonly router = inject(Router);
   protected readonly toastService = inject(ToastService);
   protected readonly currentUserService = inject(CurrentUserService);
+  protected readonly taskEditorDraftStore = inject(TaskEditorDraftStore);
 
   protected readonly filterPanel = viewChild(TaskFilterPanel);
   protected readonly projectFormComponent = viewChild(ProjectForm);
@@ -574,10 +641,19 @@ export class ProjectView implements OnInit {
   protected readonly selectedTaskIds = signal<Set<number>>(new Set());
   protected readonly saveTemplateError = signal<string | null>(null);
   protected readonly currentUserEmail = signal<string | null>(null);
+  protected readonly currentUserClaims = signal<UserClaims[]>([]);
   protected readonly showSubTasksOnBoard = signal<boolean | null>(null);
-  protected readonly settingsTabs = computed(() =>
-    this.isAdmin() ? PROJECT_ADMIN_SETTINGS_TABS : PROJECT_MEMBER_SETTINGS_TABS,
-  );
+  protected readonly settingsTabs = computed(() => {
+    if (this.isAdmin()) {
+      return this.isExchangeAdmin()
+        ? [...PROJECT_ADMIN_SETTINGS_TABS, ...PROJECT_EXCHANGE_ADMIN_SETTINGS_TABS]
+        : PROJECT_ADMIN_SETTINGS_TABS;
+    }
+
+    return this.isExchangeAdmin()
+      ? [...PROJECT_MEMBER_SETTINGS_TABS, ...PROJECT_EXCHANGE_ADMIN_SETTINGS_TABS]
+      : PROJECT_MEMBER_SETTINGS_TABS;
+  });
   protected readonly viewTabs = PROJECT_VIEW_TABS;
   private invalidRouteTaskId: number | null = null;
   protected readonly effectiveShowSubTasksOnBoard = computed(
@@ -587,6 +663,20 @@ export class ProjectView implements OnInit {
   protected readonly project = computed(
     () => this.store.projects().find((p) => p.id === this.projectId()) || null,
   );
+  protected readonly projectNotificationSetting = computed<ProjectNotificationSettings>(() => {
+    const projectId = this.projectId();
+    if (!projectId) {
+      return { taskAssignmentEmailEnabled: true };
+    }
+    return (
+      this.store.projectNotificationSettings().get(projectId) ?? {
+        taskAssignmentEmailEnabled: true,
+      }
+    );
+  });
+  protected readonly taskAssignmentEmailEnabled = computed(
+    () => this.projectNotificationSetting().taskAssignmentEmailEnabled,
+  );
 
   protected readonly projectCustomFields = computed(() => {
     const id = this.projectId();
@@ -595,6 +685,9 @@ export class ProjectView implements OnInit {
   });
 
   protected readonly isAdmin = computed(() => this.project()?.currentUserRole === 'Admin');
+  protected readonly isExchangeAdmin = computed(() =>
+    this.currentUserClaims().includes('TASKTRACKER_EXCHANGEADMIN'),
+  );
 
   protected readonly projectTasks = computed(() =>
     this.store.tasks().filter((t) => t.projectId === this.projectId()),
@@ -734,6 +827,19 @@ export class ProjectView implements OnInit {
     });
 
     effect(() => {
+      const project = this.project();
+      const projectId = this.projectId();
+
+      if (!projectId || !project?.isArchived) {
+        return;
+      }
+
+      this.showSettingsModal.set(false);
+      this.showTaskModal.set(false);
+      void this.router.navigate(['/task-tracker']);
+    });
+
+    effect(() => {
       const projectId = this.projectId();
       const routeTaskId = this.routeTaskId();
       const tasks = this.store.tasks();
@@ -781,6 +887,7 @@ export class ProjectView implements OnInit {
   ngOnInit() {
     this.currentUserService.getUser().subscribe((user) => {
       this.currentUserEmail.set(user.name || null);
+      this.currentUserClaims.set(user.claims ?? []);
     });
     this.route.paramMap.subscribe((params) => {
       const projectId = this.parseRouteId(params.get('projectId'));
@@ -845,7 +952,10 @@ export class ProjectView implements OnInit {
     const id = this.projectId();
     if (id) {
       this.store.loadProject(id);
-      this.store.loadProjectColumns(id);
+      if (this.isAdmin()) {
+        this.store.loadProjectColumns(id);
+      }
+      this.store.loadProjectNotificationSettings(id);
     }
     this.showSettingsModal.set(true);
   }
@@ -875,6 +985,10 @@ export class ProjectView implements OnInit {
   }
 
   protected onManageColumns() {
+    if (!this.isAdmin()) {
+      this.settingsTab.set('details');
+      return;
+    }
     this.settingsTab.set('columns');
     this.onManageSettings();
   }
@@ -919,6 +1033,12 @@ export class ProjectView implements OnInit {
     ) {
       this.store.deleteCustomField(fieldId, id).subscribe();
     }
+  }
+
+  protected onFieldsReordered(fieldIds: number[]) {
+    const id = this.projectId();
+    if (!id) return;
+    this.store.reorderProjectCustomFields(id, fieldIds).subscribe();
   }
 
   protected onOptionAdded(fieldId: number, value: string) {
@@ -986,7 +1106,23 @@ export class ProjectView implements OnInit {
     }
   }
 
+  protected onArchiveProject() {
+    const project = this.project();
+    if (!project) {
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to archive the project "${project.name}"?`)) {
+      return;
+    }
+
+    this.store.updateProject(project.id, { isArchived: true }).subscribe(() => {
+      this.showSettingsModal.set(false);
+    });
+  }
+
   protected onCreateTask() {
+    this.taskEditorDraftStore.clear();
     this.editingTask.set(null);
     this.creatingParentTaskId.set(null);
     this.clearTaskRoute();
@@ -994,6 +1130,7 @@ export class ProjectView implements OnInit {
   }
 
   protected onCreateSubTask(parentTaskId: number) {
+    this.taskEditorDraftStore.clear();
     this.creatingParentTaskId.set(parentTaskId);
     this.editingTask.set(null);
     this.clearTaskRoute();
@@ -1094,9 +1231,28 @@ export class ProjectView implements OnInit {
     });
   }
 
-  protected onTaskReordered(event: { taskOrders: { taskId: number; orderIndex: number }[] }) {
+  protected onListTaskCustomFieldValuesChanged(event: {
+    taskId: number;
+    customFieldValues: TaskCustomFieldValue[];
+  }) {
+    this.store.updateTask(event.taskId, { customFieldValues: event.customFieldValues }).subscribe({
+      next: (updatedTask) => {
+        this.taskListComponent()?.updateTask(updatedTask);
+        this.toastService.success('Task field updated successfully');
+      },
+      error: (err) => {
+        const message = err.error?.error || 'Failed to update task field';
+        this.toastService.error('Update Failed', message);
+      },
+    });
+  }
+
+  protected onTaskReordered(event: {
+    taskOrders: { taskId: number; orderIndex: number }[];
+    movedTaskId: number;
+  }) {
     setTimeout(() => {
-      this.store.reorderTasks(event.taskOrders).subscribe({
+      this.store.reorderTasks(event.taskOrders, event.movedTaskId).subscribe({
         next: () => this.toastService.success('Tasks reordered successfully'),
         error: (err) => {
           const message = err.error?.error || 'Failed to reorder tasks';
@@ -1112,6 +1268,13 @@ export class ProjectView implements OnInit {
 
   protected onHideSubTasksChanged(hideSubTasksInBoard: boolean) {
     this.store.updateUserSettings({ hideSubTasksInBoard }).subscribe();
+  }
+
+  protected onTaskAssignmentEmailChanged(event: Event) {
+    const id = this.projectId();
+    if (!id) return;
+    const taskAssignmentEmailEnabled = (event.target as HTMLInputElement).checked;
+    this.store.updateProjectNotificationSettings(id, { taskAssignmentEmailEnabled }).subscribe();
   }
 
   protected onDeleteTask(task: Task) {
@@ -1138,7 +1301,6 @@ export class ProjectView implements OnInit {
         if (editingTask) {
           this.taskListComponent()?.updateTask(updatedTask);
         }
-        this.completePendingSubTasks(editingTask, taskData);
         this.onCloseTaskModal();
         this.editingTask.set(null);
       },
@@ -1236,12 +1398,14 @@ export class ProjectView implements OnInit {
     if (this.editingTask()?.id === hydratedTask.id && this.showTaskModal()) {
       return;
     }
+    this.taskEditorDraftStore.clear();
     this.editingTask.set(hydratedTask);
     this.creatingParentTaskId.set(null);
     this.showTaskModal.set(true);
   }
 
   private closeTaskModalState() {
+    this.taskEditorDraftStore.clear();
     this.showTaskModal.set(false);
     this.editingTask.set(null);
     this.creatingParentTaskId.set(null);
@@ -1253,27 +1417,6 @@ export class ProjectView implements OnInit {
     }
     this.routeTaskId.set(null);
     this.navigateToProjectRoute();
-  }
-
-  private completePendingSubTasks(editingTask: Task | null, taskData: Partial<Task>) {
-    if (!editingTask || editingTask.status === 'Completed' || taskData.status !== 'Completed') {
-      return;
-    }
-    const incompleteSubTaskIds =
-      editingTask.subTasks
-        ?.filter((subTask) => !subTask.completedAt)
-        .map((subTask) => subTask.id) ?? [];
-    if (incompleteSubTaskIds.length === 0) {
-      return;
-    }
-    forkJoin(incompleteSubTaskIds.map((subTaskId) => this.store.completeTask(subTaskId))).subscribe(
-      {
-        error: (err) => {
-          const message = err.error?.error || 'Failed to update one or more sub-tasks';
-          this.toastService.error('Update Failed', message);
-        },
-      },
-    );
   }
 
   private navigateToTaskRoute(taskId: number, replaceUrl = false) {

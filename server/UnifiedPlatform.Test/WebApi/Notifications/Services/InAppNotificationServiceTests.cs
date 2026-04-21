@@ -35,7 +35,8 @@ public class InAppNotificationServiceTests
         _mockConfigurationService = new Mock<IConfigurationService>();
         _mockConfigurationService.Setup(c => c.NotificationConfig).Returns(new UnifiedPlatform.Common.Configuration.NotificationConfig
         {
-            SystemSenderEmail = "system@atwell-group.com",
+            ClientAppUrl = "https://app.atwell.com",
+            SystemSenderEmail = "system@atwell.com",
             InAppSenderIdentifier = "system"
         });
         _mockEntraUserService = new Mock<IEntraUserService>();

@@ -10,14 +10,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { isEditableElement } from 'app/utils/dom-utils';
 
 import { Button } from 'app/components/button/button';
 import { Modal } from 'app/components/modal/modal';
 import { ToastService } from 'app/components/toast/toast.service';
 
-import { forkJoin } from 'rxjs';
 import { BoardCardSettings } from '../../components/board-card-settings/board-card-settings';
 import { CustomFieldManager } from '../../components/custom-field-manager/custom-field-manager';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
@@ -26,6 +25,7 @@ import { TagManager } from '../../components/tag-manager/tag-manager';
 import { TaskBoard } from '../../components/task-board/task-board';
 import { TaskEditorShell } from '../../components/task-editor-shell/task-editor-shell';
 import { TaskFilterPanel } from '../../components/task-filter-panel/task-filter-panel';
+import { TaskEditorDraftStore } from '../../components/task-form/task-editor-draft-store';
 import { TaskForm } from '../../components/task-form/task-form';
 import { TaskListColumnSettingsModal } from '../../components/task-list-column-settings-modal/task-list-column-settings-modal';
 import { TaskList } from '../../components/task-list/task-list';
@@ -152,6 +152,7 @@ const INDEX_SETTINGS_TABS = [
                       [projectSubTaskAssigneesEnabled]="projectSubTaskAssigneesEnabled()"
                       [visibleColumns]="store.visibleColumns()"
                       [statusDefinitions]="store.currentStatuses()"
+                      [projectStatuses]="store.projectStatuses()"
                       [assigneeOptions]="listAssigneeOptions()"
                       [projectAssigneeOptions]="projectAssigneeOptions()"
                       [enforceProjectAssigneeOptions]="true"
@@ -250,6 +251,7 @@ const INDEX_SETTINGS_TABS = [
                   (fieldCreated)="onFieldCreated($event)"
                   (fieldUpdated)="onFieldUpdated($event.id, $event.field)"
                   (fieldDeleted)="onFieldDeleted($event)"
+                  (fieldsReordered)="onFieldsReordered($event)"
                   (optionAdded)="onOptionAdded($event.fieldId, $event.value)"
                   (optionDeleted)="onOptionDeleted($event)" />
               }
@@ -290,12 +292,16 @@ const INDEX_SETTINGS_TABS = [
     class: 'block h-full',
     '(document:keydown)': 'onGlobalKeyDown($event)',
   },
+  providers: [TaskEditorDraftStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Index implements OnInit {
   protected readonly store = inject(TaskTrackerStore);
+  protected readonly route = inject(ActivatedRoute);
   protected readonly router = inject(Router);
+  protected readonly taskEditorDraftStore = inject(TaskEditorDraftStore);
   private readonly toastService = inject(ToastService);
+  private invalidRouteTaskId: number | null = null;
 
   protected readonly filterPanel = viewChild(TaskFilterPanel);
   protected readonly taskListComponent = viewChild(TaskList);
@@ -307,6 +313,7 @@ export class Index implements OnInit {
   protected readonly viewTab = signal<IndexViewTab>('list');
   protected readonly editingTask = signal<Task | null>(null);
   protected readonly creatingParentTaskId = signal<number | null>(null);
+  protected readonly routeTaskId = signal<number | null>(null);
   protected readonly tagError = signal<string | null>(null);
   protected readonly emptyAssigneeEmails = new Set<string>();
   protected readonly settingsTabs = INDEX_SETTINGS_TABS;
@@ -339,6 +346,40 @@ export class Index implements OnInit {
           }
         });
       }
+    });
+
+    effect(() => {
+      const routeTaskId = this.routeTaskId();
+      const tasks = this.store.tasks();
+      const loadingTasks = this.store.loadingTasks();
+
+      if (routeTaskId === null) {
+        this.invalidRouteTaskId = null;
+        if (this.showTaskModal() && !!this.editingTask()) {
+          this.closeTaskModalState();
+        }
+        return;
+      }
+
+      const routeTask = tasks.find((task) => task.id === routeTaskId);
+      if (routeTask) {
+        this.invalidRouteTaskId = null;
+        this.openTaskModal(routeTask);
+        if (this.viewTab() === 'list') {
+          setTimeout(() => {
+            this.taskListComponent()?.focusTaskById(routeTask.id);
+          });
+        }
+        return;
+      }
+
+      if (loadingTasks || this.invalidRouteTaskId === routeTaskId) {
+        return;
+      }
+
+      this.invalidRouteTaskId = routeTaskId;
+      this.toastService.error('Task Not Found', 'The requested task does not exist.');
+      this.navigateToIndexRoute(true);
     });
   }
 
@@ -424,6 +465,9 @@ export class Index implements OnInit {
 
   ngOnInit() {
     this.store.selectMyTasks();
+    this.route.paramMap.subscribe((params) => {
+      this.routeTaskId.set(this.parseRouteId(params.get('taskId')));
+    });
   }
 
   protected onManageSettings() {
@@ -552,26 +596,23 @@ export class Index implements OnInit {
   }
 
   protected onCreateTask() {
+    this.taskEditorDraftStore.clear();
     this.editingTask.set(null);
     this.creatingParentTaskId.set(null);
+    this.clearTaskRoute();
     this.showTaskModal.set(true);
   }
 
   protected onCreateSubTask(parentTaskId: number) {
+    this.taskEditorDraftStore.clear();
     this.creatingParentTaskId.set(parentTaskId);
     this.editingTask.set(null);
+    this.clearTaskRoute();
     this.showTaskModal.set(true);
   }
 
   protected onEditTask(task: Task) {
-    this.editingTask.set(task);
-    this.creatingParentTaskId.set(null);
-    this.showTaskModal.set(true);
-    if (this.viewTab() === 'list') {
-      setTimeout(() => {
-        this.taskListComponent()?.focusTaskById(task.id);
-      });
-    }
+    this.navigateToTaskRoute(task.id);
   }
 
   protected onEditTaskById(taskId: number) {
@@ -631,7 +672,6 @@ export class Index implements OnInit {
         if (editingTask) {
           this.taskListComponent()?.updateTask(updatedTask);
         }
-        this.completePendingSubTasks(editingTask, taskData);
         this.onCloseTaskModal();
         this.editingTask.set(null);
       },
@@ -726,9 +766,12 @@ export class Index implements OnInit {
     });
   }
 
-  protected onTaskReordered(event: { taskOrders: { taskId: number; orderIndex: number }[] }) {
+  protected onTaskReordered(event: {
+    taskOrders: { taskId: number; orderIndex: number }[];
+    movedTaskId: number;
+  }) {
     setTimeout(() => {
-      this.store.reorderTasks(event.taskOrders).subscribe({
+      this.store.reorderTasks(event.taskOrders, event.movedTaskId).subscribe({
         next: () => this.toastService.success('Tasks reordered successfully'),
         error: (err) => {
           const message = err.error?.error || 'Failed to reorder tasks';
@@ -751,30 +794,16 @@ export class Index implements OnInit {
   }
 
   protected onCloseTaskModal() {
-    this.showTaskModal.set(false);
-    this.editingTask.set(null);
-    this.creatingParentTaskId.set(null);
+    const hasTaskRoute = this.routeTaskId() !== null;
+    this.closeTaskModalState();
+    if (hasTaskRoute) {
+      this.routeTaskId.set(null);
+      this.navigateToIndexRoute();
+    }
   }
 
-  private completePendingSubTasks(editingTask: Task | null, taskData: Partial<Task>) {
-    if (!editingTask || editingTask.status === 'Completed' || taskData.status !== 'Completed') {
-      return;
-    }
-    const incompleteSubTaskIds =
-      editingTask.subTasks
-        ?.filter((subTask) => !subTask.completedAt)
-        .map((subTask) => subTask.id) ?? [];
-    if (incompleteSubTaskIds.length === 0) {
-      return;
-    }
-    forkJoin(incompleteSubTaskIds.map((subTaskId) => this.store.completeTask(subTaskId))).subscribe(
-      {
-        error: (err) => {
-          const message = err.error?.error || 'Failed to update one or more sub-tasks';
-          this.toastService.error('Update Failed', message);
-        },
-      },
-    );
+  protected onFieldsReordered(fieldIds: number[]) {
+    this.store.reorderPersonalCustomFields(fieldIds).subscribe();
   }
 
   protected refreshEditingTask() {
@@ -784,5 +813,46 @@ export class Index implements OnInit {
     }
     const latestEditingTask = this.store.tasks().find((task) => task.id === editingTaskId) ?? null;
     this.editingTask.set(latestEditingTask);
+  }
+
+  private openTaskModal(task: Task) {
+    if (this.editingTask()?.id === task.id && this.showTaskModal()) {
+      return;
+    }
+    this.taskEditorDraftStore.clear();
+    this.editingTask.set(task);
+    this.creatingParentTaskId.set(null);
+    this.showTaskModal.set(true);
+  }
+
+  private closeTaskModalState() {
+    this.taskEditorDraftStore.clear();
+    this.showTaskModal.set(false);
+    this.editingTask.set(null);
+    this.creatingParentTaskId.set(null);
+  }
+
+  private clearTaskRoute() {
+    if (this.routeTaskId() === null) {
+      return;
+    }
+    this.routeTaskId.set(null);
+    this.navigateToIndexRoute();
+  }
+
+  private navigateToTaskRoute(taskId: number, replaceUrl = false) {
+    void this.router.navigate(['/task-tracker', 'tasks', taskId], { replaceUrl });
+  }
+
+  private navigateToIndexRoute(replaceUrl = false) {
+    void this.router.navigate(['/task-tracker'], { replaceUrl });
+  }
+
+  private parseRouteId(value: string | null): number | null {
+    if (!value) {
+      return null;
+    }
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }
 }

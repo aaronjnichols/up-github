@@ -52,9 +52,17 @@ public class TitleResearchRequestsServiceTests
         public NotificationConfig NotificationConfig => new()
         {
             SystemSenderEmail = "system@atwell.com",
-            InAppSenderIdentifier = "system"
+            InAppSenderIdentifier = "system",
+            ClientAppUrl = "https://localhost"
         };
         public EntraUserConfig EntraUserConfig => new();
+        public TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig => new()
+        {
+            ApiKey = string.Empty,
+            WebApiBaseUrl = string.Empty,
+            RequestTimeoutSeconds = 30
+        };
+        public NetworkMonitorConfig NetworkMonitorConfig => new();
     }
 
     private sealed class FakeBlobStorage : ITitleResearchBlobStorage

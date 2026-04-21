@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using UnifiedPlatform.Models.ProjectFolderCreatorSchema;
 using UnifiedPlatform.Models.PTOSchema;
+using UnifiedPlatform.Models.TaskTrackerSchema;
 
 namespace UnifiedPlatform.Models.dboSchema;
 
@@ -24,4 +25,6 @@ public partial class FileAttachment
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
     public virtual ICollection<PtoRequest> Ptorequests { get; set; } = new List<PtoRequest>();
+
+    public virtual ICollection<TaskTrackerTask> Tasks { get; set; } = new List<TaskTrackerTask>();
 }

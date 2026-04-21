@@ -61,9 +61,9 @@ type MappingForm = {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-support-nav-bar [isAdmin]="isAdmin()" />
+    <app-support-nav-bar />
     <app-page>
-      <div class="space-y-6 p-2">
+      <div class="mb-4 h-full space-y-2 p-2">
         <!-- Header -->
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -72,11 +72,13 @@ type MappingForm = {
               Map error codes to help articles for contextual assistance
             </p>
           </div>
-          <app-button
-            text="Create Mapping"
-            color="Primary"
-            icon="add"
-            (click)="openMappingModal()" />
+          @if (isAdmin()) {
+            <app-button
+              text="Create Mapping"
+              color="Primary"
+              icon="add"
+              (click)="openMappingModal()" />
+          }
         </div>
 
         <!-- Info Card -->
@@ -92,14 +94,16 @@ type MappingForm = {
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2">
-          <span class="text-sm text-base-content/70">Show inactive</span>
-          <input
-            type="checkbox"
-            class="toggle toggle-sm"
-            [checked]="showInactive()"
-            (change)="toggleShowInactive($event)" />
-        </div>
+        @if (isAdmin()) {
+          <div class="flex items-center justify-end gap-2">
+            <span class="text-sm text-base-content/70">Show inactive</span>
+            <input
+              type="checkbox"
+              class="toggle toggle-sm"
+              [checked]="showInactive()"
+              (change)="toggleShowInactive($event)" />
+          </div>
+        }
 
         <!-- Mappings Table -->
         @if (loading()) {
@@ -108,7 +112,11 @@ type MappingForm = {
             <p class="mt-4 text-base-content/70">Loading mappings...</p>
           </div>
         } @else {
-          <app-table [columnDefs]="columnDefs()" [rowData]="visibleMappings()" />
+          <app-table
+            style="height: 80%; width: 100%;"
+            [columnDefs]="columnDefs()"
+            [rowData]="visibleMappings()"
+            [fullScreen]="true" />
         }
         <app-modal
           [visible]="showLinkedArticleModal()"
@@ -272,49 +280,56 @@ export class ManageMappings implements OnInit {
     return this.mappings().filter((mapping) => mapping.isActive);
   });
 
-  protected readonly columnDefs = signal<ColDef<ErrorCodeMappingDto>[]>([
-    {
-      field: 'errorCode',
-      headerName: 'Error Code',
-      width: 150,
-      cellRenderer: SupportErrorCodeCellRenderer,
-    },
-    {
-      field: 'description',
-      headerName: 'Description',
-      minWidth: 200,
-    },
-    {
-      headerName: 'Linked Article',
-      minWidth: 250,
-      cellRenderer: SupportLinkedArticleCellRenderer,
-      cellRendererParams: {
-        onView: (articleSlug: string) => this.openLinkedArticle(articleSlug),
-      } as SupportLinkedArticleCellRendererParams,
-    },
-    {
-      headerName: 'Actions',
-      width: 150,
-      resizable: false,
-      sortable: false,
-      filter: false,
-      cellRenderer: SupportMappingActionsCellRenderer,
-      cellRendererParams: {
-        onEdit: (id: number) => {
-          const mapping = this.mappings().find((m) => m.id === id);
-          if (mapping) {
-            this.editMapping(mapping);
-          }
-        },
-        onDelete: (id: number) => {
-          const mapping = this.mappings().find((m) => m.id === id);
-          if (mapping) {
-            this.confirmDeleteMapping(mapping);
-          }
-        },
-      } as SupportMappingActionsCellRendererParams,
-    },
-  ]);
+  protected readonly columnDefs = computed<ColDef<ErrorCodeMappingDto>[]>(() => {
+    const columns: ColDef<ErrorCodeMappingDto>[] = [
+      {
+        field: 'errorCode',
+        headerName: 'Error Code',
+        width: 150,
+        cellRenderer: SupportErrorCodeCellRenderer,
+      },
+      {
+        field: 'description',
+        headerName: 'Description',
+        minWidth: 200,
+      },
+      {
+        headerName: 'Linked Article',
+        minWidth: 250,
+        cellRenderer: SupportLinkedArticleCellRenderer,
+        cellRendererParams: {
+          onView: (articleSlug: string) => this.openLinkedArticle(articleSlug),
+        } as SupportLinkedArticleCellRendererParams,
+      },
+    ];
+
+    if (this.isAdmin()) {
+      columns.push({
+        headerName: 'Actions',
+        width: 150,
+        resizable: false,
+        sortable: false,
+        filter: false,
+        cellRenderer: SupportMappingActionsCellRenderer,
+        cellRendererParams: {
+          onEdit: (id: number) => {
+            const mapping = this.mappings().find((m) => m.id === id);
+            if (mapping) {
+              this.editMapping(mapping);
+            }
+          },
+          onDelete: (id: number) => {
+            const mapping = this.mappings().find((m) => m.id === id);
+            if (mapping) {
+              this.confirmDeleteMapping(mapping);
+            }
+          },
+        } as SupportMappingActionsCellRendererParams,
+      });
+    }
+
+    return columns;
+  });
 
   protected readonly mappingForm = new FormGroup<MappingForm>({
     errorCode: new FormControl('', {
@@ -334,10 +349,12 @@ export class ManageMappings implements OnInit {
   ngOnInit(): void {
     this.currentUserService.getUser().subscribe((user) => {
       this.isAdmin.set(user.claims.includes('SUPPORT_ADMIN'));
-
       if (this.isAdmin()) {
         this.loadData();
+        return;
       }
+
+      this.loadMappings(true);
     });
 
     this.route.queryParamMap.subscribe((params) => {
@@ -351,6 +368,10 @@ export class ManageMappings implements OnInit {
   }
 
   protected openMappingModal(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     if (this.articles().length === 0) {
       this.loadArticlesSeparately();
     }
@@ -366,11 +387,19 @@ export class ManageMappings implements OnInit {
   }
 
   protected toggleShowInactive(event: Event): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     const input = event.target as HTMLInputElement | null;
     this.showInactive.set(Boolean(input?.checked));
   }
 
   protected openPrefilledMappingModal(errorCode: string, description: string): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     if (this.articles().length === 0) {
       this.loadArticlesSeparately();
     }
@@ -392,6 +421,10 @@ export class ManageMappings implements OnInit {
   }
 
   protected editMapping(mapping: ErrorCodeMappingDto): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.editingMapping.set(mapping);
     this.mappingError.set(null);
     this.mappingForm.patchValue({
@@ -403,7 +436,7 @@ export class ManageMappings implements OnInit {
   }
 
   protected saveMapping(): void {
-    if (this.mappingForm.invalid) return;
+    if (!this.isAdmin() || this.mappingForm.invalid) return;
 
     this.mappingError.set(null);
     this.saving.set(true);
@@ -453,6 +486,10 @@ export class ManageMappings implements OnInit {
   }
 
   protected confirmDeleteMapping(mapping: ErrorCodeMappingDto): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.mappingToDelete.set(mapping);
     this.showDeleteModal.set(true);
   }
@@ -463,6 +500,10 @@ export class ManageMappings implements OnInit {
   }
 
   protected deleteMapping(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     const mapping = this.mappingToDelete();
     if (!mapping) return;
 
@@ -528,13 +569,23 @@ export class ManageMappings implements OnInit {
     });
   }
 
-  private loadMappings(): void {
+  private loadMappings(updateLoadingState = false): void {
+    if (updateLoadingState) {
+      this.loading.set(true);
+    }
+
     this.errorCodeLookupService.getAllMappings().subscribe({
       next: (mappings) => {
         this.mappings.set(mappings);
+        if (updateLoadingState) {
+          this.loading.set(false);
+        }
       },
       error: (error) => {
         console.error('Failed to load mappings:', error);
+        if (updateLoadingState) {
+          this.loading.set(false);
+        }
       },
     });
   }

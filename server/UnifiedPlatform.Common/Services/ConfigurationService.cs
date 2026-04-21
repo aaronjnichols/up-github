@@ -29,6 +29,8 @@ namespace UnifiedPlatform.Common.Services
         public NotificationConfig NotificationConfig { get; init; }
 
         public EntraUserConfig EntraUserConfig { get; init; }
+        public TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig { get; init; }
+        public NetworkMonitorConfig NetworkMonitorConfig { get; init; }
 
         public ConfigurationService(IConfiguration config)
         {
@@ -86,7 +88,8 @@ namespace UnifiedPlatform.Common.Services
             this.NotificationConfig = new NotificationConfig
             {
                 SystemSenderEmail = config["Notifications:SystemSenderEmail"] ?? "system@atwell-group.com",
-                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system"
+                InAppSenderIdentifier = config["Notifications:InAppSenderIdentifier"] ?? "system",
+                ClientAppUrl = config["Notifications:ClientAppUrl"] ?? "https://portal.atwell.com"
             };
 
             this.EntraUserConfig = new EntraUserConfig
@@ -96,6 +99,21 @@ namespace UnifiedPlatform.Common.Services
                 StartupDelaySeconds = int.Parse(config["Workers:EntraUserSyncWorker:StartupDelaySeconds"] ?? "10"),
                 MaxBackoffDelayHours = int.Parse(config["Workers:EntraUserSyncWorker:MaxBackoffDelayHours"] ?? "1"),
                 BatchSize = int.Parse(config["Workers:EntraUserSyncWorker:BatchSize"] ?? "50")
+            };
+
+            this.TaskTrackerRealtimeConfig = new TaskTrackerRealtimeConfig
+            {
+                ApiKey = config["TaskTrackerRealtime:ApiKey"] ?? string.Empty,
+                WebApiBaseUrl = config["TaskTrackerRealtime:WebApiBaseUrl"] ?? "https://portal.atwell.com/api",
+                RequestTimeoutSeconds = int.Parse(config["TaskTrackerRealtime:RequestTimeoutSeconds"] ?? "30")
+            };
+
+            this.NetworkMonitorConfig = new NetworkMonitorConfig
+            {
+                CollectorBootstrapKey = config["NetworkMonitor:CollectorBootstrapKey"] ?? string.Empty,
+                DefaultHeartbeatIntervalSeconds = int.Parse(config["NetworkMonitor:DefaultHeartbeatIntervalSeconds"] ?? "60"),
+                DefaultOfflineThresholdSeconds = int.Parse(config["NetworkMonitor:DefaultOfflineThresholdSeconds"] ?? "300"),
+                CollectorEndpointsEnabled = bool.Parse(config["NetworkMonitor:CollectorEndpointsEnabled"] ?? "true")
             };
         }
     }

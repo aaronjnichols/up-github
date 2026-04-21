@@ -7,6 +7,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         Task<IEnumerable<ProjectViewModel>> GetMyProjectsAsync();
         Task<ProjectViewModel?> GetProjectByIdAsync(int id);
         Task<ProjectViewModel> CreateProjectAsync(ProjectViewModel project);
+        Task EnsureProjectAdminAsync(int projectId);
         Task<ProjectViewModel?> UpdateProjectAsync(int id, ProjectViewModel project);
         Task<bool> DeleteProjectAsync(int id);
         Task<IEnumerable<TaskViewModel>> GetProjectTasksAsync(int projectId);

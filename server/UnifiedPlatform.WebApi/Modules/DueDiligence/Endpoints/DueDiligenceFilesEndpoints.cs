@@ -1,5 +1,7 @@
 using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.DueDiligence
@@ -59,7 +61,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
         {
             if (!request.HasFormContentType)
             {
-                return Results.BadRequest("Request must be a form-data request.");
+                return Error.Validation("Request must be a form-data request.").ToProblemResult();
             }
 
             var form = await request.ReadFormAsync();
@@ -67,7 +69,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
 
             if (file == null)
             {
-                return Results.BadRequest("No file was uploaded.");
+                return Error.Validation("No file was uploaded.").ToProblemResult();
             }
 
             var containerName = form.TryGetValue("containerName", out var name) ? name.ToString() : DefaultContainerName;
@@ -90,7 +92,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
         {
             if (!request.HasFormContentType)
             {
-                return Results.BadRequest("Request must be a form-data request.");
+                return Error.Validation("Request must be a form-data request.").ToProblemResult();
             }
 
             var form = await request.ReadFormAsync();
@@ -98,7 +100,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
 
             if (file == null)
             {
-                return Results.BadRequest("No file was uploaded.");
+                return Error.Validation("No file was uploaded.").ToProblemResult();
             }
 
             var containerName = form.TryGetValue("containerName", out var name) ? name.ToString() : DefaultContainerName;

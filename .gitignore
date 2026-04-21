@@ -314,6 +314,7 @@ paket-files/
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
 *.pyc
+server/.venv/
 
 # Cake - Uncomment if you are using it
 # tools/**
@@ -372,6 +373,13 @@ server/.claude/
 
 # .NET
 .dotnet/
+.up-local/
+**/.up-local/
+tmp/
+
+# Python Virtual Environments
+.venv/
+server/.venv/
 
 # Python Virtual Environments
 .venv/
@@ -384,9 +392,13 @@ tmp/
 # Temporary files for title-research
 .local-dev/
 
-# .agents
-.agents/
+# Generated helper outputs
+server/_pp_models.xml
+
+# Agent working folders
 .agent/
 
-# Temporary files for llm-eval-runs
+# LLM eval local outputs
 .llm-eval-runs/
+server/UnifiedPlatform.LlmEval/Assets/**/dataset.local.json
+/_codex_test_outDebug/net10.0

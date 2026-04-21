@@ -21,6 +21,7 @@ import { normalizeUtcMidnightToLocalDate } from 'app/modules/pto/utils/date-util
 import { PTOHistory } from 'app/modules/pto/viewmodels/pto-history';
 import { PTOHoliday } from 'app/modules/pto/viewmodels/pto-holiday';
 import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 
 @Component({
   selector: 'app-calendar',
@@ -59,7 +60,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                     [class.tab-active]="!isDownstream()"
                     [class.bg-base-300]="!isDownstream()"
                     [class.bg-base-100]="isDownstream()"
-                    (click)="loadDownstreamData()"
+                    (click)="loadDownstreamData(false)"
                     [disabled]="store.loading()">
                     <h3>No</h3>
                   </button>
@@ -69,7 +70,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                     [class.tab-active]="isDownstream()"
                     [class.bg-base-300]="isDownstream()"
                     [class.bg-base-100]="!isDownstream()"
-                    (click)="loadDownstreamData()"
+                    (click)="loadDownstreamData(true)"
                     [disabled]="store.loading()">
                     <h3>Yes</h3>
                   </button>
@@ -88,7 +89,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                       [class.tab-active]="!isDirector()"
                       [class.bg-base-300]="!isDirector()"
                       [class.bg-base-100]="isDirector()"
-                      (click)="loadDirectorDownstreamData()"
+                      (click)="loadDirectorDownstreamData(false)"
                       [disabled]="store.loading()">
                       <h3>No</h3>
                     </button>
@@ -98,7 +99,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
                       [class.tab-active]="isDirector()"
                       [class.bg-base-300]="isDirector()"
                       [class.bg-base-100]="!isDirector()"
-                      (click)="loadDirectorDownstreamData()"
+                      (click)="loadDirectorDownstreamData(true)"
                       [disabled]="store.loading()">
                       <h3>Yes</h3>
                     </button>
@@ -132,6 +133,7 @@ import { PTORequest } from 'app/modules/pto/viewmodels/pto-request';
 })
 export class Calendar implements OnInit {
   store = inject(Store);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   calendar = viewChild.required<FullCalendarComponent>('calendarRef');
   tourDriver = viewChild.required<CalendarTourDriver>('tourDriver');
@@ -236,26 +238,48 @@ export class Calendar implements OnInit {
 
   ngOnInit(): void {
     this.currentDataSet.set('core');
+    this.telemetryContextService.recordAction('submit', 'Loaded PTO Calendar View');
     this.store.loadCalendarData();
   }
 
-  loadDownstreamData(): void {
-    if (this.currentDataSet() == 'core' || this.currentDataSet() == 'director') {
+  loadDownstreamData(enabled: boolean): void {
+    if (enabled) {
+      if (this.currentDataSet() === 'downstream') {
+        return;
+      }
+      this.telemetryContextService.recordAction('apply-filter', 'Enabled PTO Team Calendar View');
       this.store.loadTeamCalendarData(this.store.currentEmployee().supervisorNumber);
       this.currentDataSet.set('downstream');
-    } else if (this.currentDataSet() == 'downstream') {
-      this.store.loadCalendarData();
-      this.currentDataSet.set('core');
+      return;
     }
+
+    if (this.currentDataSet() !== 'core') {
+      this.telemetryContextService.recordAction('apply-filter', 'Disabled PTO Team Calendar View');
+      this.store.loadCalendarData();
+    }
+    this.currentDataSet.set('core');
   }
 
-  loadDirectorDownstreamData(): void {
+  loadDirectorDownstreamData(enabled: boolean): void {
     if (this.store.isDirector() || this.store.isAdmin()) {
-      if (this.currentDataSet() == 'core' || this.currentDataSet() == 'downstream') {
+      if (enabled) {
+        if (this.currentDataSet() === 'director') {
+          return;
+        }
+        this.telemetryContextService.recordAction(
+          'apply-filter',
+          'Enabled PTO Director Downstream Calendar View',
+        );
         this.store.loadDownstreamDirectorData();
         this.currentDataSet.set('director');
-      } else if (this.currentDataSet() == 'director') {
-        this.store.loadCalendarData();
+      } else {
+        if (this.currentDataSet() !== 'core') {
+          this.telemetryContextService.recordAction(
+            'apply-filter',
+            'Disabled PTO Director Downstream Calendar View',
+          );
+          this.store.loadCalendarData();
+        }
         this.currentDataSet.set('core');
       }
     }

@@ -27,6 +27,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             var officeMappings = await _dbContext.ProjectFolderCreatorServers
                 .Select(s => new
                 {
+                    OfficeId = s.OfficeId,
                     Name = s.Name.ToLower(),
                     Alias = s.Alias != null ? s.Alias.ToLower() : null,
                     OfficeName = s.Office.Name
@@ -35,16 +36,29 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
 
             var result = entries.Select(queueEntry =>
             {
-                var serverShortName = queueEntry.ServerName.TrimStart('\\').Split('.')[0].ToLower();
-                var mapping = officeMappings.FirstOrDefault(m =>
-                    m.Name.TrimStart('\\').Split('.')[0] == serverShortName ||
-                    (m.Alias != null && m.Alias.TrimStart('\\').Split('.')[0] == serverShortName));
+                var officeName = queueEntry.OfficeName;
+
+                if (string.IsNullOrWhiteSpace(officeName) && queueEntry.OfficeId.HasValue)
+                {
+                    officeName = officeMappings
+                        .FirstOrDefault(m => m.OfficeId == queueEntry.OfficeId.Value)
+                        ?.OfficeName;
+                }
+
+                if (string.IsNullOrWhiteSpace(officeName))
+                {
+                    var serverShortName = queueEntry.ServerName.TrimStart('\\').Split('.')[0].ToLower();
+                    officeName = officeMappings.FirstOrDefault(m =>
+                        m.Name.TrimStart('\\').Split('.')[0] == serverShortName ||
+                        (m.Alias != null && m.Alias.TrimStart('\\').Split('.')[0] == serverShortName))
+                        ?.OfficeName;
+                }
 
                 return new ProjectFolderQueueEntryViewModel
                 {
                     Id = queueEntry.Id,
                     StandardId = queueEntry.StandardId,
-                    OfficeName = mapping?.OfficeName ?? "Unknown Office",
+                    OfficeName = officeName ?? "Unknown Office",
                     ServerName = queueEntry.ServerName,
                     BaseDirectory = queueEntry.BaseDirectory,
                     ProjectNumber = queueEntry.ProjectNumber,
@@ -77,6 +91,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
         public async Task<bool> QueueCreateProjectFolder(CreateProjectFolderRequest createProjectFolderRequest)
         {
             var server = await _dbContext.ProjectFolderCreatorServers
+                .Include(s => s.Office)
                 .FirstOrDefaultAsync(s => s.Id == createProjectFolderRequest.ServerId && !s.IsDeleted);
 
             if (server == null)
@@ -85,6 +100,8 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectFolderCreator.Services
             var queueEntry = new ProjectFolderCreatorProjectFolderQueueEntry
             {
                 StandardId = createProjectFolderRequest.StandardId,
+                OfficeId = server.OfficeId,
+                OfficeName = server.Office.Name,
                 ServerName = server.Name,
                 BaseDirectory = server.BaseDirectory,
                 ProjectNumber = createProjectFolderRequest.ProjectNumber,

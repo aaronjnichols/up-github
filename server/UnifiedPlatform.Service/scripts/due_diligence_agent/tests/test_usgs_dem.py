@@ -544,7 +544,7 @@ class TestDownloadUsgsdem:
         aoi_path = os.path.join(temp_dir, "line_aoi.shp")
         gdf.to_file(aoi_path)
 
-        with pytest.raises(ValueError, match="must contain polygon geometries"):
+        with pytest.raises(ValueError, match="could not be converted to polygon geometry"):
             download_usgs_dem(aoi_path, temp_dir)
 
     def test_point_aoi_raises_value_error(self, temp_dir):
@@ -554,7 +554,7 @@ class TestDownloadUsgsdem:
         aoi_path = os.path.join(temp_dir, "point_aoi.shp")
         gdf.to_file(aoi_path)
 
-        with pytest.raises(ValueError, match="must contain polygon geometries"):
+        with pytest.raises(ValueError, match="polygon geometries or closed polyline boundaries"):
             download_usgs_dem(aoi_path, temp_dir)
 
 

@@ -1,5 +1,7 @@
-﻿using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.Services;
 using UnifiedPlatform.WebApi.Modules.CurrentUser.ViewModels;
 
@@ -23,21 +25,66 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
         public static async Task<IResult> GetCurrentUser(
             IHttpContextAccessor httpContextAccessor,
             IClaimsService claimsService,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            IUserService userService,
+            ILogger<Module> logger)
         {
             var httpContext = httpContextAccessor.HttpContext;
 
             if (httpContext?.User?.Identity?.IsAuthenticated != true ||
                 string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             var username = currentUserService.GetCurrentUser();
+            var userId = currentUserService.GetCurrentUserId();
+            if (string.IsNullOrWhiteSpace(userId)
+                || string.Equals(userId, username, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(userId, currentUserService.UnknownUserName, StringComparison.OrdinalIgnoreCase))
+            {
+                userId = string.Empty;
+                const int maxGraphUserIdRetries = 2;
+                for (var attempt = 0; attempt <= maxGraphUserIdRetries; attempt++)
+                {
+                    try
+                    {
+                        var resolvedGraphUserId = await userService.GetUserIdAsync(username);
+                        if (!string.IsNullOrWhiteSpace(resolvedGraphUserId))
+                        {
+                            userId = resolvedGraphUserId;
+                            break;
+                        }
+
+                        logger.LogWarning(
+                            "Graph user id lookup returned empty for {Username} on attempt {AttemptNumber}/{AttemptTotal}.",
+                            username,
+                            attempt + 1,
+                            maxGraphUserIdRetries + 1);
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        var hasRetryRemaining = attempt < maxGraphUserIdRetries;
+                        logger.LogWarning(
+                            ex,
+                            hasRetryRemaining
+                                ? "Graph user id lookup failed for {Username} on attempt {AttemptNumber}/{AttemptTotal}; retrying."
+                                : "Graph user id lookup failed for {Username} on final attempt {AttemptNumber}/{AttemptTotal}; returning empty id.",
+                            username,
+                            attempt + 1,
+                            maxGraphUserIdRetries + 1);
+                        if (!hasRetryRemaining)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
 
             return Results.Ok(new UserViewModel
             {
-                Id = currentUserService.GetCurrentUserId(),
+                Id = userId,
                 Name = username,
                 Claims = await claimsService.GetClaimsForUserAsync(username)
             });
@@ -50,7 +97,7 @@ namespace UnifiedPlatform.WebApi.Modules.CurrentUser
             if (httpContext.User?.Identity?.IsAuthenticated != true ||
                 string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             return Results.Ok(new UserNavViewModel

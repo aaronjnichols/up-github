@@ -33,21 +33,9 @@ describe('SupportNavBar', () => {
     expect(links.length).toBeGreaterThan(0);
   });
 
-  it('should show admin links when isAdmin is true', () => {
-    fixture.componentRef.setInput('isAdmin', true);
-    fixture.detectChanges();
-
+  it('should show home, mappings, and dashboard links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('app-nav-bar-item-internal-link');
-    expect(links.length).toBeGreaterThan(1); // Should have support center + admin links
-  });
-
-  it('should hide admin links when isAdmin is false', () => {
-    fixture.componentRef.setInput('isAdmin', false);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const links = compiled.querySelectorAll('app-nav-bar-item-internal-link');
-    expect(links.length).toBe(1); // Should only have support center link
+    expect(links.length).toBe(3);
   });
 });

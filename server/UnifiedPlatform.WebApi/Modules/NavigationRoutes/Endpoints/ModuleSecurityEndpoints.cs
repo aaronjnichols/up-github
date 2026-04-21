@@ -47,7 +47,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Endpoints
 
             return result.Match(
                 onSuccess: groups => Results.Ok(groups),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         private static async Task<IResult> GetModuleSecurityGroup(
@@ -59,8 +59,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Endpoints
             return result.Match(
                 onSuccess: group => Results.Ok(group),
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.Problem(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult());
         }
 
         private static async Task<IResult> CreateModuleSecurityGroup(
@@ -78,7 +78,7 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Endpoints
                     claimsService.InvalidateAllCache();
                     return Results.Created($"/navigation-routes/module-security/{created.Id}", created);
                 },
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         private static async Task<IResult> UpdateModuleSecurityGroup(
@@ -98,8 +98,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Endpoints
                     return Results.NoContent();
                 },
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.Problem(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult());
         }
 
         private static async Task<IResult> DeleteModuleSecurityGroup(
@@ -118,8 +118,8 @@ namespace UnifiedPlatform.WebApi.Modules.NavigationRoutes.Endpoints
                     return Results.NoContent();
                 },
                 onFailure: error => error.Code == "NotFound"
-                    ? Results.NotFound(error.Description)
-                    : Results.Problem(error.Description));
+                    ? error.ToProblemResult(StatusCodes.Status404NotFound)
+                    : error.ToProblemResult());
         }
 
         private static IResult GetAvailableModules(IModuleRegistry moduleRegistry)

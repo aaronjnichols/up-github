@@ -66,4 +66,16 @@ describe('TaskItem', () => {
     const titleElement = fixture.nativeElement.querySelector('.truncate');
     expect(titleElement.classList.contains('line-through')).toBe(true);
   });
+
+  it('should color overdue due dates with the Atwell red token', () => {
+    fixture.componentRef.setInput('task', { ...mockTask, dueDate: '2000-01-01T12:00:00Z' });
+    fixture.detectChanges();
+
+    const dueDateElement = fixture.nativeElement.querySelector(
+      '[style*="--color-atwell-red"]',
+    ) as HTMLElement | null;
+
+    expect(dueDateElement).not.toBeNull();
+    expect(dueDateElement?.style.color).toBe('var(--color-atwell-red)');
+  });
 });

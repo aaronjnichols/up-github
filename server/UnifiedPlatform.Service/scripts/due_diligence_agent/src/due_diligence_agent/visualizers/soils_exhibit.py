@@ -12,6 +12,7 @@ import contextily as ctx
 import geopandas as gpd
 import matplotlib.pyplot as plt
 
+from ..utils.geo import validate_aoi
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -80,7 +81,7 @@ def generate_soils_exhibit(
     metadata.setdefault("exhibit_name", "EXHIBIT - SOILS MAP")
 
     # 1. Load Data
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     soils_gdf = gpd.read_file(soils_path)
 
     # Reproject to Web Mercator

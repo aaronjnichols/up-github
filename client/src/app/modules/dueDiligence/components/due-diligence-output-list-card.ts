@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { Button } from 'app/components/button/button';
-import { Card } from 'app/components/card/card';
+import { Icon } from 'app/components/icon/icon';
 import { DueDiligenceServiceOutputViewModel } from 'app/modules/dueDiligence/viewmodels/due-diligence-service';
 
 export type DueDiligenceOutputRow = DueDiligenceServiceOutputViewModel & {
@@ -10,55 +9,50 @@ export type DueDiligenceOutputRow = DueDiligenceServiceOutputViewModel & {
 
 @Component({
   selector: 'app-due-diligence-output-list-card',
-  imports: [Button, Card],
+  imports: [Icon],
   template: `
-    <app-card title="Map Exhibits">
-      <div class="flex flex-col gap-3">
-        @if (isLoading()) {
-          <div class="flex items-center gap-3 opacity-70">
-            <span class="loading loading-sm loading-spinner"></span>
-            <span>Loading exhibits…</span>
-          </div>
-        } @else {
-          @for (output of outputs(); track output.id) {
-            <div
-              class="flex items-center justify-between gap-3 rounded border border-base-300 bg-base-100 p-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <input
-                  type="checkbox"
-                  class="toggle toggle-error"
-                  [checked]="selectedOutputIds().has(output.id)"
-                  [disabled]="!selectedServiceIds().has(output.serviceId)"
-                  (change)="onToggleOutput(output.id)" />
+    <div class="flex flex-col gap-2">
+      @if (isLoading()) {
+        <div class="flex items-center gap-3 py-2 opacity-70">
+          <span class="loading loading-sm loading-spinner"></span>
+          <span class="text-sm">Loading exhibits…</span>
+        </div>
+      } @else {
+        @for (output of outputs(); track output.id) {
+          <div
+            class="flex items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 px-3 py-2">
+            <div class="flex min-w-0 items-center gap-3">
+              <input
+                type="checkbox"
+                class="toggle toggle-primary toggle-sm"
+                [checked]="selectedOutputIds().has(output.id)"
+                [disabled]="!selectedServiceIds().has(output.serviceId)"
+                (change)="onToggleOutput(output.id)" />
 
-                <div class="min-w-0">
-                  <div class="truncate font-medium">{{ output.name }}</div>
-                  <div class="text-xs opacity-70">{{ output.serviceName }}</div>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <app-button
-                  aria-label="Configure exhibit options"
-                  title="Options"
-                  text=""
-                  icon="settings"
-                  color="Ghost"
-                  size="Small"
-                  shape="Circle"
-                  classes="btn-ghost btn-circle btn-sm"
-                  [disabled]="!output.optionCount"
-                  (click)="onOpenOptions(output.serviceId)" />
+              <div class="min-w-0">
+                <div class="truncate text-sm">{{ output.name }}</div>
+                <div class="truncate text-xs opacity-60">{{ output.serviceName }}</div>
               </div>
             </div>
-          }
 
-          @if (!outputs().length) {
-            <div class="opacity-70">No exhibits found.</div>
-          }
+            @if (output.optionCount) {
+              <button
+                type="button"
+                class="btn btn-circle btn-ghost btn-xs"
+                aria-label="Configure exhibit options"
+                title="Options"
+                (click)="onOpenOptions(output.serviceId)">
+                <app-icon iconCode="settings" class="text-base opacity-60" />
+              </button>
+            }
+          </div>
         }
-      </div>
-    </app-card>
+
+        @if (!outputs().length) {
+          <div class="py-2 text-sm opacity-70">No exhibits found.</div>
+        }
+      }
+    </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -15,6 +15,7 @@ import { DropDown } from 'app/components/dropdown/dropdown';
 import { Icon } from 'app/components/icon/icon';
 import { Modal } from 'app/components/modal/modal';
 import { RichTextEditor } from 'app/components/rich-text-editor/rich-text-editor';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import {
   ErrorCodeMappingCreateRequest,
   ErrorCodeMappingUpdateRequest,
@@ -65,7 +66,7 @@ type ExistingArticleOption = {
   template: `
     <app-card bodyClasses="flex flex-col">
       <div class="flex flex-col space-y-4">
-        <div class="mb-3 flex items-center justify-between">
+        <div class="flex items-center justify-between">
           <h2 class="mr-5">Trending Issues</h2>
           <p class="text-sm text-base-content/70">Top issues from the last 7 days</p>
           <app-button
@@ -112,7 +113,7 @@ type ExistingArticleOption = {
         } @else {
           <div class="space-y-3 pb-3">
             @for (issue of trendingIssues(); track issue.errorCode) {
-              <div class="hover:bg-base-50 rounded-lg border border-base-300 p-3 transition-colors">
+              <div class="hover:bg-base-50 rounded-lg border border-base-300 p-1 transition-colors">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -250,18 +251,20 @@ type ExistingArticleOption = {
                           }
                         </div>
                       }
-                      <div class="flex items-center gap-2">
-                        <app-button
-                          text="Create Article"
-                          color="Primary"
-                          size="Small"
-                          (click)="openCreateArticleModal(issue)" />
-                        <app-button
-                          text="Link Existing Article"
-                          color="Default"
-                          size="Small"
-                          (click)="openAddExistingArticleModal(issue)" />
-                      </div>
+                      @if (isAdmin()) {
+                        <div class="flex items-center gap-2">
+                          <app-button
+                            text="Create Article"
+                            color="Primary"
+                            size="Small"
+                            (click)="openCreateArticleModal(issue)" />
+                          <app-button
+                            text="Link Existing Article"
+                            color="Default"
+                            size="Small"
+                            (click)="openAddExistingArticleModal(issue)" />
+                        </div>
+                      }
                     </div>
                   </div>
                 }
@@ -429,9 +432,11 @@ type ExistingArticleOption = {
 export class TrendingPanel implements OnInit {
   private readonly errorCodeLookupService = inject(ErrorCodeLookupService);
   private readonly supportArticleService = inject(SupportArticleService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
   private readonly trendingErrorsService = inject(TrendingErrorsService);
 
   readonly showViewAll = input(true);
+  readonly isAdmin = input(false);
 
   protected readonly trendingIssues = signal<TrendingIssueDto[]>([]);
   protected readonly loading = signal(true);
@@ -511,6 +516,8 @@ export class TrendingPanel implements OnInit {
   }
 
   protected refreshTrendingAnalysis(): void {
+    this.telemetryContextService.setOperationContext('Support.Trending.Analyze', 'support');
+    this.telemetryContextService.recordAction('submit', 'Analyzed Support Trending Issues');
     this.analyzingTrending.set(true);
     this.analysisError.set(null);
     this.analysisResult.set(null);
@@ -531,6 +538,7 @@ export class TrendingPanel implements OnInit {
   }
 
   private loadTrendingIssues(): void {
+    this.telemetryContextService.setOperationContext('Support.Trending.Load', 'support');
     this.loading.set(true);
     this.error.set(null);
 
@@ -564,6 +572,10 @@ export class TrendingPanel implements OnInit {
   }
 
   protected openCreateArticleModal(issue: TrendingIssueDto): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.selectedIssueForArticleAction.set(issue);
     this.createArticleError.set(null);
     this.mappingActionError.set(null);
@@ -576,11 +588,17 @@ export class TrendingPanel implements OnInit {
   }
 
   protected saveCreatedArticle(request: SupportArticleEditorSubmitRequest): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     const selectedIssue = this.selectedIssueForArticleAction();
     if (!selectedIssue) {
       return;
     }
 
+    this.telemetryContextService.setOperationContext('Support.Article.Create', 'support');
+    this.telemetryContextService.recordAction('save', 'Created Support Article');
     const createRequest: SupportArticleCreateRequest = {
       title: request.title,
       summary: request.summary,
@@ -611,6 +629,10 @@ export class TrendingPanel implements OnInit {
   }
 
   protected openAddExistingArticleModal(issue: TrendingIssueDto): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.selectedIssueForArticleAction.set(issue);
     this.selectedExistingArticleOption.set(null);
     this.mappingDescription.set(issue.description || issue.errorCode);
@@ -631,6 +653,12 @@ export class TrendingPanel implements OnInit {
   }
 
   protected linkSelectedExistingArticle(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
+    this.telemetryContextService.setOperationContext('Support.Article.Link', 'support');
+    this.telemetryContextService.recordAction('submit', 'Linked Support Article');
     const selectedIssue = this.selectedIssueForArticleAction();
     const selectedArticle = this.selectedExistingArticleOption();
     if (!selectedIssue || !selectedArticle) {
@@ -686,6 +714,10 @@ export class TrendingPanel implements OnInit {
     description: string,
     onSuccess: () => void,
   ): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.mappingActionLoading.set(true);
     this.mappingActionError.set(null);
 

@@ -1,5 +1,8 @@
+using System.Data;
+using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
@@ -11,6 +14,7 @@ namespace UnifiedPlatform.Service.Workers
     {
         private const int BatchSize = 20;
         private const int MaxRetryCount = 3;
+        private const string WorkerIdentifier = "NotificationWorker";
         private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(5);
         private readonly string _instanceId = $"{Environment.MachineName}-{Guid.NewGuid():N}";
@@ -54,7 +58,103 @@ namespace UnifiedPlatform.Service.Workers
         private async Task<List<Notification>> FetchAndLockBatchAsync(UnifiedPlatformDataContext dbContext, CancellationToken ct)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var claimedNotificationIds = await ClaimNotificationIdsAsync(dbContext, now, ct);
+            if (claimedNotificationIds.Count == 0)
+            {
+                return [];
+            }
 
+            return await dbContext.Notifications
+                .Where(n => claimedNotificationIds.Contains(n.Id))
+                .Include(n => n.FileAttachments)
+                .OrderByDescending(n => n.Priority)
+                .ThenBy(n => n.ScheduledSendTimeUtc)
+                .ThenBy(n => n.Id)
+                .ToListAsync(ct);
+        }
+
+        private async Task<List<int>> ClaimNotificationIdsAsync(
+            UnifiedPlatformDataContext dbContext,
+            long now,
+            CancellationToken ct)
+        {
+            if (!dbContext.Database.IsSqlServer())
+            {
+                return await ClaimNotificationIdsFallbackAsync(dbContext, now, ct);
+            }
+
+            var lockUntil = now + (long)LockDuration.TotalMilliseconds;
+            var connection = dbContext.Database.GetDbConnection();
+            var openedConnection = connection.State != ConnectionState.Open;
+            if (openedConnection)
+            {
+                await connection.OpenAsync(ct);
+            }
+
+            try
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = """
+DECLARE @Claimed TABLE (Id INT);
+;WITH CandidateRows AS (
+    SELECT TOP (@BatchSize) n.Id
+    FROM dbo.Notifications AS n WITH (UPDLOCK, READPAST, ROWLOCK)
+    WHERE n.IsDeleted = 0
+      AND (n.Status = 'Pending' OR n.Status = 'Failed')
+      AND n.Type <> @InAppType
+      AND n.ScheduledSendTimeUTC <= @NowUtc
+      AND (n.LockedUntilUTC IS NULL OR n.LockedUntilUTC < @NowUtc)
+      AND (n.NextRetryTimeUTC IS NULL OR n.NextRetryTimeUTC <= @NowUtc)
+    ORDER BY n.Priority DESC, n.ScheduledSendTimeUTC ASC, n.Id ASC
+)
+UPDATE n
+SET n.LockedUntilUTC = @LockUntilUtc,
+    n.LockedBy = @LockedBy,
+    n.Status = 'Processing',
+    n.ModifiedUTC = @NowUtc,
+    n.ModifiedBy = @ModifiedBy
+OUTPUT INSERTED.Id INTO @Claimed(Id)
+FROM dbo.Notifications AS n
+INNER JOIN CandidateRows AS c ON c.Id = n.Id;
+
+SELECT Id FROM @Claimed;
+""";
+                if (dbContext.Database.CurrentTransaction is { } transaction)
+                {
+                    command.Transaction = transaction.GetDbTransaction();
+                }
+
+                AddCommandParameter(command, "@BatchSize", BatchSize);
+                AddCommandParameter(command, "@InAppType", NotificationType.InApp);
+                AddCommandParameter(command, "@NowUtc", now);
+                AddCommandParameter(command, "@LockUntilUtc", lockUntil);
+                AddCommandParameter(command, "@LockedBy", _instanceId);
+                AddCommandParameter(command, "@ModifiedBy", WorkerIdentifier);
+
+                var claimedIds = new List<int>(BatchSize);
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    claimedIds.Add(reader.GetInt32(0));
+                }
+
+                return claimedIds;
+            }
+            finally
+            {
+                if (openedConnection)
+                {
+                    await connection.CloseAsync();
+                }
+            }
+        }
+
+        private async Task<List<int>> ClaimNotificationIdsFallbackAsync(
+            UnifiedPlatformDataContext dbContext,
+            long now,
+            CancellationToken ct)
+        {
+            var lockUntil = now + (long)LockDuration.TotalMilliseconds;
             var notifications = await dbContext.Notifications
                 .Where(n => !n.IsDeleted)
                 .Where(n => n.Status == "Pending" || n.Status == "Failed")
@@ -62,21 +162,30 @@ namespace UnifiedPlatform.Service.Workers
                 .Where(n => n.ScheduledSendTimeUtc <= now)
                 .Where(n => n.LockedUntilUtc == null || n.LockedUntilUtc < now)
                 .Where(n => n.NextRetryTimeUtc == null || n.NextRetryTimeUtc <= now)
-                .Include(n => n.FileAttachments)
                 .OrderByDescending(n => n.Priority)
                 .ThenBy(n => n.ScheduledSendTimeUtc)
+                .ThenBy(n => n.Id)
                 .Take(BatchSize)
                 .ToListAsync(ct);
-
             foreach (var notification in notifications)
             {
-                notification.LockedUntilUtc = now + (long)LockDuration.TotalMilliseconds;
+                notification.LockedUntilUtc = lockUntil;
                 notification.LockedBy = _instanceId;
                 notification.Status = "Processing";
+                notification.ModifiedUtc = now;
+                notification.ModifiedBy = WorkerIdentifier;
             }
-            await dbContext.SaveChangesAsync(ct);
 
-            return notifications;
+            await dbContext.SaveChangesAsync(ct);
+            return notifications.Select(x => x.Id).ToList();
+        }
+
+        private static void AddCommandParameter(DbCommand command, string name, object value)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
         }
 
         private async Task ProcessNotificationAsync(Notification notification, UnifiedPlatformDataContext dbContext,

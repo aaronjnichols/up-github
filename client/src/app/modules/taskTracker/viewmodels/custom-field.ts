@@ -1,4 +1,6 @@
-export type CustomFieldType = 'Boolean' | 'Text' | 'Number' | 'Dropdown';
+import { UserInfo } from 'app/models/user';
+
+export type CustomFieldType = 'Boolean' | 'Text' | 'Number' | 'Dropdown' | 'Date' | 'Employee';
 
 export type CustomFieldDefinition = {
   id: number;
@@ -25,7 +27,9 @@ export type TaskCustomFieldValue = {
   customFieldDefinitionId: number;
   textValue?: string;
   numberValue?: number;
+  dateValue?: string;
   booleanValue?: boolean;
+  employeeValue?: UserInfo;
   optionId?: number;
   optionValue?: string;
 };

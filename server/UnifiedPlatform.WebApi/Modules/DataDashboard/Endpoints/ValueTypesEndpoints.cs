@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -26,20 +27,23 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("CreateValueType")
                 .WithSummary("Create a new value type")
                 .Produces<ValueTypeViewModel>(StatusCodes.Status201Created)
-                .Accepts<ValueTypeViewModel>("application/json");
+                .Accepts<ValueTypeViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(valueTypesPath, "{id}"), UpdateValueTypeAsync)
                 .WithName("UpdateValueType")
                 .WithSummary("Update an existing value type")
                 .Produces<ValueTypeViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<ValueTypeViewModel>("application/json");
+                .Accepts<ValueTypeViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(valueTypesPath, "{id}"), DeleteValueTypeAsync)
                 .WithName("DeleteValueType")
                 .WithSummary("Delete a value type")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllValueTypesAsync(IValueTypesService valueTypesService)

@@ -117,6 +117,7 @@ class TestDownloadNwiData:
 
         assert result["feature_count"] == 2
         assert result["wetlands_path"] is not None
+        assert result["wetlands_path"].endswith(".shp")
         assert os.path.exists(result["wetlands_path"])
         assert "PEM1A" in result["wetland_types"]
         assert "PFO1A" in result["wetland_types"]
@@ -187,6 +188,12 @@ class TestDownloadNwiData:
         # Read the output file and check column names
         output_gdf = gpd.read_file(result["wetlands_path"])
         assert "ATTRIBUTE" in output_gdf.columns
+        assert "WET_TYPE" in output_gdf.columns
+        assert output_gdf["WET_TYPE"].tolist() == [
+            "Freshwater Emergent Wetland",
+            "Freshwater Forested/Shrub Wetland",
+        ]
+        assert "WETLAND_TY" not in output_gdf.columns
         assert "Wetlands.ATTRIBUTE" not in output_gdf.columns
 
 
@@ -211,5 +218,5 @@ class TestAoiValidation:
             )
             gdf.to_file(aoi_path)
 
-        with pytest.raises(ValueError, match="no CRS"):
+        with pytest.raises(ValueError, match="coordinate reference system"):
             download_nwi_data(aoi_path, temp_dir)

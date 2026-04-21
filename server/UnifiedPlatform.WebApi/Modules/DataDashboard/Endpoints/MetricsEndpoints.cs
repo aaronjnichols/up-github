@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -26,20 +27,23 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("CreateMetric")
                 .WithSummary("Create a new metric")
                 .Produces<MetricViewModel>(StatusCodes.Status201Created)
-                .Accepts<MetricViewModel>("application/json");
+                .Accepts<MetricViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(metricsPath, "{id}"), UpdateMetricAsync)
                 .WithName("UpdateMetric")
                 .WithSummary("Update an existing metric")
                 .Produces<MetricViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<MetricViewModel>("application/json");
+                .Accepts<MetricViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(metricsPath, "{id}"), DeleteMetricAsync)
                 .WithName("DeleteMetric")
                 .WithSummary("Delete a metric")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllMetricsAsync(string? applicationCode, IMetricsService metricsService)

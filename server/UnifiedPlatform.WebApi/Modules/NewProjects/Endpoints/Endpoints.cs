@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Models.NewProjects;
 using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
-using UnifiedPlatform.WebApi.Modules.NewProjects.Services;
-using UnifiedPlatform.WebApi.Modules.NewProjects.ViewModels;
 
-namespace UnifiedPlatform.WebApi.Modules.NewProjects
+namespace UnifiedPlatform.WebApi.Modules.NewProjects.Endpoints
 {
     public static class Endpoints
     {
@@ -45,7 +45,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             var defaultOffset = -5.0;
@@ -59,7 +59,7 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
             var totalDays = (endDateTimeWithOffset.Date - startDateTimeWithOffset.Date).TotalDays;
 
             if (totalDays > 100)
-                return Results.BadRequest("Date range cannot exceed 100 days");
+                return Error.Validation("Date range cannot exceed 100 days").ToProblemResult();
 
             var projectSummariesResult = await visionService.GetProjectSummariesForDateRangeAsync(
                 DateOnly.FromDateTime(startDateTimeWithOffset.DateTime),
@@ -67,11 +67,11 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
             );
 
             if (projectSummariesResult.IsFailure)
-                return Results.Problem(projectSummariesResult.Error.Description);
+                return projectSummariesResult.Error.ToProblemResult();
 
             var flattenedOrgCodesResult = await visionService.GetFlattenedOrgCodesAsync();
             if (flattenedOrgCodesResult.IsFailure)
-                return Results.Problem(flattenedOrgCodesResult.Error.Description);
+                return flattenedOrgCodesResult.Error.ToProblemResult();
 
             var projectSummaries = projectSummariesResult.Value;
             var flattenedOrgCodes = flattenedOrgCodesResult.Value;
@@ -163,32 +163,32 @@ namespace UnifiedPlatform.WebApi.Modules.NewProjects
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             var result = await visionService.GetFlattenedOrgCodesAsync();
 
             return result.Match(
                 onSuccess: orgCodes => Results.Ok(orgCodes),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetOrgCodesHierarchyAsync(HttpContext httpContext, INewProjectsVisionService visionService)
         {
             if (httpContext.User is null || httpContext.User.Identity is null || string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
             {
-                return Results.BadRequest("Unable to determine current user");
+                return Error.Validation("Unable to determine current user").ToProblemResult();
             }
 
             var flattenedOrgCodesResult = await visionService.GetFlattenedOrgCodesAsync();
             if (flattenedOrgCodesResult.IsFailure)
-                return Results.Problem(flattenedOrgCodesResult.Error.Description);
+                return flattenedOrgCodesResult.Error.ToProblemResult();
 
             var hierarchyResult = visionService.CreateHierarchy(flattenedOrgCodesResult.Value);
 
             return hierarchyResult.Match(
                 onSuccess: hierarchy => Results.Ok(hierarchy),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
     }
 }

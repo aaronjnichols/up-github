@@ -88,12 +88,27 @@ describe('TaskEditorShell', () => {
     const splitPane = fixture.debugElement.query(By.directive(TaskDetailSplitPane))
       .componentInstance as TaskDetailSplitPane;
 
-    expect(splitPane.minDetailWidth()).toBe(690);
+    expect(splitPane.minDetailWidth()).toBe(860);
     expect(splitPane.minMainWidth()).toBe(350);
   });
 
   it('should render only the mobile editor template on mobile viewports', () => {
     setViewportWidth(768);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    component.visible.set(true);
+    fixture.detectChanges();
+
+    const editorContent = fixture.nativeElement.querySelectorAll('.editor-content');
+
+    expect(Array.from(editorContent, (element: Element) => element.textContent?.trim())).toEqual([
+      'mobile',
+    ]);
+  });
+
+  it('should switch to the mobile editor before narrow desktop widths become cramped', () => {
+    setViewportWidth(1180);
     window.dispatchEvent(new Event('resize'));
     fixture.detectChanges();
 

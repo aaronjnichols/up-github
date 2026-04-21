@@ -22,7 +22,8 @@ namespace UnifiedPlatform.Common.Services
             string sender, string subject, string body, List<string> recipients,
             bool isHtml = false, long? scheduledTimeUtc = null,
             NotificationPriority priority = NotificationPriority.Normal,
-            List<int>? fileAttachmentIds = null)
+            List<int>? fileAttachmentIds = null,
+            string? metadata = null)
         {
             var notification = new Notification
             {
@@ -31,6 +32,7 @@ namespace UnifiedPlatform.Common.Services
                 Subject = subject,
                 Body = body,
                 Recipient = JsonSerializer.Serialize(recipients),
+                Metadata = metadata,
                 IsHtml = isHtml,
                 ScheduledSendTimeUtc = scheduledTimeUtc ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 Priority = (int)priority,

@@ -5,6 +5,14 @@ from typing import Any, Dict, List
 
 import geopandas as gpd
 
+from ..utils.endangered_species import (
+    CANONICAL_COMMON_NAME_FIELD,
+    find_common_name_column,
+    find_listing_status_column,
+    find_scientific_name_column,
+    find_status_column,
+)
+
 # Albers Equal Area projection for accurate area calculations in CONUS
 _ALBERS_CRS = "EPSG:5070"
 
@@ -91,37 +99,19 @@ def analyze_critical_habitat(
     clipped_albers = clipped.to_crs(_ALBERS_CRS)
     clipped_albers["calc_acres"] = clipped_albers.geometry.area * _SQM_TO_ACRES
 
-    # Find common name column (handle case variations)
-    comname_col = None
-    for col in clipped.columns:
-        if col.upper() == "COMNAME":
-            comname_col = col
-            break
-
-    # Find scientific name column
-    sciname_col = None
-    for col in clipped.columns:
-        if col.upper() == "SCINAME":
-            sciname_col = col
-            break
-
-    # Find listing status column - prefer listing_status over status
-    # 'listing_status' contains ESA status (Endangered/Threatened)
-    # 'status' often contains designation status (Final/Proposed)
-    listing_col = None
-    for col in clipped.columns:
-        if col.upper() in ("LISTING_STATUS",):
-            listing_col = col
-            break
+    comname_col = find_common_name_column(clipped_albers.columns)
+    sciname_col = find_scientific_name_column(clipped_albers.columns)
+    listing_col = find_listing_status_column(clipped_albers.columns)
     if listing_col is None:
-        for col in clipped.columns:
-            if col.upper() in ("LISTING_ST", "STATUS"):
-                listing_col = col
-                break
+        listing_col = find_listing_status_column(clipped.columns)
+    if listing_col is None:
+        listing_col = find_status_column(clipped_albers.columns)
+    if listing_col is None:
+        listing_col = find_status_column(clipped.columns)
 
     # If no common name column, use "Unknown Species"
     if comname_col is None:
-        comname_col = "comname"
+        comname_col = CANONICAL_COMMON_NAME_FIELD
         clipped_albers[comname_col] = "Unknown Species"
 
     # Group by species (common name)

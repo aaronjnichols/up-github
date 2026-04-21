@@ -36,8 +36,8 @@ import {
                       @if (opt.typeCode === 'Boolean') {
                         <input
                           type="checkbox"
-                          class="toggle toggle-error"
-                          [checked]="getOptionValue(opt) === 'true'"
+                          class="toggle toggle-primary"
+                          [checked]="isBooleanOptionEnabled(opt)"
                           (change)="onBooleanOptionChange(opt, $event)" />
                       } @else {
                         <input
@@ -84,6 +84,10 @@ export class DueDiligenceOutputOptionsModal {
 
   protected getOptionValue(opt: DueDiligenceServiceOutputOptionViewModel) {
     return this.values()[opt.id] ?? opt.defaultValue;
+  }
+
+  protected isBooleanOptionEnabled(opt: DueDiligenceServiceOutputOptionViewModel) {
+    return this.getOptionValue(opt).trim().toLowerCase() === 'true';
   }
 
   protected onOptionValueChange(opt: DueDiligenceServiceOutputOptionViewModel, event: Event) {

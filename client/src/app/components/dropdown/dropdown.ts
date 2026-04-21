@@ -217,7 +217,7 @@ export class DropDown<T = unknown> implements ControlValueAccessor {
     }>
   >('item');
 
-  readonly items = input.required<T[]>();
+  readonly items = input<T[]>([]);
   readonly name = input<string>();
   readonly id = input<string>();
   readonly placeholder = input<string>('Select an item');

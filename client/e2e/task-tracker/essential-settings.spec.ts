@@ -31,6 +31,18 @@ test.describe('Task Tracker Essential Settings', () => {
 
     await page.getByRole('button', { name: /Existing Project/ }).click();
     await page.locator('button[title="Project Settings"]').click();
+    await page.getByRole('button', { exact: true, name: 'Notifications' }).click();
+    await checkboxWithinLabel(page, 'Email me when I’m assigned a task').uncheck();
+
+    await expect.poll(() => state.updateProjectNotificationSettingsPayloads.length).toBe(1);
+    expect(state.updateProjectNotificationSettingsPayloads[0]).toEqual({
+      payload: {
+        taskAssignmentEmailEnabled: false,
+      },
+      projectId: 101,
+    });
+
+    await page.getByRole('button', { exact: true, name: 'General' }).click();
     await page.getByLabel('Project Name').fill('Existing Project Updated');
     await page.getByLabel('Description').fill('Updated from Playwright settings coverage.');
     await page.getByRole('button', { name: 'Update Project' }).click();

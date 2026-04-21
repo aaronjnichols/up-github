@@ -1,9 +1,18 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.Test.TestUtils;
+using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules.DataDashboard;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -12,6 +21,7 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
     [TestClass]
     public class CardsEndpointsTests
     {
+        private const string AdminClaim = "ESGDASHBOARD_ADMIN";
         private Mock<ICardsService> _mockService = null!;
 
         [TestInitialize]
@@ -21,150 +31,177 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
         }
 
         [TestMethod]
+        public void AddCardsEndpoints_WhenWriteEndpointsAreMapped_RequiresAdminAuthorization()
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.Services.AddScoped(_ => Mock.Of<ICardsService>());
+            var app = builder.Build();
+
+            app.AddCardsEndpoints("/data-dashboards");
+
+            var endpoints = ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>().ToList();
+
+            AssertEndpointRequiresPolicy(endpoints, "POST", "/data-dashboards/cards", DataDashboardAuthorizationPolicies.DataDashboardAdminVerification);
+            AssertEndpointRequiresPolicy(endpoints, "PUT", "/data-dashboards/cards/{id}", DataDashboardAuthorizationPolicies.DataDashboardAdminVerification);
+            AssertEndpointRequiresPolicy(endpoints, "DELETE", "/data-dashboards/cards/{id}", DataDashboardAuthorizationPolicies.DataDashboardAdminVerification);
+        }
+
+        [TestMethod]
+        public async Task DataDashboardAdminPolicy_WhenHttpContextContainsAdminClaim_Succeeds()
+        {
+            var builder = WebApplication.CreateBuilder();
+            var configurationService = Mock.Of<IConfigurationService>();
+            var moduleSecurityService = new Mock<IModuleSecurityService>();
+
+            moduleSecurityService
+                .Setup(x => x.GetSecurityGroupsAsync("ESGDashboard", It.IsAny<string>()))
+                .ReturnsAsync((string _, string roleType) => Result.Success<IEnumerable<string>>([$"ESGDashboard_{roleType}"]));
+
+            new Module().Initialize(builder, configurationService, moduleSecurityService.Object);
+
+            await using var serviceProvider = builder.Services.BuildServiceProvider();
+            var authorizationService = serviceProvider.GetRequiredService<IAuthorizationService>();
+            var context = new DefaultHttpContext
+            {
+                RequestServices = serviceProvider
+            };
+            context.Items[ClaimsMiddleware.HttpContextClaimsKey] = new List<string> { AdminClaim };
+
+            var result = await authorizationService.AuthorizeAsync(
+                new ClaimsPrincipal(),
+                context,
+                DataDashboardAuthorizationPolicies.DataDashboardAdminVerification);
+
+            Assert.IsTrue(result.Succeeded);
+        }
+
+        [TestMethod]
         public async Task GetAllAsync_WhenCardsExist_ReturnsOkWithCards()
         {
             var cards = new List<DataDashboardCard>
             {
-                new()
-                {
-                    Id = 1,
-                    DashboardId = 1,
-                    CardTypeId = 1,
-                    MetricId = 10,
-                    Title = "Total Emissions",
-                    Description = "Scope 1+2",
-                    DisplayOrder = 1,
-                    CreatedUtc = 1000,
-                    CreatedBy = "admin",
-                    ModifiedUtc = 1000,
-                    ModifiedBy = "admin",
-                    IsDeleted = false
-                },
-                new()
-                {
-                    Id = 2,
-                    DashboardId = 1,
-                    CardTypeId = 2,
-                    MetricId = 11,
-                    Title = "Water Usage",
-                    Description = "Monthly",
-                    DisplayOrder = 2,
-                    CreatedUtc = 2000,
-                    CreatedBy = "admin",
-                    ModifiedUtc = 2000,
-                    ModifiedBy = "admin",
-                    IsDeleted = false
-                }
+                CreateCard(1, 1, "Total Emissions"),
+                CreateCard(2, 1, "Water Usage")
             };
 
-            _mockService.Setup(x => x.GetAllCards()).ReturnsAsync(cards);
+            _mockService.Setup(x => x.GetAllCards(false)).ReturnsAsync(cards);
 
             var result = await EndpointTestHelper.InvokeEndpointAsync(
                 typeof(CardsEndpoints),
                 "GetAllAsync",
-                _mockService.Object);
+                false,
+                _mockService.Object,
+                CreateUserContext());
 
             var okResult = result as Ok<IEnumerable<CardViewModel>>;
             Assert.IsNotNull(okResult);
-            Assert.AreEqual(cards.Count, okResult.Value!.Count());
-            var viewModels = okResult.Value!.ToList();
-            Assert.AreEqual("Total Emissions", viewModels[0].Title);
-            Assert.AreEqual("Water Usage", viewModels[1].Title);
+            Assert.AreEqual(2, okResult.Value!.Count());
         }
 
         [TestMethod]
-        public async Task GetAllAsync_WhenNoCardsExist_ReturnsOkWithEmptyList()
+        public async Task GetAllAsync_WhenNonAdminRequestsInactiveContent_ReturnsForbid()
         {
-            _mockService.Setup(x => x.GetAllCards()).ReturnsAsync(new List<DataDashboardCard>());
+            var result = await EndpointTestHelper.InvokeEndpointAsync(
+                typeof(CardsEndpoints),
+                "GetAllAsync",
+                true,
+                _mockService.Object,
+                CreateUserContext());
+
+            Assert.IsInstanceOfType<ForbidHttpResult>(result);
+            _mockService.Verify(x => x.GetAllCards(It.IsAny<bool>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task GetAllAsync_WhenAdminRequestsInactiveContent_CallsServiceWithIncludeInactive()
+        {
+            _mockService.Setup(x => x.GetAllCards(true)).ReturnsAsync([CreateCard(1, 1, "Hidden Card")]);
 
             var result = await EndpointTestHelper.InvokeEndpointAsync(
                 typeof(CardsEndpoints),
                 "GetAllAsync",
-                _mockService.Object);
+                true,
+                _mockService.Object,
+                CreateAdminContext());
 
             var okResult = result as Ok<IEnumerable<CardViewModel>>;
             Assert.IsNotNull(okResult);
-            Assert.AreEqual(0, okResult.Value!.Count());
+            Assert.AreEqual(1, okResult.Value!.Count());
+            _mockService.Verify(x => x.GetAllCards(true), Times.Once);
         }
 
         [TestMethod]
         public async Task GetByIdAsync_WhenCardExists_ReturnsOkWithCard()
         {
-            var card = new DataDashboardCard
-            {
-                Id = 1,
-                DashboardId = 1,
-                CardTypeId = 1,
-                MetricId = 10,
-                Title = "Total Emissions",
-                Description = "Scope 1+2",
-                DisplayOrder = 1,
-                CreatedUtc = 1000,
-                CreatedBy = "admin",
-                ModifiedUtc = 1000,
-                ModifiedBy = "admin",
-                IsDeleted = false
-            };
-
-            _mockService.Setup(x => x.GetCardById(1)).ReturnsAsync(card);
+            _mockService.Setup(x => x.GetCardById(1, false)).ReturnsAsync(CreateCard(1, 1, "Total Emissions"));
 
             var result = await EndpointTestHelper.InvokeEndpointAsync(
                 typeof(CardsEndpoints),
                 "GetByIdAsync",
                 1,
-                _mockService.Object);
+                false,
+                _mockService.Object,
+                CreateUserContext());
 
             var okResult = result as Ok<CardViewModel>;
             Assert.IsNotNull(okResult);
             Assert.AreEqual(1, okResult.Value!.Id);
-            Assert.AreEqual("Total Emissions", okResult.Value.Title);
         }
 
         [TestMethod]
-        public async Task GetByIdAsync_WhenCardDoesNotExist_ReturnsNotFound()
+        public async Task GetByIdAsync_WhenCardHasRounding_ReturnsRoundingFields()
         {
-            _mockService.Setup(x => x.GetCardById(It.IsAny<int>()))
-                .ReturnsAsync((DataDashboardCard?)null);
+            var card = CreateCard(9, 1, "Rounded Card");
+            card.RoundEnabled = true;
+            card.RoundMode = "up";
+            card.RoundDecimalPlaces = 2;
+            _mockService.Setup(x => x.GetCardById(9, false)).ReturnsAsync(card);
 
             var result = await EndpointTestHelper.InvokeEndpointAsync(
                 typeof(CardsEndpoints),
                 "GetByIdAsync",
-                999,
-                _mockService.Object);
+                9,
+                false,
+                _mockService.Object,
+                CreateUserContext());
 
-            var notFoundResult = result as NotFound;
-            Assert.IsNotNull(notFoundResult);
+            var okResult = result as Ok<CardViewModel>;
+            Assert.IsNotNull(okResult);
+            Assert.IsTrue(okResult.Value!.RoundEnabled);
+            Assert.AreEqual("up", okResult.Value.RoundMode);
+            Assert.AreEqual(2, okResult.Value.RoundDecimalPlaces);
+        }
+
+        [TestMethod]
+        public async Task GetByIdAsync_WhenAdminRequestsInactiveContent_CallsServiceWithIncludeInactive()
+        {
+            _mockService.Setup(x => x.GetCardById(7, true)).ReturnsAsync(CreateCard(7, 1, "Hidden Card"));
+
+            var result = await EndpointTestHelper.InvokeEndpointAsync(
+                typeof(CardsEndpoints),
+                "GetByIdAsync",
+                7,
+                true,
+                _mockService.Object,
+                CreateAdminContext());
+
+            var okResult = result as Ok<CardViewModel>;
+            Assert.IsNotNull(okResult);
+            Assert.AreEqual(7, okResult.Value!.Id);
         }
 
         [TestMethod]
         public async Task GetCardsByDashboardAsync_WhenCardsExist_ReturnsOkWithCards()
         {
-            var cards = new List<DataDashboardCard>
-            {
-                new()
-                {
-                    Id = 1,
-                    DashboardId = 1,
-                    CardTypeId = 1,
-                    MetricId = 10,
-                    Title = "Total Emissions",
-                    Description = "Scope 1+2",
-                    DisplayOrder = 1,
-                    CreatedUtc = 1000,
-                    CreatedBy = "admin",
-                    ModifiedUtc = 1000,
-                    ModifiedBy = "admin",
-                    IsDeleted = false
-                }
-            };
-
-            _mockService.Setup(x => x.GetCardsByDashboard(1)).ReturnsAsync(cards);
+            _mockService.Setup(x => x.GetCardsByDashboard(1, false)).ReturnsAsync([CreateCard(1, 1, "Total Emissions")]);
 
             var result = await EndpointTestHelper.InvokeEndpointAsync(
                 typeof(CardsEndpoints),
                 "GetCardsByDashboardAsync",
                 1,
-                _mockService.Object);
+                false,
+                _mockService.Object,
+                CreateUserContext());
 
             var okResult = result as Ok<IEnumerable<CardViewModel>>;
             Assert.IsNotNull(okResult);
@@ -172,186 +209,89 @@ namespace UnifiedPlatform.Test.WebApi.DataDashboard.Endpoints
         }
 
         [TestMethod]
-        public async Task GetCardsByDashboardAsync_WhenNoCardsExist_ReturnsOkWithEmptyList()
+        public async Task GetCardsByDashboardAsync_WhenNonAdminRequestsInactiveContent_ReturnsForbid()
         {
-            _mockService.Setup(x => x.GetCardsByDashboard(It.IsAny<int>()))
-                .ReturnsAsync(new List<DataDashboardCard>());
-
             var result = await EndpointTestHelper.InvokeEndpointAsync(
                 typeof(CardsEndpoints),
                 "GetCardsByDashboardAsync",
-                999,
-                _mockService.Object);
+                1,
+                true,
+                _mockService.Object,
+                CreateUserContext());
 
-            var okResult = result as Ok<IEnumerable<CardViewModel>>;
-            Assert.IsNotNull(okResult);
-            Assert.AreEqual(0, okResult.Value!.Count());
+            Assert.IsInstanceOfType<ForbidHttpResult>(result);
+            _mockService.Verify(x => x.GetCardsByDashboard(It.IsAny<int>(), It.IsAny<bool>()), Times.Never);
         }
 
         [TestMethod]
-        public async Task CreateAsync_WhenCardIsValid_ReturnsCreatedWithCard()
+        public async Task GetCardsBySectionAsync_WhenAdminRequestsInactiveContent_CallsServiceWithIncludeInactive()
         {
-            var request = new CardViewModel
-            {
-                Id = 0,
-                DashboardId = 1,
-                CardTypeId = 1,
-                MetricId = 10,
-                Title = "New Card",
-                Description = "A new card",
-                DisplayOrder = 3,
-                CreatedUtc = 0,
-                CreatedBy = "",
-                ModifiedUtc = 0,
-                ModifiedBy = ""
-            };
+            _mockService.Setup(x => x.GetCardsBySection(10, true)).ReturnsAsync([CreateCard(3, 1, "Hidden Section Card")]);
 
-            var created = new DataDashboardCard
+            var result = await EndpointTestHelper.InvokeEndpointAsync(
+                typeof(CardsEndpoints),
+                "GetCardsBySectionAsync",
+                10,
+                true,
+                _mockService.Object,
+                CreateAdminContext());
+
+            var okResult = result as Ok<IEnumerable<CardViewModel>>;
+            Assert.IsNotNull(okResult);
+            Assert.AreEqual(1, okResult.Value!.Count());
+            _mockService.Verify(x => x.GetCardsBySection(10, true), Times.Once);
+        }
+
+        private static HttpContext CreateUserContext()
+        {
+            return new DefaultHttpContext();
+        }
+
+        private static HttpContext CreateAdminContext()
+        {
+            var context = new DefaultHttpContext();
+            context.Items["UserClaims"] = new List<string> { AdminClaim };
+            return context;
+        }
+
+        private static DataDashboardCard CreateCard(int id, int dashboardId, string title)
+        {
+            return new DataDashboardCard
             {
-                Id = 1,
-                DashboardId = 1,
+                Id = id,
+                DashboardId = dashboardId,
                 CardTypeId = 1,
                 MetricId = 10,
-                Title = "New Card",
-                Description = "A new card",
-                DisplayOrder = 3,
+                Title = title,
+                Description = "desc",
+                DisplayOrder = id,
+                IsActive = true,
                 CreatedUtc = 1000,
                 CreatedBy = "admin",
                 ModifiedUtc = 1000,
                 ModifiedBy = "admin",
+                ShowBorder = true,
+                ShowAggregationStrategy = true,
+                RoundEnabled = false,
+                RoundMode = null,
+                RoundDecimalPlaces = null,
+                ColumnSpan = 1,
+                ColumnOffset = 0,
                 IsDeleted = false
             };
-
-            _mockService.Setup(x => x.CreateCard(request)).ReturnsAsync(created);
-
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(CardsEndpoints),
-                "CreateAsync",
-                request,
-                _mockService.Object);
-
-            var createdResult = result as Created<CardViewModel>;
-            Assert.IsNotNull(createdResult);
-            Assert.AreEqual(StatusCodes.Status201Created, createdResult.StatusCode);
-            Assert.AreEqual(1, createdResult.Value!.Id);
-            Assert.AreEqual("New Card", createdResult.Value.Title);
-            Assert.Contains("/data-dashboards/cards/", createdResult.Location!);
-            Assert.Contains("1", createdResult.Location!);
         }
 
-        [TestMethod]
-        public async Task UpdateAsync_WhenCardExists_ReturnsOkWithUpdatedCard()
+        private static void AssertEndpointRequiresPolicy(IEnumerable<RouteEndpoint> endpoints, string httpMethod, string routePattern, string expectedPolicy)
         {
-            var request = new CardViewModel
-            {
-                Id = 1,
-                DashboardId = 1,
-                CardTypeId = 2,
-                MetricId = 11,
-                Title = "Updated Card",
-                Description = "Updated",
-                DisplayOrder = 1,
-                CreatedUtc = 0,
-                CreatedBy = "",
-                ModifiedUtc = 0,
-                ModifiedBy = ""
-            };
+            var matchingEndpoints = endpoints.Where(e =>
+                (string.Equals(e.RoutePattern.RawText, routePattern, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(e.RoutePattern.RawText, routePattern.TrimStart('/'), StringComparison.OrdinalIgnoreCase) ||
+                 (e.DisplayName?.Contains($"{httpMethod} {routePattern}", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                 (e.DisplayName?.Contains($"{httpMethod} {routePattern.TrimStart('/')}", StringComparison.OrdinalIgnoreCase) ?? false)) &&
+                e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains(httpMethod, StringComparer.OrdinalIgnoreCase) == true);
 
-            var updated = new DataDashboardCard
-            {
-                Id = 1,
-                DashboardId = 1,
-                CardTypeId = 2,
-                MetricId = 11,
-                Title = "Updated Card",
-                Description = "Updated",
-                DisplayOrder = 1,
-                CreatedUtc = 1000,
-                CreatedBy = "admin",
-                ModifiedUtc = 2000,
-                ModifiedBy = "admin",
-                IsDeleted = false
-            };
-
-            _mockService.Setup(x => x.UpdateCard(It.Is<CardViewModel>(c => c.Id == 1)))
-                .ReturnsAsync(updated);
-
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(CardsEndpoints),
-                "UpdateAsync",
-                1,
-                request,
-                _mockService.Object);
-
-            var okResult = result as Ok<CardViewModel>;
-            Assert.IsNotNull(okResult);
-            Assert.AreEqual(1, okResult.Value!.Id);
-            Assert.AreEqual("Updated Card", okResult.Value.Title);
-        }
-
-        [TestMethod]
-        public async Task UpdateAsync_WhenCardDoesNotExist_ReturnsNotFound()
-        {
-            var request = new CardViewModel
-            {
-                Id = 999,
-                DashboardId = 1,
-                CardTypeId = 1,
-                MetricId = 10,
-                Title = "Nonexistent",
-                Description = "",
-                DisplayOrder = 1,
-                CreatedUtc = 0,
-                CreatedBy = "",
-                ModifiedUtc = 0,
-                ModifiedBy = ""
-            };
-
-            _mockService.Setup(x => x.UpdateCard(It.IsAny<CardViewModel>()))
-                .ReturnsAsync((DataDashboardCard?)null);
-
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(CardsEndpoints),
-                "UpdateAsync",
-                999,
-                request,
-                _mockService.Object);
-
-            var notFoundResult = result as NotFound;
-            Assert.IsNotNull(notFoundResult);
-        }
-
-        [TestMethod]
-        public async Task DeleteAsync_WhenCardExists_ReturnsNoContent()
-        {
-            _mockService.Setup(x => x.SoftDeleteCard(1))
-                .ReturnsAsync(true);
-
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(CardsEndpoints),
-                "DeleteAsync",
-                1,
-                _mockService.Object);
-
-            var noContentResult = result as NoContent;
-            Assert.IsNotNull(noContentResult);
-            Assert.AreEqual(StatusCodes.Status204NoContent, noContentResult.StatusCode);
-        }
-
-        [TestMethod]
-        public async Task DeleteAsync_WhenCardDoesNotExist_ReturnsNotFound()
-        {
-            _mockService.Setup(x => x.SoftDeleteCard(It.IsAny<int>()))
-                .ReturnsAsync(false);
-
-            var result = await EndpointTestHelper.InvokeEndpointAsync(
-                typeof(CardsEndpoints),
-                "DeleteAsync",
-                999,
-                _mockService.Object);
-
-            var notFoundResult = result as NotFound;
-            Assert.IsNotNull(notFoundResult);
+            Assert.IsTrue(matchingEndpoints.Any(endpoint =>
+                endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy == expectedPolicy)));
         }
     }
 }

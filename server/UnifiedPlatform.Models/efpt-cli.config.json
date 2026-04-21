@@ -99,6 +99,10 @@
       "ObjectType": 0
     },
     {
+      "Name": "[dbo].[EmailSubscriptions]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[dbo].[EntraUsers]",
       "ObjectType": 0
     },
@@ -132,6 +136,10 @@
     },
     {
       "Name": "[dbo].[Roles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[WeeklyErrorsReport]",
       "ObjectType": 0
     },
     {
@@ -183,6 +191,14 @@
     },
     {
       "Name": "[DueDiligence].[Services]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[NetworkMonitor].[CollectorHeartbeats]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[NetworkMonitor].[Collectors]",
       "ObjectType": 0
     },
     {
@@ -270,7 +286,19 @@
       "ObjectType": 0
     },
     {
+      "Name": "[TaskTracker].[ProcessedEmails]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectMailboxConnections]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[TaskTracker].[ProjectMembers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectNotificationSettings]",
       "ObjectType": 0
     },
     {
@@ -303,6 +331,10 @@
     },
     {
       "Name": "[TaskTracker].[TaskAssignees]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[TaskAttachments]",
       "ObjectType": 0
     },
     {
@@ -385,185 +417,192 @@
   "UseSpatial": false,
   "UseT4": false,
   "UseT4Split": false,
-  "Renamings": [
-    {
-      "SchemaName": "DataDashboard",
-      "Tables": [
-        {
-          "Columns": [],
-          "Name": "CardAggregations",
-          "NewName": "DataDashboardCardAggregations"
-        },
-        {
-          "Columns": [],
-          "Name": "CardDateRangeFilters",
-          "NewName": "DataDashboardCardDateRangeFilters"
-        },
-        {
-          "Columns": [],
-          "Name": "Cards",
-          "NewName": "DataDashboardCards"
-        },
-        {
-          "Columns": [],
-          "Name": "CardTypes",
-          "NewName": "DataDashboardCardTypes"
-        },
-        {
-          "Columns": [],
-          "Name": "Categories",
-          "NewName": "DataDashboardCategories"
-        },
-        {
-          "Columns": [],
-          "Name": "ChartAggregations",
-          "NewName": "DataDashboardChartAggregations"
-        },
-        {
-          "Columns": [],
-          "Name": "ChartDateRangeFilters",
-          "NewName": "DataDashboardChartDateRangeFilters"
-        },
-        {
-          "Columns": [
-            {
-              "Name": "YAxisId",
-              "NewName": "YAxisId"
-            }
-          ],
-          "Name": "ChartMetrics",
-          "NewName": "DataDashboardChartMetrics"
-        },
-        {
-          "Columns": [],
-          "Name": "Charts",
-          "NewName": "DataDashboardCharts"
-        },
-        {
-          "Columns": [],
-          "Name": "ChartTypes",
-          "NewName": "DataDashboardChartTypes"
-        },
-        {
-          "Columns": [],
-          "Name": "Dashboards",
-          "NewName": "DataDashboardDashboards"
-        },
-        {
-          "Columns": [],
-          "Name": "DataPoints",
-          "NewName": "DataDashboardDataPoints"
-        },
-        {
-          "Columns": [],
-          "Name": "DateOptions",
-          "NewName": "DataDashboardDateOptions"
-        },
-        {
-          "Columns": [],
-          "Name": "Metrics",
-          "NewName": "DataDashboardMetrics"
-        },
-        {
-          "Columns": [],
-          "Name": "Sections",
-          "NewName": "DataDashboardSections"
-        },
-        {
-          "Columns": [],
-          "Name": "TableColumns",
-          "NewName": "DataDashboardTableColumns"
-        },
-        {
-          "Columns": [],
-          "Name": "Tables",
-          "NewName": "DataDashboardTables"
-        },
-        {
-          "Columns": [],
-          "Name": "UnitsOfMeasure",
-          "NewName": "DataDashboardUnitsOfMeasure"
-        },
-        {
-          "Columns": [],
-          "Name": "ValueTypes",
-          "NewName": "DataDashboardValueTypes"
-        }
-      ],
-      "UseSchemaName": false
-    },
-    {
-      "SchemaName": "DocumentProcessing",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "DueDiligence",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "Observatory",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "ProjectFolderCreator",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "ProjectLocator",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "PTO",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "SoftwareDeployment",
-      "Tables": [
-        {
-          "Columns": [
-            {
-              "Name": "PDQDeploymentId",
-              "NewName": "PDQDeploymentId"
-            }
-          ],
-          "Name": "Deployments",
-          "NewName": "SoftwareDeploymentDeployments"
-        }
-      ],
-      "UseSchemaName": false
-    },
-    {
-      "SchemaName": "TaskTracker",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "Whiteboard",
-      "UseSchemaName": true
-    },
-    {
-      "SchemaName": "Support",
-      "Tables": [
-        {
-          "Columns": [],
-          "Name": "ErrorCodeMappings",
-          "NewName": "ErrorCodeMappings"
-        },
-        {
-          "Columns": [],
-          "Name": "SupportArticles",
-          "NewName": "SupportArticles"
-        },
-        {
-          "Columns": [],
-          "Name": "TrendingIssueSnapshots",
-          "NewName": "TrendingIssueSnapshots"
-        }
-      ],
-      "UseSchemaName": false
-    },
-    {
-      "SchemaName": "TitleResearch",
-      "UseSchemaName": true
-    }
-  ]
+  "Renamings": {
+    "value": [
+      {
+        "SchemaName": "DataDashboard",
+        "Tables": [
+          {
+            "Columns": [],
+            "Name": "CardAggregations",
+            "NewName": "DataDashboardCardAggregations"
+          },
+          {
+            "Columns": [],
+            "Name": "CardDateRangeFilters",
+            "NewName": "DataDashboardCardDateRangeFilters"
+          },
+          {
+            "Columns": [],
+            "Name": "Cards",
+            "NewName": "DataDashboardCards"
+          },
+          {
+            "Columns": [],
+            "Name": "CardTypes",
+            "NewName": "DataDashboardCardTypes"
+          },
+          {
+            "Columns": [],
+            "Name": "Categories",
+            "NewName": "DataDashboardCategories"
+          },
+          {
+            "Columns": [],
+            "Name": "ChartAggregations",
+            "NewName": "DataDashboardChartAggregations"
+          },
+          {
+            "Columns": [],
+            "Name": "ChartDateRangeFilters",
+            "NewName": "DataDashboardChartDateRangeFilters"
+          },
+          {
+            "Columns": [
+              {
+                "Name": "YAxisId",
+                "NewName": "YAxisId"
+              }
+            ],
+            "Name": "ChartMetrics",
+            "NewName": "DataDashboardChartMetrics"
+          },
+          {
+            "Columns": [],
+            "Name": "Charts",
+            "NewName": "DataDashboardCharts"
+          },
+          {
+            "Columns": [],
+            "Name": "ChartTypes",
+            "NewName": "DataDashboardChartTypes"
+          },
+          {
+            "Columns": [],
+            "Name": "Dashboards",
+            "NewName": "DataDashboardDashboards"
+          },
+          {
+            "Columns": [],
+            "Name": "DataPoints",
+            "NewName": "DataDashboardDataPoints"
+          },
+          {
+            "Columns": [],
+            "Name": "DateOptions",
+            "NewName": "DataDashboardDateOptions"
+          },
+          {
+            "Columns": [],
+            "Name": "Metrics",
+            "NewName": "DataDashboardMetrics"
+          },
+          {
+            "Columns": [],
+            "Name": "Sections",
+            "NewName": "DataDashboardSections"
+          },
+          {
+            "Columns": [],
+            "Name": "TableColumns",
+            "NewName": "DataDashboardTableColumns"
+          },
+          {
+            "Columns": [],
+            "Name": "Tables",
+            "NewName": "DataDashboardTables"
+          },
+          {
+            "Columns": [],
+            "Name": "UnitsOfMeasure",
+            "NewName": "DataDashboardUnitsOfMeasure"
+          },
+          {
+            "Columns": [],
+            "Name": "ValueTypes",
+            "NewName": "DataDashboardValueTypes"
+          }
+        ],
+        "UseSchemaName": false
+      },
+      {
+        "SchemaName": "DocumentProcessing",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "DueDiligence",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "Observatory",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "ProjectFolderCreator",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "ProjectLocator",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "PTO",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "SoftwareDeployment",
+        "Tables": [
+          {
+            "Columns": [
+              {
+                "Name": "PDQDeploymentId",
+                "NewName": "PDQDeploymentId"
+              }
+            ],
+            "Name": "Deployments",
+            "NewName": "SoftwareDeploymentDeployments"
+          }
+        ],
+        "UseSchemaName": false
+      },
+      {
+        "SchemaName": "TaskTracker",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "Whiteboard",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "Support",
+        "Tables": [
+          {
+            "Columns": [],
+            "Name": "ErrorCodeMappings",
+            "NewName": "ErrorCodeMappings"
+          },
+          {
+            "Columns": [],
+            "Name": "SupportArticles",
+            "NewName": "SupportArticles"
+          },
+          {
+            "Columns": [],
+            "Name": "TrendingIssueSnapshots",
+            "NewName": "TrendingIssueSnapshots"
+          }
+        ],
+        "UseSchemaName": false
+      },
+      {
+        "SchemaName": "TitleResearch",
+        "UseSchemaName": true
+      },
+      {
+        "SchemaName": "NetworkMonitor",
+        "UseSchemaName": true
+      }
+    ],
+    "Count": 13
+  }
 }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.DueDiligenceSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.DueDiligence.Security;
@@ -74,7 +75,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             }
             catch (ArgumentException ex)
             {
-                return Results.BadRequest(new { ex.Message });
+                return Error.Validation(ex.Message).ToProblemResult();
             }
         }
 
@@ -98,7 +99,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             }
             catch (ArgumentException ex)
             {
-                return Results.BadRequest(new { ex.Message });
+                return Error.Validation(ex.Message).ToProblemResult();
             }
         }
 
@@ -123,7 +124,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 Options = item.DueDiligenceServiceOptions
                     .Where(o => !o.IsDeleted)
                     .OrderBy(o => o.Name)
-                    .Select(ToOptionViewModel)
+                    .Select(o => ToOptionViewModel(item.Code, o))
                     .ToArray()
             };
 
@@ -162,7 +163,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 ModifiedBy = item.ModifiedBy
             };
 
-        private static DueDiligenceServiceOptionViewModel ToOptionViewModel(DueDiligenceServiceOption item)
+        private static DueDiligenceServiceOptionViewModel ToOptionViewModel(string serviceCode, DueDiligenceServiceOption item)
             => new()
             {
                 Id = item.Id,
@@ -170,7 +171,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 TypeCode = item.TypeCode,
                 Code = item.Code,
                 Name = item.Name,
-                DefaultValue = item.DefaultValue,
+                DefaultValue = NormalizeOptionDefaultValue(serviceCode, item),
                 Metadata = item.Metadata,
                 IsActive = item.IsActive,
                 CreatedUtc = item.CreatedUtc,
@@ -178,5 +179,18 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
                 ModifiedUtc = item.ModifiedUtc,
                 ModifiedBy = item.ModifiedBy
             };
+
+        private static string NormalizeOptionDefaultValue(string serviceCode, DueDiligenceServiceOption item)
+        {
+            if (serviceCode.Equals("USGS_TOPO", StringComparison.OrdinalIgnoreCase)
+                && item.Code.Equals("INCLUDE_LAZ", StringComparison.OrdinalIgnoreCase)
+                && item.TypeCode.Equals("Boolean", StringComparison.OrdinalIgnoreCase)
+                && bool.TryParse(item.DefaultValue, out var boolValue))
+            {
+                return boolValue ? "true" : "false";
+            }
+
+            return item.DefaultValue;
+        }
     }
 }

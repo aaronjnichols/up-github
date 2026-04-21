@@ -1,9 +1,12 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { ToastService } from 'app/components/toast/toast.service';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TaskEditorDraftStore } from '../../components/task-form/task-editor-draft-store';
+import { TaskList } from '../../components/task-list/task-list';
 import { TaskTrackerStore } from '../../services/store';
 import { Project, StatusDefinition, Task } from '../../viewmodels/task';
 import { Index } from './index';
@@ -11,6 +14,9 @@ import { Index } from './index';
 describe('Index', () => {
   let component: Index;
   let fixture: ComponentFixture<Index>;
+  let taskEditorDraftStore: TaskEditorDraftStore;
+  let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let paramMapSubscribedAfterTasksSelected = false;
   let storeMock: {
     completeTask: ReturnType<typeof vi.fn>;
     createCustomField: ReturnType<typeof vi.fn>;
@@ -19,6 +25,7 @@ describe('Index', () => {
     createTask: ReturnType<typeof vi.fn>;
     currentStatuses: ReturnType<typeof signal<StatusDefinition[]>>;
     deleteCustomField: ReturnType<typeof vi.fn>;
+    reorderPersonalCustomFields: ReturnType<typeof vi.fn>;
     deleteStatus: ReturnType<typeof vi.fn>;
     deleteTag: ReturnType<typeof vi.fn>;
     deleteTask: ReturnType<typeof vi.fn>;
@@ -32,6 +39,7 @@ describe('Index', () => {
     personalColumns: ReturnType<typeof signal<unknown[]>>;
     personalCustomFields: ReturnType<typeof signal<unknown[]>>;
     personalStatuses: ReturnType<typeof signal<StatusDefinition[]>>;
+    projectStatuses: ReturnType<typeof signal<Map<number, StatusDefinition[]>>>;
     projectSidebarCollapsed: ReturnType<typeof signal<boolean>>;
     projects: ReturnType<typeof signal<Project[]>>;
     reorderStatuses: ReturnType<typeof vi.fn>;
@@ -98,6 +106,8 @@ describe('Index', () => {
   });
 
   beforeEach(async () => {
+    paramMap$ = new BehaviorSubject(convertToParamMap({}));
+    paramMapSubscribedAfterTasksSelected = false;
     toastServiceMock = {
       error: vi.fn(),
       success: vi.fn(),
@@ -111,6 +121,7 @@ describe('Index', () => {
       createTask: vi.fn(() => of(createTask({ id: 99 }))),
       currentStatuses: signal(personalStatuses),
       deleteCustomField: vi.fn(() => of(void 0)),
+      reorderPersonalCustomFields: vi.fn(() => of(void 0)),
       deleteStatus: vi.fn(() => of(void 0)),
       deleteTag: vi.fn(() => of(void 0)),
       deleteTask: vi.fn(() => of(void 0)),
@@ -124,6 +135,7 @@ describe('Index', () => {
       personalColumns: signal([]),
       personalCustomFields: signal([]),
       personalStatuses: signal(personalStatuses),
+      projectStatuses: signal(new Map()),
       projectSidebarCollapsed: signal(false),
       projects: signal<Project[]>([]),
       reorderStatuses: vi.fn(() => of(void 0)),
@@ -160,10 +172,20 @@ describe('Index', () => {
       imports: [Index],
       providers: [
         provideZonelessChangeDetection(),
+        TaskEditorDraftStore,
         {
           provide: Router,
           useValue: {
             navigate: vi.fn(),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: defer(() => {
+              paramMapSubscribedAfterTasksSelected = storeMock.selectMyTasks.mock.calls.length > 0;
+              return paramMap$.asObservable();
+            }),
           },
         },
         {
@@ -185,6 +207,7 @@ describe('Index', () => {
 
     fixture = TestBed.createComponent(Index);
     component = fixture.componentInstance;
+    taskEditorDraftStore = fixture.componentRef.injector.get(TaskEditorDraftStore);
     fixture.detectChanges();
   });
 
@@ -194,6 +217,10 @@ describe('Index', () => {
 
   it('should select my tasks on init', () => {
     expect(storeMock.selectMyTasks).toHaveBeenCalledOnce();
+  });
+
+  it('should start loading my tasks before subscribing to route params', () => {
+    expect(paramMapSubscribedAfterTasksSelected).toBe(true);
   });
 
   it('should filter tasks differently for board and list views', () => {
@@ -267,6 +294,7 @@ describe('Index', () => {
         currentUserRole: 'Admin',
         taskCount: 1,
         completedTaskCount: 0,
+        isArchived: false,
         subTasksEnabled: true,
         subTaskAssigneesEnabled: true,
         members: [
@@ -313,6 +341,16 @@ describe('Index', () => {
     expect(storeMock.updateTask).toHaveBeenCalledWith(12, { title: 'Updated task' });
   });
 
+  it('should clear the draft store when opening and closing the task editor', () => {
+    const clearSpy = vi.spyOn(taskEditorDraftStore, 'clear');
+
+    component['onCreateTask']();
+    component['onCreateSubTask'](25);
+    component['onCloseTaskModal']();
+
+    expect(clearSpy).toHaveBeenCalledTimes(3);
+  });
+
   it('should create a sub-task under the parent task project', () => {
     storeMock.tasks.set([
       createTask({
@@ -332,7 +370,7 @@ describe('Index', () => {
     });
   });
 
-  it('should complete incomplete sub-tasks when a parent task is marked completed', () => {
+  it('should not auto-complete sub-tasks when a parent task is marked completed', () => {
     storeMock.updateTask.mockReturnValue(
       of(
         createTask({
@@ -387,8 +425,7 @@ describe('Index', () => {
       title: 'Parent task',
     });
 
-    expect(storeMock.completeTask).toHaveBeenCalledOnce();
-    expect(storeMock.completeTask).toHaveBeenCalledWith(21);
+    expect(storeMock.completeTask).not.toHaveBeenCalled();
   });
 
   it('should update board task status and show a success toast', () => {
@@ -418,14 +455,154 @@ describe('Index', () => {
 
     component['onTaskReordered']({
       taskOrders: [{ orderIndex: 0, taskId: 7 }],
+      movedTaskId: 7,
     });
 
     vi.runAllTimers();
 
-    expect(storeMock.reorderTasks).toHaveBeenCalledWith([{ orderIndex: 0, taskId: 7 }]);
+    expect(storeMock.reorderTasks).toHaveBeenCalledWith([{ orderIndex: 0, taskId: 7 }], 7);
     expect(toastServiceMock.error).toHaveBeenCalledWith(
       'Reorder Failed',
       'Could not persist order',
     );
+  });
+
+  it('should persist reordered personal custom fields', () => {
+    component['onFieldsReordered']([2, 1]);
+
+    expect(storeMock.reorderPersonalCustomFields).toHaveBeenCalledWith([2, 1]);
+  });
+
+  it('should open the task modal when a valid task deep link is loaded', async () => {
+    storeMock.tasks.set([createTask({ id: 7 })]);
+    paramMap$.next(
+      convertToParamMap({
+        taskId: '7',
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component['showTaskModal']()).toBe(true);
+    expect(component['editingTask']()?.id).toBe(7);
+    expect(storeMock.projectSidebarCollapsed()).toBe(true);
+  });
+
+  it('should show an error and navigate back when a task deep link is invalid', async () => {
+    const router = TestBed.inject(Router) as unknown as { navigate: ReturnType<typeof vi.fn> };
+
+    paramMap$.next(
+      convertToParamMap({
+        taskId: '999',
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toastServiceMock.error).toHaveBeenCalledWith(
+      'Task Not Found',
+      'The requested task does not exist.',
+    );
+    expect(router.navigate).toHaveBeenCalledWith(['/task-tracker'], {
+      replaceUrl: true,
+    });
+  });
+
+  it('should navigate to the task route when editing a task', () => {
+    const router = TestBed.inject(Router) as unknown as { navigate: ReturnType<typeof vi.fn> };
+
+    component['onEditTask'](createTask({ id: 12, title: 'Existing task' }));
+
+    expect(router.navigate).toHaveBeenCalledWith(['/task-tracker', 'tasks', 12], {
+      replaceUrl: false,
+    });
+  });
+});
+
+describe('Index task list bindings', () => {
+  it('should pass project statuses to the task list', async () => {
+    const boundStatuses: StatusDefinition[] = [
+      {
+        color: '#64748b',
+        id: 1,
+        isSystem: true,
+        name: 'To Do',
+        sortOrder: 0,
+      },
+    ];
+    const projectStatuses = new Map([
+      [7, [{ id: 1, name: 'To Do', color: '#64748b', sortOrder: 0, isSystem: true }]],
+    ]);
+
+    await TestBed.configureTestingModule({
+      imports: [Index],
+      providers: [
+        provideZonelessChangeDetection(),
+        TaskEditorDraftStore,
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: new BehaviorSubject(convertToParamMap({})).asObservable(),
+          },
+        },
+        {
+          provide: TaskTrackerStore,
+          useValue: {
+            currentStatuses: signal(boundStatuses),
+            hideCompleted: signal(true),
+            loadMyTags: vi.fn(),
+            loadMyTasks: vi.fn(),
+            loadPersonalColumns: vi.fn(),
+            loadingTasks: signal(false),
+            myTags: signal([]),
+            personalBoardCardFields: signal(['title']),
+            personalColumns: signal([]),
+            personalCustomFields: signal([]),
+            personalStatuses: signal(boundStatuses),
+            projectStatuses: signal(projectStatuses),
+            projectSidebarCollapsed: signal(false),
+            projects: signal<Project[]>([]),
+            selectedProjectId: signal<number | null>(null),
+            selectMyTasks: vi.fn(),
+            taskFilter: signal(''),
+            tasks: signal<Task[]>([]),
+            userSettings: signal({
+              subTasksEnabled: true,
+              hideSubTasksInBoard: false,
+            }),
+            visibleColumns: signal([]),
+          },
+        },
+        {
+          provide: ToastService,
+          useValue: {
+            error: vi.fn(),
+            success: vi.fn(),
+          },
+        },
+      ],
+    })
+      .overrideComponent(Index, {
+        set: {
+          imports: [TaskList],
+          template:
+            '<app-task-list [tasks]="filteredTasks()" [statusDefinitions]="store.currentStatuses()" [projectStatuses]="store.projectStatuses()"></app-task-list>',
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(Index);
+    fixture.detectChanges();
+
+    const taskList = fixture.debugElement.query(By.directive(TaskList))
+      .componentInstance as TaskList;
+
+    expect(taskList.projectStatuses()).toBe(projectStatuses);
   });
 });

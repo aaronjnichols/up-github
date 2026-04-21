@@ -338,6 +338,10 @@ if (typeof window.CSS === 'undefined') {
   (window.CSS as CssGlobal).escape = escapeCssSelector;
 }
 
+if (typeof window.CSS.escape !== 'function') {
+  window.CSS.escape = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '\\$&');
+}
+
 const originalConsoleError = console.error;
 console.error = (...args: unknown[]) => {
   const message = args[0]?.toString() || '';

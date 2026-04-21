@@ -1,3 +1,4 @@
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.Support.Services;
@@ -15,24 +16,24 @@ public static class TrendingEndpoints
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent-errors/app-insights"), GetRecentApplicationInsightsErrorsAsync)
             .WithName("GetRecentApplicationInsightsErrors")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent-events/page-usage"), GetRecentPageUsageEventsAsync)
             .WithName("GetRecentPageUsageEvents")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent/diagnostics"), GetRecentDiagnosticsAsync)
             .WithName("GetRecentDiagnostics")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapGet(UrlExtensions.CombineUrlPath(path, "recent-errors/breaking-logs"), GetRecentBreakingLogsAsync)
             .WithName("GetRecentBreakingLogs")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
 
         app.MapPost(UrlExtensions.CombineUrlPath(path, "analyze"), TriggerAnalysisAsync)
             .WithName("TriggerTrendingAnalysis")
             .WithDescription("Queries Application Insights for the top 10 errors from the last 7 days and creates new trending snapshots.")
-            .RequireAuthorization("SupportModuleAdminOnly");
+            .RequireAuthorization("SupportModuleUser");
     }
 
     private static async Task<IResult> GetTrendingAsync(ITrendingService service)
@@ -70,7 +71,7 @@ public static class TrendingEndpoints
         var result = await service.AnalyzeTrendingIssuesAsync();
 
         if (result == null)
-            return Results.Problem("Trending analysis failed. Check logs for details.", statusCode: 500);
+            return Error.Internal("Trending analysis failed. Check logs for details.").ToProblemResult();
 
         return Results.Ok(result);
     }

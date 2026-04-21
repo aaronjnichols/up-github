@@ -5,9 +5,11 @@ using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.TypeHandlers;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.ProjectFolderCreator.Worker.Services;
+using UnifiedPlatform.Service.Services;
 using UnifiedPlatform.Service.Workers;
 
 var settings = new HostApplicationBuilderSettings
@@ -21,13 +23,13 @@ var builder = Host.CreateApplicationBuilder(settings);
 builder.Services.AddWindowsService(opt => opt.ServiceName = "Unified Platform Service");
 
 var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
-builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
+if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
 {
-    if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+    builder.Services.AddApplicationInsightsTelemetryWorkerService(options =>
     {
         options.ConnectionString = appInsightsConnectionString;
-    }
-});
+    });
+}
 
 if (OperatingSystem.IsWindows())
 {
@@ -46,8 +48,14 @@ builder.Services.AddDbContext<UnifiedPlatformDataContext>(options =>
 });
 
 builder.Services.AddScoped<ICurrentUserService, WorkerUserService>();
-builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+builder.Services.AddSingleton<IConfigurationService, ConfigurationService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<ITaskTrackerRealtimeNotifier, TaskTrackerRealtimeNotifier>((serviceProvider, client) =>
+{
+    var taskTrackerRealtimeConfig = serviceProvider.GetRequiredService<IConfigurationService>().TaskTrackerRealtimeConfig;
+    client.BaseAddress = new Uri(taskTrackerRealtimeConfig.WebApiBaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(taskTrackerRealtimeConfig.RequestTimeoutSeconds);
+});
 builder.Services.AddScoped(sp =>
 {
     var config = sp.GetRequiredService<IConfigurationService>();
@@ -66,8 +74,11 @@ builder.Services.AddScoped<IEmailService, GraphEmailService>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IEntraUserService, EntraUserService>();
 builder.Services.AddScoped<INotificationQueueService, NotificationQueueService>();
-builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
-builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
+builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
+builder.Services.AddScoped<IVisionService, VisionService>();
+builder.Services.AddScoped<INewProjectsVisionService, NewProjectsVisionService>();
+builder.Services.AddScoped<ISubscriptionReportGenerator, NewProjectsReportGenerator>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddSingleton(_ => CreateBlobServiceClient(azureConnectionString));
@@ -99,18 +110,30 @@ if (dueDiligenceWorkerEnabled)
     builder.Services.AddHostedService<DueDiligenceWorker>();
 }
 
+var scheduledEmailWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:ScheduledEmailWorker:Enabled", true);
+if (scheduledEmailWorkerEnabled)
+{
+    builder.Services.AddHostedService<ScheduledEmailWorker>();
+}
+
 var supportTrendingWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:SupportTrendingWorker:Enabled", true);
 if (supportTrendingWorkerEnabled)
 {
     builder.Services.AddHostedService<SupportTrendingWorker>();
 }
 
+var emailToTaskWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:EmailToTaskWorker:Enabled", true);
+if (emailToTaskWorkerEnabled)
+{
+    builder.Services.AddHostedService<EmailToTaskWorker>();
+}
 var titleResearchWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:TitleResearchWorker:Enabled", true);
 if (titleResearchWorkerEnabled && OperatingSystem.IsWindows())
 {
     builder.Services.AddHostedService<TitleResearchWorker>();
 }
 
+DapperTypeHandlerRegistrar.RegisterDateOnlyHandler();
 var host = builder.Build();
 
 try

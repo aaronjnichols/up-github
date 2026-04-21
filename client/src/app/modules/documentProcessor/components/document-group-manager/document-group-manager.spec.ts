@@ -6,6 +6,7 @@ import {
   DocumentGroupResponse,
   DocumentResponse,
 } from 'app/modules/documentProcessor/viewmodels/document-group.viewmodel';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { of } from 'rxjs';
 import { DocumentGroupManager } from './document-group-manager';
 
@@ -38,6 +39,12 @@ describe('DocumentGroupManager', () => {
             uploadFiles: () => of(void 0),
             finalizeDocumentGroup: () => of(void 0),
             deleteDocumentGroup: () => of(void 0),
+          },
+        },
+        {
+          provide: TelemetryContextService,
+          useValue: {
+            recordAction: vi.fn(),
           },
         },
       ],

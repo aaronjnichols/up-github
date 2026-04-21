@@ -33,4 +33,6 @@ public partial class TaskTrackerTaskComment
     public virtual EntraUser? DeletedByEntraUser { get; set; }
 
     public virtual TaskTrackerTask Task { get; set; } = null!;
+
+    public virtual ICollection<TaskTrackerProcessedEmail> TaskTrackerProcessedEmails { get; set; } = new List<TaskTrackerProcessedEmail>();
 }

@@ -27,7 +27,7 @@ export type CardType = 'default' | 'ghost' | 'outlined';
       [style.border-color]="borderColorStyle()">
       <ng-content select="figure" />
 
-      <div class="card-body flex h-full min-h-0 flex-col" [class]="bodyClasses()">
+      <div class="card-body min-h-0" [class]="bodyClasses()">
         @if (title()) {
           <h2 class="card-title">{{ title() }}</h2>
         }
@@ -35,6 +35,9 @@ export type CardType = 'default' | 'ghost' | 'outlined';
       </div>
     </div>
   `,
+  host: {
+    '[attr.title]': 'null',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Card {

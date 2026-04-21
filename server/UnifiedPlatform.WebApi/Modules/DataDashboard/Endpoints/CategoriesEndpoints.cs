@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -26,20 +27,23 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .WithName("CreateCategory")
                 .WithSummary("Create a new category")
                 .Produces<CategoryViewModel>(StatusCodes.Status201Created)
-                .Accepts<CategoryViewModel>("application/json");
+                .Accepts<CategoryViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(categoriesPath, "{id}"), UpdateCategoryAsync)
                 .WithName("UpdateCategory")
                 .WithSummary("Update an existing category")
                 .Produces<CategoryViewModel>(StatusCodes.Status200OK)
                 .Produces(StatusCodes.Status404NotFound)
-                .Accepts<CategoryViewModel>("application/json");
+                .Accepts<CategoryViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(categoriesPath, "{id}"), DeleteCategoryAsync)
                 .WithName("DeleteCategory")
                 .WithSummary("Delete a category")
                 .Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllCategoriesAsync(

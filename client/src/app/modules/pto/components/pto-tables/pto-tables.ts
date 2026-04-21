@@ -228,7 +228,6 @@ export class PTOTables {
       headerName: 'Name',
       field: 'firstName',
       valueGetter: (params) => params.data?.firstName + ' ' + params.data?.lastName,
-      tooltipValueGetter: (params) => `Office: ${params.data?.office}`,
       headerTooltip:
         'Data shown in this table is refreshed nightly from Deltek Vision. There may be some differences from the bi-weekly Time Analysis report.',
     },
@@ -317,6 +316,7 @@ export class PTOTables {
     {
       headerName: 'Start Date',
       field: 'startDate',
+      sort: 'asc',
       valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
       tooltipValueGetter: (params) => `Starts at: ${formatPtoTime(params.data?.startDate)}`,
       headerTooltip:
@@ -382,6 +382,7 @@ export class PTOTables {
     {
       headerName: 'Start Date',
       field: 'startDate',
+      sort: 'asc',
       valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
       tooltipValueGetter: (params) => `Starts at: ${formatPtoTime(params.data?.startDate)}`,
       headerTooltip:
@@ -413,11 +414,24 @@ export class PTOTables {
     },
     { headerName: 'Approval Notes', field: 'approvedNotes', filter: false },
     {
-      headerName: 'Add To Calendar',
+      headerName: 'Actions',
       sortable: false,
       filter: false,
+      minWidth: 170,
       cellRenderer: RequestOutlookRenderer,
-      headerTooltip: 'Add this event to your Outlook calendar.',
+      cellRendererParams: {
+        canDelete: (request: PTORequest) =>
+          request.employeeNumber === this.store.getCurrentUserEmployeeNumber(),
+        onDelete: (request: PTORequest) => {
+          if (request.employeeNumber !== this.store.getCurrentUserEmployeeNumber()) {
+            return;
+          }
+          this.requestDataSelected.emit(request);
+          this.managementActionSelected.emit('delete');
+          this.managementFormVisible.emit(true);
+        },
+      },
+      headerTooltip: 'Add this event to Outlook. You may also delete your own approved requests.',
     },
   ];
 
@@ -434,6 +448,7 @@ export class PTOTables {
     {
       headerName: 'Date',
       field: 'transactionDate',
+      sort: 'desc',
       valueFormatter: (params) => formatPtoDate(params.value as number | null | undefined),
     },
     {

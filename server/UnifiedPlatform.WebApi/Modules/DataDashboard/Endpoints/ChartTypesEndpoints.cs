@@ -1,5 +1,6 @@
 using UnifiedPlatform.Models.DataDashboardSchema;
 using UnifiedPlatform.WebApi.ExtensionMethods;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.Services;
 using UnifiedPlatform.WebApi.Modules.DataDashboard.ViewModels;
 
@@ -19,15 +20,18 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
                 .Produces(StatusCodes.Status404NotFound);
 
             app.MapPost(path, CreateAsync).WithName("CreateChartType").WithSummary("Create a new chart type")
-                .Produces<ChartTypeViewModel>(StatusCodes.Status201Created).Accepts<ChartTypeViewModel>("application/json");
+                .Produces<ChartTypeViewModel>(StatusCodes.Status201Created).Accepts<ChartTypeViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapPut(UrlExtensions.CombineUrlPath(path, "{id}"), UpdateAsync).WithName("UpdateChartType")
                 .WithSummary("Update an existing chart type").Produces<ChartTypeViewModel>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status404NotFound).Accepts<ChartTypeViewModel>("application/json");
+                .Produces(StatusCodes.Status404NotFound).Accepts<ChartTypeViewModel>("application/json")
+                .RequireAdmin();
 
             app.MapDelete(UrlExtensions.CombineUrlPath(path, "{id}"), DeleteAsync).WithName("DeleteChartType")
                 .WithSummary("Delete a chart type").Produces(StatusCodes.Status204NoContent)
-                .Produces(StatusCodes.Status404NotFound);
+                .Produces(StatusCodes.Status404NotFound)
+                .RequireAdmin();
         }
 
         private static async Task<IResult> GetAllAsync(IChartTypesService service)

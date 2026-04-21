@@ -16,10 +16,10 @@ import { Button } from 'app/components/button/button';
 import { Modal } from 'app/components/modal/modal';
 import { ToastService } from 'app/components/toast/toast.service';
 import { isEditableElement } from 'app/utils/dom-utils';
-import { forkJoin } from 'rxjs';
 import { KeyboardShortcutsHelp } from '../../components/keyboard-shortcuts-help/keyboard-shortcuts-help';
 import { TaskEditorShell } from '../../components/task-editor-shell/task-editor-shell';
 import { TaskFilterPanel } from '../../components/task-filter-panel/task-filter-panel';
+import { TaskEditorDraftStore } from '../../components/task-form/task-editor-draft-store';
 import { TaskForm } from '../../components/task-form/task-form';
 import { TaskListColumnSettingsModal } from '../../components/task-list-column-settings-modal/task-list-column-settings-modal';
 import { TaskList } from '../../components/task-list/task-list';
@@ -186,12 +186,14 @@ import { TaskListColumnViewModel } from '../../viewmodels/task-list-column';
     class: 'block h-full',
     '(document:keydown)': 'onGlobalKeyDown($event)',
   },
+  providers: [TaskEditorDraftStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyTeamView implements OnInit {
   protected readonly injector = inject(Injector);
   protected readonly store = inject(TaskTrackerStore);
   protected readonly router = inject(Router);
+  protected readonly taskEditorDraftStore = inject(TaskEditorDraftStore);
   protected readonly toastService = inject(ToastService);
 
   protected readonly filterPanel = viewChild(TaskFilterPanel);
@@ -418,6 +420,7 @@ export class MyTeamView implements OnInit {
   }
 
   protected onCreateTask() {
+    this.taskEditorDraftStore.clear();
     this.editingTask.set(null);
     this.creatingParentTaskId.set(null);
     this.showTaskModal.set(true);
@@ -427,12 +430,14 @@ export class MyTeamView implements OnInit {
     if (!this.canEditTaskId(parentTaskId)) {
       return;
     }
+    this.taskEditorDraftStore.clear();
     this.creatingParentTaskId.set(parentTaskId);
     this.editingTask.set(null);
     this.showTaskModal.set(true);
   }
 
   protected onEditTask(task: Task) {
+    this.taskEditorDraftStore.clear();
     this.editingTask.set(this.hydrateTaskWithSubTasks(task));
     this.creatingParentTaskId.set(null);
     this.showTaskModal.set(true);
@@ -570,7 +575,6 @@ export class MyTeamView implements OnInit {
         if (editingTask) {
           this.taskListComponent()?.updateTask(updatedTask);
         }
-        this.completePendingSubTasks(editingTask, taskData);
         this.onCloseTaskModal();
       },
       error: (err) => {
@@ -595,6 +599,7 @@ export class MyTeamView implements OnInit {
   }
 
   protected onCloseTaskModal() {
+    this.taskEditorDraftStore.clear();
     this.showTaskModal.set(false);
     this.editingTask.set(null);
     this.creatingParentTaskId.set(null);
@@ -618,27 +623,6 @@ export class MyTeamView implements OnInit {
         orderIndex: subTask.orderIndex,
       }));
     return { ...task, subTasks };
-  }
-
-  private completePendingSubTasks(editingTask: Task | null, taskData: Partial<Task>) {
-    if (!editingTask || editingTask.status === 'Completed' || taskData.status !== 'Completed') {
-      return;
-    }
-    const incompleteSubTaskIds =
-      editingTask.subTasks
-        ?.filter((subTask) => !subTask.completedAt)
-        .map((subTask) => subTask.id) ?? [];
-    if (incompleteSubTaskIds.length === 0) {
-      return;
-    }
-    forkJoin(incompleteSubTaskIds.map((subTaskId) => this.store.completeTask(subTaskId))).subscribe(
-      {
-        error: (err) => {
-          const message = err.error?.error || 'Failed to update one or more sub-tasks';
-          this.toastService.error('Update Failed', message);
-        },
-      },
-    );
   }
 
   private canEditTaskId(taskId: number): boolean {

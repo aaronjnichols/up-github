@@ -1,4 +1,5 @@
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.WebApi.Modules.DataDashboard.Security;
 
 namespace UnifiedPlatform.WebApi.Modules.DataDashboard
 {
@@ -37,6 +38,14 @@ namespace UnifiedPlatform.WebApi.Modules.DataDashboard
         public override void Initialize(IHostApplicationBuilder builder, IConfigurationService configurationService, IModuleSecurityService moduleSecurityService)
         {
             base.Initialize(builder, configurationService, moduleSecurityService);
+
+            builder.Services.AddAuthorization(options =>
+            {
+                options.AddPolicy(DataDashboardAuthorizationPolicies.DataDashboardUserVerification,
+                    policy => policy.RequireRole(SecurityGroups[ModuleRoleType.User.Name].Concat(SecurityGroups[ModuleRoleType.Admin.Name])));
+                options.AddPolicy(DataDashboardAuthorizationPolicies.DataDashboardAdminVerification,
+                    policy => policy.RequireAssertion(context => DataDashboardSecurity.IsAdmin(context)));
+            });
 
             builder.Services.AddScoped<Services.ICategoriesService, Services.CategoriesService>();
             builder.Services.AddScoped<Services.IMetricsService, Services.MetricsService>();

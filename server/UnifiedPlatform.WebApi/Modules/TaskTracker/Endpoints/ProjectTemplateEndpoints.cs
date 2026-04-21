@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -51,13 +53,13 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
             group.MapPost("/templates/{id:int}/members", async (int id, [FromBody] ProjectTemplateMemberViewModel member, IProjectTemplateService templateService) =>
             {
                 var result = await templateService.AddMemberAsync(id, member);
-                return result ? Results.Ok() : Results.BadRequest();
+                return result ? Results.Ok() : Error.Validation("Failed to add template member.").ToProblemResult();
             }).WithName("AddTemplateMember");
 
             group.MapPost("/templates/{id:int}/members/{email}", async (int id, string email, [FromBody] ProjectTemplateMemberViewModel member, IProjectTemplateService templateService) =>
             {
                 var result = await templateService.AddMemberAsync(id, member);
-                return result ? Results.Ok() : Results.BadRequest();
+                return result ? Results.Ok() : Error.Validation("Failed to add template member.").ToProblemResult();
             }).WithName("AddTemplateMemberWithEmail");
 
             group.MapPut("/templates/{id:int}/members/{email}", async (int id, string email, [FromBody] string role, IProjectTemplateService templateService) =>

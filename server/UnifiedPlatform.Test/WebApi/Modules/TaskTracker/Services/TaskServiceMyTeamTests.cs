@@ -19,9 +19,11 @@ public class TaskServiceMyTeamTests
     private Mock<ICurrentUserService> _currentUserService = null!;
     private Mock<IUserService> _userService = null!;
     private Mock<IEntraUserService> _entraUserService = null!;
+    private Mock<IFileService> _fileService = null!;
     private Mock<IVisionService> _visionService = null!;
     private Mock<ICustomFieldService> _customFieldService = null!;
     private Mock<ITaskListColumnService> _taskListColumnService = null!;
+    private Mock<ITaskAssignmentEmailService> _taskAssignmentEmailService = null!;
     private TaskService _service = null!;
 
     [TestInitialize]
@@ -34,17 +36,21 @@ public class TaskServiceMyTeamTests
         _currentUserService = new Mock<ICurrentUserService>();
         _userService = new Mock<IUserService>();
         _entraUserService = new Mock<IEntraUserService>();
+        _fileService = new Mock<IFileService>();
         _visionService = new Mock<IVisionService>();
         _customFieldService = new Mock<ICustomFieldService>();
         _taskListColumnService = new Mock<ITaskListColumnService>();
+        _taskAssignmentEmailService = new Mock<ITaskAssignmentEmailService>();
         _service = new TaskService(
             _context,
             _currentUserService.Object,
             _userService.Object,
             _entraUserService.Object,
+            _fileService.Object,
             _visionService.Object,
             _customFieldService.Object,
-            _taskListColumnService.Object);
+            _taskListColumnService.Object,
+            _taskAssignmentEmailService.Object);
 
         _currentUserService.Setup(x => x.GetCurrentUser()).Returns("DOMAIN\\manager");
         _taskListColumnService.Setup(x => x.GetTeamColumnsAsync()).ReturnsAsync(
@@ -67,6 +73,13 @@ public class TaskServiceMyTeamTests
             }
         ]);
         _customFieldService.Setup(x => x.GetTaskCustomFieldValuesAsync(It.IsAny<int>())).ReturnsAsync([]);
+        _customFieldService.Setup(x => x.GetProjectCustomFieldsAsync(It.IsAny<int>())).ReturnsAsync([]);
+        _customFieldService.Setup(x => x.GetPersonalCustomFieldsAsync()).ReturnsAsync([]);
+        _currentUserService.Setup(x => x.GetCurrentUserId()).Returns("manager-id");
+        _userService.Setup(x => x.GetUserDetailsAsync("DOMAIN\\manager"))
+            .ReturnsAsync(new UserDetails("manager@atwell.com", "Manager User"));
+        _entraUserService.Setup(x => x.GetOrCreateUserAsync("manager-id", "manager@atwell.com", "Manager User"))
+            .ReturnsAsync(CreateEntraUser(1, "manager@atwell.com", "Manager User"));
     }
 
     [TestCleanup]
@@ -163,6 +176,56 @@ public class TaskServiceMyTeamTests
     }
 
     [TestMethod]
+    public async Task GetMyTeamTasksAsync_IncludesTaskAttachments()
+    {
+        var now = DateTime.UtcNow.Date;
+        SeedUsersAndTasks(now);
+        var task = await _context.TaskTrackerTasks.SingleAsync(x => x.Id == 1);
+        var attachment = new FileAttachment
+        {
+            Id = 100,
+            UniqueId = Guid.NewGuid(),
+            FileName = "email.pdf",
+            ContentType = "application/pdf",
+            AzureUri = "https://storage.example.com/email.pdf"
+        };
+        _context.FileAttachments.Add(attachment);
+        task.FileAttachments.Add(attachment);
+        await _context.SaveChangesAsync();
+
+        _visionService.Setup(x => x.GetVisionUserFromUsername("DOMAIN\\manager")).ReturnsAsync(
+            Result<VisionUser>.Success(new VisionUser
+            {
+                Username = "DOMAIN\\manager",
+                Role = "Manager",
+                EmployeeNumber = "100"
+            }));
+        _visionService.Setup(x => x.GetHierarchyForEmployeeNumber("100")).ReturnsAsync(
+            Result<List<VisionEmployeeHierarchyEntry>>.Success(
+            [
+                CreateHierarchyEntry("100", 0),
+                CreateHierarchyEntry("200", 1)
+            ]));
+        _visionService.Setup(x => x.GetVisionUsersByEmployeeNumbers(It.IsAny<IEnumerable<string>>())).ReturnsAsync(
+            Result<List<VisionUser>>.Success(
+            [
+                new VisionUser
+                {
+                    Username = "DOMAIN\\emp1",
+                    Role = "Engineer",
+                    EmployeeNumber = "200"
+                }
+            ]));
+        _userService.Setup(x => x.GetUserDetailsAsync("DOMAIN\\emp1")).ReturnsAsync(new UserDetails("emp1@atwell.com", "Employee One"));
+
+        var response = await _service.GetMyTeamTasksAsync();
+        var attachedTask = response.Tasks.Single(x => x.Id == 1);
+
+        Assert.AreEqual(1, attachedTask.Attachments.Count);
+        Assert.AreEqual("email.pdf", attachedTask.Attachments[0].FileName);
+    }
+
+    [TestMethod]
     public async Task GetMyTeamTasksAsync_ExcludesUnresolvedTeamMembers()
     {
         var now = DateTime.UtcNow.Date;
@@ -209,6 +272,167 @@ public class TaskServiceMyTeamTests
     }
 
     [TestMethod]
+    public async Task CompleteTaskAsync_WhenParentHasIncompleteSubTasks_ThrowsArgumentException()
+    {
+        var project = CreateProject(1, "Project Alpha");
+        var owner = CreateEntraUser(10, "owner@atwell.com", "Owner User");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        _context.TaskTrackerProjects.Add(project);
+        _context.EntraUsers.Add(owner);
+        _context.TaskTrackerProjectMembers.Add(new TaskTrackerProjectMember
+        {
+            Id = 1,
+            ProjectId = project.Id,
+            EntraUserId = 1,
+            Role = "Admin",
+            CreatedUtc = now,
+            CreatedBy = "seed",
+            ModifiedUtc = now,
+            ModifiedBy = "seed",
+            IsDeleted = false
+        });
+        _context.TaskTrackerTasks.AddRange(
+            new TaskTrackerTask
+            {
+                Id = 100,
+                ProjectId = project.Id,
+                OwnerEntraUserId = owner.Id,
+                Title = "Parent task",
+                Priority = "Medium",
+                Status = "To Do",
+                CreatedUtc = now,
+                CreatedBy = "seed",
+                ModifiedUtc = now,
+                ModifiedBy = "seed",
+                IsDeleted = false
+            },
+            new TaskTrackerTask
+            {
+                Id = 101,
+                ProjectId = project.Id,
+                OwnerEntraUserId = owner.Id,
+                ParentTaskId = 100,
+                Title = "Child task",
+                Priority = "Low",
+                Status = "To Do",
+                CreatedUtc = now,
+                CreatedBy = "seed",
+                ModifiedUtc = now,
+                ModifiedBy = "seed",
+                IsDeleted = false
+            });
+        _context.SaveChanges();
+
+        var ex = await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.CompleteTaskAsync(100));
+
+        Assert.AreEqual("All sub-tasks must be completed before completing the parent task.", ex.Message);
+    }
+
+    [TestMethod]
+    public async Task UpdateTaskAsync_WhenParentHasIncompleteSubTasksAndStatusMovesToCompleted_ThrowsArgumentException()
+    {
+        var project = CreateProject(1, "Project Alpha");
+        var owner = CreateEntraUser(10, "owner@atwell.com", "Owner User");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        _context.TaskTrackerProjects.Add(project);
+        _context.EntraUsers.Add(owner);
+        _context.TaskTrackerProjectMembers.Add(new TaskTrackerProjectMember
+        {
+            Id = 1,
+            ProjectId = project.Id,
+            EntraUserId = 1,
+            Role = "Admin",
+            CreatedUtc = now,
+            CreatedBy = "seed",
+            ModifiedUtc = now,
+            ModifiedBy = "seed",
+            IsDeleted = false
+        });
+        _context.TaskTrackerTasks.AddRange(
+            new TaskTrackerTask
+            {
+                Id = 100,
+                ProjectId = project.Id,
+                OwnerEntraUserId = owner.Id,
+                Title = "Parent task",
+                Priority = "Medium",
+                Status = "To Do",
+                CreatedUtc = now,
+                CreatedBy = "seed",
+                ModifiedUtc = now,
+                ModifiedBy = "seed",
+                IsDeleted = false
+            },
+            new TaskTrackerTask
+            {
+                Id = 101,
+                ProjectId = project.Id,
+                OwnerEntraUserId = owner.Id,
+                ParentTaskId = 100,
+                Title = "Child task",
+                Priority = "Low",
+                Status = "To Do",
+                CreatedUtc = now,
+                CreatedBy = "seed",
+                ModifiedUtc = now,
+                ModifiedBy = "seed",
+                IsDeleted = false
+            });
+        _context.TaskTrackerStatusDefinitions.AddRange(
+            new TaskTrackerStatusDefinition
+            {
+                Id = 1,
+                ProjectId = project.Id,
+                Name = "To Do",
+                Color = "#64748b",
+                SortOrder = 0,
+                IsSystem = true,
+                CreatedUtc = now,
+                CreatedBy = "seed",
+                ModifiedUtc = now,
+                ModifiedBy = "seed",
+                IsDeleted = false
+            },
+            new TaskTrackerStatusDefinition
+            {
+                Id = 2,
+                ProjectId = project.Id,
+                Name = "Completed",
+                Color = "#22c55e",
+                SortOrder = 1,
+                IsSystem = true,
+                CreatedUtc = now,
+                CreatedBy = "seed",
+                ModifiedUtc = now,
+                ModifiedBy = "seed",
+                IsDeleted = false
+            });
+        _context.SaveChanges();
+
+        var ex = await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.UpdateTaskAsync(100, new TaskViewModel
+        {
+            Id = 100,
+            ProjectId = project.Id,
+            Owner = new UserInfoViewModel
+            {
+                Id = owner.EntraId,
+                Email = owner.Email,
+                DisplayName = owner.DisplayName
+            },
+            Title = "Parent task",
+            Priority = "Medium",
+            Status = "Completed",
+            Assignees = [],
+            Tags = [],
+            CustomFieldValues = []
+        }));
+
+        Assert.AreEqual("All sub-tasks must be completed before completing the parent task.", ex.Message);
+    }
+
+    [TestMethod]
     public async Task GetMyTeamTasksAsync_ResolvesDomainQualifiedUsernames()
     {
         var now = DateTime.UtcNow.Date;
@@ -238,6 +462,50 @@ public class TaskServiceMyTeamTests
             ]));
         _userService.Setup(x => x.GetUserDetailsAsync("DOMAIN\\emp1")).ReturnsAsync((UserDetails?)null);
         _userService.Setup(x => x.GetUserDetailsAsync("emp1")).ReturnsAsync(new UserDetails("emp1@atwell.com", "Employee One"));
+
+        var response = await _service.GetMyTeamTasksAsync();
+
+        Assert.HasCount(1, response.TeamMembers);
+        Assert.HasCount(1, response.Tasks);
+        Assert.AreEqual("emp1@atwell.com", response.TeamMembers[0].Email);
+        Assert.AreEqual("Task A", response.Tasks[0].Title);
+    }
+
+    [TestMethod]
+    public async Task GetMyTeamTasksAsync_WhenVisionReturnsDuplicateEmployeeNumbers_DoesNotThrow()
+    {
+        var now = DateTime.UtcNow.Date;
+        SeedUsersAndTasks(now);
+        _visionService.Setup(x => x.GetVisionUserFromUsername("DOMAIN\\manager")).ReturnsAsync(
+            Result<VisionUser>.Success(new VisionUser
+            {
+                Username = "DOMAIN\\manager",
+                Role = "Manager",
+                EmployeeNumber = "100"
+            }));
+        _visionService.Setup(x => x.GetHierarchyForEmployeeNumber("100")).ReturnsAsync(
+            Result<List<VisionEmployeeHierarchyEntry>>.Success(
+            [
+                CreateHierarchyEntry("100", 0),
+                CreateHierarchyEntry("200", 1)
+            ]));
+        _visionService.Setup(x => x.GetVisionUsersByEmployeeNumbers(It.IsAny<IEnumerable<string>>())).ReturnsAsync(
+            Result<List<VisionUser>>.Success(
+            [
+                new VisionUser
+                {
+                    Username = "DOMAIN\\emp1",
+                    Role = "Engineer",
+                    EmployeeNumber = "200"
+                },
+                new VisionUser
+                {
+                    Username = "DOMAIN\\emp1duplicate",
+                    Role = "Engineer",
+                    EmployeeNumber = "200"
+                }
+            ]));
+        _userService.Setup(x => x.GetUserDetailsAsync("DOMAIN\\emp1")).ReturnsAsync(new UserDetails("emp1@atwell.com", "Employee One"));
 
         var response = await _service.GetMyTeamTasksAsync();
 

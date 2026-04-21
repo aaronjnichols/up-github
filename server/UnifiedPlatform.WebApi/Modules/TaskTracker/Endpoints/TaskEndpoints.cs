@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Models;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.Models.Services;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.Services;
 using UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels;
 
@@ -24,7 +27,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 }
                 catch (InvalidOperationException ex)
                 {
-                    return Results.BadRequest(ex.Message);
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("GetMyTeamTasks");
 
@@ -33,6 +36,15 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 var task = await taskService.GetTaskByIdAsync(id);
                 return task != null ? Results.Ok(task) : Results.NotFound();
             }).WithName("GetTaskById");
+
+            group.MapGet("/tasks/{id:int}/attachments", GetTaskAttachmentsAsync)
+                .WithName("GetTaskAttachments");
+
+            group.MapPost("/tasks/{id:int}/attachments", UploadTaskAttachmentAsync)
+                .WithName("UploadTaskAttachment");
+
+            group.MapDelete("/tasks/{id:int}/attachments/{attachmentId:int}", DeleteTaskAttachmentAsync)
+                .WithName("DeleteTaskAttachment");
 
             group.MapPost("/tasks", async (TaskViewModel task, ITaskService taskService, ITaskTrackerNotificationService notificationService, ICurrentUserService currentUserService) =>
             {
@@ -46,7 +58,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 }
                 catch (ArgumentException ex)
                 {
-                    return Results.BadRequest(new { error = ex.Message });
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("CreateTask");
 
@@ -67,7 +79,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 }
                 catch (ArgumentException ex)
                 {
-                    return Results.BadRequest(new { error = ex.Message });
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("UpdateTask");
 
@@ -103,6 +115,10 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                 catch (UnauthorizedAccessException)
                 {
                     return Results.Forbid();
+                }
+                catch (ArgumentException ex)
+                {
+                    return Error.Validation(ex.Message).ToProblemResult();
                 }
             }).WithName("CompleteTask");
 
@@ -190,7 +206,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
             {
                 try
                 {
-                    var results = await taskService.ReorderTasksAsync(request.TaskOrders);
+                    var results = await taskService.ReorderTasksAsync(request.TaskOrders, request.MovedTaskId);
                     var username = currentUserService.GetCurrentUser();
                     foreach (var task in results)
                     {
@@ -203,6 +219,76 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Endpoints
                     return Results.Forbid();
                 }
             }).WithName("ReorderTasks");
+        }
+
+        private static async Task<IResult> GetTaskAttachmentsAsync(int id, ITaskService taskService)
+        {
+            try
+            {
+                return Results.Ok(await taskService.GetTaskAttachmentsAsync(id));
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }
+
+        private static async Task<IResult> UploadTaskAttachmentAsync(int id, HttpRequest request, ITaskService taskService)
+        {
+            if (!request.HasFormContentType)
+            {
+                return Results.BadRequest(new { error = "Request must be a form-data request." });
+            }
+
+            var form = await request.ReadFormAsync();
+            var file = form.Files.GetFile("file");
+            if (file == null)
+            {
+                return Results.BadRequest(new { error = "No file was uploaded." });
+            }
+
+            using var ms = new MemoryStream();
+            await file.CopyToAsync(ms);
+
+            var fileContent = new FileContent
+            {
+                FileName = file.FileName,
+                ContentType = file.ContentType,
+                Bytes = ms.ToArray()
+            };
+
+            try
+            {
+                return Results.Ok(await taskService.AddTaskAttachmentAsync(id, fileContent));
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }
+
+        private static async Task<IResult> DeleteTaskAttachmentAsync(int id, int attachmentId, ITaskService taskService)
+        {
+            try
+            {
+                return Results.Ok(await taskService.RemoveTaskAttachmentAsync(id, attachmentId));
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
         }
     }
 }

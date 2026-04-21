@@ -17,6 +17,7 @@ import { Icon } from 'app/components/icon/icon';
 import { PageComponent } from 'app/components/page/page';
 import { Table } from 'app/components/table/table';
 import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { InAppNotificationService } from 'app/services/inapp-notification/inapp-notification.service';
 import { NotificationViewModel } from 'app/services/notifications/notification.viewmodel';
 import { NotificationsService } from 'app/services/notifications/notifications.service';
 import { endOfWeek, isSameDay, startOfWeek } from 'date-fns';
@@ -119,6 +120,7 @@ import {
   `,
 })
 export class NotificationsIndex {
+  private readonly inAppNotificationService = inject(InAppNotificationService);
   private readonly notificationsService = inject(NotificationsService);
   private readonly currentUserService = inject(CurrentUserService);
 
@@ -160,7 +162,7 @@ export class NotificationsIndex {
   };
 
   protected markAsRead(id: number): void {
-    this.notificationsService.markAsRead(id).subscribe(() => {
+    this.inAppNotificationService.markAsRead(id).subscribe(() => {
       const notifications = this.allNotifications();
       const notification = notifications.find((n) => n.id === id);
 

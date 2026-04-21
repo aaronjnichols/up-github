@@ -22,6 +22,9 @@ export type CardViewModel = {
   metricTextColor?: string;
   metricContentJustify?: string;
   contentVerticalAlign?: string;
+  roundEnabled?: boolean;
+  roundMode?: string | null;
+  roundDecimalPlaces?: number | null;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;
@@ -51,6 +54,9 @@ export type CardBindingModel = {
   metricTextColor?: string;
   metricContentJustify?: string;
   contentVerticalAlign?: string;
+  roundEnabled?: boolean;
+  roundMode?: string | null;
+  roundDecimalPlaces?: number | null;
 };
 
 export type CardTypeViewModel = {

@@ -11,6 +11,10 @@ public partial class ProjectFolderCreatorProjectFolderQueueEntry
 
     public int StandardId { get; set; }
 
+    public int? OfficeId { get; set; }
+
+    public string? OfficeName { get; set; }
+
     public string ServerName { get; set; } = null!;
 
     public string BaseDirectory { get; set; } = null!;
@@ -38,4 +42,6 @@ public partial class ProjectFolderCreatorProjectFolderQueueEntry
     public string ModifiedBy { get; set; } = null!;
 
     public bool IsDeleted { get; set; }
+
+    public virtual ProjectFolderCreatorOffice? Office { get; set; }
 }

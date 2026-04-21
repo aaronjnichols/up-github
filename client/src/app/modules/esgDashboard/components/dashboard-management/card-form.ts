@@ -37,6 +37,12 @@ import {
   MetricViewModel,
   SectionViewModel,
 } from '../../../dataDashboards/viewmodels';
+import {
+  formatMetricDisplayValue,
+  normalizeRoundDecimalPlaces,
+  normalizeRoundMode,
+  type CardMetricRoundMode,
+} from '../../utils/card-metric-formatting';
 import { CardPreviewComponent } from '../card-preview/card-preview';
 import {
   BACKGROUND_COLOR_OPTIONS,
@@ -70,6 +76,9 @@ type CardFormModel = {
   borderColor: FormControl<string>;
   showBorder: FormControl<boolean>;
   showAggregationStrategy: FormControl<boolean>;
+  roundEnabled: FormControl<boolean>;
+  roundMode: FormControl<string>;
+  roundDecimalPlaces: FormControl<string>;
   prefix: FormControl<string | null>;
   suffix: FormControl<string | null>;
   metricTextSize: FormControl<string>;
@@ -90,6 +99,9 @@ export type CardFormValue = Omit<
   content: string;
   sectionId: number | null;
   contentVerticalAlign: string;
+  roundEnabled: boolean;
+  roundMode: CardMetricRoundMode | null;
+  roundDecimalPlaces: number | null;
 };
 
 @Component({
@@ -290,6 +302,64 @@ export type CardFormValue = Omit<
                           [formControl]="cardForm.controls.showAggregationStrategy" />
                         <span class="label-text">Show Aggregation Strategy</span>
                       </label>
+
+                      <label class="label cursor-pointer justify-start gap-3">
+                        <input
+                          id="round-toggle"
+                          type="checkbox"
+                          class="toggle toggle-primary toggle-sm"
+                          [formControl]="cardForm.controls.roundEnabled" />
+                        <span class="label-text">Round</span>
+                      </label>
+
+                      @if (roundEnabledValue()) {
+                        <div class="grid grid-cols-2 gap-4">
+                          <div>
+                            <label class="label" for="round-mode-dropdown">Round Mode</label>
+                            <app-dropdown
+                              id="round-mode-dropdown"
+                              [controlSize]="40"
+                              [items]="roundModeOptions()"
+                              [filterFn]="filterRoundModes"
+                              [trackBy]="trackRoundMode"
+                              [selectedItem]="getSelectedRoundMode()"
+                              (selectionChange)="onRoundModeSelected($event)"
+                              placeholder="Select rounding mode">
+                              <ng-template #selected let-item>
+                                <div>{{ item.label }}</div>
+                              </ng-template>
+                              <ng-template #item let-option>
+                                <div class="px-4 py-3">{{ option.label }}</div>
+                              </ng-template>
+                            </app-dropdown>
+                          </div>
+                          <app-input-text
+                            [formControl]="roundDecimalPlacesControl()"
+                            label="Decimal Places"
+                            type="number"
+                            placeholder="0" />
+                        </div>
+
+                        <div class="rounded-lg border border-base-300 bg-base-200/30 p-4">
+                          <div class="mb-3 text-sm font-semibold text-base-content/70">
+                            Test the Rounding
+                          </div>
+                          <div class="grid grid-cols-2 gap-4">
+                            <app-input-text
+                              [formControl]="testValueControl"
+                              label="Sample Value"
+                              type="number"
+                              placeholder="e.g. 123.456" />
+                            <div>
+                              <div class="label">Rendered Output</div>
+                              <div
+                                class="input-bordered input flex h-10 items-center bg-base-100 font-medium">
+                                {{ testRenderedValue() || 'Enter a sample value' }}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      }
                     }
 
                     <div>
@@ -477,6 +547,9 @@ export type CardFormValue = Omit<
                   [borderColor]="previewBorderColor()"
                   [showBorder]="!!showBorderValue()"
                   [showAggregationStrategy]="!!showAggregationStrategyValue()"
+                  [roundEnabled]="!!roundEnabledValue()"
+                  [roundMode]="normalizedRoundMode()"
+                  [roundDecimalPlaces]="normalizedRoundDecimalPlaces()"
                   [prefix]="prefixValue()"
                   [suffix]="suffixValue()"
                   [metricTextSize]="metricTextSizeValue()"
@@ -558,6 +631,11 @@ export class CardFormComponent {
     { label: 'Latest', value: 'latest' },
     { label: 'First', value: 'first' },
   ]);
+  protected readonly roundModeOptions = computed(() => [
+    { label: 'Away From Zero', value: 'awayFromZero' },
+    { label: 'Round Up', value: 'up' },
+    { label: 'Round Down', value: 'down' },
+  ]);
 
   protected readonly maxColumns = computed(() => {
     const section = this.selectedSection();
@@ -577,6 +655,9 @@ export class CardFormComponent {
     borderColor: this.fb.control('border-base-content'),
     showBorder: this.fb.control(true),
     showAggregationStrategy: this.fb.control(true),
+    roundEnabled: this.fb.control(false),
+    roundMode: this.fb.control('awayFromZero'),
+    roundDecimalPlaces: this.fb.control('0'),
     prefix: this.fb.control(''),
     suffix: this.fb.control(''),
     metricTextSize: this.fb.control('text-4xl'),
@@ -628,6 +709,21 @@ export class CardFormComponent {
       initialValue: this.cardForm.controls.showAggregationStrategy.value,
     },
   );
+  protected readonly roundEnabledValue = toSignal(
+    this.cardForm.controls.roundEnabled.valueChanges,
+    {
+      initialValue: this.cardForm.controls.roundEnabled.value,
+    },
+  );
+  protected readonly roundModeValue = toSignal(this.cardForm.controls.roundMode.valueChanges, {
+    initialValue: this.cardForm.controls.roundMode.value,
+  });
+  protected readonly roundDecimalPlacesValue = toSignal(
+    this.cardForm.controls.roundDecimalPlaces.valueChanges,
+    {
+      initialValue: this.cardForm.controls.roundDecimalPlaces.value,
+    },
+  );
   protected readonly prefixValue = toSignal(this.cardForm.controls.prefix.valueChanges, {
     initialValue: this.cardForm.controls.prefix.value,
   });
@@ -664,6 +760,46 @@ export class CardFormComponent {
   protected readonly textVerticalAlignmentValue = computed(() =>
     this.normalizeVerticalAlignment(this.contentVerticalAlignValue()),
   );
+  protected readonly normalizedRoundMode = computed<CardMetricRoundMode | null>(() => {
+    if (!this.roundEnabledValue()) {
+      return null;
+    }
+
+    return normalizeRoundMode(this.roundModeValue());
+  });
+  protected readonly normalizedRoundDecimalPlaces = computed<number | null>(() => {
+    if (!this.roundEnabledValue()) {
+      return null;
+    }
+
+    return normalizeRoundDecimalPlaces(Number(this.roundDecimalPlacesValue()));
+  });
+  protected readonly testValueControl = this.fb.control('');
+  protected readonly testValue = toSignal(this.testValueControl.valueChanges, {
+    initialValue: this.testValueControl.value,
+  });
+  protected readonly testRenderedValue = computed(() => {
+    const rawValue = this.testValue();
+    if (rawValue === null || rawValue.trim() === '') {
+      return null;
+    }
+
+    const numericValue = Number(rawValue);
+    if (!Number.isFinite(numericValue)) {
+      return null;
+    }
+
+    return formatMetricDisplayValue(
+      numericValue,
+      {
+        roundEnabled: this.roundEnabledValue(),
+        roundMode: this.normalizedRoundMode(),
+        roundDecimalPlaces: this.normalizedRoundDecimalPlaces(),
+      },
+      this.prefixValue(),
+      this.suffixValue(),
+    );
+  });
   protected readonly toolbarConfig = DASHBOARD_RICH_TEXT_TOOLBAR_CONFIG;
 
   protected readonly selectedCardType = computed(() => {
@@ -687,6 +823,11 @@ export class CardFormComponent {
   protected getSelectedAggregationStrategy(): StyleOption | null {
     const value = this.aggregationStrategyValue();
     return this.aggregationStrategyOptions().find((o) => o.value === value) ?? null;
+  }
+
+  protected getSelectedRoundMode(): StyleOption | null {
+    const value = normalizeRoundMode(this.roundModeValue());
+    return this.roundModeOptions().find((o) => o.value === value) ?? null;
   }
 
   protected readonly previewBackgroundColor = computed(() => {
@@ -834,6 +975,9 @@ export class CardFormComponent {
           borderColor: card.borderColor || 'border-base-content',
           showBorder: card.showBorder !== false,
           showAggregationStrategy: card.showAggregationStrategy !== false,
+          roundEnabled: card.roundEnabled ?? false,
+          roundMode: normalizeRoundMode(card.roundMode),
+          roundDecimalPlaces: String(normalizeRoundDecimalPlaces(card.roundDecimalPlaces)),
           prefix: card.prefix || '',
           suffix: card.suffix || '',
           metricTextSize: card.metricTextSize || 'text-4xl',
@@ -855,6 +999,9 @@ export class CardFormComponent {
           borderColor: 'border-base-content',
           showBorder: true,
           showAggregationStrategy: true,
+          roundEnabled: false,
+          roundMode: 'awayFromZero',
+          roundDecimalPlaces: '0',
           prefix: '',
           suffix: '',
           metricTextSize: 'text-4xl',
@@ -890,6 +1037,7 @@ export class CardFormComponent {
   protected readonly showBorderControl = () => this.getFormControl('showBorder');
   protected readonly showAggregationStrategyControl = () =>
     this.getFormControl('showAggregationStrategy');
+  protected readonly roundDecimalPlacesControl = () => this.getFormControl('roundDecimalPlaces');
   protected readonly prefixControl = () => this.getFormControl('prefix');
   protected readonly suffixControl = () => this.getFormControl('suffix');
   protected readonly metricTextSizeControl = () => this.getFormControl('metricTextSize');
@@ -962,7 +1110,21 @@ export class CardFormComponent {
     return option.label.toLowerCase().includes(filterText.toLowerCase());
   };
 
+  protected readonly filterRoundModes = (
+    option: { label: string; value: string },
+    filterText: string,
+  ): boolean => {
+    return option.label.toLowerCase().includes(filterText.toLowerCase());
+  };
+
   protected readonly trackAggregationStrategy = (
+    index: number,
+    option: { label: string; value: string },
+  ): string => {
+    return option.value;
+  };
+
+  protected readonly trackRoundMode = (
     index: number,
     option: { label: string; value: string },
   ): string => {
@@ -1006,6 +1168,11 @@ export class CardFormComponent {
       ? this.normalizeAlignment(rawValue.metricContentJustify)
       : this.normalizeVerticalAlignment(rawValue.contentVerticalAlign);
     const contentVerticalAlign = this.normalizeVerticalAlignment(rawValue.contentVerticalAlign);
+    const roundEnabled = isMetricCard ? rawValue.roundEnabled : false;
+    const roundMode = roundEnabled ? normalizeRoundMode(rawValue.roundMode) : null;
+    const roundDecimalPlaces = roundEnabled
+      ? normalizeRoundDecimalPlaces(Number(rawValue.roundDecimalPlaces))
+      : null;
 
     this.save.emit({
       ...rawValue,
@@ -1014,6 +1181,9 @@ export class CardFormComponent {
       metricContentJustify,
       contentVerticalAlign,
       content,
+      roundEnabled,
+      roundMode,
+      roundDecimalPlaces,
     } as CardFormValue);
   }
 
@@ -1030,6 +1200,10 @@ export class CardFormComponent {
 
   protected onAggregationStrategySelected(option: StyleOption): void {
     (this.aggregationStrategyControl() as FormControl<string>).patchValue(option.value);
+  }
+
+  protected onRoundModeSelected(option: StyleOption): void {
+    (this.getFormControl('roundMode') as FormControl<string>).patchValue(option.value);
   }
 
   protected onBorderStyleSelected(value: string): void {

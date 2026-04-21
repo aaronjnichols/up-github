@@ -48,15 +48,15 @@ Atwell.UnifiedPlatform/
 │   │   │   ├── services/  # Shared services
 │   │   │   └── views/     # Page components
 │   │   └── environments/  # Environment configs
-│   ├── CLAUDE.md          # Client development guide
-│   └── AGENTS.md          # Angular best practices
+│   ├── CLAUDE.md          # Claude compatibility entry point
+│   └── AGENTS.md          # Canonical client assistant guidance
 ├── server/                # .NET 10.0 backend
 │   ├── UnifiedPlatform.WebApi/
 │   │   └── Modules/       # Feature modules
 │   ├── UnifiedPlatform.Service/
 │   ├── UnifiedPlatform.DocumentProcessor.Service/
 │   ├── UnifiedPlatform.Data/  # SQL Server database project
-│   └── CLAUDE.md          # Server development guide
+│   └── CLAUDE.md          # Claude compatibility entry point
 ├── scripts/               # Deployment scripts
 ├── azure-pipelines.yml    # Main CI/CD pipeline
 └── azure-pipelines-service.yml
@@ -214,6 +214,8 @@ The workspace includes optimized settings:
 
 The workspace recommends essential extensions:
 - Angular Language Service
+- GitHub Copilot
+- GitHub Copilot Chat
 - C# Dev Kit
 - ESLint & Prettier
 - Tailwind CSS IntelliSense
@@ -248,7 +250,7 @@ dotnet build UnifiedPlatform.sln
 
 ```bash
 cd server
-msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+dotnet build "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj" -c Release
 ```
 
 ### Testing
@@ -291,7 +293,7 @@ dotnet format analyzers UnifiedPlatform.sln --severity warn --verify-no-changes
 
 ### Client Development
 
-See `client/CLAUDE.md` for detailed conventions:
+See `client/AGENTS.md` for detailed conventions. `client/CLAUDE.md` and `client/GEMINI.md` are compatibility entry points that should stay aligned to `AGENTS.md` and the repo Codex config.
 
 - Use standalone components only (no NgModules)
 - Use signals for state management
@@ -302,7 +304,7 @@ See `client/CLAUDE.md` for detailed conventions:
 
 ### Server Development
 
-See `server/CLAUDE.md` for detailed conventions:
+See `server/AGENTS.md` for detailed conventions. `server/CLAUDE.md` is a compatibility entry point; Codex and the `AGENTS.md` files are the source of truth.
 
 - Database models are auto-generated - never edit manually
 - Use Central Package Management (`Directory.Packages.props`)
@@ -323,7 +325,7 @@ See `server/CLAUDE.md` for detailed conventions:
 2. Build the DACPAC:
    ```bash
    cd server
-   msbuild UnifiedPlatform.Data/UnifiedPlatform.Data.sqlproj /p:Configuration=Release
+   dotnet build "UnifiedPlatform.Data\UnifiedPlatform.Data.sqlproj" -c Release
    ```
 3. Regenerate EF Core models with the canonical script:
    ```bash
@@ -340,12 +342,40 @@ See `server/CLAUDE.md` for detailed conventions:
 
 ### Codex Slash Command Setup
 
-Install the `/regen-models` prompt for Codex once per machine:
+Install the repo Codex prompts once per machine:
 
 ```bash
 cd scripts
 .\install-codex-prompts.ps1
 ```
+
+This installs every prompt in `scripts/codex-prompts`, including `/regen-models` and `/finalize`.
+It also configures Git `safe.directory` entries for the current repo and, in the shared `.worktrees` layout, the sibling worktrees directory so Codex does not need to prompt before running safe-directory setup commands during reviews and git operations.
+It also installs `/review-branch`, which uses the repo review workflow for findings-first branch review against `origin/main`.
+
+Codex uses the repo-scoped `.codex/config.toml` for this workspace, so developers do not need to manually edit `~/.codex/config.toml`. Codex is the primary harness for this repository, and the `.codex` config plus the repo `AGENTS.md` files are the source of truth that the other harness compatibility files should mirror. That config enables the `ag-grid`, `angular-cli`, `chrome-devtools`, and `playwright` MCP servers, sets reasoning effort to `medium` by default and `high` in Plan mode, points Codex at `.codex/instructions.md` for repo-specific workflow guidance, and sets `approval_policy = "never"` with `sandbox_mode = "danger-full-access"` so Codex does not stop on sandbox-elevation approval prompts in this trusted repo.
+
+Codex only loads project-scoped config for trusted projects, so trust the repository in Codex and reopen the workspace or restart Codex if the MCP servers or updated instructions do not appear immediately.
+The repo Codex instructions also encourage one-at-a-time clarifying questions during planning conversations. That is a workflow convention from `.codex/instructions.md`, not a dedicated Plan mode prompt-suffix feature in Codex.
+
+### GitHub Copilot Setup
+
+GitHub Copilot is treated as a compatibility layer around the Codex-managed repo guidance.
+
+- Repository-wide Copilot instructions live in `.github/copilot-instructions.md`.
+- Path-specific client and server instructions live under `.github/instructions/`.
+- Reusable Copilot prompt files live under `.github/prompts/`.
+- GitHub-hosted Copilot coding agent setup lives in `.github/workflows/copilot-setup-steps.yml`.
+
+Use the repo `AGENTS.md` files and the Codex config as the source of truth. The Copilot files should mirror those rules rather than defining a competing policy set.
+
+Local-only workflows such as `db-update` and WorktreeManager-managed database rebuilds remain local/Codex-first. GitHub-hosted Copilot setup intentionally installs only cloud-safe dependencies and should not assume access to developer-local SQL Server instances.
+
+### Codex Review Workflow
+
+Use `.\scripts\review-codex-branch.ps1` from repo root to prepare a consistent review context against `origin/main`. The script resolves the merge-base, writes a review context file with changed files, diff stat, branch diff, and any staged or unstaged working tree diffs, then prints the exact `codex exec` command to run.
+
+Review defaults to `origin/main`. If `origin/main` is not available locally, run `git fetch origin main` and rerun the script. You can either copy the printed `codex exec` command or use the installed `/review-branch` prompt as the entry point for the workflow.
 
 ## CI/CD
 
@@ -394,14 +424,15 @@ Builds the UnifiedPlatform.Service Windows service when changes are detected.
 ## Contributing
 
 1. Create a feature branch from `main`
-2. Follow the coding conventions in `client/CLAUDE.md` and `server/CLAUDE.md`
+2. Follow the coding conventions in the root, `client`, and `server` `AGENTS.md` files
 3. Run tests and code quality checks before committing
 4. Ensure all CI/CD checks pass
 5. Submit a pull request to `main`
 
 ## Additional Resources
 
-- Client development guide: `client/CLAUDE.md`
-- Client best practices: `client/AGENTS.md`
-- Server development guide: `server/CLAUDE.md`
+- Root assistant guidance: `AGENTS.md`
+- Client assistant guidance: `client/AGENTS.md`
+- Server assistant guidance: `server/AGENTS.md`
+- Claude/Gemini compatibility entry points: `CLAUDE.md`, `client/CLAUDE.md`, `server/CLAUDE.md`, `client/GEMINI.md`
 - # CI/CD configuration: `azure-pipelines.yml`

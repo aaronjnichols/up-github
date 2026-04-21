@@ -1,6 +1,5 @@
 using Azure.Identity;
 using Azure.Storage.Blobs;
-using Dapper;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +7,7 @@ using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Graph;
 using UnifiedPlatform.Common.Services;
+using UnifiedPlatform.Common.TypeHandlers;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
 using UnifiedPlatform.WebApi.Extensions;
@@ -16,7 +16,6 @@ using UnifiedPlatform.WebApi.Logging.Services;
 using UnifiedPlatform.WebApi.Middleware;
 using UnifiedPlatform.WebApi.Modules;
 using UnifiedPlatform.WebApi.Services;
-using UnifiedPlatform.WebApi.TypeHandlers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -54,7 +53,8 @@ builder.Services.AddCors(options =>
          policy.WithOrigins(clientOrigins!)
                .AllowAnyHeader()
                .AllowAnyMethod()
-               .AllowCredentials();
+               .AllowCredentials()
+               .WithExposedHeaders("traceparent", "request-id", "server-timing", "retry-after");
      });
 });
 
@@ -147,6 +147,8 @@ foreach (var moduleType in moduleTypes)
 
 builder.Services.AddSingleton<IModuleRegistry>(new ModuleRegistry(modules));
 
+DapperTypeHandlerRegistrar.RegisterDateOnlyHandler();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -155,6 +157,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<CorrelationHeadersMiddleware>();
 app.UseCors();
 app.UseAuthentication();
 app.UseClaimsMiddleware();
@@ -164,8 +167,6 @@ app.UseAuthorization();
 app.MapHub<MainHub>("/hubs/main");
 
 app.UseMiddleware<UserActivityTrackingMiddleware>();
-
-SqlMapper.AddTypeHandler(new SqlDateOnlyTypeHandler());
 
 foreach (var module in modules)
 {

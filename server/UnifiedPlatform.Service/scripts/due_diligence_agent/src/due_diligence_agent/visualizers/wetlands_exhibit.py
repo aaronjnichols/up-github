@@ -2,7 +2,7 @@
 NWI Wetlands Exhibit Generator.
 
 Generates professional 8.5x11" PDF exhibits showing wetland polygons
-colored by wetland type (from WETLAND_TYPE field).
+colored by wetland type from the wetlands dataset.
 """
 
 import os
@@ -12,6 +12,8 @@ import contextily as ctx
 import geopandas as gpd
 import matplotlib.pyplot as plt
 
+from ..utils.geo import validate_aoi
+from ..utils.wetlands import find_wetland_type_column
 from ._exhibit_base import (
     PAGE_WIDTH, PAGE_HEIGHT, MARGIN, TITLE_BLOCK_HEIGHT,
     _add_basemap, _add_north_arrow, _add_scale_bar,
@@ -121,7 +123,7 @@ def generate_wetlands_exhibit(
     metadata.setdefault("exhibit_name", "EXHIBIT - WETLANDS MAP")
 
     # 1. Load Data
-    aoi_gdf = gpd.read_file(aoi_path)
+    aoi_gdf = validate_aoi(aoi_path)
     wetlands_gdf = gpd.read_file(wetlands_path)
 
     # Reproject to Web Mercator
@@ -131,12 +133,7 @@ def generate_wetlands_exhibit(
         wetlands_gdf = wetlands_gdf.to_crs(epsg=3857)
 
     # Handle wetland type column - check various possible names
-    wtype_col = None
-    for col in ['WETLAND_TYPE', 'wetland_type', 'Wetland_Type']:
-        if col in wetlands_gdf.columns:
-            wtype_col = col
-            break
-
+    wtype_col = find_wetland_type_column(wetlands_gdf.columns)
     if wtype_col:
         wetlands_gdf["wetland_type_clean"] = wetlands_gdf[wtype_col].fillna("Other").astype(str).str.strip()
         # Map unknown types to "Other"

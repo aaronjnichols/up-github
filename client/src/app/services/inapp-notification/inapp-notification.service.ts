@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { ToastService } from 'app/components/toast/toast.service';
 import { environment } from 'environments/environment';
+import { Observable, tap } from 'rxjs';
 import { InAppNotificationViewModel } from './inapp-notification.viewmodel';
 
 @Injectable({
@@ -67,17 +68,19 @@ export class InAppNotificationService implements OnDestroy {
     this.toastService[notification.toastType](notification.title, notification.body, {
       action: {
         label: 'Mark as Read',
-        onClick: () => this.markAsRead(notification.id),
+        onClick: () => {
+          this.markAsRead(notification.id).subscribe();
+        },
       },
       duration: 10000,
     });
   }
 
-  private markAsRead(id: number): void {
-    this.http.put(`${environment.apiUrl}/notifications/inapp/${id}/read`, {}).subscribe({
-      next: () => {
+  markAsRead(id: number): Observable<void> {
+    return this.http.put<void>(`${environment.apiUrl}/notifications/inapp/${id}/read`, {}).pipe(
+      tap(() => {
         this.unreadCount.update((count) => Math.max(0, count - 1));
-      },
-    });
+      }),
+    );
   }
 }

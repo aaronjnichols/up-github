@@ -9,6 +9,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import {
   ColDef,
   ColumnState,
@@ -18,7 +19,9 @@ import {
   ITextFilterParams,
 } from 'ag-grid-community';
 import { ExcelExportParams } from 'ag-grid-enterprise';
+import { EmailSubscriptionService } from 'app/modules/newProjects/services/email-subscription';
 import { NewProjectsService } from 'app/modules/newProjects/services/new-projects';
+import { EmailSubscriptionViewModel } from 'app/modules/newProjects/viewmodels/email-subscription';
 import {
   ProjectSummary,
   ProjectSummaryWithProfitCenter,
@@ -30,6 +33,7 @@ import { Modal } from 'app/components/modal/modal';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
 import { Table } from 'app/components/table/table';
+import { EmailSubscriptionDialog } from 'app/modules/newProjects/components/email-subscription-dialog';
 import { LevelFilter } from 'app/modules/newProjects/components/level-filter';
 import { OrgCodeFilter } from 'app/modules/newProjects/components/org-code-filter';
 import {
@@ -40,16 +44,48 @@ import {
 import { FlattenedOrgCode } from 'app/modules/newProjects/viewmodels/org-code-flattened';
 import { OrgCodeNode } from 'app/modules/newProjects/viewmodels/org-code-node';
 import { CacheKeys, CacheService } from 'app/services/cache/cache-service';
+import { CurrentUserService } from 'app/services/current-user/current-user-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { endOfWeek, format, parse, startOfWeek, subMonths } from 'date-fns';
 
 type ViewState = 'Projects' | 'Proposals';
 
-const levelCacheKeys: Record<number, CacheKeys> = {
-  1: CacheKeys.NewProjectsLevelOneOrgCodes,
-  2: CacheKeys.NewProjectsLevelTwoOrgCodes,
-  3: CacheKeys.NewProjectsLevelThreeOrgCodes,
-  4: CacheKeys.NewProjectsLevelFourOrgCodes,
-  5: CacheKeys.NewProjectsLevelFiveOrgCodes,
+type ViewCacheKeys = {
+  profitCenters: CacheKeys;
+  gridColumnState: CacheKeys;
+  gridFilterModel: CacheKeys;
+  levelCodes: Record<number, CacheKeys>;
+};
+
+const viewLabels: Record<ViewState, string> = {
+  Projects: 'Projects',
+  Proposals: 'Proposals',
+};
+const viewCacheKeys: Record<ViewState, ViewCacheKeys> = {
+  Projects: {
+    profitCenters: CacheKeys.NewProjectsProjectsSelectedProfitCenters,
+    gridColumnState: CacheKeys.NewProjectsProjectsGridColumnState,
+    gridFilterModel: CacheKeys.NewProjectsProjectsGridFilterModel,
+    levelCodes: {
+      1: CacheKeys.NewProjectsProjectsLevelOneOrgCodes,
+      2: CacheKeys.NewProjectsProjectsLevelTwoOrgCodes,
+      3: CacheKeys.NewProjectsProjectsLevelThreeOrgCodes,
+      4: CacheKeys.NewProjectsProjectsLevelFourOrgCodes,
+      5: CacheKeys.NewProjectsProjectsLevelFiveOrgCodes,
+    },
+  },
+  Proposals: {
+    profitCenters: CacheKeys.NewProjectsProposalsSelectedProfitCenters,
+    gridColumnState: CacheKeys.NewProjectsProposalsGridColumnState,
+    gridFilterModel: CacheKeys.NewProjectsProposalsGridFilterModel,
+    levelCodes: {
+      1: CacheKeys.NewProjectsProposalsLevelOneOrgCodes,
+      2: CacheKeys.NewProjectsProposalsLevelTwoOrgCodes,
+      3: CacheKeys.NewProjectsProposalsLevelThreeOrgCodes,
+      4: CacheKeys.NewProjectsProposalsLevelFourOrgCodes,
+      5: CacheKeys.NewProjectsProposalsLevelFiveOrgCodes,
+    },
+  },
 };
 
 type OrgLevelState = {
@@ -57,15 +93,16 @@ type OrgLevelState = {
   filtering: WritableSignal<boolean>;
   allCodes: WritableSignal<FlattenedOrgCode[]>;
   levelCodes: WritableSignal<OrgLevelCode[]>;
-  selectedCodes: WritableSignal<OrgLevelCode[]>;
+  selectedCodesByView: Record<ViewState, WritableSignal<OrgLevelCode[]>>;
+  selectedCodes: Signal<OrgLevelCode[]>;
   label: Signal<string>;
-  cacheKey: CacheKeys;
 };
 
 @Component({
   selector: 'app-new-projects-index',
   imports: [
     DateRangePicker,
+    EmailSubscriptionDialog,
     FormsModule,
     Icon,
     LevelFilter,
@@ -81,7 +118,30 @@ type OrgLevelState = {
         <app-nav-bar
           [pageTitle]="'New Projects/Proposals'"
           [showFeedback]="true"
-          [showHelp]="false" />
+          [showHelp]="false">
+          @if (canManageSubscriptions()) {
+            <div class="flex w-full flex-wrap items-center gap-2">
+              @for (state of subscriptionStates(); track state.view) {
+                <div class="indicator">
+                  @if (state.status === 'Subscribed') {
+                    <span class="indicator-item badge badge-success">
+                      <app-icon iconCode="check" [size]="12" />
+                    </span>
+                  }
+                  <button
+                    (click)="openSubscriptionDialog(state.view)"
+                    class="btn btn-sm"
+                    [class.btn-primary]="viewState() === state.view"
+                    [class.btn-soft]="viewState() !== state.view"
+                    type="button">
+                    <app-icon [iconCode]="state.subscription ? 'edit' : 'mail'" />
+                    {{ state.label }} Email
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </app-nav-bar>
       </ng-template>
       <div class="flex h-full flex-auto flex-col space-y-2 px-2 py-2">
         <div class="flex justify-between">
@@ -124,7 +184,7 @@ type OrgLevelState = {
               [disabled]="!hasSettingsSaved()"
               class="btn btn-sm btn-neutral">
               <app-icon iconCode="restart_alt" />
-              Reset Settings
+              Reset {{ viewState() }}
             </button>
           </div>
           <div class="flex">
@@ -208,13 +268,27 @@ type OrgLevelState = {
         (closed)="state.filtering.set(false)"
         (saved)="saveSelectedLevelOrgCodes(state.level, $event)" />
     }
+    @if (canManageSubscriptions()) {
+      <app-email-subscription-dialog
+        [(visible)]="subscribing"
+        [currentFilterConfig]="buildCurrentFilterConfig(subscriptionDialogView())"
+        [chargeType]="subscriptionDialogChargeType()"
+        [existingSubscription]="editableSubscription()"
+        [subscriptionLabel]="subscriptionDialogViewLabel()"
+        (saved)="onSubscriptionSaved()" />
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class NewProjectsIndexComponent implements OnInit {
+  private readonly activatedRoute = inject(ActivatedRoute);
   private readonly cacheService = inject(CacheService);
+  private readonly currentUserService = inject(CurrentUserService);
+  private readonly emailSubscriptionService = inject(EmailSubscriptionService);
   private readonly newProjectsService = inject(NewProjectsService);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
+  protected canManageSubscriptions = signal(false);
   protected selectedDate = signal<string>(new Date().toISOString());
   protected startDate = signal<Date>(this.getMondayOfWeek(this.selectedDate()));
   protected endDate = signal<Date>(this.getFollowingSunday(this.selectedDate()));
@@ -222,17 +296,31 @@ export default class NewProjectsIndexComponent implements OnInit {
   protected minDate = computed(() => {
     subMonths(this.maxDate(), 3);
   });
+  protected viewState = signal<ViewState>('Projects');
   protected filteringByProfitCenter = signal<boolean>(false);
+  protected selectedOrgCodesByView = {
+    Projects: signal<FlattenedOrgCode[]>([]),
+    Proposals: signal<FlattenedOrgCode[]>([]),
+  };
+  protected selectedOrgCodes = computed(() => this.selectedOrgCodesByView[this.viewState()]());
+  protected gridFilterModelsByView = {
+    Projects: signal<Record<string, unknown>>(this.getDefaultGridFilterModel()),
+    Proposals: signal<Record<string, unknown>>(this.getDefaultGridFilterModel()),
+  };
   protected orgLevelStates: OrgLevelState[] = [1, 2, 3, 4, 5].map((level) => {
     const l = level as OrgLevelNumber;
+    const selectedCodesByView = {
+      Projects: signal<OrgLevelCode[]>([]),
+      Proposals: signal<OrgLevelCode[]>([]),
+    };
     return {
       level: l,
       filtering: signal(false),
       allCodes: signal<FlattenedOrgCode[]>([]),
       levelCodes: signal<OrgLevelCode[]>([]),
-      selectedCodes: signal<OrgLevelCode[]>([]),
+      selectedCodesByView,
+      selectedCodes: computed(() => selectedCodesByView[this.viewState()]()),
       label: computed(() => this.orgLevels().find((x) => x.level === l)?.label || `Level ${l}`),
-      cacheKey: levelCacheKeys[l],
     };
   });
 
@@ -240,13 +328,16 @@ export default class NewProjectsIndexComponent implements OnInit {
     const levels = this.orgLevels().map((l) => l.level);
     return this.orgLevelStates.filter((s) => levels.includes(s.level));
   });
-
   protected orgCodeHierarchy = signal<OrgCodeNode[]>([]);
   protected flattenedOrgCodes = signal<FlattenedOrgCode[]>([]);
-  protected selectedOrgCodes = signal<FlattenedOrgCode[]>([]);
   protected projectSummaries = signal<ProjectSummaryWithProfitCenter[]>([]);
+  protected activeDataset = computed(() =>
+    this.projectSummaries().filter(
+      (x) => x.chargeType === this.getChargeTypeForView(this.viewState()),
+    ),
+  );
   protected projectsToDisplay = computed(() => {
-    let projectSummaries = this.projectSummaries();
+    let projectSummaries = this.activeDataset();
     const selectedProfitCenterIds = this.selectedOrgCodes().map((x) => x.fullCode);
 
     if (selectedProfitCenterIds.length) {
@@ -267,17 +358,43 @@ export default class NewProjectsIndexComponent implements OnInit {
       }
     });
 
-    if (this.viewState() === 'Projects') {
-      return projectSummaries.filter((x) => x.chargeType === 'R');
-    } else {
-      return projectSummaries.filter((x) => x.chargeType === 'P');
-    }
+    return projectSummaries;
   });
-  protected viewState = signal<ViewState>('Projects');
   protected exporting = signal(false);
   protected exportDescription = signal(true);
   protected orgFilterUpdated = signal<boolean>(false);
   protected orgLevels = signal<OrgLevel[]>([]);
+  protected subscribing = signal(false);
+  protected subscriptionDialogView = signal<ViewState>('Projects');
+  protected subscriptions = signal<EmailSubscriptionViewModel[]>([]);
+  protected subscriptionsByView = computed(() => {
+    const sorted = this.subscriptions()
+      .slice()
+      .sort((a, b) => b.modifiedUtc - a.modifiedUtc);
+
+    return {
+      Projects: sorted.find((x) => this.getChargeTypeFromSubscription(x) === 'R') ?? null,
+      Proposals: sorted.find((x) => this.getChargeTypeFromSubscription(x) === 'P') ?? null,
+    } as Record<ViewState, EmailSubscriptionViewModel | null>;
+  });
+  protected editableSubscription = computed(
+    () => this.subscriptionsByView()[this.subscriptionDialogView()],
+  );
+  protected subscriptionDialogChargeType = computed(() =>
+    this.getChargeTypeForView(this.subscriptionDialogView()),
+  );
+  protected subscriptionDialogViewLabel = computed(() => viewLabels[this.subscriptionDialogView()]);
+  protected subscriptionStates = computed(() =>
+    (['Projects', 'Proposals'] as ViewState[]).map((view) => {
+      const subscription = this.subscriptionsByView()[view];
+      return {
+        view,
+        label: viewLabels[view],
+        subscription,
+        status: subscription ? (subscription.isActive ? 'Subscribed' : 'Paused') : 'Not Subscribed',
+      };
+    }),
+  );
   protected gridStateChanged = signal<number>(0);
   protected hasSettingsSaved = computed(() => {
     this.gridStateChanged();
@@ -289,10 +406,9 @@ export default class NewProjectsIndexComponent implements OnInit {
       return true;
     }
 
-    const columnState = this.cacheService.retrieve<ColumnState[]>(
-      CacheKeys.NewProjectsGridColumnState,
-    );
-    const filterModel = this.cacheService.retrieve<unknown>(CacheKeys.NewProjectsGridFilterModel);
+    const cacheKeys = this.getViewCacheKeys(this.viewState());
+    const columnState = this.cacheService.retrieve<ColumnState[]>(cacheKeys.gridColumnState);
+    const filterModel = this.cacheService.retrieve<unknown>(cacheKeys.gridFilterModel);
 
     return (columnState && columnState.length > 0) || filterModel !== null;
   });
@@ -359,7 +475,6 @@ export default class NewProjectsIndexComponent implements OnInit {
   private isInitialLoad = true;
   private orgLevelsInitialized = false;
   private projectsLoaded = false;
-  private hasRestoredGridState = false;
 
   colDefs: ColDef<ProjectSummaryWithProfitCenter>[] = [
     {
@@ -465,6 +580,26 @@ export default class NewProjectsIndexComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    const initialView = this.getInitialView();
+    this.viewState.set(initialView);
+    this.subscriptionDialogView.set(initialView);
+    this.loadCachedGridFilterModels();
+    this.currentUserService.getUser().subscribe({
+      next: (user) => {
+        const canManageSubscriptions = user.claims.includes('NEWPROJECTS_SUBSCRIPTION');
+        this.canManageSubscriptions.set(canManageSubscriptions);
+        if (canManageSubscriptions) {
+          this.loadSubscriptions();
+          return;
+        }
+        this.subscriptions.set([]);
+      },
+      error: () => {
+        this.canManageSubscriptions.set(false);
+        this.subscriptions.set([]);
+      },
+    });
+    this.telemetryContextService.recordAction('submit', 'Loaded New Projects View');
     this.newProjectsService.getFlattenedOrgCodes().subscribe({
       next: (flattenedOrgCodes) => {
         const uniqueLevels = new Map<OrgLevelNumber, string>();
@@ -508,24 +643,13 @@ export default class NewProjectsIndexComponent implements OnInit {
 
         this.colDefs = [...orgLevelColumns, ...this.colDefs];
         this.flattenedOrgCodes.set(flattenedOrgCodes);
-        this.loadProjects();
         this.orgLevelsInitialized = true;
-        this.tryRestoreGridState();
-        const cachedSelectedOrgCodes = this.cacheService.retrieve<string[]>(
-          CacheKeys.NewProjectsSelectedProfitCenters,
-        );
-
-        if (cachedSelectedOrgCodes && cachedSelectedOrgCodes.length) {
-          this.updateSelectedOrgCodes(flattenedOrgCodes, cachedSelectedOrgCodes);
-        }
-
-        this.loadOrgLevelFilters();
+        this.loadCachedOrgFilters(flattenedOrgCodes);
+        this.loadProjects();
       },
       error: () => {
-        // Even though the org codes failed to load, we can still load the projects.
         this.loadProjects();
         this.orgLevelsInitialized = true;
-        this.tryRestoreGridState();
       },
     });
     this.newProjectsService.getOrgCodeHierarchy().subscribe({
@@ -535,11 +659,15 @@ export default class NewProjectsIndexComponent implements OnInit {
     });
   }
 
-  updateSelectedOrgCodes(flattenedOrgCodes: FlattenedOrgCode[], selectedOrgCodeIds: string[]) {
+  updateSelectedOrgCodes(
+    view: ViewState,
+    flattenedOrgCodes: FlattenedOrgCode[],
+    selectedOrgCodeIds: string[],
+  ) {
     const selectedOrgCodes = flattenedOrgCodes.filter((x) =>
       selectedOrgCodeIds.includes(x.fullCode),
     );
-    this.selectedOrgCodes.set(selectedOrgCodes);
+    this.selectedOrgCodesByView[view].set(selectedOrgCodes);
   }
 
   getOrgLevelCodes(level: OrgLevelNumber): OrgLevelCode[] {
@@ -555,52 +683,46 @@ export default class NewProjectsIndexComponent implements OnInit {
     return Array.from(orgCodeMap.entries()).map(([code, name]) => ({ code, label: name }));
   }
 
-  loadOrgLevelFilters() {
-    this.orgLevelStates.forEach((state) => {
-      const cached = this.cacheService.retrieve<OrgLevelCode[]>(state.cacheKey);
-      state.selectedCodes.set(cached ?? []);
-    });
-  }
-
   onGridReady(event: GridReadyEvent) {
     this.gridApi = event.api;
-    this.isInitialLoad = true;
-    this.tryRestoreGridState();
+    this.restoreGridState(this.viewState());
   }
 
   loadProjects() {
+    this.telemetryContextService.setOperationContext(
+      'NewProjects.Project.LoadByDateRange',
+      'newProjects',
+    );
+    this.telemetryContextService.recordAction('submit', 'Loaded New Projects Dataset');
     this.newProjectsService
       .getProjectSummariesForDateRange(this.startDate(), this.endDate())
       .subscribe({
         next: (results) => {
           this.projectSummaries.set(results);
           this.projectsLoaded = true;
-          setTimeout(() => this.tryRestoreGridState(), 0);
+          setTimeout(() => this.restoreGridState(this.viewState()), 0);
         },
       });
   }
 
   protected resetSettings() {
+    const view = this.viewState();
+    const cacheKeys = this.getViewCacheKeys(view);
+    this.telemetryContextService.recordAction('click', 'Reset New Projects Settings');
     this.isInitialLoad = true;
-    this.cacheService.store(CacheKeys.NewProjectsSelectedProfitCenters, []);
+    this.cacheService.store(cacheKeys.profitCenters, []);
+    this.selectedOrgCodesByView[view].set([]);
     this.orgLevelStates.forEach((state) => {
-      this.cacheService.store(state.cacheKey, []);
-      state.selectedCodes.set([]);
+      this.cacheService.store(cacheKeys.levelCodes[state.level], []);
+      state.selectedCodesByView[view].set([]);
     });
-    this.cacheService.store(CacheKeys.NewProjectsGridColumnState, []);
-    this.cacheService.store(CacheKeys.NewProjectsGridFilterModel, null);
-
-    this.selectedOrgCodes.set([]);
+    this.cacheService.store(cacheKeys.gridColumnState, []);
+    this.cacheService.store(cacheKeys.gridFilterModel, null);
+    this.gridFilterModelsByView[view].set(this.getDefaultGridFilterModel());
 
     if (this.gridApi) {
       this.gridApi.resetColumnState();
-      this.gridApi.setFilterModel({
-        contract: {
-          filterType: 'number',
-          type: 'greaterThan',
-          filter: 5000,
-        },
-      });
+      this.gridApi.setFilterModel(this.getDefaultGridFilterModel());
     }
 
     setTimeout(() => {
@@ -610,25 +732,38 @@ export default class NewProjectsIndexComponent implements OnInit {
   }
 
   clearOrgCodeFilter() {
-    this.cacheService.store(CacheKeys.NewProjectsSelectedProfitCenters, []);
-    this.updateSelectedOrgCodes(this.flattenedOrgCodes(), []);
+    const view = this.viewState();
+    this.cacheService.store(this.getViewCacheKeys(view).profitCenters, []);
+    this.updateSelectedOrgCodes(view, this.flattenedOrgCodes(), []);
+    this.telemetryContextService.recordAction('apply-filter', 'Cleared Profit Center Filter');
     this.filteringByProfitCenter.set(false);
   }
 
   saveOrgCodeFilter(selectedOrgCodeIds: string[]) {
-    this.cacheService.store(CacheKeys.NewProjectsSelectedProfitCenters, selectedOrgCodeIds);
-    this.updateSelectedOrgCodes(this.flattenedOrgCodes(), selectedOrgCodeIds);
+    const view = this.viewState();
+    this.cacheService.store(this.getViewCacheKeys(view).profitCenters, selectedOrgCodeIds);
+    this.updateSelectedOrgCodes(view, this.flattenedOrgCodes(), selectedOrgCodeIds);
+    this.telemetryContextService.recordAction('apply-filter', 'Saved Profit Center Filter');
     this.filteringByProfitCenter.set(false);
   }
 
   dateRangeSelected(range: { startDate: Date; endDate: Date }) {
+    this.telemetryContextService.recordAction('apply-filter', 'Updated New Projects Date Range');
     this.startDate.set(range.startDate);
     this.endDate.set(range.endDate);
     this.loadProjects();
   }
 
   updateViewState(state: ViewState) {
+    if (state === this.viewState()) {
+      return;
+    }
+
+    this.persistGridState();
+    this.telemetryContextService.recordAction('click', `Changed New Projects View to ${state}`);
     this.viewState.set(state);
+    this.subscriptionDialogView.set(state);
+    setTimeout(() => this.restoreGridState(state), 0);
   }
 
   getMondayOfWeek(date: string) {
@@ -649,22 +784,34 @@ export default class NewProjectsIndexComponent implements OnInit {
   clearSelectedLevelOrgCodes(level: OrgLevelNumber) {
     const state = this.orgLevelStates.find((s) => s.level === level);
     if (state) {
+      const view = this.viewState();
+      this.telemetryContextService.recordAction(
+        'apply-filter',
+        `Cleared New Projects Org Level ${level} Filter`,
+      );
       state.filtering.set(false);
-      this.cacheService.store(state.cacheKey, []);
-      state.selectedCodes.set([]);
+      this.cacheService.store(this.getViewCacheKeys(view).levelCodes[level], []);
+      state.selectedCodesByView[view].set([]);
     }
   }
 
   saveSelectedLevelOrgCodes(level: OrgLevelNumber, selectedOrgLevelCodes: OrgLevelCode[]) {
     const state = this.orgLevelStates.find((s) => s.level === level);
     if (state) {
+      const view = this.viewState();
+      this.telemetryContextService.recordAction(
+        'apply-filter',
+        `Saved New Projects Org Level ${level} Filter`,
+      );
       state.filtering.set(false);
-      this.cacheService.store(state.cacheKey, selectedOrgLevelCodes);
-      state.selectedCodes.set(selectedOrgLevelCodes);
+      this.cacheService.store(this.getViewCacheKeys(view).levelCodes[level], selectedOrgLevelCodes);
+      state.selectedCodesByView[view].set(selectedOrgLevelCodes);
     }
   }
 
   exportAsExcel() {
+    this.telemetryContextService.setOperationContext('NewProjects.Project.Export', 'newProjects');
+    this.telemetryContextService.recordAction('submit', 'Exported New Projects Grid to Excel');
     const dateRange = `${format(this.startDate(), 'MM-dd-yyyy')}_to_${format(this.endDate(), 'MM-dd-yyyy')}`;
     const fileName =
       this.viewState() === 'Projects'
@@ -735,58 +882,165 @@ export default class NewProjectsIndexComponent implements OnInit {
     return true;
   }
 
-  private persistGridState() {
+  private persistGridState(view = this.viewState()) {
     if (!this.gridApi || this.isInitialLoad) {
       return;
     }
 
-    this.cacheService.store(CacheKeys.NewProjectsGridColumnState, this.gridApi.getColumnState());
-    this.cacheService.store(CacheKeys.NewProjectsGridFilterModel, this.gridApi.getFilterModel());
+    const cacheKeys = this.getViewCacheKeys(view);
+    const filterModel = this.gridApi.getFilterModel() as Record<string, unknown>;
+    this.cacheService.store(cacheKeys.gridColumnState, this.gridApi.getColumnState());
+    this.cacheService.store(cacheKeys.gridFilterModel, filterModel);
+    this.gridFilterModelsByView[view].set(filterModel);
     this.gridStateChanged.update((x) => x + 1);
   }
 
-  private restoreGridState() {
-    if (!this.gridApi) {
+  private restoreGridState(view: ViewState) {
+    if (!this.gridApi || !this.orgLevelsInitialized || !this.projectsLoaded) {
       return;
     }
 
-    const columnState = this.cacheService.retrieve<ColumnState[]>(
-      CacheKeys.NewProjectsGridColumnState,
-    );
-    const filterModel = this.cacheService.retrieve<unknown>(CacheKeys.NewProjectsGridFilterModel);
+    const cacheKeys = this.getViewCacheKeys(view);
+    const columnState = this.cacheService.retrieve<ColumnState[]>(cacheKeys.gridColumnState) ?? [];
+    const filterModel =
+      this.gridFilterModelsByView[view]() ||
+      this.cacheService.retrieve<Record<string, unknown>>(cacheKeys.gridFilterModel) ||
+      this.getDefaultGridFilterModel();
+
+    this.isInitialLoad = true;
 
     if (columnState && columnState.length) {
       this.gridApi.applyColumnState({ state: columnState, applyOrder: true });
-    }
-
-    if (filterModel && Object.keys(filterModel).length > 0) {
-      this.gridApi.setFilterModel(filterModel);
     } else {
-      this.gridApi.setFilterModel({
-        contract: {
-          filterType: 'number',
-          type: 'greaterThan',
-          filter: 5000,
-        },
-      });
-    }
-  }
-
-  private tryRestoreGridState() {
-    if (
-      !this.gridApi ||
-      !this.orgLevelsInitialized ||
-      !this.projectsLoaded ||
-      this.hasRestoredGridState
-    ) {
-      return;
+      this.gridApi.resetColumnState();
     }
 
-    this.hasRestoredGridState = true;
-    this.restoreGridState();
+    this.gridApi.setFilterModel(filterModel);
+    this.gridFilterModelsByView[view].set(filterModel);
     setTimeout(() => {
       this.isInitialLoad = false;
       this.gridStateChanged.update((x) => x + 1);
     }, 0);
+  }
+
+  protected buildCurrentFilterConfig(view = this.subscriptionDialogView()): unknown {
+    const orgLevelStates: Record<number, unknown[]> = {};
+    const orgLevelLabels: Record<number, string> = {};
+    this.activeOrgLevelStates().forEach((state) => {
+      const selectedCodes = state.selectedCodesByView[view]();
+      if (selectedCodes.length > 0) {
+        orgLevelStates[state.level] = selectedCodes;
+        orgLevelLabels[state.level] = state.label();
+      }
+    });
+
+    return {
+      agGridFilterModel: this.gridFilterModelsByView[view](),
+      agGridFieldLabels: this.buildAgGridFieldLabels(),
+      profitCenters: this.selectedOrgCodesByView[view]().map((x) => x.fullCode),
+      orgLevels: orgLevelStates,
+      orgLevelLabels,
+    };
+  }
+
+  private buildAgGridFieldLabels(): Record<string, string> {
+    return this.colDefs.reduce<Record<string, string>>((acc, colDef) => {
+      const field = colDef.field;
+      if (!field || typeof field !== 'string') {
+        return acc;
+      }
+      const headerName = colDef.headerName?.trim();
+      acc[field] = headerName && headerName.length ? headerName : this.formatGridFieldName(field);
+      return acc;
+    }, {});
+  }
+
+  private formatGridFieldName(field: string): string {
+    return field
+      .replace(/([A-Z])/g, ' $1')
+      .replace(/^./, (s) => s.toUpperCase())
+      .trim();
+  }
+
+  protected openSubscriptionDialog(view: ViewState): void {
+    if (!this.canManageSubscriptions()) {
+      return;
+    }
+
+    this.subscriptionDialogView.set(view);
+    this.subscribing.set(true);
+  }
+
+  protected onSubscriptionSaved(): void {
+    this.loadSubscriptions();
+  }
+
+  private loadCachedGridFilterModels(): void {
+    (['Projects', 'Proposals'] as ViewState[]).forEach((view) => {
+      const cacheKeys = this.getViewCacheKeys(view);
+      const filterModel =
+        this.cacheService.retrieve<Record<string, unknown>>(cacheKeys.gridFilterModel) ??
+        this.getDefaultGridFilterModel();
+      this.gridFilterModelsByView[view].set(filterModel);
+    });
+  }
+
+  private loadCachedOrgFilters(flattenedOrgCodes: FlattenedOrgCode[]): void {
+    (['Projects', 'Proposals'] as ViewState[]).forEach((view) => {
+      const cacheKeys = this.getViewCacheKeys(view);
+      const selectedOrgCodeIds =
+        this.cacheService.retrieve<string[]>(cacheKeys.profitCenters) ?? [];
+      this.updateSelectedOrgCodes(view, flattenedOrgCodes, selectedOrgCodeIds);
+
+      this.orgLevelStates.forEach((state) => {
+        const cached =
+          this.cacheService.retrieve<OrgLevelCode[]>(cacheKeys.levelCodes[state.level]) ?? [];
+        state.selectedCodesByView[view].set(cached);
+      });
+    });
+  }
+
+  private getChargeTypeForView(view: ViewState): 'R' | 'P' {
+    return view === 'Projects' ? 'R' : 'P';
+  }
+
+  private getChargeTypeFromSubscription(subscription: EmailSubscriptionViewModel): 'R' | 'P' {
+    const filterConfig = subscription.filterConfig as Partial<{ chargeType: string }> | undefined;
+    return filterConfig?.chargeType === 'P' ? 'P' : 'R';
+  }
+
+  private getViewCacheKeys(view: ViewState): ViewCacheKeys {
+    return viewCacheKeys[view];
+  }
+
+  private getDefaultGridFilterModel(): Record<string, unknown> {
+    return {
+      contract: {
+        filterType: 'number',
+        type: 'greaterThan',
+        filter: 5000,
+      },
+    };
+  }
+
+  private getInitialView(): ViewState {
+    const requestedView = this.activatedRoute.snapshot.queryParamMap
+      .get('view')
+      ?.trim()
+      .toLowerCase();
+    return requestedView === 'proposals' ? 'Proposals' : 'Projects';
+  }
+
+  protected loadSubscriptions(): void {
+    if (!this.canManageSubscriptions()) {
+      this.subscriptions.set([]);
+      return;
+    }
+
+    this.emailSubscriptionService.getSubscriptions().subscribe({
+      next: (subscriptions) => {
+        this.subscriptions.set(subscriptions);
+      },
+    });
   }
 }

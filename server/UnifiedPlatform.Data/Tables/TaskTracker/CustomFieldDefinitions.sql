@@ -17,6 +17,8 @@ CREATE TABLE [TaskTracker].[CustomFieldDefinitions]
     CONSTRAINT [FK_CustomFieldDefinitions_Projects] FOREIGN KEY ([ProjectId]) REFERENCES [TaskTracker].[Projects] ([Id]),
     CONSTRAINT [FK_CustomFieldDefinitions_EntraUsers] FOREIGN KEY ([OwnerEntraUserId]) REFERENCES [dbo].[EntraUsers] ([Id]),
     CONSTRAINT [CK_CustomFieldDefinitions_FieldType] CHECK ([FieldType] = N'Dropdown'
+                                                            OR [FieldType] = N'Employee'
+                                                            OR [FieldType] = N'Date'
                                                             OR [FieldType] = N'Number'
                                                             OR [FieldType] = N'Text'
                                                             OR [FieldType] = N'Boolean'),

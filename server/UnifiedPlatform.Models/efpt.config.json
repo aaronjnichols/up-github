@@ -99,6 +99,10 @@
       "ObjectType": 0
     },
     {
+      "Name": "[dbo].[EmailSubscriptions]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[dbo].[EntraUsers]",
       "ObjectType": 0
     },
@@ -132,6 +136,10 @@
     },
     {
       "Name": "[dbo].[Roles]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[dbo].[WeeklyErrorsReport]",
       "ObjectType": 0
     },
     {
@@ -183,6 +191,14 @@
     },
     {
       "Name": "[DueDiligence].[Services]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[NetworkMonitor].[CollectorHeartbeats]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[NetworkMonitor].[Collectors]",
       "ObjectType": 0
     },
     {
@@ -270,7 +286,19 @@
       "ObjectType": 0
     },
     {
+      "Name": "[TaskTracker].[ProcessedEmails]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectMailboxConnections]",
+      "ObjectType": 0
+    },
+    {
       "Name": "[TaskTracker].[ProjectMembers]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[ProjectNotificationSettings]",
       "ObjectType": 0
     },
     {
@@ -303,6 +331,10 @@
     },
     {
       "Name": "[TaskTracker].[TaskAssignees]",
+      "ObjectType": 0
+    },
+    {
+      "Name": "[TaskTracker].[TaskAttachments]",
       "ObjectType": 0
     },
     {

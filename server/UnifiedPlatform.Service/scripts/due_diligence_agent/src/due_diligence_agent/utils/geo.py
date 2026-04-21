@@ -1,16 +1,33 @@
 import os
 import zipfile
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import geopandas as gpd
+import pandas as pd
 import requests
 from pyproj import Transformer
-from shapely.geometry import GeometryCollection, MultiPolygon, Point, Polygon, mapping
+from shapely.geometry import (
+    GeometryCollection,
+    LineString,
+    MultiLineString,
+    MultiPolygon,
+    Point,
+    Polygon,
+    mapping,
+)
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import polygonize, transform, unary_union
+
+try:
+    import pyogrio
+except ImportError:  # pragma: no cover - exercised via helper patching in tests
+    pyogrio = None
 
 _VALID_GEOMETRY_TYPES = {"Polygon", "MultiPolygon"}
+_SUPPORTED_AOI_GEOMETRY_TYPES = _VALID_GEOMETRY_TYPES | {"LineString", "MultiLineString"}
 _REQUIRED_SHP_COMPONENTS = {".shp", ".shx", ".dbf", ".prj"}
 _MAX_EXTRACT_BYTES = 500 * 1024 * 1024  # 500 MB limit
+_KML_READ_DRIVERS = ("LIBKML", "KML")
 
 _CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
 _TIGER_STATE_COUNTY_URL = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer"
@@ -106,33 +123,93 @@ def validate_aoi(aoi_path: str) -> gpd.GeoDataFrame:
     Raises:
         ValueError: If the file has no CRS or contains non-polygon geometries.
     """
-    gdf = gpd.read_file(aoi_path)
-
-    if len(gdf) == 0:
-        raise ValueError(f"AOI file is empty: {aoi_path}")
-
-    # Check for missing CRS
-    if gdf.crs is None:
-        raise ValueError(
-            f"AOI file has no coordinate reference system (CRS) defined: {aoi_path}. "
-            "Please define a CRS for the file (e.g., EPSG:4326 for WGS84)."
-        )
-
-    # Check geometry types
-    geom_types = set(gdf.geometry.geom_type)
-    invalid_types = geom_types - _VALID_GEOMETRY_TYPES
-
-    if invalid_types:
-        raise ValueError(
-            f"AOI must contain polygon geometries, but found: {', '.join(sorted(invalid_types))}. "
-            "Please provide a polygon or multipolygon AOI file."
-        )
-
-    # Reproject to WGS84 if needed
-    if gdf.crs.to_epsg() != 4326:
-        gdf = gdf.to_crs("EPSG:4326")
-
+    gdf, _ = _load_validated_aoi(aoi_path)
     return gdf
+
+
+def normalize_aoi_path(aoi_path: str, output_dir: str) -> Tuple[str, gpd.GeoDataFrame, bool]:
+    """
+    Normalize an AOI path to a polygon shapefile when linework conversion is needed
+    or when KML input must be canonicalized for downstream readers.
+
+    Args:
+        aoi_path: Path to the input AOI file.
+        output_dir: Directory where the derived shapefile should be written.
+
+    Returns:
+        Tuple of (effective_aoi_path, validated_gdf, was_polygonized).
+    """
+    gdf, was_polygonized = _load_validated_aoi(aoi_path)
+
+    if not was_polygonized and not _is_kml_path(aoi_path):
+        return aoi_path, gdf, False
+
+    os.makedirs(output_dir, exist_ok=True)
+    normalized_path = os.path.join(output_dir, "normalized_aoi.shp")
+    _delete_shapefile_family(normalized_path)
+    gdf.loc[:, ["geometry"]].to_file(normalized_path, driver="ESRI Shapefile")
+    return normalized_path, gdf, was_polygonized
+
+
+def _is_kml_path(aoi_path: str) -> bool:
+    """Return True when the AOI path points to a KML file."""
+    return os.path.splitext(aoi_path)[1].lower() == ".kml"
+
+
+def _get_kml_read_driver() -> str:
+    """Return the configured GDAL KML driver name for pyogrio-backed reads."""
+    if pyogrio is None:
+        raise ValueError(
+            "KML AOI support is unavailable because pyogrio is not installed in this environment."
+        )
+
+    available_drivers = pyogrio.list_drivers()
+    for driver_name in _KML_READ_DRIVERS:
+        driver_mode = available_drivers.get(driver_name)
+        if driver_mode and "r" in driver_mode:
+            return driver_name
+
+    raise ValueError(
+        "KML AOI support is unavailable because the GDAL KML driver is not enabled in this environment."
+    )
+
+
+def _read_kml_file(aoi_path: str) -> gpd.GeoDataFrame:
+    """Read a KML AOI through pyogrio and combine all non-empty layers."""
+    driver_name = _get_kml_read_driver()
+
+    try:
+        layer_frames: List[gpd.GeoDataFrame] = []
+        layer_infos = pyogrio.list_layers(aoi_path)
+        for layer_info in layer_infos:
+            layer_name = str(layer_info[0])
+            layer_gdf = gpd.read_file(
+                aoi_path,
+                engine="pyogrio",
+                driver=driver_name,
+                layer=layer_name,
+            )
+            if not layer_gdf.empty:
+                layer_frames.append(layer_gdf)
+
+        if not layer_frames:
+            layer_frames.append(gpd.read_file(aoi_path, engine="pyogrio", driver=driver_name))
+    except Exception as exc:
+        raise ValueError(f"Failed to read KML AOI '{aoi_path}': {exc}") from exc
+
+    if not layer_frames:
+        return gpd.GeoDataFrame({"geometry": []})
+
+    combined = pd.concat(layer_frames, ignore_index=True)
+    crs = next((frame.crs for frame in layer_frames if frame.crs is not None), None)
+    return gpd.GeoDataFrame(combined, geometry="geometry", crs=crs)
+
+
+def _read_aoi_file(aoi_path: str) -> gpd.GeoDataFrame:
+    """Read an AOI file with explicit handling for KML inputs."""
+    if _is_kml_path(aoi_path):
+        return _read_kml_file(aoi_path)
+    return gpd.read_file(aoi_path)
 
 
 def _get_state_from_point(point: Point):
@@ -293,6 +370,106 @@ def _flatten_polygons(geom: BaseGeometry) -> List[Polygon]:
     raise ValueError(f"Unsupported geometry type for query: {geom.geom_type}")
 
 
+def _flatten_lines(geom: BaseGeometry) -> List[LineString]:
+    """Return a list of LineString objects extracted from geom."""
+    if isinstance(geom, LineString):
+        return [geom]
+    if isinstance(geom, MultiLineString):
+        return list(geom.geoms)
+    if isinstance(geom, GeometryCollection):
+        lines: List[LineString] = []
+        for part in geom.geoms:
+            lines.extend(_flatten_lines(part))
+        return lines
+    return []
+
+
+def _force_2d_geometry(geom: BaseGeometry) -> BaseGeometry:
+    """Drop Z values from a geometry while preserving XY coordinates."""
+    if geom is None or geom.is_empty or not getattr(geom, "has_z", False):
+        return geom
+    return transform(lambda x, y, z=None: (x, y), geom)
+
+
+def _force_2d_gdf(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Return a copy of the GeoDataFrame with all geometries forced to 2D."""
+    gdf_2d = gdf.copy()
+    gdf_2d.geometry = gdf_2d.geometry.apply(_force_2d_geometry)
+    return gdf_2d
+
+
+def _normalize_aoi_geometries(gdf: gpd.GeoDataFrame) -> Tuple[gpd.GeoDataFrame, bool]:
+    """Normalize supported AOI geometries into polygon features."""
+    geom_types = set(gdf.geometry.geom_type)
+    invalid_types = geom_types - _SUPPORTED_AOI_GEOMETRY_TYPES
+
+    if invalid_types:
+        raise ValueError(
+            "AOI must contain polygon geometries or closed polyline boundaries, "
+            f"but found: {', '.join(sorted(invalid_types))}."
+        )
+
+    if geom_types and geom_types <= _VALID_GEOMETRY_TYPES:
+        return gdf, False
+
+    polygon_parts: List[Polygon] = []
+    line_parts: List[LineString] = []
+
+    for geom in gdf.geometry:
+        if geom is None or geom.is_empty:
+            continue
+        if geom.geom_type in _VALID_GEOMETRY_TYPES or geom.geom_type == "GeometryCollection":
+            polygon_parts.extend(_flatten_polygons(geom))
+        line_parts.extend(_flatten_lines(geom))
+
+    if line_parts:
+        polygonized_parts = list(polygonize(unary_union(line_parts)))
+        if not polygonized_parts:
+            raise ValueError(
+                "AOI linework could not be converted to polygon geometry. "
+                "Please ensure the CAD polylines form one or more closed boundaries."
+            )
+        polygon_parts.extend(polygonized_parts)
+
+    if not polygon_parts:
+        raise ValueError("AOI file does not contain any polygon area after normalization.")
+
+    normalized_geom = unary_union(polygon_parts)
+    normalized_parts = _flatten_polygons(normalized_geom)
+    normalized_gdf = gpd.GeoDataFrame({"geometry": normalized_parts}, crs=gdf.crs)
+    return normalized_gdf, bool(line_parts)
+
+
+def _load_validated_aoi(aoi_path: str) -> Tuple[gpd.GeoDataFrame, bool]:
+    """Read, validate, and normalize an AOI file into WGS84 polygon geometry."""
+    gdf = _read_aoi_file(aoi_path)
+
+    if len(gdf) == 0:
+        raise ValueError(f"AOI file is empty: {aoi_path}")
+
+    if gdf.crs is None:
+        raise ValueError(
+            f"AOI file has no coordinate reference system (CRS) defined: {aoi_path}. "
+            "Please define a CRS for the file (e.g., EPSG:4326 for WGS84)."
+        )
+
+    if gdf.crs.to_epsg() != 4326:
+        gdf = gdf.to_crs("EPSG:4326")
+
+    gdf = _force_2d_gdf(gdf)
+
+    return _normalize_aoi_geometries(gdf)
+
+
+def _delete_shapefile_family(shapefile_path: str) -> None:
+    """Delete an existing shapefile and common sidecar files."""
+    base_path = os.path.splitext(shapefile_path)[0]
+    for ext in (".shp", ".shx", ".dbf", ".prj", ".cpg", ".qix"):
+        target = base_path + ext
+        if os.path.exists(target):
+            os.remove(target)
+
+
 def _build_rings(polygons: Iterable[Polygon]) -> List[List[List[float]]]:
     """Convert polygons into Esri-style rings."""
     rings: List[List[List[float]]] = []
@@ -314,12 +491,5 @@ def _build_esri_polygon(geom: BaseGeometry) -> Dict:
 
 def _load_wgs84_geometry(filepath: str) -> BaseGeometry:
     """Read a geospatial file and return its unioned geometry in WGS84."""
-    gdf = gpd.read_file(filepath)
-
-    if gdf.crs is None:
-        raise ValueError("File has no CRS defined")
-
-    if gdf.crs.to_epsg() != 4326:
-        gdf = gdf.to_crs("EPSG:4326")
-
+    gdf, _ = _load_validated_aoi(filepath)
     return gdf.geometry.union_all()

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { environment } from 'environments/environment';
 import { Observable, map } from 'rxjs';
 import { fixTaskPhotoUrls, fixUserPhotoUrls } from '../utils/photo-utils';
-import { Task, TaskHistory } from '../viewmodels/task';
+import { Task, TaskAttachment, TaskHistory } from '../viewmodels/task';
 import { TeamTasksWithMetadata } from '../viewmodels/task-list-column';
 
 @Injectable({ providedIn: 'root' })
@@ -31,6 +31,10 @@ export class TaskService {
     return this.http.get<Task>(`${this.baseUrl}/${id}`).pipe(map((t) => fixTaskPhotoUrls(t)));
   }
 
+  getTaskAttachments(id: number): Observable<TaskAttachment[]> {
+    return this.http.get<TaskAttachment[]>(`${this.baseUrl}/${id}/attachments`);
+  }
+
   createTask(task: Partial<Task>): Observable<Task> {
     return this.http.post<Task>(this.baseUrl, task).pipe(map((t) => fixTaskPhotoUrls(t)));
   }
@@ -41,6 +45,16 @@ export class TaskService {
 
   deleteTask(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  uploadTaskAttachment(id: number, file: File): Observable<TaskAttachment[]> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<TaskAttachment[]>(`${this.baseUrl}/${id}/attachments`, formData);
+  }
+
+  deleteTaskAttachment(id: number, attachmentId: number): Observable<TaskAttachment[]> {
+    return this.http.delete<TaskAttachment[]>(`${this.baseUrl}/${id}/attachments/${attachmentId}`);
   }
 
   completeTask(id: number): Observable<Task> {
@@ -85,9 +99,12 @@ export class TaskService {
       .pipe(map((t) => fixTaskPhotoUrls(t)));
   }
 
-  reorderTasks(taskOrders: { taskId: number; orderIndex: number }[]): Observable<Task[]> {
+  reorderTasks(
+    taskOrders: { taskId: number; orderIndex: number }[],
+    movedTaskId?: number,
+  ): Observable<Task[]> {
     return this.http
-      .put<Task[]>(`${this.baseUrl}/reorder`, { taskOrders })
+      .put<Task[]>(`${this.baseUrl}/reorder`, { taskOrders, movedTaskId })
       .pipe(map((tasks) => tasks.map((t) => fixTaskPhotoUrls(t))));
   }
 }

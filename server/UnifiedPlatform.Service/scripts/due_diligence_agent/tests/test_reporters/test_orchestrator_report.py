@@ -261,7 +261,11 @@ class TestReportInPipeline:
         fake_reporters_module = types.ModuleType("due_diligence_agent.reporters")
         fake_reporters_module.generate_report = fake_generate_report
 
-        monkeypatch.setattr(orchestrator, "validate_aoi", lambda *_: _DummyAoi())
+        monkeypatch.setattr(
+            orchestrator,
+            "normalize_aoi_path",
+            lambda *args, **kwargs: ("dummy.shp", _DummyAoi(), False),
+        )
         monkeypatch.setattr(orchestrator, "_get_location_from_point", lambda *_: {"city": "Test", "source": "unit"})
         monkeypatch.setattr(orchestrator, "format_results_for_report", lambda *args, **kwargs: {"ok": True})
         monkeypatch.setitem(sys.modules, "due_diligence_agent.reporters", fake_reporters_module)
@@ -290,7 +294,7 @@ class TestReportInPipeline:
             write_manifest=True,
         )
 
-        manifest_path = os.path.join(temp_dir, "manifest.json")
+        manifest_path = os.path.join(temp_dir, "logs", "manifest.json")
         with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
 

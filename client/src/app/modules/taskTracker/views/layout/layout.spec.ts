@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { SignalRService } from 'app/services/signalr/signalr.service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -11,6 +12,9 @@ describe('TaskTrackerLayout', () => {
   let fixture: ComponentFixture<TaskTrackerLayout>;
   let projects: ReturnType<typeof signal<{ id: number }[]>>;
   let connectionState: ReturnType<typeof signal<'connected' | 'reconnecting'>>;
+  let routerMock: {
+    navigate: ReturnType<typeof vi.fn>;
+  };
   let storeMock: {
     applyTemplate: ReturnType<typeof vi.fn>;
     createProject: ReturnType<typeof vi.fn>;
@@ -27,6 +31,9 @@ describe('TaskTrackerLayout', () => {
   beforeEach(async () => {
     projects = signal<{ id: number }[]>([]);
     connectionState = signal<'connected' | 'reconnecting'>('connected');
+    routerMock = {
+      navigate: vi.fn(() => Promise.resolve(true)),
+    };
     storeMock = {
       applyTemplate: vi.fn(() => of({ id: 11 })),
       createProject: vi.fn(() => of({ id: 10 })),
@@ -53,6 +60,10 @@ describe('TaskTrackerLayout', () => {
           useValue: {
             connectionState,
           },
+        },
+        {
+          provide: Router,
+          useValue: routerMock,
         },
       ],
     })
@@ -119,6 +130,7 @@ describe('TaskTrackerLayout', () => {
       templateId: null,
     });
     expect(component['showProjectModal']()).toBe(false);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/task-tracker', 'projects', 10]);
   });
 
   it('should apply a template when a template id is provided', () => {
@@ -132,5 +144,6 @@ describe('TaskTrackerLayout', () => {
 
     expect(storeMock.applyTemplate).toHaveBeenCalledWith(7, 'Templated Project', 'From template');
     expect(component['showProjectModal']()).toBe(false);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/task-tracker', 'projects', 11]);
   });
 });

@@ -264,4 +264,4 @@ ng build
 - [DaisyUI Components](https://daisyui.com/components/)
 - [AG Grid Angular](https://www.ag-grid.com/angular-data-grid/)
 
-For detailed architecture information and AI coding assistance, see `CLAUDE.md` and `AGENTS.md`.
+For detailed architecture information and AI coding assistance, use `AGENTS.md` as the authoritative guidance. `CLAUDE.md` and `GEMINI.md` are compatibility entry points that should stay aligned to it.

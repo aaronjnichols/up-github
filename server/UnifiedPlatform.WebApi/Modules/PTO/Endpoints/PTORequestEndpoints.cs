@@ -100,11 +100,11 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var requestResult = await requestsService.GetRequestByIdAsync(id);
             if (requestResult.IsFailure)
-                return Results.NotFound(requestResult.Error.Description);
+                return requestResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var authResult = await requestsService.CanUserAccessRequestAsync(requestResult.Value, username);
             if (authResult.IsFailure || !authResult.Value)
-                return Results.Unauthorized();
+                return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
 
             return Results.Ok(requestResult.Value);
         }
@@ -115,16 +115,16 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var requestResult = await requestsService.GetRequestByIdAsync(id);
             if (requestResult.IsFailure)
-                return Results.NotFound(requestResult.Error.Description);
+                return requestResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var authResult = await requestsService.CanUserAccessRequestAsync(requestResult.Value, username);
             if (authResult.IsFailure || !authResult.Value)
-                return Results.Unauthorized();
+                return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
 
             var attachmentsResult = await requestsService.GetAttachmentsByRequestIdAsync(id);
             return attachmentsResult.Match(
                 onSuccess: attachments => Results.Ok(attachments),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetAllUpcomingRequests(
@@ -136,19 +136,19 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         {
             var isDirectorResult = await employeesService.EmployeeIsDirectorAsync(currentUserService.GetCurrentUser());
             if (isDirectorResult.IsFailure)
-                return Results.NotFound(isDirectorResult.Error.Description);
+                return isDirectorResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             if (!isDirectorResult.Value)
             {
                 var isAdminResult = await claimsService.HasClaimAsync(currentUserService.GetCurrentUser(), "PTO_ADMIN");
                 if (!isAdminResult)
-                    return Results.Unauthorized();
+                    return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
             }
 
             var requestsResult = await requestsService.GetAllUpcomingEmployeesRequestsAsync(ids);
             return requestsResult.Match(
                 onSuccess: requests => Results.Ok(requests),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> GetApprovedUpcomingEmployeesRequests(IRequestsService requestsService, ICurrentUserService currentUserService, [FromBody] PTOEmployee.PTOEmployeeIdsRequestViewModel request)
@@ -157,12 +157,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var requestsResult = await requestsService.GetApprovedUpcomingEmployeesRequestsAsync(request.Ids);
             if (requestsResult.IsFailure)
-                return Results.BadRequest(requestsResult.Error.Description);
+                return requestsResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             var requests = requestsResult.Value;
             if (requests.Any() && !await HasAnyRequestAccessAsync(requestsService, requests, username, request.Scope))
             {
-                return Results.Forbid();
+                return Error.Forbidden().ToProblemResult(StatusCodes.Status403Forbidden);
             }
 
             return Results.Ok(requests);
@@ -174,12 +174,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var requestsResult = await requestsService.GetPendingUpcomingEmployeesRequestsAsync(request.Ids);
             if (requestsResult.IsFailure)
-                return Results.BadRequest(requestsResult.Error.Description);
+                return requestsResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             var requests = requestsResult.Value;
             if (requests.Any() && !await HasAnyRequestAccessAsync(requestsService, requests, username, request.Scope))
             {
-                return Results.Forbid();
+                return Error.Forbidden().ToProblemResult(StatusCodes.Status403Forbidden);
             }
 
             return Results.Ok(requests);
@@ -191,12 +191,12 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var historiesResult = await requestsService.GetPTOUsedYTDsAsync(request.Ids);
             if (historiesResult.IsFailure)
-                return Results.BadRequest(historiesResult.Error.Description);
+                return historiesResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             var histories = historiesResult.Value;
             if (histories.Any() && !await HasAnyHistoryAccessAsync(requestsService, histories, username, request.Scope))
             {
-                return Results.Forbid();
+                return Error.Forbidden().ToProblemResult(StatusCodes.Status403Forbidden);
             }
 
             return Results.Ok(histories);
@@ -215,20 +215,28 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var form = await request.ReadFormAsync();
             var formdata = form["request"].FirstOrDefault();
             if (string.IsNullOrEmpty(formdata))
-                return Results.BadRequest("Request data not provided.");
+                return Error.Validation("Request data not provided.").ToProblemResult();
+            var createOutlookEvent = true;
+            if (bool.TryParse(form["createOutlookEvent"].FirstOrDefault(), out var parsedCreateOutlookEvent))
+            {
+                createOutlookEvent = parsedCreateOutlookEvent;
+            }
 
-            var ptoRequest = JsonSerializer.Deserialize<PtoRequest>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var requestResult = TryDeserializeRequest<PtoRequest>(formdata);
+            if (requestResult.IsFailure)
+                return requestResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
+            var ptoRequest = requestResult.Value;
 
-            ptoRequest!.StartDate = requestsService.RoundToNearestHalfHour(ptoRequest.StartDate);
+            ptoRequest.StartDate = requestsService.RoundToNearestHalfHour(ptoRequest.StartDate);
             ptoRequest.EndDate = requestsService.RoundToNearestHalfHour(ptoRequest.EndDate);
 
             var holidaysResult = await requestsService.GetHolidaysAsDateTimeAsync();
             if (holidaysResult.IsFailure)
-                return Results.Problem(holidaysResult.Error.Description);
+                return holidaysResult.Error.ToProblemResult();
 
             var workHoursResult = await requestsService.CalculateWorkHoursAsync(ptoRequest.StartDate, ptoRequest.EndDate, holidaysResult.Value);
             if (workHoursResult.IsFailure)
-                return Results.BadRequest(workHoursResult.Error.Description);
+                return workHoursResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             ptoRequest.TotalHours = workHoursResult.Value;
 
@@ -236,17 +244,17 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (addResult.IsFailure)
             {
                 Console.WriteLine($"Failed to create new PTO Request: {addResult.Error.Description}");
-                return Results.Problem(addResult.Error.Description);
+                return addResult.Error.ToProblemResult();
             }
 
             var userResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (userResult.IsFailure)
-                return Results.NotFound(userResult.Error.Description);
+                return userResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var user = userResult.Value;
             var supervisorResult = await employeesService.GetEmployeeByIdOrUsernameAsync(user.SupervisorNumber);
             if (supervisorResult.IsFailure)
-                return Results.NotFound(supervisorResult.Error.Description);
+                return supervisorResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var supervisor = supervisorResult.Value;
 
@@ -256,23 +264,26 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 attendees.Add(supervisor.Email);
             }
 
-            CalendarEvent newCalendarEvent = CreatePtoCalendarEvent(
-                requestsService: requestsService,
-                title: $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
-                startDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
-                endDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
-                description: ptoRequest.EmployeeNotes,
-                attendees: attendees,
-                showAs: CalendarEventShowAs.Free);
+            if (createOutlookEvent)
+            {
+                CalendarEvent newCalendarEvent = CreatePtoCalendarEvent(
+                    requestsService: requestsService,
+                    title: $"{ptoRequest.FirstName} {ptoRequest.LastName} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate):d}",
+                    startDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.StartDate),
+                    endDate: DateTimeOffset.FromUnixTimeMilliseconds(ptoRequest.EndDate),
+                    description: ptoRequest.EmployeeNotes,
+                    attendees: attendees,
+                    showAs: CalendarEventShowAs.Free);
 
-            try
-            {
-                var eventId = await calendarService.CreateEventAsync(username, newCalendarEvent);
-                await requestsService.AddEventToRequestAsync(eventId, ptoRequest.Id);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Failed to create new Outlook event: {ex.Message}");
+                try
+                {
+                    var eventId = await calendarService.CreateEventAsync(username, newCalendarEvent);
+                    await requestsService.AddEventToRequestAsync(eventId, ptoRequest.Id);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to create new Outlook event: {ex.Message}");
+                }
             }
 
             foreach (var file in form.Files)
@@ -295,7 +306,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var createdRequestResult = await requestsService.GetRequestByIdAsync(ptoRequest.Id);
             if (createdRequestResult.IsFailure)
-                return Results.Problem(createdRequestResult.Error.Description);
+                return createdRequestResult.Error.ToProblemResult();
 
             return Results.Created($"/pto/requests/{ptoRequest.Id}", createdRequestResult.Value);
         }
@@ -312,36 +323,39 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var form = await request.ReadFormAsync();
             var formdata = form["request"].FirstOrDefault();
             if (string.IsNullOrEmpty(formdata))
-                return Results.BadRequest("Request data not provided.");
+                return Error.Validation("Request data not provided.").ToProblemResult();
 
-            var newRequest = JsonSerializer.Deserialize<PTORequestViewModel>(formdata, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var requestResult = TryDeserializeRequest<PTORequestViewModel>(formdata);
+            if (requestResult.IsFailure)
+                return requestResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
+            var newRequest = requestResult.Value;
 
-            var oldRequestResult = await requestsService.GetRequestByIdAsync(newRequest!.Id);
+            var oldRequestResult = await requestsService.GetRequestByIdAsync(newRequest.Id);
             if (oldRequestResult.IsFailure)
-                return Results.NotFound(oldRequestResult.Error.Description);
+                return oldRequestResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var oldRequest = oldRequestResult.Value;
 
             var authResult = await requestsService.CanUserAccessRequestAsync(oldRequest, username);
             if (authResult.IsFailure || !authResult.Value)
-                return Results.Unauthorized();
+                return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
 
             newRequest.StartDate = requestsService.RoundToNearestHalfHour(newRequest.StartDate);
             newRequest.EndDate = requestsService.RoundToNearestHalfHour(newRequest.EndDate);
 
             var holidaysResult = await requestsService.GetHolidaysAsDateTimeAsync();
             if (holidaysResult.IsFailure)
-                return Results.Problem(holidaysResult.Error.Description);
+                return holidaysResult.Error.ToProblemResult();
 
             var workHoursResult = await requestsService.CalculateWorkHoursAsync(newRequest.StartDate, newRequest.EndDate, holidaysResult.Value);
             if (workHoursResult.IsFailure)
-                return Results.BadRequest(workHoursResult.Error.Description);
+                return workHoursResult.Error.ToProblemResult(StatusCodes.Status400BadRequest);
 
             newRequest.TotalHours = workHoursResult.Value;
 
             var userResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (userResult.IsFailure)
-                return Results.NotFound(userResult.Error.Description);
+                return userResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var user = userResult.Value;
             var supervisorResult = await employeesService.GetEmployeeByIdOrUsernameAsync(user.SupervisorNumber);
@@ -351,7 +365,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (updateResult.IsFailure)
             {
                 Console.WriteLine($"Failed to update PTO Request: {updateResult.Error.Description}");
-                return Results.Problem(updateResult.Error.Description);
+                return updateResult.Error.ToProblemResult();
             }
 
             List<string> attendees = new() { user.Email };
@@ -472,11 +486,11 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var authResult = await requestsService.CanUserAccessRequestAsync(request, username);
             if (authResult.IsFailure || !authResult.Value)
-                return Results.Unauthorized();
+                return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
 
             var currentUserResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (currentUserResult.IsFailure)
-                return Results.NotFound(currentUserResult.Error.Description);
+                return currentUserResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var currentUser = currentUserResult.Value;
 
@@ -484,7 +498,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             if (approveResult.IsFailure)
             {
                 Console.WriteLine($"Failed to approve PTO Request: {approveResult.Error.Description}");
-                return Results.Problem(approveResult.Error.Description);
+                return approveResult.Error.ToProblemResult();
             }
 
             var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(request.Id);
@@ -513,30 +527,47 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
         {
             var username = currentUserService.GetCurrentUser();
 
-            var authResult = await requestsService.CanUserAccessRequestAsync(request, username);
+            var existingRequestResult = await requestsService.GetRequestByIdAsync(request.Id);
+            if (existingRequestResult.IsFailure)
+                return existingRequestResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
+
+            var existingRequest = existingRequestResult.Value;
+
+            var authResult = await requestsService.CanUserAccessRequestAsync(existingRequest, username);
             if (authResult.IsFailure || !authResult.Value)
-                return Results.Unauthorized();
+                return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
 
             var currentUserResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (currentUserResult.IsFailure)
-                return Results.NotFound(currentUserResult.Error.Description);
+                return currentUserResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
             var currentUser = currentUserResult.Value;
 
-            var denyResult = await requestsService.DenyRequestAsync(request, request.DeletedBy, request.DeletedNotes ?? "");
+            if (existingRequest.IsApproved &&
+                string.Equals(request.DeletedNotes, "Deleted", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(existingRequest.EmployeeNumber, currentUser.EmployeeNumber, StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Forbidden().ToProblemResult(StatusCodes.Status403Forbidden);
+            }
+
+            existingRequest.DeletedBy = request.DeletedBy;
+            existingRequest.DeletedDate = request.DeletedDate;
+            existingRequest.DeletedNotes = request.DeletedNotes;
+
+            var denyResult = await requestsService.DenyRequestAsync(existingRequest, existingRequest.DeletedBy, existingRequest.DeletedNotes ?? "");
             if (denyResult.IsFailure)
             {
                 Console.WriteLine($"Failed to deny or delete PTO Request: {denyResult.Error.Description}");
-                return Results.Problem(denyResult.Error.Description);
+                return denyResult.Error.ToProblemResult();
             }
 
-            var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(request.Id);
+            var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(existingRequest.Id);
             if (eventIdResult.IsSuccess)
             {
                 try
                 {
                     await calendarService.DeleteEventAsync(username, eventIdResult.Value);
-                    await requestsService.RemoveEventFromRequestAsync(eventIdResult.Value, request.Id);
+                    await requestsService.RemoveEventFromRequestAsync(eventIdResult.Value, existingRequest.Id);
                 }
                 catch (Exception ex)
                 {
@@ -544,13 +575,13 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 }
             }
 
-            if (request.DeletedNotes == "Deleted")
+            if (string.Equals(existingRequest.DeletedNotes, "Deleted", StringComparison.OrdinalIgnoreCase))
             {
-                await emailService.SendDeletedRequestNotification(username, containerName, request, currentUser);
+                await emailService.SendDeletedRequestNotification(username, containerName, existingRequest, currentUser);
             }
             else
             {
-                await emailService.SendDeniedRequestNotification(username, containerName, request, currentUser);
+                await emailService.SendDeniedRequestNotification(username, containerName, existingRequest, currentUser);
             }
 
             return Results.Ok();
@@ -561,7 +592,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
             var holidaysResult = await requestsService.GetHolidaysAsync();
             return holidaysResult.Match(
                 onSuccess: holidays => Results.Ok(holidays),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
 
         public static async Task<IResult> AddAttendeeToEvent(IRequestsService requestsService,
@@ -574,15 +605,44 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
 
             var authResult = await requestsService.CanUserAccessRequestAsync(request, username);
             if (authResult.IsFailure || !authResult.Value)
-                return Results.Unauthorized();
+                return Error.Unauthorized().ToProblemResult(StatusCodes.Status401Unauthorized);
 
             var userResult = await employeesService.GetEmployeeByIdOrUsernameAsync(username);
             if (userResult.IsFailure)
-                return Results.NotFound(userResult.Error.Description);
+                return userResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
 
+            var requestOwnerResult = await employeesService.GetEmployeeByIdOrUsernameAsync(request.EmployeeNumber);
+            if (requestOwnerResult.IsFailure)
+                return requestOwnerResult.Error.ToProblemResult(StatusCodes.Status404NotFound);
+            string eventOwnerIdentity = requestOwnerResult.Value.Email.Split("@")[0];
             var eventIdResult = await requestsService.GetEventIdByRequestIdAsync(request.Id);
             if (eventIdResult.IsFailure)
-                return Results.NotFound(eventIdResult.Error.Description);
+            {
+                var attendees = new List<string> { userResult.Value.Email };
+                var eventDetails = CreatePtoCalendarEvent(
+                    requestsService: requestsService,
+                    title: $"{request.NameToString()} PTO: {DateTimeOffset.FromUnixTimeMilliseconds(request.StartDate):d}",
+                    startDate: DateTimeOffset.FromUnixTimeMilliseconds(request.StartDate),
+                    endDate: DateTimeOffset.FromUnixTimeMilliseconds(request.EndDate),
+                    description: request.EmployeeNotes,
+                    attendees: attendees,
+                    showAs: request.IsApproved ? CalendarEventShowAs.Busy : CalendarEventShowAs.Free);
+
+                try
+                {
+                    var createdEventId = await calendarService.CreateEventAsync(eventOwnerIdentity, eventDetails);
+                    var mapResult = await requestsService.AddEventToRequestAsync(createdEventId, request.Id);
+                    if (mapResult.IsFailure)
+                        return mapResult.Error.ToProblemResult();
+
+                    return Results.Ok("No existing event was found. New event created and attendee added successfully");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to create Outlook event on demand: {ex.Message}");
+                    return Error.Internal("Failed to create Outlook event.").ToProblemResult();
+                }
+            }
 
             var addAttendeeResult = await calendarService.AddAttendeeToEventAsync(username, eventIdResult.Value, userResult.Value.Email);
 
@@ -590,11 +650,11 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 onSuccess: () => Results.Ok("Attendee added successfully"),
                 onFailure: error => error.Code switch
                 {
-                    "NotFound" => Results.NotFound(error.Description),
-                    "Validation" => Results.BadRequest(error.Description),
-                    "GraphAPI" => Results.Problem(error.Description),
-                    "Internal" => Results.Problem(error.Description),
-                    _ => Results.Problem(error.Description)
+                    "NotFound" => error.ToProblemResult(StatusCodes.Status404NotFound),
+                    "Validation" => error.ToProblemResult(StatusCodes.Status400BadRequest),
+                    "GraphAPI" => error.ToProblemResult(),
+                    "Internal" => error.ToProblemResult(),
+                    _ => error.ToProblemResult()
                 });
         }
 
@@ -704,6 +764,24 @@ namespace UnifiedPlatform.WebApi.Modules.PTO
                 Attendees = attendees,
                 IsAllDay = isAllDay
             };
+        }
+
+        private static Result<T> TryDeserializeRequest<T>(string serializedRequest) where T : class
+        {
+            try
+            {
+                var request = JsonSerializer.Deserialize<T>(
+                    serializedRequest,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                return request is null
+                    ? Result<T>.Failure(Error.Validation("Request data could not be parsed."))
+                    : Result<T>.Success(request);
+            }
+            catch (JsonException)
+            {
+                return Result<T>.Failure(Error.Validation("Request data is invalid."));
+            }
         }
     }
 }

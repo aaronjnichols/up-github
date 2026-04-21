@@ -36,7 +36,11 @@ from .visualizers.fema_exhibit import generate_fema_exhibit as _generate_fema_ex
 from .visualizers.fema_flood_zones_exhibit import generate_fema_flood_zones_exhibit as _generate_fema_flood_zones_exhibit
 from .visualizers.contour_exhibit import generate_contour_exhibit as _generate_contour_exhibit
 from .visualizers.endangered_species_exhibit import generate_endangered_species_exhibit as _generate_endangered_species_exhibit
-from .utils.geo import validate_aoi, _get_location_from_point, _extract_aoi_zip
+from .utils.geo import (
+    normalize_aoi_path,
+    _get_location_from_point,
+    _extract_aoi_zip,
+)
 from .utils.results_formatter import format_results_for_report
 from .utils.output import init_output, get_output, StepStatus
 from .utils.manifest import ManifestWriter
@@ -118,6 +122,58 @@ def _normalize_fema_layers(layers: Any) -> Optional[List[str]]:
     return None
 
 
+def _coerce_bool(value: Any, default: bool = False) -> bool:
+    """
+    Coerce portal/config values into a real boolean.
+
+    Handles native bools plus common string and numeric representations.
+    """
+    if value is None:
+        return default
+
+    if isinstance(value, bool):
+        return value
+
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "1", "yes", "y", "on"}:
+            return True
+        if normalized in {"false", "0", "no", "n", "off", ""}:
+            return False
+        return default
+
+    if isinstance(value, (int, float)):
+        return bool(value)
+
+    return bool(value)
+
+
+def _get_config_item(
+    items: Dict[str, Any],
+    *codes: str,
+    default: Optional[Any] = None,
+) -> Any:
+    """
+    Return the first matching config item for the provided codes.
+
+    This allows the portal and Python agent to tolerate minor code drift
+    between singular/plural identifiers.
+    """
+    for code in codes:
+        if code in items:
+            return items[code]
+    return default
+
+
+def _get_format_from_path(path: Optional[str], default: str = "shp") -> str:
+    """Infer a manifest format from a dataset path."""
+    if not path:
+        return default
+
+    ext = os.path.splitext(path)[1].lstrip(".").lower()
+    return ext or default
+
+
 def run_pipeline(
     aoi_path: str,
     output_dir: str,
@@ -150,7 +206,7 @@ def run_pipeline(
     report_provider: str = "openai",
     report_model: Optional[str] = None,
     report_formats: Optional[list] = None,
-    report_max_tokens: int = 8000,
+    report_max_tokens: int = 48000,
     # Metadata
     metadata: Optional[Dict[str, str]] = None,
     # Global exhibit options
@@ -163,7 +219,7 @@ def run_pipeline(
     Run the full due diligence pipeline for a given AOI.
 
     Args:
-        aoi_path: Path to the input AOI file (Shapefile/GeoJSON).
+        aoi_path: Path to the input AOI file (zipped Shapefile, GeoJSON, or KML).
         output_dir: Directory to save downloaded data and reports.
         include_plss: Whether to download PLSS data.
         include_fema: Whether to download FEMA flood data.
@@ -211,6 +267,8 @@ def run_pipeline(
 
     # Create output directory
     os.makedirs(output_dir, exist_ok=True)
+    logs_dir = os.path.join(output_dir, "logs")
+    os.makedirs(logs_dir, exist_ok=True)
 
     # Initialize manifest writer
     manifest = ManifestWriter(output_dir, aoi_path) if write_manifest else None
@@ -231,12 +289,24 @@ def run_pipeline(
 
     # Load and validate AOI early for use throughout pipeline
     try:
+        input_was_kml = aoi_path.lower().endswith(".kml")
         # Extract ZIP if necessary
         if aoi_path.lower().endswith(".zip"):
             output.info(f"Extracting AOI ZIP archive: {os.path.basename(aoi_path)}")
             aoi_path = _extract_aoi_zip(aoi_path, os.path.join(output_dir, "aoi"))
 
-        aoi_gdf = validate_aoi(aoi_path)
+        aoi_path, aoi_gdf, was_polygonized = normalize_aoi_path(
+            aoi_path,
+            os.path.join(output_dir, "aoi"),
+        )
+        if input_was_kml:
+            output.info(
+                f"Converted KML AOI to normalized polygon shapefile: {os.path.basename(aoi_path)}"
+            )
+        elif was_polygonized:
+            output.info(
+                f"Converted AOI polyline input to polygon shapefile: {os.path.basename(aoi_path)}"
+            )
     except Exception as e:
         output.error(f"Invalid AOI: {e}", step="validation")
         if manifest:
@@ -257,7 +327,7 @@ def run_pipeline(
         output.warning(f"Could not determine location: {e}")
 
     if manifest:
-        location_path = os.path.join(output_dir, "analysis_results.json")
+        location_path = os.path.join(logs_dir, "analysis_results.json")
         if location_info:
             manifest.add_entry(
                 "analysis",
@@ -424,11 +494,12 @@ def run_pipeline(
             output.progress("nwi", StepStatus.COMPLETED, "NWI data downloaded")
             if manifest:
                 if nwi_data.get("wetlands_path"):
-                    manifest.add_dataset_entry("nwi", nwi_data["wetlands_path"], "gpkg")
+                    nwi_format = os.path.splitext(nwi_data["wetlands_path"])[1].lstrip(".").lower() or "shp"
+                    manifest.add_dataset_entry("nwi", nwi_data["wetlands_path"], nwi_format)
                 else:
                     # Record success even when no data found
                     manifest.add_dataset_entry(
-                        "nwi", "", "gpkg", success=True,
+                        "nwi", "", "shp", success=True,
                         metadata={"no_data": True, "message": "No wetlands found within AOI"}
                     )
         except Exception as e:
@@ -478,8 +549,14 @@ def run_pipeline(
             else:
                 output.info("No soils found within AOI")
             output.progress("ssurgo", StepStatus.COMPLETED, "SSURGO data downloaded")
-            if manifest and ssurgo_data.get("soils_path"):
-                manifest.add_dataset_entry("ssurgo", ssurgo_data["soils_path"], "shp")
+            if manifest:
+                if ssurgo_data.get("soils_path"):
+                    manifest.add_dataset_entry("ssurgo", ssurgo_data["soils_path"], "shp")
+                else:
+                    manifest.add_dataset_entry(
+                        "ssurgo", "", "shp", success=True,
+                        metadata={"no_data": True, "message": "No soils found within AOI"}
+                    )
         except Exception as e:
             output.error(str(e), step="ssurgo")
             errors.append("ssurgo")
@@ -495,7 +572,8 @@ def run_pipeline(
             es_data = download_endangered_species_data(
                 aoi_path,
                 es_out_dir,
-                include_proposed=endangered_species_include_proposed
+                include_proposed=endangered_species_include_proposed,
+                output_format="shp",
             )
             results["endangered_species_data"] = es_data
             if es_data["feature_count"] > 0:
@@ -520,12 +598,13 @@ def run_pipeline(
                                        metadata={"no_data": True, "message": "No critical habitat found within AOI"})
             output.progress("endangered_species", StepStatus.COMPLETED, "Critical habitat downloaded")
             if manifest:
+                es_format = _get_format_from_path(es_data.get("habitat_path"), default="shp")
                 if es_data.get("habitat_path"):
-                    manifest.add_dataset_entry("endangered_species", es_data["habitat_path"], "gpkg")
+                    manifest.add_dataset_entry("endangered_species", es_data["habitat_path"], es_format)
                 else:
                     # Record success even when no data found
                     manifest.add_dataset_entry(
-                        "endangered_species", "", "gpkg", success=True,
+                        "endangered_species", "", es_format, success=True,
                         metadata={"no_data": True, "message": "No critical habitat found within AOI"}
                     )
         except Exception as e:
@@ -835,7 +914,7 @@ def run_pipeline(
 
     try:
         formatted_results = format_results_for_report(results, aoi_gdf)
-        results_path = os.path.join(output_dir, "analysis_results.json")
+        results_path = os.path.join(logs_dir, "analysis_results.json")
         with open(results_path, "w", encoding="utf-8") as f:
             json.dump(formatted_results, f, indent=2)
         output.progress("reporting", StepStatus.COMPLETED, f"Results saved to {results_path}")
@@ -935,7 +1014,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run Due Diligence Agent")
 
     # Positional argument (optional if using --config or --capabilities)
-    parser.add_argument("aoi_path", nargs="?", help="Path to the AOI shapefile/geojson")
+    parser.add_argument(
+        "aoi_path",
+        nargs="?",
+        help="Path to the AOI file (zipped Shapefile, GeoJSON, or KML)",
+    )
     parser.add_argument("--output", "-o", default="output", help="Output directory")
 
     # New mode flags
@@ -1053,6 +1136,17 @@ def main() -> int:
             if config.metadata.get("LogoUrl"):
                 metadata["LogoUrl"] = config.metadata["LogoUrl"]
 
+            usgs_topo_config = _get_config_item(config.datasets, "USGS_TOPO", default=(False, {}))
+            nwi_config = _get_config_item(config.datasets, "NWI", default=(False, {}))
+            tiger_roads_config = _get_config_item(config.datasets, "TIGER_ROADS", default=(False, {}))
+            ssurgo_config = _get_config_item(config.datasets, "SSURGO_SOILS", default=(False, {}))
+            critical_habitat_config = _get_config_item(
+                config.datasets,
+                "USFWS_CRITICAL_HABITATS",
+                "USFWS_CRITICAL_HABITAT",
+                default=(False, {}),
+            )
+
             # Extract report configuration
             default_report_config = get_default_report_options()
             report_config = config.global_options.get("report", default_report_config)
@@ -1078,14 +1172,14 @@ def main() -> int:
                 fema_layers=config.datasets.get("FEMA_NFHL", (False, {}))[1].get("FEMA_LAYERS"),
                 include_firm_pdfs=config.datasets.get("FEMA_NFHL", (False, {}))[1].get("FEMA_FIRM", True),
                 include_noaa=config.datasets.get("NOAA_ATLAS14", (False, {}))[0],
-                include_dem=config.datasets.get("USGS_TOPO", (False, {}))[0],
-                include_laz=config.datasets.get("USGS_TOPO", (False, {}))[1].get("INCLUDE_LAZ", False),
-                include_nwi=config.datasets.get("NWI", (False, {}))[0],
-                include_roads=config.datasets.get("TIGER_ROADS", (False, {}))[0],
-                roads_buffer_ft=config.datasets.get("TIGER_ROADS", (False, {}))[1].get("BUFFER") or 5280,
+                include_dem=usgs_topo_config[0],
+                include_laz=_coerce_bool(usgs_topo_config[1].get("INCLUDE_LAZ", False)),
+                include_nwi=nwi_config[0],
+                include_roads=tiger_roads_config[0],
+                roads_buffer_ft=tiger_roads_config[1].get("BUFFER") or 5280,
                 roads_output_format="shp",  # Always use shapefile
-                include_ssurgo=config.datasets.get("SSURGO_SOILS", (False, {}))[0],
-                include_endangered_species=config.datasets.get("USFWS_CRITICAL_HABITATS", (False, {}))[0],
+                include_ssurgo=ssurgo_config[0],
+                include_endangered_species=critical_habitat_config[0],
                 endangered_species_include_proposed=True,  # Always include proposed
                 generate_vicinity_map=True,  # Always generate (not exposed to portal)
                 generate_location_map=config.exhibits.get("LOCATION_MAP", (False, {}))[0],

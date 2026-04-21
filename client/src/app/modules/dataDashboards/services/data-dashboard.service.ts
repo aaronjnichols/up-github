@@ -273,16 +273,32 @@ export class DataDashboardService {
     );
   }
 
-  getChartsByDashboard(dashboardId: number) {
-    return this.http.get<ChartViewModel[]>(`${this.apiUrl}/charts/dashboard/${dashboardId}`);
+  getChartsByDashboard(dashboardId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<ChartViewModel[]>(`${this.apiUrl}/charts/dashboard/${dashboardId}`, {
+      params,
+    });
   }
 
-  getChartsBySection(sectionId: number) {
-    return this.http.get<ChartViewModel[]>(`${this.apiUrl}/charts/section/${sectionId}`);
+  getChartsBySection(sectionId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<ChartViewModel[]>(`${this.apiUrl}/charts/section/${sectionId}`, {
+      params,
+    });
   }
 
-  getChartById(id: number) {
-    return this.http.get<ChartViewModel>(`${this.apiUrl}/charts/${id}`);
+  getChartById(id: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<ChartViewModel>(`${this.apiUrl}/charts/${id}`, { params });
   }
 
   addChart(chart: ChartBindingModel) {
@@ -381,16 +397,32 @@ export class DataDashboardService {
     return this.http.delete(`${this.apiUrl}/cardtypes/${id}`);
   }
 
-  getCardsByDashboard(dashboardId: number) {
-    return this.http.get<CardViewModel[]>(`${this.apiUrl}/cards/dashboard/${dashboardId}`);
+  getCardsByDashboard(dashboardId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<CardViewModel[]>(`${this.apiUrl}/cards/dashboard/${dashboardId}`, {
+      params,
+    });
   }
 
-  getCardsBySection(sectionId: number) {
-    return this.http.get<CardViewModel[]>(`${this.apiUrl}/cards/section/${sectionId}`);
+  getCardsBySection(sectionId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<CardViewModel[]>(`${this.apiUrl}/cards/section/${sectionId}`, {
+      params,
+    });
   }
 
-  getCardById(id: number) {
-    return this.http.get<CardViewModel>(`${this.apiUrl}/cards/${id}`);
+  getCardById(id: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<CardViewModel>(`${this.apiUrl}/cards/${id}`, { params });
   }
 
   createCard(card: CardBindingModel) {
@@ -457,16 +489,32 @@ export class DataDashboardService {
     return this.http.delete(`${this.apiUrl}/carddaterangefilters/${id}`);
   }
 
-  getTablesByDashboard(dashboardId: number) {
-    return this.http.get<TableViewModel[]>(`${this.apiUrl}/tables/dashboard/${dashboardId}`);
+  getTablesByDashboard(dashboardId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<TableViewModel[]>(`${this.apiUrl}/tables/dashboard/${dashboardId}`, {
+      params,
+    });
   }
 
-  getTablesBySection(sectionId: number) {
-    return this.http.get<TableViewModel[]>(`${this.apiUrl}/tables/section/${sectionId}`);
+  getTablesBySection(sectionId: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<TableViewModel[]>(`${this.apiUrl}/tables/section/${sectionId}`, {
+      params,
+    });
   }
 
-  getTableById(id: number) {
-    return this.http.get<TableViewModel>(`${this.apiUrl}/tables/${id}`);
+  getTableById(id: number, includeInactive = false) {
+    let params = new HttpParams();
+    if (includeInactive) {
+      params = params.set('includeInactive', 'true');
+    }
+    return this.http.get<TableViewModel>(`${this.apiUrl}/tables/${id}`, { params });
   }
 
   createTable(table: TableBindingModel) {

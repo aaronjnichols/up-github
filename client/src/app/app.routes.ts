@@ -40,9 +40,19 @@ export const routes: Routes = [
   { path: 'em', component: IFrameRenderer },
   { path: 'empdir', component: IFrameRenderer },
   {
-    path: 'esg-dashboard',
+    path: 'corporate-sustainability-dashboard',
     loadChildren: () =>
       import('app/modules/esgDashboard/esg-dashboard.routes').then((m) => m.esgDashboardRoutes),
+  },
+  {
+    path: 'esg-dashboard/admin',
+    redirectTo: 'corporate-sustainability-dashboard/admin',
+    pathMatch: 'full',
+  },
+  {
+    path: 'esg-dashboard',
+    redirectTo: 'corporate-sustainability-dashboard',
+    pathMatch: 'full',
   },
   {
     path: 'feedback',

@@ -2,6 +2,7 @@ import { Component, input, provideZonelessChangeDetection } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Icon } from 'app/components/icon/icon';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { of } from 'rxjs';
 import { WhiteboardApiService } from '../../services/whiteboard-api.service';
 import { WhiteboardBoard } from '../../viewmodels/whiteboard-board';
@@ -27,6 +28,10 @@ describe('BoardList', () => {
   let routerMock: {
     navigate: ReturnType<typeof vi.fn>;
   };
+  let telemetryContextServiceMock: {
+    recordAction: ReturnType<typeof vi.fn>;
+    setOperationContext: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     apiServiceMock = {
@@ -38,6 +43,10 @@ describe('BoardList', () => {
     routerMock = {
       navigate: vi.fn(),
     };
+    telemetryContextServiceMock = {
+      recordAction: vi.fn(),
+      setOperationContext: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [BoardList],
@@ -45,6 +54,7 @@ describe('BoardList', () => {
         provideZonelessChangeDetection(),
         { provide: WhiteboardApiService, useValue: apiServiceMock },
         { provide: Router, useValue: routerMock },
+        { provide: TelemetryContextService, useValue: telemetryContextServiceMock },
       ],
     })
       .overrideComponent(BoardList, {

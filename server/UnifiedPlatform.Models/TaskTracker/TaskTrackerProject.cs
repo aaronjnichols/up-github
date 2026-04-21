@@ -23,13 +23,19 @@ public partial class TaskTrackerProject
 
     public bool IsDeleted { get; set; }
 
+    public bool IsArchived { get; set; }
+
     public bool SubTasksEnabled { get; set; }
 
     public bool SubTaskAssigneesEnabled { get; set; }
 
     public virtual ICollection<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; } = new List<TaskTrackerCustomFieldDefinition>();
 
+    public virtual TaskTrackerProjectMailboxConnection? TaskTrackerProjectMailboxConnection { get; set; }
+
     public virtual ICollection<TaskTrackerProjectMember> TaskTrackerProjectMembers { get; set; } = new List<TaskTrackerProjectMember>();
+
+    public virtual ICollection<TaskTrackerProjectNotificationSetting> TaskTrackerProjectNotificationSettings { get; set; } = new List<TaskTrackerProjectNotificationSetting>();
 
     public virtual ICollection<TaskTrackerProjectTaskListColumnConfig> TaskTrackerProjectTaskListColumnConfigs { get; set; } = new List<TaskTrackerProjectTaskListColumnConfig>();
 

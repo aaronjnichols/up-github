@@ -160,6 +160,7 @@ class TestManifestWriter:
     def test_init_sets_paths(self, manifest_writer):
         """Test that ManifestWriter initializes with correct paths."""
         assert manifest_writer._aoi_path == "/test/aoi.shp"
+        assert manifest_writer._logs_dir == os.path.join(manifest_writer._output_dir, "logs")
         assert manifest_writer._entries == []
         assert manifest_writer._errors == []
         assert manifest_writer._warnings == []
@@ -236,7 +237,7 @@ class TestManifestWriter:
         manifest_path = manifest_writer.write()
 
         assert os.path.exists(manifest_path)
-        assert manifest_path.endswith("manifest.json")
+        assert manifest_path.endswith(os.path.join("logs", "manifest.json"))
 
     def test_write_valid_json(self, manifest_writer, temp_dir):
         """Test that written file is valid JSON."""

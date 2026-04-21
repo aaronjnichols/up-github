@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -50,7 +51,7 @@ import { SupportArticleService } from '../../services/support-article-service';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-support-nav-bar [isAdmin]="isAdmin()" />
+    <app-support-nav-bar />
     <app-page>
       <div class="h-full space-y-2 p-2">
         <div class="mb-4 flex flex-row items-end justify-between">
@@ -62,14 +63,16 @@ import { SupportArticleService } from '../../services/support-article-service';
           </div>
 
           <div class="flex justify-end gap-4">
-            <div class="flex items-center justify-end gap-2">
-              <span class="text-sm text-base-content/70">Show archived</span>
-              <input
-                type="checkbox"
-                class="toggle toggle-sm"
-                [checked]="showArchived()"
-                (change)="toggleShowArchived($event)" />
-            </div>
+            @if (isAdmin()) {
+              <div class="flex items-center justify-end gap-2">
+                <span class="text-sm text-base-content/70">Show archived</span>
+                <input
+                  type="checkbox"
+                  class="toggle toggle-sm"
+                  [checked]="showArchived()"
+                  (change)="toggleShowArchived($event)" />
+              </div>
+            }
             @if (isAdmin()) {
               <app-button
                 text="Create Article"
@@ -84,7 +87,6 @@ import { SupportArticleService } from '../../services/support-article-service';
           style="height: 85%; width: 100%;"
           [columnDefs]="columnDefs()"
           [rowData]="visibleArticles()"
-          [fullScreen]="false"
           [gridOptions]="gridOptions"
           [fullScreen]="true" />
       </div>
@@ -188,7 +190,7 @@ export class SupportIndex implements OnInit {
     }
   });
   readonly visibleArticles = computed(() => {
-    if (!this.isAdmin() || this.showArchived()) {
+    if (this.isAdmin() && this.showArchived()) {
       return this.articles();
     }
 
@@ -302,17 +304,29 @@ export class SupportIndex implements OnInit {
   }
 
   toggleShowArchived(event: Event): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     const input = event.target as HTMLInputElement | null;
     this.showArchived.set(Boolean(input?.checked));
   }
 
   openCreateArticleModal(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.editorError.set(null);
     this.editingArticle.set(null);
     this.showEditorModal.set(true);
   }
 
   openEditArticleModal(id: number): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.editorError.set(null);
     this.supportArticleService.getById(id).subscribe({
       next: (article) => {
@@ -333,6 +347,10 @@ export class SupportIndex implements OnInit {
   }
 
   saveArticle(request: SupportArticleEditorSubmitRequest): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.saving.set(true);
     this.editorError.set(null);
 
@@ -378,6 +396,10 @@ export class SupportIndex implements OnInit {
   }
 
   confirmDeleteArticle(article: SupportArticleListDto): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.articleToDelete.set(article);
     this.showDeleteModal.set(true);
   }
@@ -388,6 +410,10 @@ export class SupportIndex implements OnInit {
   }
 
   deleteArticle(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     const article = this.articleToDelete();
     if (!article) {
       return;
@@ -465,6 +491,10 @@ export class SupportIndex implements OnInit {
   }
 
   private archiveArticle(id: number): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.supportArticleService.getById(id).subscribe({
       next: (article) => {
         if (article.status === SupportArticleStatus.Archived) {
@@ -492,6 +522,10 @@ export class SupportIndex implements OnInit {
   }
 
   private restoreArticle(id: number): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.supportArticleService.getById(id).subscribe({
       next: (article) => {
         if (article.status !== SupportArticleStatus.Archived) {
@@ -519,9 +553,36 @@ export class SupportIndex implements OnInit {
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse) {
+      if (typeof error.error === 'string' && error.error.trim().length > 0) {
+        return error.error;
+      }
+      if (error.error && typeof error.error === 'object') {
+        const payload = error.error as {
+          description?: string;
+          detail?: string;
+          title?: string;
+          message?: string;
+        };
+        return (
+          payload.description ??
+          payload.detail ??
+          payload.title ??
+          payload.message ??
+          error.message ??
+          fallback
+        );
+      }
+      return error.message || fallback;
+    }
     if (typeof error === 'object' && error !== null) {
-      const errorWithPayload = error as { error?: { title?: string; description?: string } };
-      return errorWithPayload.error?.description || errorWithPayload.error?.title || fallback;
+      const payload = error as {
+        description?: string;
+        detail?: string;
+        title?: string;
+        message?: string;
+      };
+      return payload.description ?? payload.detail ?? payload.title ?? payload.message ?? fallback;
     }
 
     return fallback;

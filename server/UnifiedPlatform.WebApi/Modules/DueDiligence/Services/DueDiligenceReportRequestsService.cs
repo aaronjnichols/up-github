@@ -52,11 +52,11 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
         public async Task<DueDiligenceReportRequest> CreateAsync(DueDiligenceReportRequestSubmission submission)
         {
-            var projectName = submission.ProjectName.Trim();
+            var projectName = submission.ProjectName.Trim().ToUpperInvariant();
             var projectNumber = submission.ProjectNumber.Trim();
             var companyName = submission.CompanyName.Trim();
-            var drawnBy = submission.DrawnBy.Trim();
-            var logoUrl = "https://atwell.com/wp-content/uploads/2024/03/ATWELL-Logo-Color-1.svg";
+            var drawnBy = submission.DrawnBy.Trim().ToUpperInvariant();
+            var logoUrl = submission.LogoUrl?.Trim() ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(projectName))
             {

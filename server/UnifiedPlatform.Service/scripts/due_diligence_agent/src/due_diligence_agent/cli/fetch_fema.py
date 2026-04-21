@@ -21,7 +21,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Download FEMA NFHL flood data for an AOI"
     )
-    parser.add_argument("aoi_file", help="Path to AOI file (Shapefile, GeoJSON, or GeoPackage)")
+    parser.add_argument("aoi_file", help="Path to AOI file (zipped Shapefile, GeoJSON, KML, or GeoPackage)")
     parser.add_argument("output_dir", help="Output directory for downloaded data")
     parser.add_argument("--state", help="Two-letter state code (auto-detected if not provided)")
 

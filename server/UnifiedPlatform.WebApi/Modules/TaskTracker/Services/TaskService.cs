@@ -14,10 +14,14 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         ICurrentUserService currentUserService,
         IUserService userService,
         IEntraUserService entraUserService,
+        IFileService fileService,
         IVisionService visionService,
         ICustomFieldService customFieldService,
-        ITaskListColumnService taskListColumnService) : ITaskService
+        ITaskListColumnService taskListColumnService,
+        ITaskAssignmentEmailService taskAssignmentEmailService) : ITaskService
     {
+        private const string AttachmentContainerName = "task-tracker-attachments";
+
         private static readonly HashSet<string> DefaultStatusNames = new(StringComparer.OrdinalIgnoreCase)
         {
             "To Do",
@@ -29,13 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         {
             var entraUserId = await GetCurrentEntraUserIdAsync();
 
-            var tasks = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var tasks = await GetTasksForViewModel()
                 .Where(t => !t.IsDeleted && (
                     (t.OwnerEntraUserId == entraUserId && t.ProjectId == null) ||
                     t.TaskTrackerTaskAssignees.Any(a => a.EntraUserId == entraUserId)
@@ -98,7 +96,10 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 throw new InvalidOperationException("Unable to resolve hierarchy users.");
             }
 
-            var visionUserMap = visionUsers.Value.ToDictionary(x => x.EmployeeNumber, x => x.Username);
+            var visionUserMap = visionUsers.Value
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeNumber) && !string.IsNullOrWhiteSpace(x.Username))
+                .GroupBy(x => x.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(x => x.Key, x => x.Select(y => y.Username).First(), StringComparer.OrdinalIgnoreCase);
 
             var teamMembers = new List<TeamMemberViewModel>();
             foreach (var reportEntry in reportEntries)
@@ -148,13 +149,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 .Where(id => id > 0)
                 .ToHashSet();
 
-            var tasks = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var tasks = await GetTasksForViewModel()
                 .Where(t => !t.IsDeleted && t.ProjectId != null && t.TaskTrackerTaskAssignees.Any(a => teamEmails.Contains(a.EntraUser.Email.ToLower()) || (a.EntraUser.UserPrincipalName != null && teamEmails.Contains(a.EntraUser.UserPrincipalName.ToLower()))))
                 .OrderBy(t => t.DueDate ?? DateTime.MaxValue)
                 .ToListAsync();
@@ -169,13 +164,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 .ToList();
             if (missingParentTaskIds.Count > 0)
             {
-                var parentTasks = await context.TaskTrackerTasks
-                    .Include(t => t.Project)
-                    .Include(t => t.OwnerEntraUser)
-                    .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                    .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                    .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                    .Include(t => t.ParentTask)
+                var parentTasks = await GetTasksForViewModel()
                     .Where(t => !t.IsDeleted && missingParentTaskIds.Contains(t.Id))
                     .ToListAsync();
 
@@ -214,13 +203,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
         public async Task<TaskViewModel?> GetTaskByIdAsync(int id)
         {
-            var task = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var task = await GetTasksForViewModel()
                 .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
 
             return task != null ? await MapToViewModelAsync(task) : null;
@@ -250,6 +233,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 }
             }
             await EnsureStatusIsValidAsync(model.ProjectId, entraUser.Id, model.Status);
+            var resolvedRequestor = await ResolveTaskRequestorAsync(model);
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             TaskTrackerTask? parentTask = null;
             var shouldInheritParentAssignees = false;
@@ -258,6 +242,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             {
                 ProjectId = model.ProjectId,
                 OwnerEntraUserId = entraUser.Id,
+                RequestorEntraUserId = resolvedRequestor.RequestorEntraUserId,
+                RequestorEmail = resolvedRequestor.RequestorEmail,
                 Title = model.Title,
                 Description = model.Description,
                 DueDate = model.DueDate,
@@ -305,7 +291,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             context.TaskTrackerTasks.Add(task);
             await context.SaveChangesAsync();
 
-            await RecordHistoryAsync(task.Id, "Created", null, null, null);
+            await RecordHistoryAsync(task.Id, TaskTrackerHistory.ChangeTypes.Created, null, null, null);
 
             if (model.CustomFieldValues.Count > 0)
             {
@@ -340,13 +326,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             await context.SaveChangesAsync();
 
-            var savedTask = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var savedTask = await GetTasksForViewModel()
                 .FirstAsync(t => t.Id == task.Id);
 
             return await MapToViewModelAsync(savedTask);
@@ -357,6 +337,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             var task = await context.TaskTrackerTasks
                 .Include(t => t.Project)
                 .Include(t => t.OwnerEntraUser)
+                .Include(t => t.ParentTask)
                 .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
                 .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag)
                 .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
@@ -396,21 +377,31 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 }
             }
             await EnsureStatusIsValidAsync(model.ProjectId, task.OwnerEntraUserId, model.Status);
+            var resolvedRequestor = await ResolveTaskRequestorAsync(model);
 
             // Record property changes before updating the task object
-            if (task.Title != model.Title) await RecordHistoryAsync(id, "SetProperty", "Title", task.Title, model.Title);
-            if (task.Description != model.Description) await RecordHistoryAsync(id, "SetProperty", "Description", task.Description, model.Description);
-            if (task.DueDate?.Date != model.DueDate?.Date) await RecordHistoryAsync(id, "SetProperty", "DueDate", task.DueDate?.ToString("yyyy-MM-dd"), model.DueDate?.ToString("yyyy-MM-dd"));
-            if (task.Priority != model.Priority) await RecordHistoryAsync(id, "SetProperty", "Priority", task.Priority, model.Priority);
+            if (task.Title != model.Title) await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Title, task.Title, model.Title);
+            if (task.Description != model.Description) await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Description, task.Description, model.Description);
+            if (task.DueDate?.Date != model.DueDate?.Date) await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.DueDate, task.DueDate?.ToString("yyyy-MM-dd"), model.DueDate?.ToString("yyyy-MM-dd"));
+            if (task.Priority != model.Priority) await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Priority, task.Priority, model.Priority);
+            if (!string.Equals(task.RequestorEmail, resolvedRequestor.RequestorEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Requestor, task.RequestorEmail, resolvedRequestor.RequestorEmail);
+            }
 
             if (task.Status != model.Status)
             {
+                if (task.Status != "Completed" && model.Status == "Completed")
+                {
+                    await EnsureTaskCanBeCompletedAsync(id);
+                }
+
                 if (model.Status == "Completed")
-                    await RecordHistoryAsync(id, "Completed", null, null, null);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.Completed, null, null, null);
                 else if (task.Status == "Completed")
-                    await RecordHistoryAsync(id, "Uncompleted", null, null, null);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.Uncompleted, null, null, null);
                 else
-                    await RecordHistoryAsync(id, "SetProperty", "Status", task.Status, model.Status);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Status, task.Status, model.Status);
             }
 
             if (task.ProjectId != model.ProjectId)
@@ -419,7 +410,19 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 var newProjectName = model.ProjectId.HasValue
                     ? await context.TaskTrackerProjects.Where(p => p.Id == model.ProjectId).Select(p => p.Name).FirstOrDefaultAsync()
                     : "Personal";
-                await RecordHistoryAsync(id, "SetProperty", "ProjectId", oldProjectName, newProjectName);
+                await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.ProjectId, oldProjectName, newProjectName);
+            }
+
+            if (task.ParentTaskId != model.ParentTaskId)
+            {
+                var oldParentTitle = task.ParentTask?.Title;
+                var newParentTitle = model.ParentTaskId.HasValue
+                    ? await context.TaskTrackerTasks
+                        .Where(t => t.Id == model.ParentTaskId.Value && !t.IsDeleted)
+                        .Select(t => t.Title)
+                        .FirstOrDefaultAsync()
+                    : null;
+                await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.ParentTaskId, oldParentTitle, newParentTitle);
             }
 
             if (model.ParentTaskId.HasValue && task.ParentTaskId != model.ParentTaskId)
@@ -441,6 +444,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             task.ProjectId = model.ProjectId;
             task.ParentTaskId = model.ParentTaskId;
+            task.RequestorEntraUserId = resolvedRequestor.RequestorEntraUserId;
+            task.RequestorEmail = resolvedRequestor.RequestorEmail;
             task.Title = model.Title;
             task.Description = model.Description;
             task.DueDate = model.DueDate;
@@ -501,10 +506,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             {
                 if (!model.Assignees.Any(ma => ma.User.Email == a.EntraUser.Email))
                 {
-                    await RecordHistoryAsync(id, "RemoveAssignee", null, a.EntraUser.Email, null);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.RemoveAssignee, null, a.EntraUser.Email, null);
                     context.TaskTrackerTaskAssignees.Remove(a);
                 }
             }
+
+            var addedAssigneeEntraUserIds = new List<int>();
 
             foreach (var ma in model.Assignees)
             {
@@ -521,14 +528,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         ModifiedBy = userEmail,
                         IsDeleted = false
                     });
-                    await RecordHistoryAsync(id, "AddAssignee", null, null, ma.User.Email);
+                    addedAssigneeEntraUserIds.Add(assigneeEntraUser.Id);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.AddAssignee, null, null, ma.User.Email);
                 }
             }
 
-            if (!task.ParentTaskId.HasValue && await ShouldSubTasksInheritParentAssigneesAsync(task.ProjectId))
-            {
-                await SyncSubTaskAssigneesFromParentAsync(id, userEmail, false);
-            }
+            var shouldSyncSubTaskAssignees = !task.ParentTaskId.HasValue && await ShouldSubTasksInheritParentAssigneesAsync(task.ProjectId);
 
             // Tags
             var currentTaskTags = task.TaskTrackerTaskTags.ToList();
@@ -536,7 +541,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             {
                 if (!model.Tags.Any(mt => mt.Id == tt.TagId))
                 {
-                    await RecordHistoryAsync(id, "RemoveTag", null, tt.Tag.Name, null);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.RemoveTag, null, tt.Tag.Name, null);
                     context.TaskTrackerTaskTags.Remove(tt);
                 }
             }
@@ -556,11 +561,22 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         IsDeleted = false
                     });
                     var tagName = await context.TaskTrackerTags.Where(t => t.Id == mt.Id).Select(t => t.Name).FirstOrDefaultAsync();
-                    await RecordHistoryAsync(id, "AddTag", null, null, tagName);
+                    await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.AddTag, null, null, tagName);
                 }
             }
 
             await context.SaveChangesAsync();
+
+            if (shouldSyncSubTaskAssignees)
+            {
+                await SyncSubTaskAssigneesFromParentAsync(id, userEmail, true);
+                await context.SaveChangesAsync();
+            }
+
+            if (task.ProjectId.HasValue && addedAssigneeEntraUserIds.Count > 0)
+            {
+                await taskAssignmentEmailService.QueueAssignmentEmailsAsync(id, addedAssigneeEntraUserIds, entraUserId);
+            }
 
             return await GetTaskByIdAsync(id);
         }
@@ -576,7 +592,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             task.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             task.ModifiedBy = currentUserService.GetCurrentUser();
 
-            await RecordHistoryAsync(id, "Deleted", null, null, null);
+            await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.Deleted, null, null, null);
 
             var subTasks = await context.TaskTrackerTasks
                 .Where(t => t.ParentTaskId == id && !t.IsDeleted)
@@ -590,7 +606,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 subTask.IsDeleted = true;
                 subTask.ModifiedUtc = now;
                 subTask.ModifiedBy = currentUser;
-                await RecordHistoryAsync(subTask.Id, "Deleted", null, null, "Parent task deleted");
+                await RecordHistoryAsync(subTask.Id, TaskTrackerHistory.ChangeTypes.Deleted, null, null, "Parent task deleted");
             }
 
             await context.SaveChangesAsync();
@@ -599,16 +615,12 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
         public async Task<TaskViewModel?> CompleteTaskAsync(int id)
         {
-            var task = await context.TaskTrackerTasks
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var task = await GetTasksForViewModel()
                 .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
             if (task == null) return null;
             var entraUserId = await GetCurrentEntraUserIdAsync();
             await EnsureCanMutateTaskAsync(task, entraUserId);
+            await EnsureTaskCanBeCompletedAsync(id);
 
             var userEmail = currentUserService.GetCurrentUser();
             task.Status = "Completed";
@@ -617,7 +629,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             task.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             task.ModifiedBy = userEmail;
 
-            await RecordHistoryAsync(id, "Completed", null, null, null);
+            await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.Completed, null, null, null);
 
             await context.SaveChangesAsync();
             return await MapToViewModelAsync(task);
@@ -625,12 +637,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
         public async Task<TaskViewModel?> UncompleteTaskAsync(int id)
         {
-            var task = await context.TaskTrackerTasks
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var task = await GetTasksForViewModel()
                 .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
 
             if (task == null)
@@ -675,9 +682,9 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             task.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             task.ModifiedBy = userEmail;
 
-            await RecordHistoryAsync(id, "Uncompleted", null, null, null);
-            await RecordHistoryAsync(id, "SetProperty", "Status", "Completed", firstStatus);
-            await RecordHistoryAsync(id, "SetProperty", "Priority", null, "Low");
+            await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.Uncompleted, null, null, null);
+            await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Status, "Completed", firstStatus);
+            await RecordHistoryAsync(id, TaskTrackerHistory.ChangeTypes.SetProperty, TaskTrackerHistory.Fields.Priority, null, "Low");
 
             await context.SaveChangesAsync();
 
@@ -709,6 +716,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 .Select(m => m.EntraUser!.Email.ToLower())
                 .ToListAsync();
 
+            var addedAssigneeEntraUserIds = new List<int>();
+
             foreach (var assignee in assignees)
             {
                 if (!projectMemberEmails.Contains(assignee.User.Email.ToLower()))
@@ -731,16 +740,22 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         ModifiedBy = userEmail,
                         IsDeleted = false
                     });
-                    await RecordHistoryAsync(taskId, "AddAssignee", null, null, assignee.User.Email);
+                    addedAssigneeEntraUserIds.Add(entraUser.Id);
+                    await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.AddAssignee, null, null, assignee.User.Email);
                 }
             }
 
             if (!task.ParentTaskId.HasValue && await ShouldSubTasksInheritParentAssigneesAsync(task.ProjectId))
             {
-                await SyncSubTaskAssigneesFromParentAsync(task.Id, userEmail, false);
+                await SyncSubTaskAssigneesFromParentAsync(task.Id, userEmail, true);
             }
 
             await context.SaveChangesAsync();
+
+            if (addedAssigneeEntraUserIds.Count > 0)
+            {
+                await taskAssignmentEmailService.QueueAssignmentEmailsAsync(taskId, addedAssigneeEntraUserIds, entraUserId);
+            }
         }
 
         public async Task RemoveAssigneeAsync(int taskId, string email)
@@ -767,10 +782,10 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             if (assignee != null)
             {
                 context.TaskTrackerTaskAssignees.Remove(assignee);
-                await RecordHistoryAsync(taskId, "RemoveAssignee", null, email, null);
+                await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.RemoveAssignee, null, email, null);
                 if (task.ProjectId.HasValue && !task.ParentTaskId.HasValue && await ShouldSubTasksInheritParentAssigneesAsync(task.ProjectId))
                 {
-                    await SyncSubTaskAssigneesFromParentAsync(task.Id, userEmail, false);
+                    await SyncSubTaskAssigneesFromParentAsync(task.Id, userEmail, true);
                 }
                 await context.SaveChangesAsync();
             }
@@ -797,11 +812,114 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         IsDeleted = false
                     });
                     var tagName = await context.TaskTrackerTags.Where(t => t.Id == tag.Id).Select(t => t.Name).FirstOrDefaultAsync();
-                    await RecordHistoryAsync(taskId, "AddTag", null, null, tagName);
+                    await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.AddTag, null, null, tagName);
                 }
             }
 
             await context.SaveChangesAsync();
+        }
+
+        public async Task<List<FileAttachmentViewModel>> GetTaskAttachmentsAsync(int taskId)
+        {
+            var task = await context.TaskTrackerTasks
+                .Include(t => t.FileAttachments)
+                .FirstOrDefaultAsync(t => t.Id == taskId && !t.IsDeleted);
+
+            if (task == null)
+            {
+                throw new KeyNotFoundException($"Task {taskId} was not found.");
+            }
+
+            var entraUserId = await GetCurrentEntraUserIdAsync();
+            await EnsureCanAccessTaskAsync(task, entraUserId);
+
+            return task.FileAttachments
+                .Select(MapAttachmentToViewModel)
+                .ToList();
+        }
+
+        public async Task<List<FileAttachmentViewModel>> AddTaskAttachmentAsync(int taskId, FileContent file)
+        {
+            var task = await context.TaskTrackerTasks
+                .Include(t => t.FileAttachments)
+                .FirstOrDefaultAsync(t => t.Id == taskId && !t.IsDeleted);
+
+            if (task == null)
+            {
+                throw new KeyNotFoundException($"Task {taskId} was not found.");
+            }
+
+            var entraUserId = await GetCurrentEntraUserIdAsync();
+            await EnsureCanMutateTaskAsync(task, entraUserId);
+
+            var uploadedAttachment = await fileService.UploadAttachment(
+                AttachmentContainerName,
+                file,
+                null);
+
+            var fileAttachment = await context.FileAttachments.FirstOrDefaultAsync(x => x.Id == uploadedAttachment.Id);
+            if (fileAttachment == null)
+            {
+                throw new KeyNotFoundException($"File attachment {uploadedAttachment.Id} was not found.");
+            }
+
+            task.FileAttachments.Add(fileAttachment);
+            var username = currentUserService.GetCurrentUser() ?? "Unknown";
+            task.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            task.ModifiedBy = username;
+
+            await RecordHistoryAsync(
+                taskId,
+                TaskTrackerHistory.ChangeTypes.AddAttachment,
+                null,
+                null,
+                fileAttachment.FileName);
+
+            await context.SaveChangesAsync();
+
+            return task.FileAttachments
+                .Select(MapAttachmentToViewModel)
+                .ToList();
+        }
+
+        public async Task<List<FileAttachmentViewModel>> RemoveTaskAttachmentAsync(int taskId, int attachmentId)
+        {
+            var task = await context.TaskTrackerTasks
+                .Include(t => t.FileAttachments)
+                .FirstOrDefaultAsync(t => t.Id == taskId && !t.IsDeleted);
+
+            if (task == null)
+            {
+                throw new KeyNotFoundException($"Task {taskId} was not found.");
+            }
+
+            var entraUserId = await GetCurrentEntraUserIdAsync();
+            await EnsureCanMutateTaskAsync(task, entraUserId);
+
+            var attachment = task.FileAttachments.FirstOrDefault(x => x.Id == attachmentId);
+            if (attachment == null)
+            {
+                throw new KeyNotFoundException($"File attachment {attachmentId} was not found for task {taskId}.");
+            }
+
+            task.FileAttachments.Remove(attachment);
+            var username = currentUserService.GetCurrentUser() ?? "Unknown";
+            task.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            task.ModifiedBy = username;
+
+            await RecordHistoryAsync(
+                taskId,
+                TaskTrackerHistory.ChangeTypes.RemoveAttachment,
+                null,
+                attachment.FileName,
+                null);
+
+            await context.SaveChangesAsync();
+            await fileService.DeleteAttachment(AttachmentContainerName, attachmentId);
+
+            return task.FileAttachments
+                .Select(MapAttachmentToViewModel)
+                .ToList();
         }
 
         public async Task<IEnumerable<TaskHistoryViewModel>> GetTaskHistoryAsync(int taskId)
@@ -844,13 +962,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 .Where(id => id > 0)
                 .ToHashSet();
 
-            var tasks = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var tasks = await GetTasksForViewModel()
                 .Where(t => t.ProjectId == projectId && !t.IsDeleted)
                 .OrderBy(t => t.OrderIndex ?? int.MaxValue)
                 .ThenBy(t => t.DueDate ?? DateTime.MaxValue)
@@ -881,13 +993,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
         public async Task<TaskViewModel?> ReorderTaskAsync(int taskId, int orderIndex)
         {
-            var task = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var task = await GetTasksForViewModel()
                 .FirstOrDefaultAsync(t => t.Id == taskId && !t.IsDeleted);
 
             if (task == null)
@@ -937,21 +1043,15 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             await context.SaveChangesAsync();
 
-            await RecordHistoryAsync(taskId, "Reordered", "OrderIndex", oldOrderIndex.ToString(), newOrderIndex.ToString());
+            await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.Reordered, TaskTrackerHistory.Fields.OrderIndex, oldOrderIndex.ToString(), newOrderIndex.ToString());
 
             return await MapToViewModelAsync(task);
         }
 
-        public async Task<List<TaskViewModel>> ReorderTasksAsync(List<TaskOrderItem> taskOrders)
+        public async Task<List<TaskViewModel>> ReorderTasksAsync(List<TaskOrderItem> taskOrders, int? movedTaskId = null)
         {
             var taskIds = taskOrders.Select(t => t.TaskId).ToList();
-            var tasks = await context.TaskTrackerTasks
-                .Include(t => t.Project)
-                .Include(t => t.OwnerEntraUser)
-                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
-                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
-                .Include(t => t.ParentTask)
+            var tasks = await GetTasksForViewModel()
                 .Where(t => taskIds.Contains(t.Id) && !t.IsDeleted)
                 .ToListAsync();
             var entraUserId = await GetCurrentEntraUserIdAsync();
@@ -964,6 +1064,11 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             var username = currentUserService.GetCurrentUser() ?? "Unknown";
             var modifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+            TaskTrackerTask? movedTask = null;
+            var oldOrderIndex = movedTaskId.HasValue && taskDict.TryGetValue(movedTaskId.Value, out var existingMovedTask)
+                ? existingMovedTask.OrderIndex
+                : null;
+
             foreach (var order in taskOrders)
             {
                 if (taskDict.TryGetValue(order.TaskId, out var task))
@@ -975,6 +1080,21 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             }
 
             await context.SaveChangesAsync();
+
+            if (movedTaskId.HasValue && taskDict.TryGetValue(movedTaskId.Value, out movedTask))
+            {
+                var newOrderIndex = taskOrders.FirstOrDefault(order => order.TaskId == movedTask.Id)?.OrderIndex;
+                if (newOrderIndex.HasValue && oldOrderIndex != newOrderIndex)
+                {
+                    await RecordHistoryAsync(
+                        movedTask.Id,
+                        TaskTrackerHistory.ChangeTypes.Reordered,
+                        TaskTrackerHistory.Fields.OrderIndex,
+                        oldOrderIndex?.ToString(),
+                        newOrderIndex.Value.ToString());
+                    await context.SaveChangesAsync();
+                }
+            }
 
             var result = new List<TaskViewModel>();
             foreach (var task in tasks.OrderBy(t => t.OrderIndex ?? int.MaxValue))
@@ -991,6 +1111,19 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 .FirstOrDefaultAsync(m => m.ProjectId == projectId && m.EntraUserId == entraUserId && !m.IsDeleted);
         }
 
+        private async Task EnsureTaskCanBeCompletedAsync(int taskId)
+        {
+            var hasIncompleteSubTasks = await context.TaskTrackerTasks.AnyAsync(t =>
+                t.ParentTaskId == taskId &&
+                !t.IsDeleted &&
+                (t.Status != "Completed" || t.CompletedAt == null));
+
+            if (hasIncompleteSubTasks)
+            {
+                throw new ArgumentException("All sub-tasks must be completed before completing the parent task.");
+            }
+        }
+
         private async Task EnsureCanMutateTaskAsync(TaskTrackerTask task, int entraUserId)
         {
             if (task.ProjectId.HasValue)
@@ -1004,6 +1137,32 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             }
 
             if (task.OwnerEntraUserId != entraUserId)
+            {
+                throw new UnauthorizedAccessException("You do not have access to this task.");
+            }
+        }
+
+        private async Task EnsureCanAccessTaskAsync(TaskTrackerTask task, int entraUserId)
+        {
+            if (task.ProjectId.HasValue)
+            {
+                var projectMember = await GetProjectMembershipAsync(task.ProjectId.Value, entraUserId);
+                if (projectMember == null)
+                {
+                    throw new UnauthorizedAccessException("You do not have access to this project task.");
+                }
+                return;
+            }
+
+            if (task.OwnerEntraUserId == entraUserId)
+            {
+                return;
+            }
+
+            var isAssignee = await context.TaskTrackerTaskAssignees.AnyAsync(
+                x => x.TaskId == task.Id && x.EntraUserId == entraUserId && !x.IsDeleted);
+
+            if (!isAssignee)
             {
                 throw new UnauthorizedAccessException("You do not have access to this task.");
             }
@@ -1116,7 +1275,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 context.TaskTrackerTaskAssignees.Remove(currentAssignee);
                 if (recordHistory)
                 {
-                    await RecordHistoryAsync(taskId, "RemoveAssignee", null, currentAssignee.EntraUser.Email, null);
+                    await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.RemoveAssignee, null, currentAssignee.EntraUser.Email, null);
                 }
             }
 
@@ -1144,7 +1303,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
                 if (recordHistory)
                 {
-                    await RecordHistoryAsync(taskId, "AddAssignee", null, null, parentAssignee.EntraUser.Email);
+                    await RecordHistoryAsync(taskId, TaskTrackerHistory.ChangeTypes.AddAssignee, null, null, parentAssignee.EntraUser.Email);
                 }
             }
         }
@@ -1165,16 +1324,20 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
         private async Task RecordHistoryAsync(int taskId, string changeType, string? field, string? oldValue, string? newValue)
         {
             var entraUserId = await GetCurrentEntraUserIdAsync();
-            context.TaskTrackerTaskHistories.Add(new TaskTrackerTaskHistory
-            {
-                TaskId = taskId,
-                ChangeType = changeType,
-                Field = field,
-                OldValue = oldValue,
-                NewValue = newValue,
-                ChangedByEntraUserId = entraUserId,
-                ChangedAtUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-            });
+            TaskTrackerHistory.AddEntry(context, taskId, entraUserId, changeType, field, oldValue, newValue);
+        }
+
+        private IQueryable<TaskTrackerTask> GetTasksForViewModel()
+        {
+            return context.TaskTrackerTasks
+                .Include(t => t.Project)
+                .Include(t => t.OwnerEntraUser)
+                .Include(t => t.RequestorEntraUser)
+                .Include(t => t.FileAttachments)
+                .Include(t => t.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
+                .Include(t => t.TaskTrackerTaskTags).ThenInclude(tt => tt.Tag).ThenInclude(tag => tag.OwnerEntraUser)
+                .Include(t => t.InverseParentTask.Where(st => !st.IsDeleted)).ThenInclude(st => st.TaskTrackerTaskAssignees).ThenInclude(a => a.EntraUser)
+                .Include(t => t.ParentTask);
         }
 
         private async Task<TaskViewModel> MapToViewModelAsync(TaskTrackerTask task)
@@ -1196,6 +1359,17 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                     OfficeLocation = task.OwnerEntraUser.OfficeLocation,
                     PhotoUrl = $"/task-tracker/users/{task.OwnerEntraUser.EntraId}/photo"
                 },
+                Requestor = task.RequestorEntraUser != null ? new UserInfoViewModel
+                {
+                    Id = task.RequestorEntraUser.EntraId,
+                    Email = task.RequestorEntraUser.Email,
+                    DisplayName = task.RequestorEntraUser.DisplayName,
+                    JobTitle = task.RequestorEntraUser.JobTitle,
+                    Department = task.RequestorEntraUser.Department,
+                    OfficeLocation = task.RequestorEntraUser.OfficeLocation,
+                    PhotoUrl = $"/task-tracker/users/{task.RequestorEntraUser.EntraId}/photo"
+                } : null,
+                RequestorEmail = task.RequestorEmail,
                 Title = task.Title,
                 Description = task.Description,
                 DueDate = task.DueDate,
@@ -1206,6 +1380,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 CreatedUtc = task.CreatedUtc,
                 CreatedBy = task.CreatedBy,
                 CustomFieldValues = customFieldValues,
+                Attachments = task.FileAttachments.Select(MapAttachmentToViewModel).ToList(),
                 OrderIndex = task.OrderIndex,
                 ParentTaskId = task.ParentTaskId,
                 ParentTaskTitle = task.ParentTask?.Title,
@@ -1273,6 +1448,41 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                         CreatedUtc = tt.Tag.CreatedUtc,
                         CreatedBy = tt.Tag.CreatedBy
                     }).ToList()
+            };
+        }
+
+        private async Task<(int? RequestorEntraUserId, string? RequestorEmail)> ResolveTaskRequestorAsync(TaskViewModel model)
+        {
+            var requestorEmail = NormalizeNullableValue(model.RequestorEmail);
+            if (model.Requestor == null
+                || string.IsNullOrWhiteSpace(model.Requestor.Id)
+                || string.IsNullOrWhiteSpace(model.Requestor.Email))
+            {
+                return (null, requestorEmail);
+            }
+
+            var requestorEntraUser = await entraUserService.GetOrCreateUserAsync(
+                model.Requestor.Id,
+                model.Requestor.Email,
+                model.Requestor.DisplayName);
+
+            return (requestorEntraUser.Id, requestorEmail ?? requestorEntraUser.Email);
+        }
+
+        private static string? NormalizeNullableValue(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static FileAttachmentViewModel MapAttachmentToViewModel(UnifiedPlatform.Models.dboSchema.FileAttachment file)
+        {
+            return new FileAttachmentViewModel
+            {
+                Id = file.Id,
+                UniqueId = file.UniqueId,
+                FileName = file.FileName,
+                ContentType = file.ContentType,
+                AzureUri = file.AzureUri
             };
         }
 

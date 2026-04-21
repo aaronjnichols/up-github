@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
 using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.DocumentProcessor.Security;
 using UnifiedPlatform.WebApi.Modules.DocumentProcessor.Services;
@@ -109,7 +110,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Endpoints
         {
             if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Description))
             {
-                return Results.BadRequest("Name and Description are required.");
+                return Error.Validation("Name and Description are required.").ToProblemResult();
             }
 
             var result = await documentGroupService.CreateDocumentGroup(request);
@@ -123,7 +124,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Endpoints
         {
             if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Description))
             {
-                return Results.BadRequest("Name and Description are required.");
+                return Error.Validation("Name and Description are required.").ToProblemResult();
             }
 
             var result = await documentGroupService.UpdateDocumentGroup(code, request);
@@ -154,7 +155,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Endpoints
         {
             if (!request.HasFormContentType)
             {
-                return Results.BadRequest("Invalid form content type.");
+                return Error.Validation("Invalid form content type.").ToProblemResult();
             }
 
             var form = await request.ReadFormAsync();
@@ -162,7 +163,7 @@ namespace UnifiedPlatform.WebApi.Modules.DocumentProcessor.Endpoints
 
             if (files.Count == 0)
             {
-                return Results.BadRequest("No files uploaded.");
+                return Error.Validation("No files uploaded.").ToProblemResult();
             }
 
             var success = await documentGroupService.UploadFiles(code, files);

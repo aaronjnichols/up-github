@@ -1,3 +1,5 @@
+using UnifiedPlatform.Common.Models;
+
 namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
 {
     public class TaskViewModel
@@ -6,6 +8,8 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public int? ProjectId { get; set; }
         public string? ProjectName { get; set; }
         public UserInfoViewModel Owner { get; set; } = new();
+        public UserInfoViewModel? Requestor { get; set; }
+        public string? RequestorEmail { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
         public DateTime? DueDate { get; set; }
@@ -19,6 +23,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public long CreatedUtc { get; set; }
         public string CreatedBy { get; set; } = string.Empty;
         public List<TaskHistoryViewModel> History { get; set; } = [];
+        public List<FileAttachmentViewModel> Attachments { get; set; } = [];
         public int? OrderIndex { get; set; }
         public int? ParentTaskId { get; set; }
         public string? ParentTaskTitle { get; set; }
@@ -76,6 +81,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
     public class ReorderTasksRequest
     {
         public List<TaskOrderItem> TaskOrders { get; set; } = [];
+        public int? MovedTaskId { get; set; }
     }
 
     public class TaskOrderItem

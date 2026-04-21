@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using UnifiedPlatform.Common.Results;
+using UnifiedPlatform.WebApi.ExtensionMethods;
 using UnifiedPlatform.WebApi.Modules.SoftwareDeployment.Services;
 using UnifiedPlatform.WebApi.Modules.SoftwareDeployment.ViewModels;
 
@@ -41,17 +44,44 @@ public static class PackageEndpoints
     }
 
     private static async Task<IResult> SearchComputersByName(
-        [FromQuery] string computerName,
+        [FromQuery] string? computerName,
         IPDQConnectService pdqService)
     {
+        if (string.IsNullOrWhiteSpace(computerName))
+        {
+            return Error.Validation("Computer name is required.").ToProblemResult(StatusCodes.Status400BadRequest);
+        }
+        var normalizedComputerName = computerName.Trim();
+
         try
         {
-            var computers = await pdqService.SearchDevicesAsync(computerName);
+            var computers = await pdqService.SearchDevicesAsync(normalizedComputerName);
             return Results.Ok(computers);
+        }
+        catch (ProblemDetailsException ex)
+        {
+            var problemDetails = new ProblemDetails
+            {
+                Detail = ex.ProblemDetails.Detail,
+                Instance = $"/softwaredeployment/computers/search?computerName={Uri.EscapeDataString(normalizedComputerName)}",
+                Status = ex.ProblemDetails.Status,
+                Title = ex.ProblemDetails.Title,
+                Type = ex.ProblemDetails.Type
+            };
+            problemDetails.Extensions["traceId"] = Activity.Current?.Id;
+            return Results.Problem(problemDetails);
         }
         catch (Exception)
         {
-            return Results.StatusCode(500);
+            var problemDetails = new ProblemDetails
+            {
+                Detail = "An unexpected server error occurred while searching for computers.",
+                Instance = $"/softwaredeployment/computers/search?computerName={Uri.EscapeDataString(normalizedComputerName)}",
+                Status = StatusCodes.Status500InternalServerError,
+                Title = "Computer search failed."
+            };
+            problemDetails.Extensions["traceId"] = Activity.Current?.Id;
+            return Results.Problem(problemDetails);
         }
     }
 }

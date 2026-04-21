@@ -10,6 +10,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.ViewModels
         public string CurrentUserRole { get; set; } = string.Empty;
         public int TaskCount { get; set; }
         public int CompletedTaskCount { get; set; }
+        public bool IsArchived { get; set; }
         public bool SubTasksEnabled { get; set; }
         public bool SubTaskAssigneesEnabled { get; set; } = true;
         public List<ProjectMemberViewModel> Members { get; set; } = [];

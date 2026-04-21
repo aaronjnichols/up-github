@@ -1,6 +1,8 @@
 ﻿CREATE TABLE [ProjectFolderCreator].[ProjectFolderQueueEntries] (
     [Id]               INT             IDENTITY (1, 1) NOT NULL,
     [StandardId]       INT             NOT NULL,
+    [OfficeId]         INT             NULL,
+    [OfficeName]       NVARCHAR (50)   NULL,
     [ServerName]       NVARCHAR (50)   NOT NULL,
     [BaseDirectory]    NVARCHAR (255)  NOT NULL,
     [ProjectNumber]    NVARCHAR (50)   NOT NULL,
@@ -15,5 +17,6 @@
     [ModifiedUTC]      BIGINT          NOT NULL,
     [ModifiedBy]       NVARCHAR (50)   NOT NULL,
     [IsDeleted]        BIT             DEFAULT (0) NOT NULL,
-    CONSTRAINT [PK_ProjectFolderQueueEntries] PRIMARY KEY CLUSTERED ([Id] ASC)
+    CONSTRAINT [PK_ProjectFolderQueueEntries] PRIMARY KEY CLUSTERED ([Id] ASC),
+    CONSTRAINT [FK_ProjectFolderQueueEntries_Offices] FOREIGN KEY ([OfficeId]) REFERENCES [ProjectFolderCreator].[Offices] ([Id])
 );

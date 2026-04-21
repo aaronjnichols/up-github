@@ -8,6 +8,7 @@ CREATE TABLE [TaskTracker].[Projects]
     [ModifiedUtc] BIGINT NOT NULL,
     [ModifiedBy] NVARCHAR (100) NOT NULL,
     [IsDeleted] BIT DEFAULT 0 NOT NULL,
+    [IsArchived] BIT DEFAULT 0 NOT NULL,
     [SubTasksEnabled] BIT DEFAULT 0 NOT NULL,
     [SubTaskAssigneesEnabled] BIT DEFAULT 1 NOT NULL,
     CONSTRAINT [PK_Projects] PRIMARY KEY CLUSTERED ([Id] ASC)

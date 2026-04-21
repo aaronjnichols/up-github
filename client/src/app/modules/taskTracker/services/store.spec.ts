@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from 'app/components/toast/toast.service';
+import { ApplicationInsightsService } from 'app/services/application-insights/application-insights-service';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
-import { Task } from '../viewmodels/task';
+import { Project, Task } from '../viewmodels/task';
 import { CustomFieldService } from './custom-field-service';
+import { ProjectNotificationSettingsService } from './project-notification-settings-service';
 import { ProjectService } from './project-service';
 import { StatusService } from './status-service';
 import { TaskTrackerStore } from './store';
@@ -56,7 +59,12 @@ class MockBroadcastChannel {
 
 describe('TaskTrackerStore', () => {
   let store: TaskTrackerStore;
+  const toastServiceMock = {
+    error: vi.fn(),
+    success: vi.fn(),
+  };
   const taskServiceMock = {
+    completeTask: vi.fn(),
     updateTask: vi.fn(),
   };
   const customFieldServiceMock = {
@@ -75,6 +83,23 @@ describe('TaskTrackerStore', () => {
   const userSettingsServiceMock = {
     getSettings: vi.fn(),
     updateSettings: vi.fn(),
+  };
+  const visionServiceMock = {
+    getHierarchy: vi.fn(),
+  };
+  const applicationInsightsServiceMock = {
+    trackOperationResult: vi.fn(),
+  };
+  const telemetryContextServiceMock = {
+    recordAction: vi.fn(),
+    setOperationContext: vi.fn(),
+  };
+  const projectNotificationSettingsServiceMock = {
+    getSettings: vi.fn(),
+    updateSettings: vi.fn(),
+  };
+  const projectServiceMock = {
+    updateProject: vi.fn(),
   };
 
   beforeEach(() => {
@@ -96,17 +121,35 @@ describe('TaskTrackerStore', () => {
     statusServiceMock.getPersonalStatuses.mockReturnValue(of([]));
     userSettingsServiceMock.getSettings.mockReset();
     userSettingsServiceMock.updateSettings.mockReset();
+    visionServiceMock.getHierarchy.mockReset();
+    applicationInsightsServiceMock.trackOperationResult.mockReset();
+    telemetryContextServiceMock.recordAction.mockReset();
+    telemetryContextServiceMock.setOperationContext.mockReset();
     userSettingsServiceMock.getSettings.mockReturnValue(
       of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
     );
     userSettingsServiceMock.updateSettings.mockReturnValue(
       of({ subTasksEnabled: false, hideSubTasksInBoard: false }),
     );
+    visionServiceMock.getHierarchy.mockReturnValue(of([]));
+    projectNotificationSettingsServiceMock.getSettings.mockReset();
+    projectNotificationSettingsServiceMock.updateSettings.mockReset();
+    projectNotificationSettingsServiceMock.getSettings.mockReturnValue(
+      of({ taskAssignmentEmailEnabled: true }),
+    );
+    projectNotificationSettingsServiceMock.updateSettings.mockReturnValue(
+      of({ taskAssignmentEmailEnabled: true }),
+    );
+    projectServiceMock.updateProject.mockReset();
     TestBed.configureTestingModule({
       providers: [
         TaskTrackerStore,
         { provide: TaskService, useValue: taskServiceMock },
-        { provide: ProjectService, useValue: {} },
+        { provide: ProjectService, useValue: projectServiceMock },
+        {
+          provide: ProjectNotificationSettingsService,
+          useValue: projectNotificationSettingsServiceMock,
+        },
         { provide: TagService, useValue: {} },
         { provide: CustomFieldService, useValue: customFieldServiceMock },
         { provide: TaskListColumnService, useValue: taskListColumnServiceMock },
@@ -114,12 +157,15 @@ describe('TaskTrackerStore', () => {
         { provide: TemplateService, useValue: {} },
         { provide: UserSettingsService, useValue: userSettingsServiceMock },
         { provide: TaskTrackerSignalRService, useValue: {} },
-        { provide: VisionService, useValue: {} },
-        { provide: ToastService, useValue: {} },
+        { provide: VisionService, useValue: visionServiceMock },
+        { provide: ToastService, useValue: toastServiceMock },
+        { provide: ApplicationInsightsService, useValue: applicationInsightsServiceMock },
+        { provide: TelemetryContextService, useValue: telemetryContextServiceMock },
       ],
     });
 
     store = TestBed.inject(TaskTrackerStore);
+    taskServiceMock.completeTask.mockReset();
     taskServiceMock.updateTask.mockReset();
   });
 
@@ -141,6 +187,38 @@ describe('TaskTrackerStore', () => {
 
     expect(store.tasks()[0].title).toBe('Updated Title');
     expect(store.myTasks()[0].title).toBe('Updated Title');
+  });
+
+  it('should still call the API when local sub-task summaries are stale and incomplete', async () => {
+    const parentTask = createTask(1, 'Parent task');
+    parentTask.subTasks = [
+      {
+        assignees: [],
+        id: 2,
+        priority: 'Low',
+        status: 'To Do',
+        title: 'Child task',
+      },
+    ];
+    store.tasks.set([parentTask]);
+    store.myTasks.set([parentTask]);
+    taskServiceMock.completeTask.mockReturnValue(of({ ...parentTask, status: 'Completed' }));
+
+    await expect(
+      new Promise((resolve, reject) => {
+        store.completeTask(1).subscribe({
+          next: resolve,
+          error: reject,
+        });
+      }),
+    ).resolves.toMatchObject({
+      id: 1,
+      status: 'Completed',
+    });
+
+    expect(taskServiceMock.completeTask).toHaveBeenCalledWith(1);
+    expect(store.tasks()[0].status).toBe('Completed');
+    expect(store.myTasks()[0].status).toBe('Completed');
   });
 
   it('should apply task title updates broadcast from another tab', () => {
@@ -213,6 +291,37 @@ describe('TaskTrackerStore', () => {
     expect(userSettingsServiceMock.getSettings).toHaveBeenCalledTimes(2);
   });
 
+  it('should send full project data when updating a partial project payload', () => {
+    const project = createProject();
+    const updatedProject: Project = { ...project, isArchived: true };
+
+    store.projects.set([project]);
+    projectServiceMock.updateProject.mockReturnValue(of(updatedProject));
+
+    store.updateProject(project.id, { isArchived: true }).subscribe();
+
+    expect(projectServiceMock.updateProject).toHaveBeenCalledWith(project.id, updatedProject);
+    expect(store.projects()).toEqual([updatedProject]);
+  });
+
+  it('should load project notification settings once by default', () => {
+    store.loadProjectNotificationSettings(5);
+    store.loadProjectNotificationSettings(5);
+
+    expect(projectNotificationSettingsServiceMock.getSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('should update project notification settings optimistically', () => {
+    store.updateProjectNotificationSettings(5, { taskAssignmentEmailEnabled: false }).subscribe();
+
+    expect(projectNotificationSettingsServiceMock.updateSettings).toHaveBeenCalledWith(5, {
+      taskAssignmentEmailEnabled: false,
+    });
+    expect(store.projectNotificationSettings().get(5)).toEqual({
+      taskAssignmentEmailEnabled: true,
+    });
+  });
+
   it('should load projects when selecting my team', () => {
     const loadMyProjectsSpy = vi.spyOn(store, 'loadMyProjects').mockImplementation(() => void 0);
     const loadTeamColumnsSpy = vi.spyOn(store, 'loadTeamColumns').mockImplementation(() => void 0);
@@ -227,6 +336,21 @@ describe('TaskTrackerStore', () => {
     expect(loadTeamColumnsSpy).toHaveBeenCalledOnce();
     expect(loadUserSettingsSpy).toHaveBeenCalledOnce();
     expect(loadMyTeamTasksSpy).toHaveBeenCalledOnce();
+  });
+
+  it('should track hierarchy load operation success telemetry', () => {
+    visionServiceMock.getHierarchy.mockReturnValue(of([]));
+
+    store.loadHierarchy();
+
+    expect(applicationInsightsServiceMock.trackOperationResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        feature: 'task-tracker',
+        operationName: 'TaskTracker.Hierarchy.Load',
+        retryCount: 0,
+        success: true,
+      }),
+    );
   });
 });
 
@@ -246,5 +370,24 @@ function createTask(id: number, title: string): Task {
     createdUtc: Date.now(),
     createdBy: 'Owner',
     customFieldValues: [],
+  };
+}
+
+function createProject(overrides: Partial<Project> = {}): Project {
+  return {
+    completedTaskCount: 1,
+    createdBy: 'DOMAIN\\reviewer',
+    createdUtc: 1739836800000,
+    currentUserRole: 'Admin',
+    description: 'Project description',
+    id: 42,
+    isArchived: false,
+    members: [],
+    name: 'Project Alpha',
+    subTaskAssigneesEnabled: true,
+    subTasksEnabled: true,
+    tags: [],
+    taskCount: 3,
+    ...overrides,
   };
 }

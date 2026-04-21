@@ -10,6 +10,7 @@ export type SectionViewModel = {
   columnOffset: number;
   isCollapsible: boolean;
   isCollapsedByDefault: boolean;
+  constrainDateOptionsToDashboardRange: boolean;
   backgroundColor?: string;
   borderStyle?: string;
   borderColor?: string;
@@ -38,6 +39,7 @@ export type SectionBindingModel = {
   columnOffset: number;
   isCollapsible: boolean;
   isCollapsedByDefault: boolean;
+  constrainDateOptionsToDashboardRange: boolean;
   backgroundColor?: string;
   borderStyle?: string;
   borderColor?: string;

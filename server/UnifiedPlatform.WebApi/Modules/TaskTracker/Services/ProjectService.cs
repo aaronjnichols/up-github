@@ -35,6 +35,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                     CreatedUtc = p.CreatedUtc,
                     CreatedBy = p.CreatedBy,
                     CurrentUserRole = p.TaskTrackerProjectMembers.First(m => m.EntraUserId == entraUserId && !m.IsDeleted).Role,
+                    IsArchived = p.IsArchived,
                     SubTasksEnabled = p.SubTasksEnabled,
                     SubTaskAssigneesEnabled = p.SubTaskAssigneesEnabled,
                     TaskCount = context.TaskTrackerTasks.Count(t => t.ProjectId == p.Id && !t.IsDeleted && t.Status != "Completed"),
@@ -111,6 +112,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 CreatedUtc = project.CreatedUtc,
                 CreatedBy = project.CreatedBy,
                 CurrentUserRole = project.TaskTrackerProjectMembers.First(m => m.EntraUserId == entraUserId && !m.IsDeleted).Role,
+                IsArchived = project.IsArchived,
                 SubTasksEnabled = project.SubTasksEnabled,
                 SubTaskAssigneesEnabled = project.SubTaskAssigneesEnabled,
                 TaskCount = context.TaskTrackerTasks.Count(t => t.ProjectId == project.Id && !t.IsDeleted && t.Status != "Completed"),
@@ -171,6 +173,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             {
                 Name = model.Name,
                 Description = model.Description,
+                IsArchived = false,
                 SubTasksEnabled = model.SubTasksEnabled,
                 SubTaskAssigneesEnabled = model.SubTaskAssigneesEnabled,
                 CreatedUtc = now,
@@ -224,6 +227,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
                 CreatedUtc = project.CreatedUtc,
                 CreatedBy = project.CreatedBy,
                 CurrentUserRole = "Admin",
+                IsArchived = project.IsArchived,
                 SubTasksEnabled = project.SubTasksEnabled,
                 SubTaskAssigneesEnabled = project.SubTaskAssigneesEnabled,
                 TaskCount = 0,
@@ -251,6 +255,21 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
             };
         }
 
+        public async Task EnsureProjectAdminAsync(int projectId)
+        {
+            var entraUserId = await GetCurrentEntraUserIdAsync();
+            var isAdmin = await context.TaskTrackerProjectMembers.AnyAsync(item =>
+                item.ProjectId == projectId &&
+                item.EntraUserId == entraUserId &&
+                !item.IsDeleted &&
+                item.Role == "Admin");
+
+            if (!isAdmin)
+            {
+                throw new UnauthorizedAccessException("Only project admins can update project settings.");
+            }
+        }
+
         public async Task<ProjectViewModel?> UpdateProjectAsync(int id, ProjectViewModel model)
         {
             var project = await context.TaskTrackerProjects.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
@@ -258,6 +277,7 @@ namespace UnifiedPlatform.WebApi.Modules.TaskTracker.Services
 
             project.Name = model.Name;
             project.Description = model.Description;
+            project.IsArchived = model.IsArchived;
             project.SubTasksEnabled = model.SubTasksEnabled;
             project.SubTaskAssigneesEnabled = model.SubTaskAssigneesEnabled;
             project.ModifiedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

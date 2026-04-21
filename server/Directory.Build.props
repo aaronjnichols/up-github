@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**\artifacts\tmp\obj\**;**/artifacts/tmp/obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

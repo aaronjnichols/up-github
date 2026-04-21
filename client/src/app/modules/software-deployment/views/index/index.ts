@@ -14,6 +14,7 @@ import { Icon } from 'app/components/icon/icon';
 import { NavBar } from 'app/components/nav-bar/nav-bar';
 import { PageComponent } from 'app/components/page/page';
 import { Table } from 'app/components/table/table';
+import { TelemetryContextService } from 'app/services/telemetry/telemetry-context-service';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { Store } from '../../services/store';
 import type { Deployment } from '../../viewmodels/deployment';
@@ -241,6 +242,7 @@ import type { Deployment } from '../../viewmodels/deployment';
 })
 export class DeploymentIndexView implements OnInit {
   protected readonly store = inject(Store);
+  private readonly telemetryContextService = inject(TelemetryContextService);
 
   protected readonly deploymentColumnDefs = signal<ColDef<Deployment>[]>([
     {
@@ -306,10 +308,12 @@ export class DeploymentIndexView implements OnInit {
   }
 
   ngOnInit(): void {
+    this.telemetryContextService.recordAction('submit', 'Loaded Software Deployment View');
     this.store.loadDeploymentHistory();
   }
 
   protected onDeploy(): void {
+    this.telemetryContextService.recordAction('submit', 'Started Software Deployment');
     this.store.deploy();
     this.packageSearchControl.setValue('', { emitEvent: false });
     this.computerSearchControl.setValue('', { emitEvent: false });

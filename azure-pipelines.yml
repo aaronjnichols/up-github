@@ -22,7 +22,8 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: "sdk"
-              version: "10.x"
+              useGlobalJson: true
+              workingDirectory: "$(Build.SourcesDirectory)/server"
 
           - script: |
               dotnet format style server/UnifiedPlatform.sln --severity warn --verify-no-changes
@@ -73,11 +74,11 @@ stages:
                 Get-ChildItem -Path '$(Build.ArtifactStagingDirectory)' -Exclude 'UnifiedPlatform.WebApi.zip' | Remove-Item -Recurse -Force
                 Write-Host "Cleaned up loose files, only UnifiedPlatform.WebApi.zip remains."
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Artifact: API Server"
             inputs:
-              ArtifactName: "api"
-              PathtoPublish: "$(Build.ArtifactStagingDirectory)"
+              artifact: "api"
+              targetPath: "$(Build.ArtifactStagingDirectory)"
 
   - stage: Database
     displayName: "Build Database"
@@ -90,7 +91,8 @@ stages:
             retryCountOnTaskFailure: 2
             inputs:
               packageType: "sdk"
-              version: "10.x"
+              useGlobalJson: true
+              workingDirectory: "$(Build.SourcesDirectory)/server"
 
           - task: DotNetCoreCLI@2
             displayName: "Build DACPAC"
@@ -99,10 +101,11 @@ stages:
               projects: "**/UnifiedPlatform.Data.sqlproj"
               arguments: "--configuration Release --output $(Build.ArtifactStagingDirectory)"
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Artifact: Database"
             inputs:
-              ArtifactName: "database"
+              artifact: "database"
+              targetPath: "$(Build.ArtifactStagingDirectory)"
 
   - stage: Client
     displayName: "Build Client"
@@ -111,10 +114,10 @@ stages:
         pool:
           name: Default
         steps:
-          - task: NodeTool@0
+          - task: UseNode@1
             displayName: "Use Node"
             inputs:
-              versionSpec: 24.x
+              version: "24.x"
 
           - task: Npm@1
             displayName: "npm install"
@@ -131,6 +134,36 @@ stages:
               workingDir: client
               verbose: true
               customCommand: "run format:check"
+
+          - task: PowerShell@2
+            displayName: "Inject frontend App Insights connection string"
+            inputs:
+              targetType: "inline"
+              script: |
+                $connectionString = "$(clientApplicationInsightsConnectionString)"
+                if ([string]::IsNullOrWhiteSpace($connectionString)) {
+                  throw "Missing pipeline secret variable: clientApplicationInsightsConnectionString"
+                }
+
+                $environmentFile = "$(Build.SourcesDirectory)/client/src/environments/environment.ts"
+                if (-not (Test-Path -LiteralPath $environmentFile)) {
+                  throw "Environment file not found: $environmentFile"
+                }
+
+                $content = Get-Content -LiteralPath $environmentFile -Raw
+                $connectionStringLiteral = $connectionString | ConvertTo-Json -Compress
+                $updatedContent = [regex]::Replace(
+                  $content,
+                  "(?m)^\s*applicationInsightsConnectionString:\s*.*,\s*$",
+                  "  applicationInsightsConnectionString: $connectionStringLiteral,"
+                )
+
+                if ($updatedContent -eq $content) {
+                  throw "Could not locate applicationInsightsConnectionString in environment.ts"
+                }
+
+                $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($environmentFile, $updatedContent, $utf8NoBom)
 
           - task: Npm@1
             displayName: "npm run build"
@@ -173,7 +206,8 @@ stages:
               Contents: "**"
               TargetFolder: "$(Build.ArtifactStagingDirectory)"
 
-          - task: PublishBuildArtifacts@1
+          - task: PublishPipelineArtifact@1
             displayName: "Publish Client Artifact"
             inputs:
-              ArtifactName: "client"
+              artifact: "client"
+              targetPath: "$(Build.ArtifactStagingDirectory)"

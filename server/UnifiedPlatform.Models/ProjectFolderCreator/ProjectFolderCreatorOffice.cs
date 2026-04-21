@@ -23,5 +23,7 @@ public partial class ProjectFolderCreatorOffice
 
     public bool IsDeleted { get; set; }
 
+    public virtual ICollection<ProjectFolderCreatorProjectFolderQueueEntry> ProjectFolderCreatorProjectFolderQueueEntries { get; set; } = new List<ProjectFolderCreatorProjectFolderQueueEntry>();
+
     public virtual ICollection<ProjectFolderCreatorServer> ProjectFolderCreatorServers { get; set; } = new List<ProjectFolderCreatorServer>();
 }

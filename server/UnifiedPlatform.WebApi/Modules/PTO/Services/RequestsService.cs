@@ -306,11 +306,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             var delegateResult = await _employeesService.GetDelegatesAsync();
             var assignedDelegates = delegateResult.Value.Where(x => x.SupervisorNumber == currentUser.EmployeeNumber
                                                                  && x.EmployeeNumber == request.EmployeeNumber);
+            var associatedEmployeesResult = await _employeesService.GetAssociationSupervisorNumbersAsync(currentUser.EmployeeNumber);
+            var hasAssociatedAccess = associatedEmployeesResult.IsSuccess && associatedEmployeesResult.Value.Any(x =>
+                string.Equals(x.Trim(), request.EmployeeNumber, StringComparison.OrdinalIgnoreCase));
 
             bool hasAccess = request.EmployeeNumber == currentUser.EmployeeNumber ||
                              request.SupervisorNumber == currentUser.EmployeeNumber ||
                              supervisor.SupervisorNumber == currentUser.EmployeeNumber ||
-                             assignedDelegates.Any();
+                             assignedDelegates.Any() ||
+                             hasAssociatedAccess;
 
             return hasAccess;
         }
@@ -332,7 +336,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var currentUser = currentUserResult.Value;
 
-            var superviseeResult = await _employeesService.GetEmployeesUnderSupervisorAsync(request.SupervisorNumber);
+            var superviseeResult = await _employeesService.GetIndirectlySupervisedEmployeesAsync(request.SupervisorNumber);
             if (superviseeResult.IsSuccess)
             {
                 var supervisees = superviseeResult.Value;
@@ -410,11 +414,15 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             var delegateResult = await _employeesService.GetDelegatesAsync();
             var assignedDelegates = delegateResult.Value.Where(x => x.SupervisorNumber == currentUser.EmployeeNumber
                                                                  && x.EmployeeNumber == history.EmployeeNumber);
+            var associatedEmployeesResult = await _employeesService.GetAssociationSupervisorNumbersAsync(currentUser.EmployeeNumber);
+            var hasAssociatedAccess = associatedEmployeesResult.IsSuccess && associatedEmployeesResult.Value.Any(x =>
+                string.Equals(x.Trim(), history.EmployeeNumber, StringComparison.OrdinalIgnoreCase));
 
             bool hasAccess = history.EmployeeNumber == currentUser.EmployeeNumber ||
                              user.SupervisorNumber == currentUser.EmployeeNumber ||
                              supervisor.SupervisorNumber == currentUser.EmployeeNumber ||
-                             assignedDelegates.Any();
+                             assignedDelegates.Any() ||
+                             hasAssociatedAccess;
 
             return hasAccess;
         }
@@ -442,7 +450,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var user = userResult.Value;
 
-            var superviseeResult = await _employeesService.GetEmployeesUnderSupervisorAsync(user.SupervisorNumber);
+            var superviseeResult = await _employeesService.GetIndirectlySupervisedEmployeesAsync(user.SupervisorNumber);
             if (superviseeResult.IsFailure)
                 return false;
 

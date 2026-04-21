@@ -74,6 +74,47 @@ describe('CardPreviewComponent', () => {
     expect(component['formattedValue']()).toBe('20');
   });
 
+  it('should apply round up formatting to metric values', () => {
+    const now = Date.now();
+    const dataPoints = [createDataPoint(1, 10.111, now), createDataPoint(1, 10.112, now)];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('aggregationStrategy', 'average');
+    fixture.componentRef.setInput('roundEnabled', true);
+    fixture.componentRef.setInput('roundMode', 'up');
+    fixture.componentRef.setInput('roundDecimalPlaces', 2);
+    fixture.detectChanges();
+
+    expect(component['value']()).toBe(10.1115);
+    expect(component['formattedValue']()).toBe('10.12');
+  });
+
+  it('should apply round down formatting to metric values', () => {
+    const now = Date.now();
+    const dataPoints = [createDataPoint(1, 10.119, now)];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('roundEnabled', true);
+    fixture.componentRef.setInput('roundMode', 'down');
+    fixture.componentRef.setInput('roundDecimalPlaces', 2);
+    fixture.detectChanges();
+
+    expect(component['formattedValue']()).toBe('10.11');
+  });
+
+  it('should apply away from zero formatting to metric values', () => {
+    const now = Date.now();
+    const dataPoints = [createDataPoint(1, 10.125, now)];
+
+    fixture.componentRef.setInput('dataPoints', dataPoints);
+    fixture.componentRef.setInput('roundEnabled', true);
+    fixture.componentRef.setInput('roundMode', 'awayFromZero');
+    fixture.componentRef.setInput('roundDecimalPlaces', 2);
+    fixture.detectChanges();
+
+    expect(component['formattedValue']()).toBe('10.13');
+  });
+
   it('should calculate sum aggregation correctly', () => {
     const now = Date.now();
     const dataPoints = [createDataPoint(1, 10, now), createDataPoint(1, 20, now)];

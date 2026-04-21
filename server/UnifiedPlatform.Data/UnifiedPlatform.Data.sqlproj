@@ -24,6 +24,7 @@
     <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
     <Build Include="Security\Schemas\ProjectLocator.sql" />
     <Build Include="Security\Schemas\PTO.sql" />
+    <Build Include="Security\Schemas\NetworkMonitor.sql" />
     <Build Include="Security\Schemas\SoftwareDeployment.sql" />
     <Build Include="Security\Schemas\TaskTracker.sql" />
     <Build Include="Security\Schemas\Whiteboard.sql" />
@@ -51,10 +52,14 @@
     <Build Include="Tables\dbo\ModuleSecurityGroups.sql" />
     <Build Include="Tables\dbo\NavigationRoutes.sql" />
     <Build Include="Tables\dbo\NavigationRoutesRoles.sql" />
+    <Build Include="Tables\dbo\EmailSubscriptions.sql" />
     <Build Include="Tables\dbo\Roles.sql" />
+    <Build Include="Tables\dbo\WeeklyErrorsReport.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentChunks.sql" />
     <Build Include="Tables\DocumentProcessing\DocumentGroups.sql" />
     <Build Include="Tables\DocumentProcessing\Documents.sql" />
+    <Build Include="Tables\NetworkMonitor\Collectors.sql" />
+    <Build Include="Tables\NetworkMonitor\CollectorHeartbeats.sql" />
     <Build Include="Tables\ProjectFolderCreator\Files.sql" />
     <Build Include="Tables\ProjectFolderCreator\Folders.sql" />
     <Build Include="Tables\ProjectFolderCreator\Offices.sql" />
@@ -93,7 +98,11 @@
     <Build Include="Tables\TaskTracker\ProjectTemplateMembers.sql" />
     <Build Include="Tables\TaskTracker\StatusDefinitions.sql" />
     <Build Include="Tables\TaskTracker\UserSettings.sql" />
+    <Build Include="Tables\TaskTracker\ProjectNotificationSettings.sql" />
     <Build Include="Tables\TaskTracker\UserProjectOrder.sql" />
+    <Build Include="Tables\TaskTracker\ProjectMailboxConnections.sql" />
+    <Build Include="Tables\TaskTracker\ProcessedEmails.sql" />
+    <Build Include="Tables\TaskTracker\TaskAttachments.sql" />
     <Build Include="Tables\Whiteboard\BoardMembers.sql" />
     <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
     <Build Include="Tables\DueDiligence\Services.sql" />
@@ -128,6 +137,7 @@
     <Folder Include="Tables\dbo" />
     <Folder Include="Tables\DocumentProcessing" />
     <Folder Include="Tables\DueDiligence" />
+    <Folder Include="Tables\NetworkMonitor" />
     <Folder Include="Tables\ProjectFolderCreator" />
     <Folder Include="Tables\ProjectLocator" />
     <Folder Include="Tables\PTO" />

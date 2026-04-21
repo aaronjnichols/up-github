@@ -16,7 +16,6 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.ViewModels
         public required string SupervisorFirstName { get; set; }
         public required string SupervisorLastName { get; set; }
         public required string Status { get; set; }
-        public required string Office { get; set; }
         public float PTOAccrualRate { get; set; }
         public float PTOBalance { get; set; }
         public float YTDPTOTaken { get; set; }

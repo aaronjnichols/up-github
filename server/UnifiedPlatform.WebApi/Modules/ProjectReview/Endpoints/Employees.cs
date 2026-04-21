@@ -33,7 +33,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             return employeeResult.Match(
                 onSuccess: employee => Results.Ok(employee.EmployeeNumber),
-                onFailure: error => Results.NotFound(error.Description));
+                onFailure: error => error.ToProblemResult(StatusCodes.Status404NotFound));
         }
 
         public static async Task<IResult> GetProjectManagers(IUserContext userContext)
@@ -42,7 +42,7 @@ namespace UnifiedPlatform.WebApi.Modules.ProjectReview.Endpoints
 
             return projectManagersResult.Match(
                 onSuccess: projectManagers => Results.Ok(projectManagers),
-                onFailure: error => Results.Problem(error.Description));
+                onFailure: error => error.ToProblemResult());
         }
     }
 }

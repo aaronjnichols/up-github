@@ -18,6 +18,7 @@ describe('TaskTrackerSidebar', () => {
       createdUtc: 0,
       currentUserRole: 'Admin' as const,
       id: 1,
+      isArchived: false,
       members: [],
       name: 'Alpha',
       tags: [],
@@ -29,6 +30,7 @@ describe('TaskTrackerSidebar', () => {
       createdUtc: 0,
       currentUserRole: 'Admin' as const,
       id: 2,
+      isArchived: false,
       members: [],
       name: 'Beta',
       tags: [],
@@ -40,6 +42,7 @@ describe('TaskTrackerSidebar', () => {
       createdUtc: 0,
       currentUserRole: 'Admin' as const,
       id: 3,
+      isArchived: true,
       members: [],
       name: 'Gamma',
       tags: [],
@@ -98,6 +101,8 @@ describe('TaskTrackerSidebar', () => {
             hasTeamMembers: signal(true),
             loadMyProjects: vi.fn(),
             loadingProjects: signal(false),
+            archivedProjects: signal([projects()[2]]),
+            activeProjects: signal(projects().slice(0, 2)),
             myTasks,
             myTasksCount: signal(2),
             myTeamBadgeLoaded: signal(true),
@@ -111,7 +116,13 @@ describe('TaskTrackerSidebar', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(TaskTrackerSidebar, {
+        set: {
+          template: '',
+        },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(TaskTrackerSidebar);
     component = fixture.componentInstance;
@@ -127,7 +138,7 @@ describe('TaskTrackerSidebar', () => {
       component as unknown as { filteredProjects: () => { id: number }[] }
     ).filteredProjects();
 
-    expect(filteredProjects.map((project) => project.id)).toEqual([1, 2, 3]);
+    expect(filteredProjects.map((project) => project.id)).toEqual([1, 2]);
   });
 
   it('should filter projects by name when project filter has text', () => {

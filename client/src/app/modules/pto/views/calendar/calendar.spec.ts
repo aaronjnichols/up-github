@@ -39,7 +39,6 @@ describe('Calendar', () => {
     supervisorFirstName: 'Supervisor',
     supervisorLastName: 'User',
     status: 'Active',
-    office: 'HQ',
     ptoAccrualRate: 0,
     ptoBalance: 0,
     ytdptoTaken: 0,
@@ -93,7 +92,7 @@ describe('Calendar', () => {
   it('should load team events using manager employee number', () => {
     component.currentDataSet.set('core');
 
-    component.loadDownstreamData();
+    component.loadDownstreamData(true);
 
     expect(storeMock.loadTeamCalendarData).toHaveBeenCalledWith('999');
     expect(component.currentDataSet()).toBe('downstream');
@@ -102,7 +101,7 @@ describe('Calendar', () => {
   it('should return to core calendar data when team events are toggled off', () => {
     component.currentDataSet.set('downstream');
 
-    component.loadDownstreamData();
+    component.loadDownstreamData(false);
 
     expect(storeMock.loadCalendarData).toHaveBeenCalledTimes(1);
     expect(component.currentDataSet()).toBe('core');
@@ -112,10 +111,39 @@ describe('Calendar', () => {
     storeMock.isDirector.set(true);
     component.currentDataSet.set('core');
 
-    component.loadDirectorDownstreamData();
+    component.loadDirectorDownstreamData(true);
 
     expect(storeMock.loadDownstreamDirectorData).toHaveBeenCalledTimes(1);
     expect(component.currentDataSet()).toBe('director');
+  });
+
+  it('should not load team events when downstream no is clicked while already in core mode', () => {
+    component.currentDataSet.set('core');
+
+    component.loadDownstreamData(false);
+
+    expect(storeMock.loadTeamCalendarData).not.toHaveBeenCalled();
+    expect(storeMock.loadCalendarData).not.toHaveBeenCalled();
+    expect(component.currentDataSet()).toBe('core');
+  });
+
+  it('should return to core state when director no is clicked while team downstream is active', () => {
+    storeMock.isDirector.set(true);
+    component.currentDataSet.set('downstream');
+
+    component.loadDirectorDownstreamData(false);
+
+    expect(storeMock.loadCalendarData).toHaveBeenCalledTimes(1);
+    expect(component.currentDataSet()).toBe('core');
+  });
+
+  it('should return to core state when team no is clicked while director downstream is active', () => {
+    component.currentDataSet.set('director');
+
+    component.loadDownstreamData(false);
+
+    expect(storeMock.loadCalendarData).toHaveBeenCalledTimes(1);
+    expect(component.currentDataSet()).toBe('core');
   });
 
   it('should normalize UTC-midnight request event dates for calendar rendering', () => {

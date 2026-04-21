@@ -41,7 +41,11 @@ public partial class EntraUser
 
     public virtual ICollection<TaskTrackerCustomFieldDefinition> TaskTrackerCustomFieldDefinitions { get; set; } = new List<TaskTrackerCustomFieldDefinition>();
 
+    public virtual ICollection<TaskTrackerProjectMailboxConnection> TaskTrackerProjectMailboxConnections { get; set; } = new List<TaskTrackerProjectMailboxConnection>();
+
     public virtual ICollection<TaskTrackerProjectMember> TaskTrackerProjectMembers { get; set; } = new List<TaskTrackerProjectMember>();
+
+    public virtual ICollection<TaskTrackerProjectNotificationSetting> TaskTrackerProjectNotificationSettings { get; set; } = new List<TaskTrackerProjectNotificationSetting>();
 
     public virtual ICollection<TaskTrackerProjectTaskListColumnConfig> TaskTrackerProjectTaskListColumnConfigs { get; set; } = new List<TaskTrackerProjectTaskListColumnConfig>();
 
@@ -57,9 +61,13 @@ public partial class EntraUser
 
     public virtual ICollection<TaskTrackerTaskComment> TaskTrackerTaskCommentDeletedByEntraUsers { get; set; } = new List<TaskTrackerTaskComment>();
 
+    public virtual ICollection<TaskTrackerTaskCustomFieldValue> TaskTrackerTaskCustomFieldValues { get; set; } = new List<TaskTrackerTaskCustomFieldValue>();
+
     public virtual ICollection<TaskTrackerTaskHistory> TaskTrackerTaskHistories { get; set; } = new List<TaskTrackerTaskHistory>();
 
-    public virtual ICollection<TaskTrackerTask> TaskTrackerTasks { get; set; } = new List<TaskTrackerTask>();
+    public virtual ICollection<TaskTrackerTask> TaskTrackerTaskOwnerEntraUsers { get; set; } = new List<TaskTrackerTask>();
+
+    public virtual ICollection<TaskTrackerTask> TaskTrackerTaskRequestorEntraUsers { get; set; } = new List<TaskTrackerTask>();
 
     public virtual ICollection<TaskTrackerUserProjectOrder> TaskTrackerUserProjectOrders { get; set; } = new List<TaskTrackerUserProjectOrder>();
 

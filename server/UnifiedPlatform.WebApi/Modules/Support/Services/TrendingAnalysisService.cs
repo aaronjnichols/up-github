@@ -11,32 +11,80 @@ namespace UnifiedPlatform.WebApi.Modules.Support.Services;
 
 public class TrendingAnalysisService : ITrendingAnalysisService
 {
-    private readonly UnifiedPlatformDataContext _context;
-    private readonly IConfiguration _configuration;
-    private readonly ILogger<TrendingAnalysisService> _logger;
     private const byte ArchivedArticleStatus = 1;
     private const int RetentionDays = 7;
     private const int RecentErrorsLimit = 10;
+    private const int MaxErrorCodeLength = 100;
+    private const int MaxDisplayTextLength = 200;
+    private const int MaxSummaryLength = 500;
+    private const int MaxOperationOrTypeLength = 200;
+
+    private readonly UnifiedPlatformDataContext _context;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<TrendingAnalysisService> _logger;
+    private readonly LogsQueryClient _logsQueryClient;
     private const string TrendingQuery = @"
                 let timeRange = 7d;
+                let genericErrorCodes = dynamic(['UnknownException', 'RequestFailure', '0', '408', '429', '500', '502', '503', '504']);
+                let sanitizeContext = (value:string) { tostring(substring(replace_regex(trim(' ', coalesce(value, 'unknown')), '[^A-Za-z0-9._/-]', '_'), 0, 60)) };
                 let exceptionBase = AppExceptions
                 | where TimeGenerated > ago(timeRange)
-                | project TimeGenerated, ErrorCode=tostring(coalesce(Type, ProblemId, 'UnknownException')),
-                         OperationName=tostring(OperationName), ExceptionType=tostring(Type),
-                         Message=tostring(OuterMessage), UserId=tostring(UserId);
+                | extend Dims=coalesce(
+                            column_ifexists('Properties', dynamic({})),
+                            column_ifexists('CustomDimensions', dynamic({}))
+                         )
+                | extend BaseErrorCode=tostring(coalesce(ProblemId, Type, 'UnknownException')),
+                         OperationName=tostring(coalesce(column_ifexists('OperationName', ''), column_ifexists('operation_Name', ''))),
+                         ExceptionType=tostring(Type),
+                         Message=tostring(OuterMessage),
+                         UserId=tostring(coalesce(column_ifexists('UserId', ''), column_ifexists('user_Id', ''))),
+                         NormalizedRoute=tostring(coalesce(
+                            Dims.normalizedRoute,
+                            Dims.NormalizedRoute,
+                            Dims.route,
+                            Dims.Route
+                         )),
+                         Feature=tostring(coalesce(
+                            Dims.feature,
+                            Dims.Feature
+                         )),
+                         ContextKey=sanitizeContext(coalesce(OperationName, NormalizedRoute, Feature, 'unknown'))
+                | extend ErrorCode=tostring(iff(set_has_element(genericErrorCodes, BaseErrorCode), strcat(BaseErrorCode, '|', ContextKey), BaseErrorCode))
+                | project TimeGenerated, BaseErrorCode, ErrorCode, OperationName, ExceptionType, Message, UserId, NormalizedRoute, Feature;
                 let requestBase = AppRequests
                 | where TimeGenerated > ago(timeRange)
                 | where Success == false
-                | project TimeGenerated, ErrorCode=tostring(ResultCode),
-                         OperationName=tostring(Name), ExceptionType='RequestFailure',
-                         Message=tostring(Name), UserId=tostring(UserId);
+                | extend Dims=coalesce(
+                            column_ifexists('Properties', dynamic({})),
+                            column_ifexists('CustomDimensions', dynamic({}))
+                         )
+                | extend BaseErrorCode=tostring(coalesce(ResultCode, 'RequestFailure')),
+                         OperationName=tostring(coalesce(Name, 'RequestFailure')),
+                         ExceptionType='RequestFailure',
+                         Message=tostring(Name),
+                         UserId=tostring(coalesce(column_ifexists('UserId', ''), column_ifexists('user_Id', ''))),
+                         NormalizedRoute=tostring(coalesce(
+                            Dims.normalizedRoute,
+                            Dims.NormalizedRoute,
+                            Dims.route,
+                            Dims.Route
+                         )),
+                         Feature=tostring(coalesce(
+                            Dims.feature,
+                            Dims.Feature
+                         )),
+                         ContextKey=sanitizeContext(coalesce(OperationName, NormalizedRoute, Feature, 'unknown'))
+                | extend ErrorCode=tostring(iff(set_has_element(genericErrorCodes, BaseErrorCode), strcat(BaseErrorCode, '|', ContextKey), BaseErrorCode))
+                | project TimeGenerated, BaseErrorCode, ErrorCode, OperationName, ExceptionType, Message, UserId, NormalizedRoute, Feature;
                 let combined = union exceptionBase, requestBase;
                 let summary = combined
                 | summarize Count=count(), AffectedUsers=dcount(UserId),
                           FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated),
                           TopOperationName=arg_max(TimeGenerated, OperationName).OperationName,
-                          TopExceptionType=arg_max(TimeGenerated, ExceptionType).ExceptionType
-                          by ErrorCode;
+                          TopExceptionType=arg_max(TimeGenerated, ExceptionType).ExceptionType,
+                          TopNormalizedRoute=arg_max(TimeGenerated, NormalizedRoute).NormalizedRoute,
+                          TopFeature=arg_max(TimeGenerated, Feature).Feature
+                          by ErrorCode, BaseErrorCode;
                 let recent = combined
                 | sort by TimeGenerated desc
                 | summarize RecentErrors=make_list(pack('timestamp', TimeGenerated, 'operationName', OperationName, 'exceptionType', ExceptionType, 'message', Message), 10)
@@ -44,7 +92,7 @@ public class TrendingAnalysisService : ITrendingAnalysisService
                 summary
                 | join kind=leftouter recent on ErrorCode
                 | top 10 by Count desc
-                | project ErrorCode, Count, AffectedUsers, FirstSeen, LastSeen, TopOperationName, TopExceptionType, RecentErrors
+                | project ErrorCode, BaseErrorCode, Count, AffectedUsers, FirstSeen, LastSeen, TopOperationName, TopExceptionType, TopNormalizedRoute, TopFeature, RecentErrors
             ";
 
     public TrendingAnalysisService(
@@ -55,6 +103,14 @@ public class TrendingAnalysisService : ITrendingAnalysisService
         _context = context;
         _configuration = configuration;
         _logger = logger;
+        _logsQueryClient = CreateLogsQueryClient();
+    }
+
+    private static LogsQueryClient CreateLogsQueryClient()
+    {
+        var credential = new ManagedIdentityCredential();
+
+        return new LogsQueryClient(credential);
     }
 
     private static long? TryParseDateTime(object? value)
@@ -65,6 +121,38 @@ public class TrendingAnalysisService : ITrendingAnalysisService
         if (DateTimeOffset.TryParse(value.ToString(), out var parsed))
             return parsed.ToUnixTimeMilliseconds();
         return null;
+    }
+
+    private static string NormalizeErrorCode(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "Unknown";
+
+        var normalized = value.Trim();
+        return normalized.Length > MaxErrorCodeLength ? normalized[..MaxErrorCodeLength] : normalized;
+    }
+
+    private static string? Truncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var normalized = value.Trim();
+        return normalized.Length > maxLength ? normalized[..maxLength] : normalized;
+    }
+
+    private static string ResolveDisplayText(TrendingIssueData issue)
+    {
+        var scopedErrorCode = NormalizeErrorCode(issue.ErrorCode);
+        var baseErrorCode = NormalizeErrorCode(issue.BaseErrorCode);
+        if (scopedErrorCode.Equals(baseErrorCode, StringComparison.OrdinalIgnoreCase))
+            return baseErrorCode;
+
+        var scopedContext = Truncate(issue.TopOperationName ?? issue.TopNormalizedRoute ?? issue.TopFeature, 80);
+        if (string.IsNullOrWhiteSpace(scopedContext))
+            return baseErrorCode;
+
+        return $"{baseErrorCode} ({scopedContext})";
     }
 
     private static string? SerializeRecentErrors(object? value)
@@ -181,32 +269,63 @@ public class TrendingAnalysisService : ITrendingAnalysisService
                 })
                 .ToDictionaryAsync(x => x.ErrorCode, x => (int?)x.LastCount, cancellationToken);
 
+            var mappingCodes = trendingIssues
+                .SelectMany(issue =>
+                {
+                    var issueCode = NormalizeErrorCode(issue.ErrorCode);
+                    var baseIssueCode = NormalizeErrorCode(issue.BaseErrorCode);
+                    return issueCode.Equals(baseIssueCode, StringComparison.OrdinalIgnoreCase)
+                        ? new[] { issueCode }
+                        : new[] { issueCode, baseIssueCode };
+                })
+                .Distinct()
+                .ToList();
+            var mappings = await _context.ErrorCodeMappings
+                .Where(m =>
+                    mappingCodes.Contains(m.ErrorCode)
+                    && m.IsActive
+                    && m.Article.Status != ArchivedArticleStatus)
+                .Include(m => m.Article)
+                .ToListAsync(cancellationToken);
+            var mappingsByErrorCode = mappings
+                .GroupBy(mapping => mapping.ErrorCode)
+                .ToDictionary(group => group.Key, group => group.ToList());
+
             // Create new snapshots
             var snapshotsCreated = 0;
             foreach (var issue in trendingIssues)
             {
-                // Check if error code mapping exists
-                var mapping = await _context.ErrorCodeMappings
-                    .FirstOrDefaultAsync(
-                        m => m.ErrorCode == issue.ErrorCode
-                             && m.IsActive
-                             && m.Article.Status != ArchivedArticleStatus,
-                        cancellationToken);
+                var errorCode = NormalizeErrorCode(issue.ErrorCode);
+                var baseErrorCode = NormalizeErrorCode(issue.BaseErrorCode);
+                var issueMappings = mappingsByErrorCode.GetValueOrDefault(errorCode) ?? [];
+                if (issueMappings.Count == 0 && !errorCode.Equals(baseErrorCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    issueMappings = mappingsByErrorCode.GetValueOrDefault(baseErrorCode) ?? [];
+                }
 
-                var previousCount = previousSnapshots.GetValueOrDefault(issue.ErrorCode);
+                var mapping = issueMappings.FirstOrDefault();
+                var previousCount = previousSnapshots.GetValueOrDefault(errorCode);
                 var deltaCount = previousCount.HasValue ? issue.Count - previousCount.Value : (int?)null;
                 var percentChange = previousCount.HasValue && previousCount.Value > 0
                     ? Math.Round(((decimal)deltaCount!.Value / previousCount.Value) * 100m, 2)
                     : (decimal?)null;
 
-                var title = !string.IsNullOrWhiteSpace(mapping?.Description)
-                    ? mapping!.Description
-                    : issue.ErrorCode;
+                var fallbackDisplayText = ResolveDisplayText(issue);
+                var title = Truncate(
+                        !string.IsNullOrWhiteSpace(mapping?.Description)
+                            ? mapping!.Description
+                            : fallbackDisplayText,
+                        MaxDisplayTextLength)
+                    ?? NormalizeErrorCode(errorCode);
                 var summaryParts = new List<string>();
                 if (!string.IsNullOrWhiteSpace(issue.TopExceptionType))
                     summaryParts.Add(issue.TopExceptionType!);
                 if (!string.IsNullOrWhiteSpace(issue.TopOperationName))
                     summaryParts.Add($"in {issue.TopOperationName}");
+                if (!string.IsNullOrWhiteSpace(issue.TopNormalizedRoute))
+                    summaryParts.Add($"route {issue.TopNormalizedRoute}");
+                if (!string.IsNullOrWhiteSpace(issue.TopFeature))
+                    summaryParts.Add($"feature {issue.TopFeature}");
                 var summary = summaryParts.Count > 0 ? string.Join(" ", summaryParts) : null;
 
                 var recentErrorsJson = issue.RecentErrorsJson;
@@ -214,16 +333,16 @@ public class TrendingAnalysisService : ITrendingAnalysisService
                 _context.TrendingIssueSnapshots.Add(new TrendingIssueSnapshot
                 {
                     CapturedAt = capturedAtMs,
-                    ErrorCode = issue.ErrorCode,
-                    DisplayText = mapping?.Description ?? issue.ErrorCode,
+                    ErrorCode = errorCode,
+                    DisplayText = Truncate(mapping?.Description ?? fallbackDisplayText, MaxDisplayTextLength) ?? errorCode,
                     Title = title,
-                    Summary = summary,
+                    Summary = Truncate(summary, MaxSummaryLength),
                     Count = issue.Count,
                     AffectedUsers = issue.AffectedUsers,
                     FirstSeen = issue.FirstSeen,
                     LastSeen = issue.LastSeen,
-                    TopOperationName = issue.TopOperationName,
-                    TopExceptionType = issue.TopExceptionType,
+                    TopOperationName = Truncate(issue.TopOperationName, MaxOperationOrTypeLength),
+                    TopExceptionType = Truncate(issue.TopExceptionType, MaxOperationOrTypeLength),
                     DeltaCount = deltaCount,
                     PercentChange = percentChange,
                     RecentErrorsJson = recentErrorsJson,
@@ -260,14 +379,12 @@ public class TrendingAnalysisService : ITrendingAnalysisService
         try
         {
             _logger.LogInformation("Querying Application Insights with WorkspaceId: {WorkspaceId}", workspaceId);
-            var credential = new DefaultAzureCredential();
-            var client = new LogsQueryClient(credential);
 
             var query = TrendingQuery;
 
             _logger.LogInformation("Executing KQL query against Application Insights (workspace)");
 
-            var response = await client.QueryWorkspaceAsync(
+            var response = await _logsQueryClient.QueryWorkspaceAsync(
                 workspaceId,
                 query,
                 new LogsQueryTimeRange(TimeSpan.FromDays(7)),
@@ -307,13 +424,16 @@ public class TrendingAnalysisService : ITrendingAnalysisService
 
             foreach (var row in table.Rows)
             {
-                var errorCode = row["ErrorCode"]?.ToString() ?? "Unknown";
+                var errorCode = NormalizeErrorCode(row["ErrorCode"]?.ToString());
+                var baseErrorCode = NormalizeErrorCode(row["BaseErrorCode"]?.ToString());
                 var count = Convert.ToInt32(row["Count"]);
                 var affectedUsers = Convert.ToInt32(row["AffectedUsers"]);
                 var firstSeen = TryParseDateTime(row["FirstSeen"]);
                 var lastSeen = TryParseDateTime(row["LastSeen"]);
                 var topOperationName = row["TopOperationName"]?.ToString();
                 var topExceptionType = row["TopExceptionType"]?.ToString();
+                var topNormalizedRoute = row["TopNormalizedRoute"]?.ToString();
+                var topFeature = row["TopFeature"]?.ToString();
                 var recentErrorsValue = row["RecentErrors"];
                 var recentErrorsJson = SerializeRecentErrors(recentErrorsValue);
 
@@ -330,12 +450,15 @@ public class TrendingAnalysisService : ITrendingAnalysisService
                 results.Add(new TrendingIssueData
                 {
                     ErrorCode = errorCode,
+                    BaseErrorCode = baseErrorCode,
                     Count = count,
                     AffectedUsers = affectedUsers,
                     FirstSeen = firstSeen,
                     LastSeen = lastSeen,
                     TopOperationName = topOperationName,
                     TopExceptionType = topExceptionType,
+                    TopNormalizedRoute = topNormalizedRoute,
+                    TopFeature = topFeature,
                     RecentErrorsJson = recentErrorsJson
                 });
             }
@@ -363,13 +486,16 @@ public class TrendingAnalysisService : ITrendingAnalysisService
 
                     results.Add(new TrendingIssueData
                     {
-                        ErrorCode = row["ErrorCode"]?.ToString() ?? "Unknown",
+                        ErrorCode = NormalizeErrorCode(row["ErrorCode"]?.ToString()),
+                        BaseErrorCode = NormalizeErrorCode(row["BaseErrorCode"]?.ToString()),
                         Count = Convert.ToInt32(row["Count"]),
                         AffectedUsers = Convert.ToInt32(row["AffectedUsers"]),
                         FirstSeen = TryParseDateTime(row["FirstSeen"]),
                         LastSeen = TryParseDateTime(row["LastSeen"]),
                         TopOperationName = row["TopOperationName"]?.ToString(),
                         TopExceptionType = row["TopExceptionType"]?.ToString(),
+                        TopNormalizedRoute = row["TopNormalizedRoute"]?.ToString(),
+                        TopFeature = row["TopFeature"]?.ToString(),
                         RecentErrorsJson = recentErrorsJson
                     });
                 }
@@ -388,12 +514,15 @@ public class TrendingAnalysisService : ITrendingAnalysisService
     private class TrendingIssueData
     {
         public string ErrorCode { get; set; } = null!;
+        public string BaseErrorCode { get; set; } = null!;
         public int Count { get; set; }
         public int AffectedUsers { get; set; }
         public long? FirstSeen { get; set; }
         public long? LastSeen { get; set; }
         public string? TopOperationName { get; set; }
         public string? TopExceptionType { get; set; }
+        public string? TopNormalizedRoute { get; set; }
+        public string? TopFeature { get; set; }
         public string? RecentErrorsJson { get; set; }
     }
 }

@@ -2,6 +2,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using UnifiedPlatform.Models.dboSchema;
 
 namespace UnifiedPlatform.Models.TaskTrackerSchema;
 
@@ -17,7 +18,11 @@ public partial class TaskTrackerTaskCustomFieldValue
 
     public decimal? NumberValue { get; set; }
 
+    public DateOnly? DateValue { get; set; }
+
     public bool? BooleanValue { get; set; }
+
+    public int? EntraUserId { get; set; }
 
     public int? OptionId { get; set; }
 
@@ -30,6 +35,8 @@ public partial class TaskTrackerTaskCustomFieldValue
     public string ModifiedBy { get; set; } = null!;
 
     public virtual TaskTrackerCustomFieldDefinition CustomFieldDefinition { get; set; } = null!;
+
+    public virtual EntraUser? EntraUser { get; set; }
 
     public virtual TaskTrackerCustomFieldOption? Option { get; set; }
 

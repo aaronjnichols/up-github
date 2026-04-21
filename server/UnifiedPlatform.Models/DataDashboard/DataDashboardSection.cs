@@ -29,6 +29,8 @@ public partial class DataDashboardSection
 
     public bool IsCollapsedByDefault { get; set; }
 
+    public bool ConstrainDateOptionsToDashboardRange { get; set; }
+
     public string? BackgroundColor { get; set; }
 
     public string? BorderStyle { get; set; }

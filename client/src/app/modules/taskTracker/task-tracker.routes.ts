@@ -35,7 +35,7 @@ export const taskTrackerRoutes: Routes = [
     loadComponent: () => import('./views/layout/layout').then((m) => m.TaskTrackerLayout),
     children: [
       {
-        path: '',
+        path: 'tasks/:taskId',
         loadComponent: () => import('./views/index/index').then((m) => m.Index),
       },
       {
@@ -46,6 +46,10 @@ export const taskTrackerRoutes: Routes = [
       {
         path: 'templates',
         loadComponent: () => import('./views/templates/templates').then((m) => m.TemplatesView),
+      },
+      {
+        path: '',
+        loadComponent: () => import('./views/index/index').then((m) => m.Index),
       },
     ],
   },

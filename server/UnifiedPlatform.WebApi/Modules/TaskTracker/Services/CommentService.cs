@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UnifiedPlatform.Common.Models;
 using UnifiedPlatform.Common.Services;
 using UnifiedPlatform.Models;
 using UnifiedPlatform.Models.Services;
@@ -12,6 +13,16 @@ public class CommentService(
     ICurrentUserService currentUserService,
     IEntraUserService entraUserService) : ICommentService
 {
+    public async Task<TaskCommentViewModel?> GetCommentByIdAsync(int commentId)
+    {
+        var comment = await context.TaskTrackerTaskComments
+            .Include(c => c.AuthorEntraUser)
+            .Include(c => c.DeletedByEntraUser)
+            .FirstOrDefaultAsync(c => c.Id == commentId);
+
+        return comment == null ? null : MapToViewModel(comment);
+    }
+
     public async Task<List<TaskCommentViewModel>> GetCommentsAsync(int taskId)
     {
         var comments = await context.TaskTrackerTaskComments
@@ -118,6 +129,7 @@ public class CommentService(
             ModifiedAtUtc = comment.ModifiedUtc == comment.CreatedUtc ? null : comment.ModifiedUtc,
             IsDeleted = comment.IsDeleted,
             DeletedByDisplayName = comment.DeletedByEntraUser?.DisplayName,
+            Attachments = new List<FileAttachmentViewModel>(),
             Author = new UserInfoViewModel
             {
                 Id = comment.AuthorEntraUser.EntraId,

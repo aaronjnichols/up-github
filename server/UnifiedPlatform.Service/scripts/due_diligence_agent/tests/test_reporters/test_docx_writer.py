@@ -29,6 +29,7 @@ _add_formatted_text = _docx_writer_module._add_formatted_text
 _add_table = _docx_writer_module._add_table
 _add_heading = _docx_writer_module._add_heading
 _ensure_appendices = _docx_writer_module._ensure_appendices
+_normalize_markdown_tables = _docx_writer_module._normalize_markdown_tables
 
 
 # ============================================================================
@@ -230,6 +231,40 @@ class TestMarkdownToDocx:
         ]
 
         assert len(list_items) >= 3
+
+    def test_lists_after_paragraphs_are_converted(self, temp_dir, sample_metadata):
+        """Test that lists without a separating blank line are normalized."""
+        md = """The following items apply:
+- First item
+- Second item
+"""
+        output_path = os.path.join(temp_dir, "test_report.docx")
+
+        markdown_to_docx(md, sample_metadata, {}, output_path)
+
+        doc = Document(output_path)
+        list_items = [p for p in doc.paragraphs if "List" in p.style.name]
+
+        assert len(list_items) >= 2
+        assert "First item" in [p.text for p in list_items]
+
+    def test_table_caption_without_number_uses_caption_style(self, temp_dir, sample_metadata):
+        """Test that unnumbered table titles are converted to captions."""
+        md = """
+Table - Flood Hazard Areas
+| Zone | Acres |
+|------|-------|
+| AE | 30.1 |
+"""
+        output_path = os.path.join(temp_dir, "test_report.docx")
+
+        markdown_to_docx(md, sample_metadata, {}, output_path)
+
+        doc = Document(output_path)
+        captions = [p for p in doc.paragraphs if p.text == "Table - Flood Hazard Areas"]
+
+        assert len(captions) == 1
+        assert captions[0].style.name == "Caption"
 
     def test_tables_converted(self, temp_dir, sample_metadata):
         """Test that markdown tables are converted to Word tables."""
@@ -449,11 +484,11 @@ class TestEnsureAppendices:
         doc = Document()
         doc.add_paragraph("Some content without disclaimer")
 
-        _ensure_appendices(doc, "Content without limitations or disclaimer")
+        _ensure_appendices(doc, "Content without appendix language")
 
         full_text = " ".join([p.text for p in doc.paragraphs])
-        # The function adds a footer note about automated analysis
-        assert "automated" in full_text.lower() or "gis" in full_text.lower()
+        assert "limitations and disclaimer" in full_text.lower()
+        assert "preliminary due diligence report" in full_text.lower()
 
     def test_skips_if_disclaimer_present(self):
         """Test that disclaimer is not duplicated if already present."""
@@ -470,13 +505,13 @@ class TestEnsureAppendices:
         assert True
 
     def test_adds_footer_note(self):
-        """Test that footer note is added."""
+        """Test that disclaimer content is added."""
         doc = Document()
-        _ensure_appendices(doc, "Content without disclaimer")
+        _ensure_appendices(doc, "Content without appendix language")
 
         full_text = " ".join([p.text for p in doc.paragraphs])
-        # Check for footer note content (case-insensitive)
-        assert "automated" in full_text.lower() and "gis" in full_text.lower()
+        assert "expert review" in full_text.lower()
+        assert "not intended to be a final deliverable" in full_text.lower()
 
 
 # ============================================================================
@@ -580,3 +615,21 @@ Emoji: 🏠 📊 ✅
         doc = Document(output_path)
         full_text = " ".join([p.text for p in doc.paragraphs])
         assert "こんにちは" in full_text
+
+
+class TestMarkdownNormalization:
+    """Tests for markdown normalization helpers."""
+
+    def test_normalize_markdown_inserts_blank_line_before_list(self):
+        md = "The following items apply:\n- First\n- Second"
+
+        normalized = _normalize_markdown_tables(md)
+
+        assert "The following items apply:\n\n- First" in normalized
+
+    def test_normalize_markdown_inserts_blank_line_after_list(self):
+        md = "- First\n- Second\nNext paragraph"
+
+        normalized = _normalize_markdown_tables(md)
+
+        assert "- Second\n\nNext paragraph" in normalized

@@ -21,5 +21,7 @@ namespace UnifiedPlatform.Common.Services
         PDQConnectConfig PDQConnectConfig { get; }
         NotificationConfig NotificationConfig { get; }
         EntraUserConfig EntraUserConfig { get; }
+        TaskTrackerRealtimeConfig TaskTrackerRealtimeConfig { get; }
+        NetworkMonitorConfig NetworkMonitorConfig { get; }
     }
 }

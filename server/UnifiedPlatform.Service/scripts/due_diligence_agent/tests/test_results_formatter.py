@@ -34,3 +34,31 @@ def test_format_results_for_report_includes_available_sections():
     assert "location" in formatted
     assert "noaa" in formatted
     assert "elevation" in formatted
+
+
+def test_format_results_for_report_omits_empty_endangered_species_section():
+    aoi_gdf = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
+    raw_results = {
+        "endangered_species_analysis": {
+            "summary": {"total_acres": 0.0, "total_pct": 0.0, "species_count": 0},
+            "species": [],
+        }
+    }
+
+    formatted = results_formatter.format_results_for_report(raw_results, aoi_gdf)
+
+    assert "endangered_species" not in formatted
+
+
+def test_format_results_for_report_omits_empty_wetlands_section():
+    aoi_gdf = gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
+    raw_results = {
+        "wetlands_analysis": {
+            "summary": {"total_acres": 0.0, "total_pct": 0.0},
+            "types": [],
+        }
+    }
+
+    formatted = results_formatter.format_results_for_report(raw_results, aoi_gdf)
+
+    assert "wetlands" not in formatted

@@ -17,6 +17,7 @@ def test_manifest_writer_records_entries_and_errors(tmp_path):
 
     manifest_path = writer.write()
     assert os.path.exists(manifest_path)
+    assert manifest_path.endswith(os.path.join("logs", "manifest.json"))
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)

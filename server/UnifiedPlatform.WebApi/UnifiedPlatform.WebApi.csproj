@@ -38,6 +38,7 @@
   <ItemGroup>
     <ProjectReference Include="..\UnifiedPlatform.Common\UnifiedPlatform.Common.csproj" />
     <ProjectReference Include="..\UnifiedPlatform.Models\UnifiedPlatform.Models.csproj" />
+
     <ProjectReference Include="..\UnifiedPlatform.ProjectLocator.Common\UnifiedPlatform.ProjectLocator.Common.csproj" />
   </ItemGroup>
 

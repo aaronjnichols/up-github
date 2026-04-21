@@ -39,6 +39,13 @@ export function fixTaskPhotoUrls(task: Task): Task {
   return {
     ...task,
     owner: task.owner ? fixUserPhotoUrls(task.owner) : task.owner,
+    requestor: task.requestor ? fixUserPhotoUrls(task.requestor) : task.requestor,
+    customFieldValues: task.customFieldValues?.map((value) => ({
+      ...value,
+      employeeValue: value.employeeValue
+        ? fixUserPhotoUrls(value.employeeValue)
+        : value.employeeValue,
+    })),
     assignees: task.assignees
       ? task.assignees.map((a) => ({
           ...a,

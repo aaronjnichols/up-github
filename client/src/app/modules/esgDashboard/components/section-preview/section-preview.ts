@@ -25,7 +25,11 @@ import {
   SectionViewModel,
   TableViewModel,
 } from '../../../dataDashboards/viewmodels';
-import { ResolvedDateRange } from '../../utils/date-option-resolver';
+import {
+  isDateRangeWithinRange,
+  resolveDateOption,
+  ResolvedDateRange,
+} from '../../utils/date-option-resolver';
 import { CardPreviewComponent } from '../card-preview/card-preview';
 import { ChartPreviewComponent } from '../chart-preview/chart-preview';
 import { DateOptionDropdownComponent } from '../date-option-dropdown/date-option-dropdown';
@@ -52,8 +56,9 @@ import { TablePreviewComponent } from '../table-preview/table-preview';
       [class]="containerClasses()"
       [style.border-style]="section().borderStyle || 'solid'">
       @if (section().content || section().isCollapsible) {
-        <div class="flex items-center justify-between">
-          <div class="flex-1 px-4 pr-16">
+        <div class="grid min-h-8 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+          <div></div>
+          <div class="min-w-0 px-4 text-center">
             @if (section().content) {
               <div [class]="contentClass()">
                 <app-rich-text-editor
@@ -68,11 +73,16 @@ import { TablePreviewComponent } from '../table-preview/table-preview';
               </div>
             }
           </div>
-          <div class="flex items-center gap-4">
-            @if (sectionDateOptions().length > 0) {
+          <div
+            class="flex items-center gap-4 self-start justify-self-end"
+            [class.pr-12]="section().isCollapsible">
+            @if (showSectionDatePicker()) {
               <div class="w-48">
                 <app-date-option-dropdown
-                  [options]="sectionDateOptions()"
+                  [options]="availableSectionDateOptions()"
+                  [disabled]="isSectionDatePickerDisabled()"
+                  [controlSize]="40"
+                  [placeholder]="sectionDatePickerPlaceholder()"
                   (selectionChange)="onDateRangeChange($event)" />
               </div>
             }
@@ -178,6 +188,9 @@ import { TablePreviewComponent } from '../table-preview/table-preview';
                   [metricTextSize]="item.metricTextSize || 'text-4xl'"
                   [metricTextColor]="item.metricTextColor || 'text-base-content'"
                   [metricContentJustify]="item.metricContentJustify"
+                  [roundEnabled]="item.roundEnabled ?? false"
+                  [roundMode]="item.roundMode ?? null"
+                  [roundDecimalPlaces]="item.roundDecimalPlaces ?? null"
                   [showDownload]="getIsMetric(item.cardTypeId)"
                   (download)="cardDownload.emit(item)" />
               </div>
@@ -207,6 +220,7 @@ export class SectionPreviewComponent {
   readonly dataPoints = input<DataPointViewModel[]>([]);
   readonly metricNamesMap = input<Map<number, string>>(new Map());
   readonly unitOfMeasuresMap = input<Map<number, string>>(new Map());
+  readonly dashboardRange = input<ResolvedDateRange | null>(null);
 
   /** Emitted when the section collapsed/expanded state changes. */
   readonly collapseChange = output<boolean>();
@@ -218,11 +232,46 @@ export class SectionPreviewComponent {
   private readonly dataDashboardService = inject(DataDashboardService);
 
   protected readonly isCollapsed = signal(false);
-  protected readonly sectionDateOptions = signal<DateOptionViewModel[]>([]);
+  protected readonly rawSectionDateOptions = signal<DateOptionViewModel[]>([]);
+  protected readonly selectedSectionDateOption = signal<DateOptionViewModel | null>(null);
   protected readonly sectionDataPoints = signal<DataPointViewModel[] | null>(null);
 
   protected readonly effectiveDataPoints = computed(() => {
     return this.sectionDataPoints() || this.dataPoints();
+  });
+
+  protected readonly availableSectionDateOptions = computed(() => {
+    const sectionDateOptions = this.rawSectionDateOptions();
+    const dashboardRange = this.dashboardRange();
+    if (!this.section().constrainDateOptionsToDashboardRange || dashboardRange === null) {
+      return sectionDateOptions;
+    }
+
+    return sectionDateOptions.filter((option) =>
+      isDateRangeWithinRange(resolveDateOption(option), dashboardRange),
+    );
+  });
+
+  protected readonly showSectionDatePicker = computed(
+    () => this.rawSectionDateOptions().length > 0,
+  );
+
+  protected readonly isSectionDatePickerDisabled = computed(() => {
+    if (!this.section().constrainDateOptionsToDashboardRange) {
+      return false;
+    }
+
+    return (
+      this.rawSectionDateOptions().length > 0 && this.availableSectionDateOptions().length === 0
+    );
+  });
+
+  protected readonly sectionDatePickerPlaceholder = computed(() => {
+    if (this.isSectionDatePickerDisabled()) {
+      return 'No options in dashboard range';
+    }
+
+    return 'Select date range...';
   });
 
   protected readonly parsedContent = computed((): JSONContent => {
@@ -308,15 +357,65 @@ export class SectionPreviewComponent {
 
     effect(() => {
       const id = this.section().id;
-      this.dataDashboardService
+      if (id <= 0) {
+        this.rawSectionDateOptions.set([]);
+        return;
+      }
+
+      const subscription = this.dataDashboardService
         .getDateOptionsBySection(id)
         .subscribe((options: DateOptionViewModel[]) => {
-          this.sectionDateOptions.set(options || []);
+          this.rawSectionDateOptions.set(options || []);
         });
+
+      return () => subscription.unsubscribe();
+    });
+
+    effect(() => {
+      const availableOptions = this.availableSectionDateOptions();
+      const selectedOption = this.selectedSectionDateOption();
+
+      if (availableOptions.length === 0) {
+        if (selectedOption !== null) {
+          this.selectedSectionDateOption.set(null);
+        }
+        return;
+      }
+
+      const selectedOptionStillValid =
+        selectedOption !== null &&
+        availableOptions.some((option) => option.id === selectedOption.id);
+      if (selectedOptionStillValid) {
+        return;
+      }
+
+      const nextOption = availableOptions.find((option) => option.isDefault) || availableOptions[0];
+      this.selectedSectionDateOption.set(nextOption);
+    });
+
+    effect(() => {
+      if (this.isSectionDatePickerDisabled() || this.rawSectionDateOptions().length === 0) {
+        this.selectedSectionDateOption.set(null);
+        this.sectionDataPoints.set(null);
+      }
     });
   }
 
   protected onDateRangeChange(range: ResolvedDateRange): void {
+    const selectedOption =
+      this.availableSectionDateOptions().find((option) => {
+        const resolvedRange = resolveDateOption(option);
+        return (
+          resolvedRange.startDate.getTime() === range.startDate.getTime() &&
+          resolvedRange.endDate.getTime() === range.endDate.getTime()
+        );
+      }) || null;
+
+    this.selectedSectionDateOption.set(selectedOption);
+    this.loadSectionDataPoints(range);
+  }
+
+  private loadSectionDataPoints(range: ResolvedDateRange): void {
     this.dataDashboardService
       .getDataPoints('ESG', range.startDate, range.endDate)
       .subscribe((dataPoints: DataPointViewModel[]) => {
@@ -349,14 +448,16 @@ export class SectionPreviewComponent {
   protected getColumnClasses(item: ChartViewModel | CardViewModel | TableViewModel): string {
     const isChart = 'chartTypeId' in item;
     const isCard = 'cardTypeId' in item;
+    const maxColumns = this.getContainerColumnCount();
     const columnSpan = isChart
       ? (item as ChartViewModel).columnSpan
       : isCard
         ? (item as CardViewModel).columnSpan
         : (item as TableViewModel).columnSpan;
+    const effectiveColumnSpan = Math.min(Math.max(columnSpan || 1, 1), maxColumns);
     const classes: string[] = [];
 
-    if (columnSpan && columnSpan > 1) {
+    if (effectiveColumnSpan > 1) {
       const lgSpanClasses: Record<number, string> = {
         2: 'lg:col-span-2',
         3: 'lg:col-span-3',
@@ -364,12 +465,12 @@ export class SectionPreviewComponent {
         5: 'lg:col-span-5',
         6: 'lg:col-span-6',
       };
-      if (lgSpanClasses[columnSpan]) {
-        classes.push(lgSpanClasses[columnSpan]);
+      if (lgSpanClasses[effectiveColumnSpan]) {
+        classes.push(lgSpanClasses[effectiveColumnSpan]);
       }
 
-      // Also add md: spans (capped at 2 since md is usually grid-cols-2)
-      if (columnSpan >= 2) {
+      const effectiveMdSpan = Math.min(effectiveColumnSpan, 2);
+      if (effectiveMdSpan === 2) {
         classes.push('md:col-span-2');
       }
     }
@@ -380,10 +481,10 @@ export class SectionPreviewComponent {
   protected getOffsetSpacerClass(
     item: ChartViewModel | CardViewModel | SectionViewModel | TableViewModel,
   ): string {
-    const offset = item.columnOffset;
-    if (!offset || offset <= 0) return 'hidden';
+    const maxColumns = this.getContainerColumnCount();
+    const offset = Math.min(Math.max(item.columnOffset || 0, 0), Math.max(maxColumns - 1, 0));
+    if (offset <= 0) return 'hidden';
 
-    // Same breakpoints as getColumnClasses
     const offsetClasses: Record<number, string> = {
       1: 'md:col-span-1 lg:col-span-1',
       2: 'md:col-span-2 lg:col-span-2',
@@ -393,6 +494,10 @@ export class SectionPreviewComponent {
     };
 
     return `hidden md:block ${offsetClasses[offset] || ''}`;
+  }
+
+  private getContainerColumnCount(): number {
+    return Math.min(Math.max(this.section().columnCount || 2, 1), 6);
   }
 
   protected getChartTypeCode(chartTypeId: number): string {

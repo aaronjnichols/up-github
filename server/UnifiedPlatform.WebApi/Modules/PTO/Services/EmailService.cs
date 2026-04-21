@@ -42,31 +42,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
         public async Task SendNewRequestNotification(string username, string containerName, PtoRequest newRequest, PTOEmployee requestor, PTOEmployee supervisor)
         {
             var message = new Message();
-            List<string> recipients = new();
-
-            if (!_environment.IsDevelopment())
-            {
-                recipients.Add(requestor.Email);
-                recipients.Add(supervisor.Email);
-            }
-            else { recipients.Add(requestor.Email); }
-
-            var delegatesResult = await _employeeService.GetDelegatesAsync();
-            var delegates = delegatesResult?.IsSuccess == true
-                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
-                : [];
-
-            if (!_environment.IsDevelopment())
-            {
-                foreach (PTODelegate dg in delegates)
-                {
-                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employeeResult.IsSuccess)
-                    {
-                        recipients.Add(employeeResult.Value.Email);
-                    }
-                }
-            }
+            var recipients = await BuildBaseRecipientsAsync(requestor, supervisor.Email);
 
             var timeZoneId = await _graphServiceClientWrapper.ResolveCurrentUserTimeZoneIdByUsernameAsync(username);
 
@@ -120,38 +96,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var requestor = requestorResult.Value;
             var message = new Message();
-            List<string> recipients = new();
-
-            if (!_environment.IsDevelopment())
-            {
-                recipients.Add(requestor.Email);
-                recipients.Add(approver.Email);
-            }
-            else { recipients.Add(requestor.Email); }
-
-            var delegatesResult = await _employeeService.GetDelegatesAsync();
-            var delegates = delegatesResult?.IsSuccess == true
-                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
-                : [];
-
-            if (!_environment.IsDevelopment())
-            {
-                foreach (PTODelegate dg in delegates)
-                {
-                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employeeResult.IsFailure) { continue; }
-                    recipients.Add(employeeResult.Value.Email);
-                }
-
-                if (approver.EmployeeNumber != requestor.SupervisorNumber)
-                {
-                    var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
-                    if (supervisorResult.IsSuccess)
-                    {
-                        recipients.Add(supervisorResult.Value.Email);
-                    }
-                }
-            }
+            var recipients = await BuildBaseRecipientsAsync(requestor);
 
             var timeZoneId = await _graphServiceClientWrapper.ResolveCurrentUserTimeZoneIdByUsernameAsync(username);
             var approvalDateText = approvedRequest.ApprovedDate.HasValue
@@ -183,7 +128,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           """
             };
 
-            message.Subject = $"PTO request for {requestor.NameToString()} approved";
+            message.Subject = $"PTO request for {requestor.NameToString()} was approved";
 
             var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(approvedRequest.Id);
             var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
@@ -212,39 +157,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var requestor = requestorResult.Value;
             var message = new Message();
-            List<string> recipients = new();
-
-            if (!_environment.IsDevelopment())
-            {
-                recipients.Add(requestor.Email);
-                recipients.Add(denier.Email);
-            }
-            else
-            { recipients.Add(requestor.Email); }
-
-            var delegatesResult = await _employeeService.GetDelegatesAsync();
-            var delegates = delegatesResult?.IsSuccess == true
-                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
-                : [];
-
-            if (!_environment.IsDevelopment())
-            {
-                foreach (PTODelegate dg in delegates)
-                {
-                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employeeResult.IsFailure) { continue; }
-                    recipients.Add(employeeResult.Value.Email);
-                }
-
-                if (denier.EmployeeNumber != requestor.SupervisorNumber)
-                {
-                    var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
-                    if (supervisorResult.IsSuccess)
-                    {
-                        recipients.Add(supervisorResult.Value.Email);
-                    }
-                }
-            }
+            var recipients = await BuildBaseRecipientsAsync(requestor);
 
             var timeZoneId = await _graphServiceClientWrapper.ResolveCurrentUserTimeZoneIdByUsernameAsync(username);
             var denialDateText = deniedRequest.DeletedDate.HasValue
@@ -276,7 +189,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           """
             };
 
-            message.Subject = $"PTO request for {requestor.NameToString()} denied";
+            message.Subject = $"PTO request for {requestor.NameToString()} was denied";
 
             var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(deniedRequest.Id);
             var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
@@ -305,42 +218,7 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
 
             var requestor = requestorResult.Value;
             var message = new Message();
-            List<string> recipients = new();
-
-            if (!_environment.IsDevelopment())
-            {
-                recipients.Add(requestor.Email);
-
-                if (deleter.EmployeeNumber != requestor.EmployeeNumber)
-                {
-                    recipients.Add(deleter.Email);
-                }
-            }
-            else { recipients.Add(requestor.Email); }
-
-            var delegatesResult = await _employeeService.GetDelegatesAsync();
-            var delegates = delegatesResult?.IsSuccess == true
-                ? delegatesResult.Value.Where(x => x.EmployeeNumber == requestor.EmployeeNumber)
-                : [];
-
-            if (!_environment.IsDevelopment())
-            {
-                foreach (PTODelegate dg in delegates)
-                {
-                    var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(dg.SupervisorNumber);
-                    if (employeeResult.IsFailure) { continue; }
-                    recipients.Add(employeeResult.Value.Email);
-                }
-
-                if (deleter.EmployeeNumber != requestor.SupervisorNumber)
-                {
-                    var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
-                    if (supervisorResult.IsSuccess)
-                    {
-                        recipients.Add(supervisorResult.Value.Email);
-                    }
-                }
-            }
+            var recipients = await BuildBaseRecipientsAsync(requestor);
 
             var timeZoneId = await _graphServiceClientWrapper.ResolveCurrentUserTimeZoneIdByUsernameAsync(username);
 
@@ -365,7 +243,14 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
                           """
             };
 
-            message.Subject = $"PTO request for {requestor.NameToString()} deleted";
+            if (deletedRequest.IsApproved)
+            {
+                message.Subject = $"Approved PTO request for {requestor.NameToString()} was deleted";
+            }
+            else
+            {
+                message.Subject = $"PTO request for {requestor.NameToString()} was deleted";
+            }
 
             var attachmentsResult = await _requestsService.GetAttachmentsByRequestIdAsync(deletedRequest.Id);
             var attachments = attachmentsResult.IsSuccess ? attachmentsResult.Value.ToList() : [];
@@ -387,5 +272,84 @@ namespace UnifiedPlatform.WebApi.Modules.PTO.Services
             }
         }
 
+        private async Task<List<string>> BuildBaseRecipientsAsync(PTOEmployee requestor, string? supervisorEmail = null)
+        {
+            var recipients = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                requestor.Email
+            };
+
+            if (_environment.IsDevelopment())
+            {
+                return recipients.ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(supervisorEmail))
+            {
+                recipients.Add(supervisorEmail);
+            }
+            else
+            {
+                var supervisorResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(requestor.SupervisorNumber);
+                if (supervisorResult.IsSuccess && !string.IsNullOrWhiteSpace(supervisorResult.Value.Email))
+                {
+                    recipients.Add(supervisorResult.Value.Email);
+                }
+            }
+
+            var requestorEmployeeNumber = requestor.EmployeeNumber.Trim();
+            var candidateSupervisorNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var delegatesResult = await _employeeService.GetDelegatesAsync();
+            if (delegatesResult.IsSuccess)
+            {
+                foreach (var delegateSupervisorNumber in delegatesResult.Value
+                    .Where(x =>
+                        x.IsNotified &&
+                        string.Equals(x.EmployeeNumber.Trim(), requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => x.SupervisorNumber?.Trim()))
+                {
+                    if (!string.IsNullOrWhiteSpace(delegateSupervisorNumber))
+                    {
+                        candidateSupervisorNumbers.Add(delegateSupervisorNumber);
+                    }
+                }
+            }
+
+            var associationSupervisorsResult = await _employeeService.GetAssociationSupervisorNumbersAsync(requestorEmployeeNumber);
+            if (associationSupervisorsResult.IsSuccess)
+            {
+                foreach (var supervisorNumber in associationSupervisorsResult.Value)
+                {
+                    if (!string.IsNullOrWhiteSpace(supervisorNumber))
+                    {
+                        candidateSupervisorNumbers.Add(supervisorNumber.Trim());
+                    }
+                }
+            }
+
+            foreach (var delegatedSupervisorNumber in candidateSupervisorNumbers) // combined Delegates + Associations
+            {
+                if (string.Equals(delegatedSupervisorNumber, requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var supervisionResult = await _employeeService.GetDirectlySupervisedEmployeesAsync(delegatedSupervisorNumber);
+                if (supervisionResult.IsFailure || !supervisionResult.Value.Any(x =>
+                        string.Equals(x.EmployeeNumber.Trim(), requestorEmployeeNumber, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var employeeResult = await _employeeService.GetEmployeeByIdOrUsernameAsync(delegatedSupervisorNumber);
+                if (employeeResult.IsSuccess && !string.IsNullOrWhiteSpace(employeeResult.Value.Email))
+                {
+                    recipients.Add(employeeResult.Value.Email);
+                }
+            }
+
+            return recipients.ToList();
+        }
     }
 }

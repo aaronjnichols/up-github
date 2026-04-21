@@ -11,6 +11,7 @@
     [ColumnOffset] INT DEFAULT (0) NOT NULL,
     [IsCollapsible] BIT DEFAULT (0) NOT NULL,
     [IsCollapsedByDefault] BIT DEFAULT (0) NOT NULL,
+    [ConstrainDateOptionsToDashboardRange] BIT DEFAULT (0) NOT NULL,
     [BackgroundColor] NVARCHAR (50) DEFAULT ('bg-base-100') NULL,
     [BorderStyle] NVARCHAR (50) DEFAULT ('solid') NULL,
     [BorderColor] NVARCHAR (50) DEFAULT ('border-base-content') NULL,
