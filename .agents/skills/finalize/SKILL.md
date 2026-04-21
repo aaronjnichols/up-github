@@ -8,14 +8,14 @@ Use this deterministic workflow from repository root.
 ## Server workflow (`server/`)
 1. `Set-Location server`
 2. `dotnet build UnifiedPlatform.sln`
-3. `dotnet format whitespace UnifiedPlatform.sln`
-4. `dotnet format style UnifiedPlatform.sln --severity warn`
-5. `dotnet format analyzers UnifiedPlatform.sln --severity warn`
+3. `dotnet format whitespace UnifiedPlatform.sln --verify-no-changes`
+4. `dotnet format style UnifiedPlatform.sln --severity warn --verify-no-changes`
+5. `dotnet format analyzers UnifiedPlatform.sln --severity warn --verify-no-changes`
 6. `dotnet build UnifiedPlatform.sln`
 7. `dotnet test UnifiedPlatform.sln`
 
 If build/test fails, fix code and rerun the failed command until it passes.
-If format changes files, rerun build and tests.
+If format changes files or `--verify-no-changes` fails, apply formatting fixes, manually fix remaining analyzer/style/whitespace issues, then rerun build and tests.
 
 ## Client workflow (`client/`)
 1. `Set-Location ..\client`
