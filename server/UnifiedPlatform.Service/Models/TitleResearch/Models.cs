@@ -68,6 +68,9 @@ public class FieldBboxes
     [JsonPropertyName("page")]
     public Bbox? Page { get; set; }
 
+    [JsonPropertyName("reception")]
+    public Bbox? Reception { get; set; }
+
     [JsonPropertyName("document_date")]
     public Bbox? DocumentDate { get; set; }
 

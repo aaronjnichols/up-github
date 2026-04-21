@@ -379,6 +379,10 @@ server/.venv/
 
 # Temporary files for due diligence
 server/UnifiedPlatform.Service/due-diligence-temp/
+tmp/
+
+# Temporary files for title-research
+.local-dev/
 
 # .agents
 .agents/

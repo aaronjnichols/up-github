@@ -428,6 +428,7 @@ namespace UnifiedPlatform.Service.Workers
                                   "instrument": { "$ref": "#/$defs/bbox" },
                                   "book": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
                                   "page": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+                                  "reception": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
                                   "document_date": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
                                   "filing_date": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
                                   "grantor": { "oneOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
@@ -554,6 +555,7 @@ namespace UnifiedPlatform.Service.Workers
                 OffsetBoundingBox(record.FieldBboxes.Instrument, pageOffset);
                 OffsetBoundingBox(record.FieldBboxes.Book, pageOffset);
                 OffsetBoundingBox(record.FieldBboxes.Page, pageOffset);
+                OffsetBoundingBox(record.FieldBboxes.Reception, pageOffset);
                 OffsetBoundingBox(record.FieldBboxes.DocumentDate, pageOffset);
                 OffsetBoundingBox(record.FieldBboxes.FilingDate, pageOffset);
                 OffsetBoundingBox(record.FieldBboxes.Grantor, pageOffset);
@@ -602,7 +604,7 @@ namespace UnifiedPlatform.Service.Workers
             var instrument = MergePreferredFieldWithBbox(existing.Instrument, candidate.Instrument, existing.FieldBboxes?.Instrument, candidate.FieldBboxes?.Instrument);
             var book = MergePreferredFieldWithBbox(existing.Book, candidate.Book, existing.FieldBboxes?.Book, candidate.FieldBboxes?.Book);
             var page = MergePreferredFieldWithBbox(existing.Page, candidate.Page, existing.FieldBboxes?.Page, candidate.FieldBboxes?.Page);
-            var reception = MergePreferredField(existing.Reception, candidate.Reception);
+            var reception = MergePreferredFieldWithBbox(existing.Reception, candidate.Reception, existing.FieldBboxes?.Reception, candidate.FieldBboxes?.Reception);
             var documentDate = MergePreferredFieldWithBbox(existing.DocumentDate, candidate.DocumentDate, existing.FieldBboxes?.DocumentDate, candidate.FieldBboxes?.DocumentDate);
             var filingDate = MergePreferredFieldWithBbox(existing.FilingDate, candidate.FilingDate, existing.FieldBboxes?.FilingDate, candidate.FieldBboxes?.FilingDate);
             var grantor = MergePreferredFieldWithBbox(existing.Grantor, candidate.Grantor, existing.FieldBboxes?.Grantor, candidate.FieldBboxes?.Grantor);
@@ -615,7 +617,7 @@ namespace UnifiedPlatform.Service.Workers
                 Instrument = instrument.Value,
                 Book = book.Value,
                 Page = page.Value,
-                Reception = reception,
+                Reception = reception.Value,
                 DocumentDate = documentDate.Value,
                 FilingDate = filingDate.Value,
                 Grantor = grantor.Value,
@@ -626,6 +628,7 @@ namespace UnifiedPlatform.Service.Workers
                     instrument.Bbox,
                     book.Bbox,
                     page.Bbox,
+                    reception.Bbox,
                     documentDate.Bbox,
                     filingDate.Bbox,
                     grantor.Bbox,
@@ -755,6 +758,7 @@ namespace UnifiedPlatform.Service.Workers
             Bbox? instrument,
             Bbox? book,
             Bbox? page,
+            Bbox? reception,
             Bbox? documentDate,
             Bbox? filingDate,
             Bbox? grantor,
@@ -764,6 +768,7 @@ namespace UnifiedPlatform.Service.Workers
             if (instrument is null
                 && book is null
                 && page is null
+                && reception is null
                 && documentDate is null
                 && filingDate is null
                 && grantor is null
@@ -778,6 +783,7 @@ namespace UnifiedPlatform.Service.Workers
                 Instrument = instrument,
                 Book = book,
                 Page = page,
+                Reception = reception,
                 DocumentDate = documentDate,
                 FilingDate = filingDate,
                 Grantor = grantor,

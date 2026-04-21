@@ -1576,6 +1576,59 @@ public class TitleResearchRequestsServiceTests
     }
 
     [TestMethod]
+    public async Task SaveFileReviewAsync_WhenReceptionBoundingBoxProvided_PersistsIt()
+    {
+        await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_WhenReceptionBoundingBoxProvided_PersistsIt));
+        var service = new TitleResearchRequestsService(
+            dbContext,
+            new TestCurrentUserService("owner"),
+            new TestConfigurationService(),
+            new FakeBlobStorage(),
+            new FakeRunsheetExporter());
+
+        var file = await CreateReviewFixtureAsync(dbContext);
+
+        var result = await service.SaveFileReviewAsync(
+            file.RequestSet.RequestId,
+            file.RequestSetId,
+            file.Id,
+            new TitleResearchFileReviewUpdateRequest
+            {
+                CorrectedExtraction = new TitleResearchExtractionResponse
+                {
+                    Records =
+                    [
+                        new TitleResearchRecord
+                        {
+                            Reception = "817464",
+                            FieldBoundingBoxes = new Dictionary<string, TitleResearchBoundingBox?>
+                            {
+                                ["reception"] = new() { Page = 3, X = 0.25, Y = 0.15, Width = 0.2, Height = 0.08 }
+                            }
+                        }
+                    ]
+                }
+            },
+            "owner",
+            false);
+
+        Assert.IsTrue(result.IsSuccess);
+
+        var savedFile = await dbContext.TitleResearchRequestSetFiles.SingleAsync(x => x.Id == file.Id);
+        var correctedExtraction = System.Text.Json.JsonSerializer.Deserialize<TitleResearchExtractionResponse>(
+            savedFile.CorrectedResponse!,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        var box = correctedExtraction.Records[0].FieldBoundingBoxes!["reception"]!;
+
+        Assert.AreEqual("817464", correctedExtraction.Records[0].Reception);
+        Assert.AreEqual(3, box.Page);
+        Assert.AreEqual(0.25, box.X);
+        Assert.AreEqual(0.15, box.Y);
+        Assert.AreEqual(0.2, box.Width);
+        Assert.AreEqual(0.08, box.Height);
+    }
+
+    [TestMethod]
     public async Task SaveFileReviewAsync_WhenReviewedFileEditedAgain_ResetsReviewStatusAndClearsSetOutput()
     {
         await using var dbContext = CreateDbContext(nameof(SaveFileReviewAsync_WhenReviewedFileEditedAgain_ResetsReviewStatusAndClearsSetOutput));

@@ -233,6 +233,48 @@ public class TitleResearchWorkerTests
     }
 
     [TestMethod]
+    public void MergeBatchResults_WhenLaterBatchExtendsReception_UsesLaterReceptionAndBbox()
+    {
+        var first = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Reception = "8174",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Reception = new Bbox { Page = 1, X = 0.1f, Y = 0.2f, Width = 0.2f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+        var second = new ParcelData
+        {
+            ParcelId = "P-1",
+            Records =
+            [
+                new Record
+                {
+                    Reception = "817464",
+                    FieldBboxes = new FieldBboxes
+                    {
+                        Reception = new Bbox { Page = 6, X = 0.4f, Y = 0.3f, Width = 0.2f, Height = 0.1f }
+                    }
+                }
+            ]
+        };
+
+        var merged = InvokePrivateStatic<ParcelData>(nameof(TitleResearchWorker), "MergeBatchResults", new object[] { new List<ParcelData> { first, second } });
+        var record = merged.Records?.Single();
+
+        Assert.IsNotNull(record);
+        Assert.AreEqual("817464", record.Reception);
+        Assert.AreEqual(6, record.FieldBboxes?.Reception?.Page);
+    }
+
+    [TestMethod]
     public void MergeBatchResults_WhenLaterBatchExtendsPreferredFieldWithoutBbox_RetainsEarlierBbox()
     {
         var first = new ParcelData
@@ -455,7 +497,8 @@ public class TitleResearchWorkerTests
             {
                 FieldBboxes = new FieldBboxes
                 {
-                    Instrument = new Bbox { Page = 1, X = 0.1f, Y = 0.1f, Width = 0.2f, Height = 0.2f }
+                    Instrument = new Bbox { Page = 1, X = 0.1f, Y = 0.1f, Width = 0.2f, Height = 0.2f },
+                    Reception = new Bbox { Page = 2, X = 0.2f, Y = 0.2f, Width = 0.2f, Height = 0.1f }
                 }
             }
         };
@@ -463,6 +506,7 @@ public class TitleResearchWorkerTests
         InvokePrivateStatic<object?>(nameof(TitleResearchWorker), "OffsetBoundingBoxes", records, 9);
 
         Assert.AreEqual(10, records[0].FieldBboxes?.Instrument?.Page);
+        Assert.AreEqual(11, records[0].FieldBboxes?.Reception?.Page);
     }
 
     [TestMethod]
