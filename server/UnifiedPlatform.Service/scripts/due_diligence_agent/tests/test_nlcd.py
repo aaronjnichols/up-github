@@ -72,7 +72,7 @@ def test_download_wcs_subset_uses_expected_request_params(tmp_path, monkeypatch)
     assert request_info["request_url"].endswith("2024-01-01T00:00:00.000Z")
 
 
-def test_download_nlcd_land_cover_clips_fixture_and_keeps_source_subset(tmp_path, monkeypatch):
+def test_download_nlcd_land_cover_clips_fixture_and_discards_source_subset(tmp_path, monkeypatch):
     aoi_path = _write_aoi(_load_case("urban_infill"), os.path.join(str(tmp_path), "urban_infill.gpkg"))
 
     def _copy_fixture(aoi_gdf, output_path, year):
@@ -85,12 +85,11 @@ def test_download_nlcd_land_cover_clips_fixture_and_keeps_source_subset(tmp_path
         aoi_path=aoi_path,
         output_dir=os.path.join(str(tmp_path), "nlcd"),
         year=2024,
-        cache_source_raster=True,
     )
 
     assert result["status"] == "ok"
     assert os.path.exists(result["nlcd_path"])
-    assert os.path.exists(result["source_raster_path"])
+    assert result["source_raster_path"] is None
 
     summary = analyze_nlcd_land_cover(result["nlcd_path"], year=2024)
     assert summary["pixel_count"] == 4
@@ -101,27 +100,6 @@ def test_download_nlcd_land_cover_clips_fixture_and_keeps_source_subset(tmp_path
         assert dataset.height >= 2
 
 
-def test_download_nlcd_land_cover_discards_source_subset_when_cache_disabled(tmp_path, monkeypatch):
-    aoi_path = _write_aoi(_load_case("agricultural"), os.path.join(str(tmp_path), "agricultural.gpkg"))
-
-    def _copy_fixture(aoi_gdf, output_path, year):
-        shutil.copyfile(_fixture_raster_path(), output_path)
-        return {"bbox": (-1, -1, 1, 1), "width": 2, "height": 2, "request_url": "fixture://nlcd"}
-
-    monkeypatch.setattr(nlcd, "_download_wcs_subset", _copy_fixture)
-
-    result = nlcd.download_nlcd_land_cover(
-        aoi_path=aoi_path,
-        output_dir=os.path.join(str(tmp_path), "nlcd"),
-        year=2024,
-        cache_source_raster=False,
-    )
-
-    assert result["status"] == "ok"
-    assert result["source_raster_path"] is None
-    assert os.path.exists(result["nlcd_path"])
-
-
 def test_download_nlcd_land_cover_returns_unsupported_for_non_conus(tmp_path):
     alaska_gdf = gpd.GeoDataFrame(geometry=[box(-151.0, 60.0, -150.9, 60.1)], crs="EPSG:4326")
     aoi_path = _write_aoi(alaska_gdf, os.path.join(str(tmp_path), "alaska.gpkg"))
@@ -130,7 +108,6 @@ def test_download_nlcd_land_cover_returns_unsupported_for_non_conus(tmp_path):
         aoi_path=aoi_path,
         output_dir=os.path.join(str(tmp_path), "nlcd"),
         year=2024,
-        cache_source_raster=True,
     )
 
     assert result["status"] == "unsupported_coverage"

@@ -26,10 +26,17 @@ import {
   DueDiligenceAoiSearchResult,
   DueDiligenceAoiSearchService,
 } from 'app/modules/dueDiligence/services/due-diligence-aoi-search.service';
+import {
+  createDueDiligenceAoiValidationResultFromAreaSquareMeters,
+  type DueDiligenceAoiValidationResult,
+} from 'app/modules/dueDiligence/utils/due-diligence-aoi-validation';
 import type { Extent } from 'ol/extent';
 import { isEmpty } from 'ol/extent';
-import Feature from 'ol/Feature';
+import Feature, { type FeatureLike } from 'ol/Feature';
 import type Geometry from 'ol/geom/Geometry';
+import MultiPolygon from 'ol/geom/MultiPolygon';
+import Point from 'ol/geom/Point';
+import Polygon from 'ol/geom/Polygon';
 import Draw, { createBox } from 'ol/interaction/Draw';
 import Modify from 'ol/interaction/Modify';
 import Snap from 'ol/interaction/Snap';
@@ -37,12 +44,15 @@ import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
 import Map from 'ol/Map';
 import { fromLonLat, getPointResolution } from 'ol/proj';
+import RenderFeature, { toGeometry } from 'ol/render/Feature';
 import OSM from 'ol/source/OSM';
 import VectorSource from 'ol/source/Vector';
 import XYZ from 'ol/source/XYZ';
+import { getArea as getGeodesicArea } from 'ol/sphere';
 import Fill from 'ol/style/Fill';
 import Stroke from 'ol/style/Stroke';
 import Style from 'ol/style/Style';
+import Text from 'ol/style/Text';
 import View from 'ol/View';
 import {
   catchError,
@@ -119,18 +129,12 @@ type DueDiligenceBasemap = 'hybrid' | 'roads' | 'satellite';
         <div class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-end">
           <div
             class="pointer-events-auto w-full max-w-[12rem] min-w-[11.75rem] rounded-box border border-base-300/80 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div
-                  class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
-                  View Scale
-                </div>
-                <div class="mt-1 text-[10px] whitespace-nowrap opacity-65">Edit to zoom map.</div>
-              </div>
+            <div class="min-w-0">
               <div
-                class="shrink-0 rounded-full border border-base-300/80 bg-base-100 px-2 py-0.5 text-[10px] leading-none font-semibold whitespace-nowrap text-base-content/80 tabular-nums">
-                {{ currentViewScaleLabel() }}
+                class="text-[11px] font-semibold tracking-[0.18em] text-base-content/55 uppercase">
+                View Scale
               </div>
+              <div class="mt-1 text-[10px] whitespace-nowrap opacity-65">Edit to zoom map.</div>
             </div>
             <div
               class="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 whitespace-nowrap">
@@ -140,8 +144,8 @@ type DueDiligenceBasemap = 'hybrid' | 'roads' | 'satellite';
                 <span>=</span>
               </div>
               <input
-                type="number"
-                min="1"
+                type="text"
+                inputmode="numeric"
                 class="input-bordered input input-sm w-full min-w-0 text-right tabular-nums"
                 [value]="viewScaleInput()"
                 placeholder="Scale"
@@ -173,12 +177,18 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   /** Emitted when the editor gains or loses a drawn feature. */
   readonly featureChanged = output<boolean>();
 
+  /** Emitted when the current drawn AOI validation changes. */
+  readonly validationChanged = output<DueDiligenceAoiValidationResult | null>();
+
   protected readonly mapHost = viewChild<ElementRef<HTMLDivElement>>('mapHost');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly hasFeature = signal(false);
   protected readonly searchText = signal('');
   protected readonly isSearching = signal(false);
   protected readonly isDirty = signal(false);
+  protected readonly currentFeatureValidation = signal<DueDiligenceAoiValidationResult | null>(
+    null,
+  );
   protected readonly viewScaleInput = signal('');
   protected readonly selectedBasemap = signal<DueDiligenceBasemap>('roads');
   protected readonly searchResults = signal<DueDiligenceAoiSearchResult[]>([]);
@@ -187,10 +197,6 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     () =>
       this.isSearching() || this.searchResults().length > 0 || this.searchText().trim().length >= 3,
   );
-  protected readonly currentViewScaleLabel = computed(() => {
-    const currentViewScale = this.currentViewScale();
-    return currentViewScale === null ? 'Unavailable' : this.formatScaleLabel(currentViewScale);
-  });
   protected readonly basemapOptions = [
     {
       iconCode: 'map',
@@ -214,6 +220,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   private readonly targetZoom = 16;
   private readonly defaultDpi = 25.4 / 0.28;
   private readonly inchesPerMeter = 1000 / 25.4;
+  private readonly squareMetersPerAcre = 4046.8564224;
   private readonly aoiOutlineStyle = new Style({
     fill: new Fill({
       color: 'rgba(220, 38, 38, 0)',
@@ -246,12 +253,12 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   private readonly drawSource = new VectorSource();
   private readonly drawLayer = new VectorLayer({
     source: this.drawSource,
-    style: this.aoiOutlineStyle,
+    style: (feature) => this.getAoiFeatureStyles(feature),
   });
   private readonly previewSource = new VectorSource();
   private readonly previewLayer = new VectorLayer({
     source: this.previewSource,
-    style: this.aoiOutlineStyle,
+    style: (feature) => this.getAoiFeatureStyles(feature),
   });
   private readonly modifyInteraction = new Modify({
     source: this.drawSource,
@@ -342,7 +349,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.startDrawing(
       new Draw({
         source: this.drawSource,
-        style: this.aoiOutlineStyle,
+        style: (feature) => this.getAoiFeatureStyles(feature),
         type: 'Polygon',
       }),
     );
@@ -354,7 +361,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
         source: this.drawSource,
         type: 'Circle',
         geometryFunction: createBox(),
-        style: this.aoiOutlineStyle,
+        style: (feature) => this.getAoiFeatureStyles(feature),
       }),
     );
   }
@@ -362,7 +369,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
   saveAoi(): void {
     const feature = this.getCurrentFeature();
 
-    if (!feature) {
+    if (!feature || this.currentFeatureValidation()?.exceedsLimit) {
       return;
     }
 
@@ -377,6 +384,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.drawSource.clear();
     this.setHasFeature(false);
     this.setDirty(false);
+    this.setCurrentFeatureValidation(null);
   }
 
   reset(): void {
@@ -478,11 +486,33 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.previewSource.addFeatures(
       features.map((feature) => {
         const previewFeature = feature.clone();
-        previewFeature.setStyle(this.aoiOutlineStyle);
         return previewFeature;
       }),
     );
     this.fitToAoi(this.previewSource.getExtent());
+  }
+
+  private getAoiFeatureStyles(feature: FeatureLike): Style[] {
+    const featureGeometry = feature.getGeometry();
+    const geometry =
+      featureGeometry instanceof RenderFeature ? toGeometry(featureGeometry) : featureGeometry;
+
+    if (!geometry) {
+      return [];
+    }
+
+    if (!this.isPolygonGeometry(geometry)) {
+      return [this.aoiOutlineStyle];
+    }
+
+    const areaLabel = this.formatAreaLabel(this.getGeometryAreaSquareMeters(geometry));
+    const labelPoint = this.getPolygonLabelPoint(geometry);
+
+    if (!labelPoint) {
+      return [this.aoiOutlineStyle];
+    }
+
+    return [this.aoiOutlineStyle, this.createAreaLabelStyle(areaLabel, labelPoint)];
   }
 
   private fitToAoi(extent: Extent | null): void {
@@ -501,6 +531,54 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.roadsLayer.setVisible(basemap === 'roads');
     this.satelliteLayer.setVisible(basemap === 'satellite' || basemap === 'hybrid');
     this.hybridLabelsLayer.setVisible(basemap === 'hybrid');
+  }
+
+  private createAreaLabelStyle(label: string, point: Point): Style {
+    return new Style({
+      geometry: point,
+      text: new Text({
+        text: label,
+        font: '14px Arial',
+        fill: new Fill({
+          color: '#000000',
+        }),
+        stroke: new Stroke({
+          color: '#ffffff',
+          width: 4,
+        }),
+      }),
+    });
+  }
+
+  private getGeometryAreaSquareMeters(geometry: Polygon | MultiPolygon): number {
+    return getGeodesicArea(geometry, {
+      projection: 'EPSG:3857',
+    });
+  }
+
+  private getPolygonLabelPoint(geometry: Polygon | MultiPolygon): Point | null {
+    if (geometry instanceof Polygon) {
+      return geometry.getInteriorPoint();
+    }
+
+    const polygons = geometry.getPolygons();
+
+    if (!polygons.length) {
+      return null;
+    }
+
+    const largestPolygon = polygons.reduce((currentLargestPolygon, currentPolygon) =>
+      this.getGeometryAreaSquareMeters(currentPolygon) >
+      this.getGeometryAreaSquareMeters(currentLargestPolygon)
+        ? currentPolygon
+        : currentLargestPolygon,
+    );
+
+    return largestPolygon.getInteriorPoint();
+  }
+
+  private isPolygonGeometry(geometry: Geometry): geometry is Polygon | MultiPolygon {
+    return geometry instanceof Polygon || geometry instanceof MultiPolygon;
   }
 
   private updateCurrentViewScale(): void {
@@ -531,6 +609,7 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     const hasFeature = feature !== null;
 
     this.setHasFeature(hasFeature);
+    this.setCurrentFeatureValidation(feature ? this.getFeatureValidation(feature) : null);
 
     if (!feature) {
       this.setDirty(this.savedGeoJson !== '');
@@ -560,6 +639,21 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     this.featureChanged.emit(hasFeature);
   }
 
+  private setCurrentFeatureValidation(validation: DueDiligenceAoiValidationResult | null): void {
+    const currentValidation = this.currentFeatureValidation();
+
+    if (
+      currentValidation?.acres === validation?.acres &&
+      currentValidation?.exceedsLimit === validation?.exceedsLimit &&
+      currentValidation?.message === validation?.message
+    ) {
+      return;
+    }
+
+    this.currentFeatureValidation.set(validation);
+    this.validationChanged.emit(validation);
+  }
+
   private applyRequestedViewScale(requestedFeetPerInch: number): void {
     if (!Number.isFinite(requestedFeetPerInch) || requestedFeetPerInch <= 0 || !this.map) {
       return;
@@ -587,11 +681,20 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
     view.setResolution(targetResolution);
   }
 
-  private formatScaleLabel(feetPerInch: number) {
-    const roundedFeetPerInch =
-      feetPerInch >= 100 ? Math.round(feetPerInch) : Math.round(feetPerInch * 10) / 10;
+  private formatAreaLabel(areaSquareMeters: number) {
+    return `${(areaSquareMeters / this.squareMetersPerAcre).toFixed(2)} ac`;
+  }
 
-    return `1" = ${roundedFeetPerInch.toLocaleString()}'`;
+  private getFeatureValidation(feature: Feature<Geometry>): DueDiligenceAoiValidationResult | null {
+    const geometry = feature.getGeometry();
+
+    if (!geometry || !this.isPolygonGeometry(geometry)) {
+      return null;
+    }
+
+    return createDueDiligenceAoiValidationResultFromAreaSquareMeters(
+      this.getGeometryAreaSquareMeters(geometry),
+    );
   }
 
   private formatViewScaleInput(feetPerInch: number | null) {
@@ -599,11 +702,18 @@ export class DueDiligenceAoiMapEditor implements AfterViewInit, OnDestroy {
       return '';
     }
 
-    return Math.max(1, Math.round(feetPerInch)).toString();
+    return Math.max(1, Math.round(feetPerInch)).toLocaleString('en-US');
   }
 
   private normalizeViewScale(value: string) {
-    const parsed = Number.parseInt(value.trim(), 10);
+    const trimmedValue = value.trim();
+    const normalizedValue =
+      /^\d+$/.test(trimmedValue)
+        ? trimmedValue
+        : /^\d{1,3}(?:[,. '\u00a0\u202f]\d{3})+$/.test(trimmedValue)
+          ? trimmedValue.replaceAll(/[,. '\u00a0\u202f]/g, '')
+          : '';
+    const parsed = Number.parseInt(normalizedValue, 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
 }

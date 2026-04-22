@@ -16,6 +16,7 @@ import {
   DueDiligenceAoiImportResult,
   DueDiligenceAoiImportService,
 } from 'app/modules/dueDiligence/services/due-diligence-aoi-import.service';
+import { type DueDiligenceAoiValidationResult } from 'app/modules/dueDiligence/utils/due-diligence-aoi-validation';
 
 @Component({
   selector: 'app-due-diligence-aoi-card',
@@ -27,7 +28,8 @@ import {
           [importedFeatures]="importedPreviewFeatures()"
           (aoiSaved)="onDrawnAoiSaved($event)"
           (dirtyChanged)="onDrawnAoiDirtyChanged($event)"
-          (featureChanged)="onDrawnFeatureChanged($event)" />
+          (featureChanged)="onDrawnFeatureChanged($event)"
+          (validationChanged)="onDrawnValidationChanged($event)" />
 
         <div class="flex flex-wrap items-center gap-2">
           <app-button
@@ -47,7 +49,7 @@ import {
             icon="save"
             color="Primary"
             classes="btn-sm"
-            [disabled]="!hasDrawnFeature()"
+            [disabled]="!hasDrawnFeature() || isDrawnAoiTooLarge()"
             (click)="saveDrawnAoi()" />
 
           <div class="mx-1 hidden h-6 w-px bg-base-300 sm:block"></div>
@@ -83,6 +85,13 @@ import {
           </div>
         }
 
+        @if (drawnAoiValidationMessage()) {
+          <div class="alert alert-error">
+            <app-icon iconCode="error" />
+            <span>{{ drawnAoiValidationMessage() }}</span>
+          </div>
+        }
+
         @if (uploadedAoi(); as importedAoi) {
           <div
             class="flex items-center gap-3 rounded-box border border-success bg-base-100 px-4 py-2.5 text-sm">
@@ -97,7 +106,12 @@ import {
           </div>
         }
 
-        @if (!uploadedAoi() && !isImportingUpload() && !uploadErrorMessage()) {
+        @if (
+          !uploadedAoi() &&
+          !isImportingUpload() &&
+          !uploadErrorMessage() &&
+          !drawnAoiValidationMessage()
+        ) {
           <div
             class="flex items-center gap-2 rounded-box border px-3 py-2 text-sm"
             [class.border-base-300]="statusTone() === 'default'"
@@ -128,7 +142,14 @@ export class DueDiligenceAoiCard {
   protected readonly uploadedAoi = signal<DueDiligenceAoiImportResult | null>(null);
   protected readonly isImportingUpload = signal(false);
   protected readonly uploadErrorMessage = signal('');
+  protected readonly drawnAoiValidation = signal<DueDiligenceAoiValidationResult | null>(null);
   protected readonly importedPreviewFeatures = computed(() => this.uploadedAoi()?.features ?? []);
+  protected readonly isDrawnAoiTooLarge = computed(
+    () => this.drawnAoiValidation()?.exceedsLimit ?? false,
+  );
+  protected readonly drawnAoiValidationMessage = computed(() =>
+    this.isDrawnAoiTooLarge() ? this.drawnAoiValidation()!.message : '',
+  );
   protected readonly canClearActiveAoi = computed(
     () =>
       this.uploadedAoi() !== null ||
@@ -206,6 +227,7 @@ export class DueDiligenceAoiCard {
     this.drawnFile.set(null);
     this.hasDrawnFeature.set(false);
     this.isDrawnAoiDirty.set(false);
+    this.drawnAoiValidation.set(null);
     this.mapEditor()?.reset();
     this.aoiFilesSelected.emit([]);
   }
@@ -254,6 +276,10 @@ export class DueDiligenceAoiCard {
     this.hasDrawnFeature.set(hasFeature);
   }
 
+  protected onDrawnValidationChanged(validation: DueDiligenceAoiValidationResult | null) {
+    this.drawnAoiValidation.set(validation);
+  }
+
   protected startPolygonDrawing() {
     if (this.uploadedAoi()) {
       this.clearImportedAoi(true);
@@ -293,6 +319,7 @@ export class DueDiligenceAoiCard {
     this.drawnFile.set(null);
     this.hasDrawnFeature.set(false);
     this.isDrawnAoiDirty.set(false);
+    this.drawnAoiValidation.set(null);
 
     if (emitSelection) {
       this.aoiFilesSelected.emit([]);

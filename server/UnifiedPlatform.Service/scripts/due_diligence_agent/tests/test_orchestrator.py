@@ -324,7 +324,7 @@ def test_main_maps_nlcd_dataset_and_exhibit_config(monkeypatch):
     parsed_config = ParsedConfig(
         aoi_path="dummy.shp",
         output_dir="output",
-        datasets={"NLCD_LAND_COVER": (True, {"YEAR": 2023, "CACHE_SOURCE_RASTER": False})},
+        datasets={"NLCD_LAND_COVER": (True, {"YEAR": 2023})},
         exhibits={"NLCD_LAND_COVER_MAP": (True, {})},
         global_options={"scale": None, "report": orchestrator.get_default_report_options()},
         metadata={},
@@ -346,7 +346,6 @@ def test_main_maps_nlcd_dataset_and_exhibit_config(monkeypatch):
     assert exit_code == orchestrator.EXIT_SUCCESS
     assert captured["include_nlcd"] is True
     assert captured["nlcd_year"] == 2023
-    assert captured["nlcd_cache_source_raster"] is False
     assert captured["generate_nlcd_exhibit"] is True
 
 

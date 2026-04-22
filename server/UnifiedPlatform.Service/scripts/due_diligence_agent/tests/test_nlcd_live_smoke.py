@@ -32,7 +32,6 @@ def test_live_nlcd_download_supports_latest_year_2024(tmp_path):
         aoi_path=aoi_path,
         output_dir=os.path.join(str(tmp_path), "nlcd"),
         year=2024,
-        cache_source_raster=False,
     )
 
     assert result["status"] == "ok"
@@ -50,9 +49,8 @@ def test_live_nlcd_download_produces_clipped_raster(tmp_path):
         aoi_path=aoi_path,
         output_dir=os.path.join(str(tmp_path), "nlcd"),
         year=2024,
-        cache_source_raster=True,
     )
 
     assert result["status"] == "ok"
     assert os.path.exists(result["nlcd_path"])
-    assert os.path.exists(result["source_raster_path"])
+    assert result["source_raster_path"] is None

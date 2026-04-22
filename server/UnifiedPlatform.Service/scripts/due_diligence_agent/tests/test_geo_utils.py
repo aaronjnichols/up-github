@@ -190,6 +190,32 @@ class TestValidateAoi:
         assert len(result) == 1
         assert set(result.geometry.geom_type) == {"Polygon"}
 
+    def test_closed_linework_with_hole_is_polygonized_with_interior_ring(self, temp_dir):
+        """Test that nested closed linework preserves interior holes during polygonization."""
+        outer_boundary = LineString([
+            (-111.5, 33.4),
+            (-111.4, 33.4),
+            (-111.4, 33.5),
+            (-111.5, 33.5),
+            (-111.5, 33.4),
+        ])
+        inner_boundary = LineString([
+            (-111.49, 33.41),
+            (-111.41, 33.41),
+            (-111.41, 33.49),
+            (-111.49, 33.49),
+            (-111.49, 33.41),
+        ])
+        gdf = gpd.GeoDataFrame({"geometry": [outer_boundary, inner_boundary]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "closed_line_donut_aoi.shp")
+        gdf.to_file(aoi_path)
+
+        result = validate_aoi(aoi_path)
+
+        assert len(result) == 1
+        assert set(result.geometry.geom_type) == {"Polygon"}
+        assert len(result.geometry.iloc[0].interiors) == 1
+
     def test_closed_linestring_z_geometry_is_polygonized_as_2d(self, temp_dir):
         """Test that closed 3D LineString geometry is converted to a 2D polygon AOI."""
         line = LineString([
@@ -316,9 +342,9 @@ class TestValidateAoi:
         """Test that normalized AOI linework is written as a shapefile."""
         line = LineString([
             (-111.5, 33.4, 0.0),
-            (-111.4, 33.4, 0.0),
-            (-111.4, 33.5, 0.0),
-            (-111.5, 33.5, 0.0),
+            (-111.49, 33.4, 0.0),
+            (-111.49, 33.41, 0.0),
+            (-111.5, 33.41, 0.0),
             (-111.5, 33.4, 0.0),
         ])
         gdf = gpd.GeoDataFrame({"geometry": [line]}, crs="EPSG:4326")
@@ -349,7 +375,7 @@ class TestValidateAoi:
     <outerBoundaryIs>
       <LinearRing>
         <coordinates>
-          -111.5,33.4,0 -111.4,33.4,0 -111.4,33.5,0 -111.5,33.5,0 -111.5,33.4,0
+          -111.5,33.4,0 -111.49,33.4,0 -111.49,33.41,0 -111.5,33.41,0 -111.5,33.4,0
         </coordinates>
       </LinearRing>
     </outerBoundaryIs>
@@ -369,6 +395,69 @@ class TestValidateAoi:
         assert os.path.exists(normalized_path.replace(".shp", ".dbf"))
         assert normalized_gdf.crs.to_epsg() == 4326
         assert set(normalized_gdf.geometry.geom_type) == {"Polygon"}
+
+    def test_normalize_aoi_path_rejects_oversize_polygon_aoi(self, temp_dir):
+        """Test that oversize polygon AOIs are rejected after normalization."""
+        polygon = box(-111.5, 33.4, -111.4, 33.5)
+        gdf = gpd.GeoDataFrame({"geometry": [polygon]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "oversize_aoi.shp")
+        gdf.to_file(aoi_path)
+
+        with pytest.raises(
+            ValueError,
+            match="The Due Diligence tool supports AOIs up to 10,000 acres",
+        ):
+            normalize_aoi_path(aoi_path, os.path.join(temp_dir, "normalized"))
+
+    def test_normalize_aoi_path_rejects_oversize_closed_line_aoi(self, temp_dir):
+        """Test that oversize closed line AOIs are rejected after polygonization."""
+        line = LineString([
+            (-111.5, 33.4),
+            (-111.4, 33.4),
+            (-111.4, 33.5),
+            (-111.5, 33.5),
+            (-111.5, 33.4),
+        ])
+        gdf = gpd.GeoDataFrame({"geometry": [line]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "oversize_boundary.shp")
+        gdf.to_file(aoi_path)
+
+        with pytest.raises(
+            ValueError,
+            match="The Due Diligence tool supports AOIs up to 10,000 acres",
+        ):
+            normalize_aoi_path(aoi_path, os.path.join(temp_dir, "normalized"))
+
+    def test_normalize_aoi_path_allows_closed_line_donut_aoi_under_limit(self, temp_dir):
+        """Test that donut-shaped closed line AOIs are sized by their net acreage."""
+        outer_boundary = LineString([
+            (-111.5, 33.4),
+            (-111.4, 33.4),
+            (-111.4, 33.5),
+            (-111.5, 33.5),
+            (-111.5, 33.4),
+        ])
+        inner_boundary = LineString([
+            (-111.49, 33.41),
+            (-111.41, 33.41),
+            (-111.41, 33.49),
+            (-111.49, 33.49),
+            (-111.49, 33.41),
+        ])
+        gdf = gpd.GeoDataFrame({"geometry": [outer_boundary, inner_boundary]}, crs="EPSG:4326")
+        aoi_path = os.path.join(temp_dir, "donut_boundary.shp")
+        gdf.to_file(aoi_path)
+
+        normalized_path, normalized_gdf, was_polygonized = normalize_aoi_path(
+            aoi_path,
+            os.path.join(temp_dir, "normalized"),
+        )
+
+        assert was_polygonized is True
+        assert normalized_path.endswith("normalized_aoi.shp")
+        assert len(normalized_gdf) == 1
+        assert len(normalized_gdf.geometry.iloc[0].interiors) == 1
+        assert geo_utils._calculate_area_acres(normalized_gdf) < 10_000
 
     def test_kml_missing_driver_raises_clear_value_error(self, temp_dir, monkeypatch):
         """Test that missing KML driver support raises a clear error."""

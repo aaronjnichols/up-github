@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { createAoiGeoJsonFile } from 'app/modules/dueDiligence/components/due-diligence-aoi-geojson';
+import { getUploadedAoiValidationResult } from 'app/modules/dueDiligence/utils/due-diligence-aoi-validation';
 import { strFromU8, unzipSync } from 'fflate';
 import type { Extent } from 'ol/extent';
 import { createEmpty, extend, isEmpty } from 'ol/extent';
@@ -113,6 +114,12 @@ export class DueDiligenceAoiImportService {
 
     if (!previewFeatures.length) {
       throw new Error('AOI preview requires polygon geometry or polyline boundaries.');
+    }
+
+    const validationResult = getUploadedAoiValidationResult(previewFeatures);
+
+    if (validationResult?.exceedsLimit) {
+      throw new Error(validationResult.message);
     }
 
     const extent = createEmpty();

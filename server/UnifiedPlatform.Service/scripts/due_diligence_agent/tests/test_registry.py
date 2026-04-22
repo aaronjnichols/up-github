@@ -98,13 +98,13 @@ class TestDatasetRegistry:
         assert "INCLUDE_LAZ" in option_names or "CLIP_TO_AOI" in option_names
 
     def test_nlcd_dataset_has_expected_options(self):
-        """Test that NLCD dataset exposes year and cache options."""
+        """Test that NLCD dataset exposes the year option."""
         info = get_dataset("NLCD_LAND_COVER")
 
         assert info is not None
         option_names = [opt.name for opt in info.options]
         assert "YEAR" in option_names
-        assert "CACHE_SOURCE_RASTER" in option_names
+        assert "CACHE_SOURCE_RASTER" not in option_names
 
     def test_option_info_structure(self):
         """Test that OptionInfo has expected fields."""

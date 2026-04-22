@@ -6,6 +6,7 @@ import geopandas as gpd
 import pandas as pd
 import requests
 from pyproj import Transformer
+from shapely import build_area
 from shapely.geometry import (
     GeometryCollection,
     LineString,
@@ -16,7 +17,7 @@ from shapely.geometry import (
     mapping,
 )
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import polygonize, transform, unary_union
+from shapely.ops import transform, unary_union
 
 try:
     import pyogrio
@@ -28,6 +29,9 @@ _SUPPORTED_AOI_GEOMETRY_TYPES = _VALID_GEOMETRY_TYPES | {"LineString", "MultiLin
 _REQUIRED_SHP_COMPONENTS = {".shp", ".shx", ".dbf", ".prj"}
 _MAX_EXTRACT_BYTES = 500 * 1024 * 1024  # 500 MB limit
 _KML_READ_DRIVERS = ("LIBKML", "KML")
+_ALBERS_CRS = "EPSG:5070"
+_MAX_AOI_ACRES = 10_000
+_SQM_TO_ACRES = 0.000247105
 
 _CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
 _TIGER_STATE_COUNTY_URL = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer"
@@ -140,6 +144,7 @@ def normalize_aoi_path(aoi_path: str, output_dir: str) -> Tuple[str, gpd.GeoData
         Tuple of (effective_aoi_path, validated_gdf, was_polygonized).
     """
     gdf, was_polygonized = _load_validated_aoi(aoi_path)
+    _enforce_aoi_size_limit(gdf)
 
     if not was_polygonized and not _is_kml_path(aoi_path):
         return aoi_path, gdf, False
@@ -154,6 +159,25 @@ def normalize_aoi_path(aoi_path: str, output_dir: str) -> Tuple[str, gpd.GeoData
 def _is_kml_path(aoi_path: str) -> bool:
     """Return True when the AOI path points to a KML file."""
     return os.path.splitext(aoi_path)[1].lower() == ".kml"
+
+
+def _calculate_area_acres(gdf: gpd.GeoDataFrame) -> float:
+    """Calculate the total AOI area in acres using an equal-area projection."""
+    if gdf.empty:
+        return 0.0
+    gdf_albers = gdf.to_crs(_ALBERS_CRS)
+    return float(gdf_albers.geometry.area.sum() * _SQM_TO_ACRES)
+
+
+def _enforce_aoi_size_limit(gdf: gpd.GeoDataFrame) -> None:
+    """Raise when the AOI exceeds the supported acreage limit."""
+    aoi_acres = _calculate_area_acres(gdf)
+
+    if aoi_acres > _MAX_AOI_ACRES:
+        raise ValueError(
+            f"AOI is {aoi_acres:,.2f} acres. "
+            f"The Due Diligence tool supports AOIs up to {_MAX_AOI_ACRES:,} acres."
+        )
 
 
 def _get_kml_read_driver() -> str:
@@ -423,7 +447,8 @@ def _normalize_aoi_geometries(gdf: gpd.GeoDataFrame) -> Tuple[gpd.GeoDataFrame, 
         line_parts.extend(_flatten_lines(geom))
 
     if line_parts:
-        polygonized_parts = list(polygonize(unary_union(line_parts)))
+        polygonized_geom = build_area(unary_union(line_parts))
+        polygonized_parts = _flatten_polygons(polygonized_geom)
         if not polygonized_parts:
             raise ValueError(
                 "AOI linework could not be converted to polygon geometry. "

@@ -192,7 +192,6 @@ def run_pipeline(
     include_nwi: bool = True,
     include_nlcd: bool = False,
     nlcd_year: int = NLCD_DEFAULT_YEAR,
-    nlcd_cache_source_raster: bool = True,
     include_roads: bool = True,
     roads_buffer_ft: int = 5280,
     roads_output_format: str = "gpkg",
@@ -238,7 +237,6 @@ def run_pipeline(
         include_nwi: Whether to download NWI wetlands data.
         include_nlcd: Whether to download Annual NLCD land-cover data.
         nlcd_year: Annual NLCD year to analyze.
-        nlcd_cache_source_raster: Whether to preserve the raw WCS subset raster.
         include_roads: Whether to download TIGER roadway centerlines.
         roads_buffer_ft: Buffer distance in feet around the AOI for roads queries.
         roads_output_format: Output format for roads data ('shp' or 'gpkg').
@@ -530,7 +528,6 @@ def run_pipeline(
                 aoi_path=aoi_path,
                 output_dir=nlcd_out_dir,
                 year=nlcd_year,
-                cache_source_raster=nlcd_cache_source_raster,
             )
             results["nlcd_data"] = nlcd_data
 
@@ -570,8 +567,6 @@ def run_pipeline(
                             "year": nlcd_analysis.get("year"),
                         },
                     )
-                if nlcd_data.get("source_raster_path"):
-                    manifest.add_dataset_entry("nlcd_source_raster", nlcd_data["source_raster_path"], "tif")
                 manifest.add_entry(
                     "analysis",
                     "nlcd_analysis",
@@ -1180,8 +1175,6 @@ def main() -> int:
                         help="Enable Annual NLCD land-cover download (disabled by default)")
     parser.add_argument("--nlcd-year", type=int, default=NLCD_DEFAULT_YEAR,
                         help=f"Annual NLCD year to download (default: {NLCD_DEFAULT_YEAR})")
-    parser.add_argument("--no-nlcd-cache-source-raster", dest="nlcd_cache_source_raster", action="store_false",
-                        help="Discard the raw NLCD WCS subset raster after clipping")
     parser.add_argument("--no-roads", dest="include_roads", action="store_false",
                         help="Disable TIGER roadway download")
     parser.add_argument("--no-ssurgo", dest="include_ssurgo", action="store_false",
@@ -1318,10 +1311,6 @@ def main() -> int:
                 include_nwi=nwi_config[0],
                 include_nlcd=nlcd_config[0],
                 nlcd_year=int(nlcd_config[1].get("YEAR", NLCD_DEFAULT_YEAR)),
-                nlcd_cache_source_raster=_coerce_bool(
-                    nlcd_config[1].get("CACHE_SOURCE_RASTER", True),
-                    default=True,
-                ),
                 include_roads=tiger_roads_config[0],
                 roads_buffer_ft=tiger_roads_config[1].get("BUFFER") or 5280,
                 roads_output_format="shp",  # Always use shapefile
@@ -1390,7 +1379,6 @@ def main() -> int:
         include_nwi=args.include_nwi,
         include_nlcd=args.include_nlcd,
         nlcd_year=args.nlcd_year,
-        nlcd_cache_source_raster=args.nlcd_cache_source_raster,
         include_roads=args.include_roads,
         roads_buffer_ft=args.roads_buffer_ft,
         roads_output_format=args.roads_output_format,

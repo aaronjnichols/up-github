@@ -185,6 +185,56 @@ describe('DueDiligenceAoiCard', () => {
     expect(component['uploadedAoi']()).toBeNull();
   });
 
+  it('shows the AOI size limit message when an uploaded AOI is too large', async () => {
+    const emittedFiles: File[][] = [];
+
+    component.aoiFilesSelected.subscribe((files) => emittedFiles.push(files));
+    aoiImportService.importFile.mockRejectedValue(
+      new Error('AOI is 12,345.67 acres. The Due Diligence tool supports AOIs up to 10,000 acres.'),
+    );
+
+    await component['onUploadFilesSelected']([
+      new File(['zip'], 'site.zip', { type: 'application/zip' }),
+    ]);
+
+    expect(component['uploadErrorMessage']()).toBe(
+      'AOI is 12,345.67 acres. The Due Diligence tool supports AOIs up to 10,000 acres.',
+    );
+    expect(component['uploadedAoi']()).toBeNull();
+    expect(emittedFiles.at(-1)).toEqual([]);
+  });
+
+  it('disables saving and shows an error when the drawn AOI exceeds the size limit', () => {
+    fixture.detectChanges();
+    component['onDrawnFeatureChanged'](true);
+    component['onDrawnValidationChanged']({
+      acres: 12_345.67,
+      exceedsLimit: true,
+      message: 'AOI is 12,345.67 acres. The Due Diligence tool supports AOIs up to 10,000 acres.',
+    });
+    fixture.detectChanges();
+
+    expect(component['isDrawnAoiTooLarge']()).toBe(true);
+    expect(getButtonByText('Save AOI').disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain(
+      'AOI is 12,345.67 acres. The Due Diligence tool supports AOIs up to 10,000 acres.',
+    );
+  });
+
+  it('clears the drawn AOI size validation when the drawn state is reset', () => {
+    fixture.detectChanges();
+    component['drawnAoiValidation'].set({
+      acres: 12_345.67,
+      exceedsLimit: true,
+      message: 'AOI is 12,345.67 acres. The Due Diligence tool supports AOIs up to 10,000 acres.',
+    });
+
+    component['clearActiveAoi']();
+
+    expect(component['drawnAoiValidation']()).toBeNull();
+    expect(component['isDrawnAoiTooLarge']()).toBe(false);
+  });
+
   it('clears a saved drawn AOI when a replacement upload fails', async () => {
     const emittedFiles: File[][] = [];
     const drawnFile = new File(['{}'], 'aoi.geojson', { type: 'application/geo+json' });
@@ -251,6 +301,13 @@ describe('DueDiligenceAoiCard', () => {
 
   function getFileInputText(): string {
     return fixture.nativeElement.querySelector('app-file-input')?.textContent ?? '';
+  }
+
+  function getButtonByText(text: string): HTMLButtonElement {
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    );
+    return buttons.find((button) => button.textContent?.includes(text)) as HTMLButtonElement;
   }
 });
 

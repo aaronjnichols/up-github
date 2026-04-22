@@ -47,9 +47,9 @@ describe('DueDiligenceAoiImportService', () => {
             coordinates: [
               [
                 [-112, 33],
-                [-111, 33],
-                [-111, 34],
-                [-112, 34],
+                [-111.99, 33],
+                [-111.99, 33.01],
+                [-112, 33.01],
                 [-112, 33],
               ],
             ],
@@ -184,9 +184,9 @@ describe('DueDiligenceAoiImportService', () => {
             type: 'LineString',
             coordinates: [
               [-112, 33],
-              [-111, 33],
-              [-111, 34],
-              [-112, 34],
+              [-111.99, 33],
+              [-111.99, 33.01],
+              [-112, 33.01],
               [-112, 33],
             ],
           },
@@ -202,6 +202,62 @@ describe('DueDiligenceAoiImportService', () => {
     expect(result.statusMessage).toBe('Preview ready for parcel-boundary.');
     expect(result.features).toHaveLength(1);
     expect(result.features[0].getGeometry()).toBeInstanceOf(LineString);
+  });
+
+  it('rejects an uploaded polygon AOI that exceeds the acreage limit', async () => {
+    shpMock.mockResolvedValue({
+      type: 'FeatureCollection',
+      fileName: 'oversize-site',
+      features: [
+        {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [-112.02, 33.42],
+                [-111.93, 33.42],
+                [-111.93, 33.51],
+                [-112.02, 33.51],
+                [-112.02, 33.42],
+              ],
+            ],
+          },
+        },
+      ],
+    });
+
+    await expect(
+      service.importFile(new File(['zip'], 'oversize-site.zip', { type: 'application/zip' })),
+    ).rejects.toThrow('The Due Diligence tool supports AOIs up to 10,000 acres.');
+  });
+
+  it('rejects an uploaded closed polyline AOI that exceeds the acreage limit after polygonization', async () => {
+    shpMock.mockResolvedValue({
+      type: 'FeatureCollection',
+      fileName: 'oversize-boundary',
+      features: [
+        {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [-112.02, 33.42],
+              [-111.93, 33.42],
+              [-111.93, 33.51],
+              [-112.02, 33.51],
+              [-112.02, 33.42],
+            ],
+          },
+        },
+      ],
+    });
+
+    await expect(
+      service.importFile(new File(['zip'], 'oversize-boundary.zip', { type: 'application/zip' })),
+    ).rejects.toThrow('The Due Diligence tool supports AOIs up to 10,000 acres.');
   });
 
   it('fails cleanly for an empty zip shapefile result', async () => {
