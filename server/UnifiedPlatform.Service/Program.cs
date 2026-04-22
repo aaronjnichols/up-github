@@ -79,6 +79,8 @@ builder.Services.AddSingleton<IPythonScriptRunner, PythonScriptRunner>();
 builder.Services.AddScoped<IVisionService, VisionService>();
 builder.Services.AddScoped<INewProjectsVisionService, NewProjectsVisionService>();
 builder.Services.AddScoped<ISubscriptionReportGenerator, NewProjectsReportGenerator>();
+builder.Services.AddScoped<IFileSystem, PhysicalFileSystem>();
+builder.Services.AddScoped<IPythonScriptRunner, PythonScriptRunner>();
 
 string azureConnectionString = builder.Configuration.GetConnectionString("azureConnectionString")!;
 builder.Services.AddSingleton(_ => CreateBlobServiceClient(azureConnectionString));
@@ -127,6 +129,7 @@ if (emailToTaskWorkerEnabled)
 {
     builder.Services.AddHostedService<EmailToTaskWorker>();
 }
+
 var titleResearchWorkerEnabled = builder.Configuration.GetValue<bool>("Workers:TitleResearchWorker:Enabled", true);
 if (titleResearchWorkerEnabled && OperatingSystem.IsWindows())
 {
@@ -134,6 +137,7 @@ if (titleResearchWorkerEnabled && OperatingSystem.IsWindows())
 }
 
 DapperTypeHandlerRegistrar.RegisterDateOnlyHandler();
+
 var host = builder.Build();
 
 try
