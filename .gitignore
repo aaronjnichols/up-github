@@ -381,10 +381,6 @@ tmp/
 .venv/
 server/.venv/
 
-# Python Virtual Environments
-.venv/
-server/.venv/
-
 # Temporary files for due diligence
 server/UnifiedPlatform.Service/due-diligence-temp/
 tmp/
