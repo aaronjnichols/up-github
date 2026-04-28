@@ -11,6 +11,9 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public required string LogoUrl { get; set; }
         public int MapScale { get; set; }
         public bool IncludeReport { get; set; }
+        public int? PromptProfileId { get; set; }
+        public string? PromptProfileCode { get; set; }
+        public string? PromptProfileName { get; set; }
         public long CreatedUtc { get; set; }
         public required string CreatedBy { get; set; }
         public long ModifiedUtc { get; set; }
@@ -18,5 +21,6 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public long? ProcessingStartedUtc { get; set; }
 
         public long? ProcessingCompletedUtc { get; set; }
+        public required string Status { get; set; }
     }
 }

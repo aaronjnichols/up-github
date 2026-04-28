@@ -214,6 +214,7 @@ def run_pipeline(
     report_model: Optional[str] = None,
     report_formats: Optional[list] = None,
     report_max_tokens: int = 48000,
+    report_prompts: Optional[Dict[str, str]] = None,
     # Metadata
     metadata: Optional[Dict[str, str]] = None,
     # Global exhibit options
@@ -256,6 +257,7 @@ def run_pipeline(
         report_provider: LLM provider (openai, anthropic, google, ollama).
         report_model: Specific model name or None for provider default.
         report_formats: Output formats (["markdown", "docx", "pdf"]). Defaults to all.
+        report_prompts: Optional report prompts supplied by the portal.
         metadata: Optional dictionary with project metadata for exhibits.
         target_scale: Optional scale in feet per inch for all exhibits (e.g., 100 for 1"=100').
         json_mode: If True, output structured JSON progress messages.
@@ -1073,7 +1075,8 @@ def run_pipeline(
                 metadata=metadata,
                 output_dir=output_dir,
                 formats=formats,
-                max_tokens=report_max_tokens
+                max_tokens=report_max_tokens,
+                prompts=report_prompts
             )
 
             # Add to results and manifest
@@ -1294,6 +1297,7 @@ def main() -> int:
             report_formats = report_config.get(
                 "formats", default_report_config["formats"]
             )
+            report_prompts = report_config.get("prompts")
 
             # Extract global exhibit options
             target_scale = config.global_options.get("scale")
@@ -1333,6 +1337,7 @@ def main() -> int:
                 report_max_tokens=report_config.get(
                     "max_tokens", default_report_config["max_tokens"]
                 ),
+                report_prompts=report_prompts,
                 metadata=metadata,
                 target_scale=target_scale,
                 json_mode=args.json,

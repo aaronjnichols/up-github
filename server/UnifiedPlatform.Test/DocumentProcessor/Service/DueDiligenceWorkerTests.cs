@@ -119,15 +119,41 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             await AssertWorkerCompletedAsync(1, 4);
         }
 
-        private async Task ExecuteWorkerAsync(IEnumerable<DueDiligenceReportRequestFile> files)
+        [TestMethod]
+        public async Task ExecuteAsync_ExistingPromptSnapshot_UsesSnapshottedPromptText()
         {
-            var cts = new CancellationTokenSource();
+            await ExecuteWorkerAsync(
+                new[]
+                {
+                    CreateFile(1, 1, "site.geojson", "application/geo+json"),
+                },
+                SeedExistingPromptSnapshotWithUpdatedProfilePrompts);
+
+            using var configJson = JsonDocument.Parse(_capturedConfigJson);
+            var reportPrompts = configJson.RootElement.GetProperty("ReportPrompts");
+            Assert.AreEqual("System prompt", reportPrompts.GetProperty("SYSTEM").GetString());
+            Assert.AreEqual("Report guide prompt", reportPrompts.GetProperty("REPORT_GUIDE").GetString());
+
+            var snapshotRows = _dbContext.DueDiligenceReportRequestPrompts
+                .Where(x => x.ReportRequestId == 1 && !x.IsDeleted)
+                .ToList();
+            Assert.AreEqual(2, snapshotRows.Count);
+            Assert.IsTrue(snapshotRows.Any(x => x.PromptType == "SYSTEM" && x.PromptId == 1));
+            Assert.IsTrue(snapshotRows.Any(x => x.PromptType == "REPORT_GUIDE" && x.PromptId == 2));
+        }
+
+        private async Task ExecuteWorkerAsync(
+            IEnumerable<DueDiligenceReportRequestFile> files,
+            Action? afterSeed = null)
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             _capturedConfigPath = string.Empty;
             _capturedConfigJson = string.Empty;
             _capturedPythonArguments = string.Empty;
 
             SetupCommonWorkerMocks(cts);
             SeedPendingRequest(1, files);
+            afterSeed?.Invoke();
 
             var worker = new DueDiligenceWorkerTestable(
                 _loggerMock.Object,
@@ -222,6 +248,48 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
                 ModifiedUtc = timestamp
             };
 
+            var promptProfile = new DueDiligenceReportPromptProfile
+            {
+                Id = 1,
+                Code = "DEFAULT",
+                Name = "Default",
+                Description = "Default test prompt profile",
+                IsActive = true,
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp,
+                IsDeleted = false
+            };
+
+            var systemPrompt = new DueDiligencePrompt
+            {
+                Id = 1,
+                PromptProfileId = promptProfile.Id,
+                PromptType = "SYSTEM",
+                Prompt = "System prompt",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp,
+                IsDeleted = false
+            };
+
+            var reportGuidePrompt = new DueDiligencePrompt
+            {
+                Id = 2,
+                PromptProfileId = promptProfile.Id,
+                PromptType = "REPORT_GUIDE",
+                Prompt = "Report guide prompt",
+                CreatedBy = "System",
+                ModifiedBy = "System",
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp,
+                IsDeleted = false
+            };
+
+            _dbContext.DueDiligenceReportPromptProfiles.Add(promptProfile);
+            _dbContext.DueDiligencePrompts.AddRange(systemPrompt, reportGuidePrompt);
             _dbContext.DueDiligenceServices.Add(service);
             _dbContext.DueDiligenceReportRequests.Add(reportRequest);
             _dbContext.DueDiligenceReportRequestServices.Add(reportRequestService);
@@ -230,6 +298,69 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             {
                 _dbContext.DueDiligenceReportRequestFiles.Add(file);
             }
+
+            _dbContext.SaveChanges();
+        }
+
+        private void SeedExistingPromptSnapshotWithUpdatedProfilePrompts()
+        {
+            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var systemPrompt = _dbContext.DueDiligencePrompts.Single(x => x.Id == 1);
+            var reportGuidePrompt = _dbContext.DueDiligencePrompts.Single(x => x.Id == 2);
+
+            _dbContext.DueDiligenceReportRequestPrompts.AddRange(
+                new DueDiligenceReportRequestPrompt
+                {
+                    Id = 1,
+                    ReportRequestId = 1,
+                    PromptId = systemPrompt.Id,
+                    PromptType = "SYSTEM",
+                    CreatedBy = "System",
+                    ModifiedBy = "System",
+                    CreatedUtc = timestamp,
+                    ModifiedUtc = timestamp,
+                    IsDeleted = false,
+                    Prompt = systemPrompt
+                },
+                new DueDiligenceReportRequestPrompt
+                {
+                    Id = 2,
+                    ReportRequestId = 1,
+                    PromptId = reportGuidePrompt.Id,
+                    PromptType = "REPORT_GUIDE",
+                    CreatedBy = "System",
+                    ModifiedBy = "System",
+                    CreatedUtc = timestamp,
+                    ModifiedUtc = timestamp,
+                    IsDeleted = false,
+                    Prompt = reportGuidePrompt
+                });
+
+            _dbContext.DueDiligencePrompts.AddRange(
+                new DueDiligencePrompt
+                {
+                    Id = 3,
+                    PromptProfileId = 1,
+                    PromptType = "SYSTEM",
+                    Prompt = "Updated system prompt",
+                    CreatedBy = "System",
+                    ModifiedBy = "System",
+                    CreatedUtc = timestamp + 1,
+                    ModifiedUtc = timestamp + 1,
+                    IsDeleted = false
+                },
+                new DueDiligencePrompt
+                {
+                    Id = 4,
+                    PromptProfileId = 1,
+                    PromptType = "REPORT_GUIDE",
+                    Prompt = "Updated report guide prompt",
+                    CreatedBy = "System",
+                    ModifiedBy = "System",
+                    CreatedUtc = timestamp + 1,
+                    ModifiedUtc = timestamp + 1,
+                    IsDeleted = false
+                });
 
             _dbContext.SaveChanges();
         }
@@ -270,7 +401,9 @@ namespace UnifiedPlatform.Test.DocumentProcessor.Service
             Assert.AreEqual("COMPLETE", updatedRequest.Status);
             Assert.IsNotNull(updatedRequest.ProcessingStartedUtc);
             Assert.IsNotNull(updatedRequest.ProcessingCompletedUtc);
-            Assert.AreEqual(Path.Combine("logs", "config.json"), Path.Combine(Path.GetFileName(Path.GetDirectoryName(_capturedConfigPath) ?? string.Empty), Path.GetFileName(_capturedConfigPath)));
+            Assert.AreEqual("config.json", Path.GetFileName(_capturedConfigPath));
+            Assert.AreEqual(requestId.ToString(), Path.GetFileName(Path.GetDirectoryName(_capturedConfigPath)));
+            Assert.AreEqual("configs", Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(_capturedConfigPath) ?? string.Empty)));
             StringAssert.Contains(_capturedPythonArguments, $"--config \"{_capturedConfigPath}\"");
 
             _pythonRunnerMock.Verify(x => x.RunModuleAsync(It.Is<PythonModuleOptions>(o => o.Arguments.Contains("--config"))), Times.Once);

@@ -19,6 +19,8 @@
     <None Include="Scripts\Post-Deployment\DataDashboard\AddChartTypes.sql" />
     <None Include="Scripts\Post-Deployment\DataDashboard\AddValueTypes.sql" />
     <None Include="Scripts\Post-Deployment\DataDashboard\_RunScripts.sql" />
+    <None Include="Scripts\Post-Deployment\DueDiligence\SeedReportPromptProfiles.sql" />
+    <None Include="Scripts\Post-Deployment\DueDiligence\_RunScripts.sql" />
     <Build Include="Security\Schemas\DataDashboard.sql" />
     <Build Include="Security\Schemas\DocumentProcessing.sql" />
     <Build Include="Security\Schemas\ProjectFolderCreator.sql" />
@@ -100,7 +102,10 @@
     <Build Include="Tables\DueDiligence\ServiceOptions.sql" />
     <Build Include="Tables\DueDiligence\Services.sql" />
     <Build Include="Security\Schemas\DueDiligence.sql" />
+    <Build Include="Tables\DueDiligence\ReportPromptProfiles.sql" />
     <Build Include="Tables\DueDiligence\ReportRequests.sql" />
+    <Build Include="Tables\DueDiligence\Prompts.sql" />
+    <Build Include="Tables\DueDiligence\ReportRequestPrompts.sql" />
     <Build Include="Tables\DueDiligence\ServiceOutputOptions.sql" />
     <Build Include="Tables\DueDiligence\ServiceOutputs.sql" />
     <Build Include="Tables\DueDiligence\ReportRequestServices.sql" />
@@ -123,6 +128,7 @@
     <Folder Include="Scripts\Post-Deployment" />
     <Folder Include="Scripts\Post-Deployment\Core" />
     <Folder Include="Scripts\Post-Deployment\DataDashboard" />
+    <Folder Include="Scripts\Post-Deployment\DueDiligence" />
     <Folder Include="Security" />
     <Folder Include="Security\Schemas" />
     <Folder Include="Tables" />

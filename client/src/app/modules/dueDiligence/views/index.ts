@@ -14,8 +14,10 @@ import { DueDiligenceProjectInfoCard } from 'app/modules/dueDiligence/components
 import { DueDiligenceServiceListCard } from 'app/modules/dueDiligence/components/due-diligence-service-list-card';
 import { DueDiligenceServiceOptionsModal } from 'app/modules/dueDiligence/components/due-diligence-service-options-modal';
 import { DueDiligenceSuccessModal } from 'app/modules/dueDiligence/components/due-diligence-success-modal';
+import { DueDiligenceReportPromptProfilesService } from 'app/modules/dueDiligence/services/due-diligence-report-prompt-profiles.service';
 import { DueDiligenceReportRequestsService } from 'app/modules/dueDiligence/services/due-diligence-report-requests.service';
 import { DueDiligenceServicesService } from 'app/modules/dueDiligence/services/due-diligence-services.service';
+import { DueDiligenceReportPromptProfileSummaryViewModel } from 'app/modules/dueDiligence/viewmodels/due-diligence-report-prompt-profile';
 import type {
   DueDiligenceReportRequestFileViewModel,
   DueDiligenceReportRequestSubmission,
@@ -91,7 +93,9 @@ import { forkJoin } from 'rxjs';
                   </div>
                 </div>
 
-                <app-due-diligence-project-info-card [isSubmitting]="isSubmitting()" />
+                <app-due-diligence-project-info-card
+                  [isSubmitting]="isSubmitting()"
+                  [promptProfiles]="reportPromptProfiles()" />
 
                 <app-card title="Downloads" bodyClasses="gap-3">
                   <div class="flex items-center justify-between gap-3 text-xs opacity-70">
@@ -238,6 +242,9 @@ import { forkJoin } from 'rxjs';
 export class DueDiligenceIndex implements OnInit {
   private readonly dueDiligenceServicesService = inject(DueDiligenceServicesService);
   private readonly dueDiligenceReportRequestsService = inject(DueDiligenceReportRequestsService);
+  private readonly dueDiligenceReportPromptProfilesService = inject(
+    DueDiligenceReportPromptProfilesService,
+  );
   private readonly fileService = inject(FileService);
 
   protected readonly aoiCard = viewChild(DueDiligenceAoiCard);
@@ -249,6 +256,9 @@ export class DueDiligenceIndex implements OnInit {
   protected readonly activeTab = signal<'new' | 'history'>('new');
 
   protected readonly services = signal<DueDiligenceServiceViewModel[]>([]);
+  protected readonly reportPromptProfiles = signal<
+    DueDiligenceReportPromptProfileSummaryViewModel[]
+  >([]);
   protected readonly selectedServiceIds = signal<Set<number>>(new Set<number>());
   protected readonly selectedOutputIds = signal<Set<number>>(new Set<number>());
   protected readonly aoiFiles = signal<File[]>([]);
@@ -287,6 +297,7 @@ export class DueDiligenceIndex implements OnInit {
   protected readonly columnDefs: ColDef[] = [
     { field: 'projectName', headerName: 'Project Name', flex: 1 },
     { field: 'projectNumber', headerName: 'Project Number', width: 120 },
+    { field: 'promptProfileName', headerName: 'Template', width: 180 },
     {
       field: 'createdUtc',
       headerName: 'Created',
@@ -341,12 +352,17 @@ export class DueDiligenceIndex implements OnInit {
     this.errorMessage.set('');
 
     if (this.activeTab() === 'new') {
-      this.dueDiligenceServicesService.getAllServices().subscribe({
-        next: (services) => {
+      forkJoin({
+        services: this.dueDiligenceServicesService.getAllServices(),
+        reportPromptProfiles: this.dueDiligenceReportPromptProfilesService.getActiveProfiles(),
+      }).subscribe({
+        next: ({ services, reportPromptProfiles }) => {
           const next = [...services].sort((a, b) => a.name.localeCompare(b.name));
           this.services.set(next);
+          this.reportPromptProfiles.set(
+            [...reportPromptProfiles].sort((a, b) => a.name.localeCompare(b.name)),
+          );
 
-          // Default all services and outputs to selected
           const allServiceIds = new Set(next.map((s) => s.id));
           this.selectedServiceIds.set(allServiceIds);
 
@@ -593,6 +609,7 @@ export class DueDiligenceIndex implements OnInit {
           logoUrl: '',
           mapScale: this.toIntOrZero(info.value().mapScale),
           includeReport: info.value().includeReport,
+          promptProfileId: info.value().includeReport ? info.value().promptProfileId : null,
           services: selectedServices,
         };
 
@@ -619,7 +636,14 @@ export class DueDiligenceIndex implements OnInit {
 
   protected canSubmit() {
     const info = this.projectInfoCard();
-    return !!info && info.valid() && !!this.aoiFiles().length && !this.isSubmitting();
+    const hasReportTemplate = !info?.value().includeReport || info.value().promptProfileId !== null;
+    return (
+      !!info &&
+      info.valid() &&
+      hasReportTemplate &&
+      !!this.aoiFiles().length &&
+      !this.isSubmitting()
+    );
   }
 
   private toIntOrZero(value: string) {

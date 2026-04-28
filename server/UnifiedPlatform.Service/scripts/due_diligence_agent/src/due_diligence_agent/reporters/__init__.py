@@ -39,6 +39,7 @@ def generate_report(
     temperature: float = 0,
     max_tokens: int = 48000,
     reasoning_effort: Optional[str] = "high",
+    prompts: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Optional[str]]:
     """
     Generate narrative report from analysis results.
@@ -53,6 +54,7 @@ def generate_report(
         temperature: LLM sampling temperature (default 0.3).
         max_tokens: Maximum tokens to generate (default 48000).
         reasoning_effort: GPT-5 reasoning effort level for report generation.
+        prompts: Optional portal-supplied prompt text keyed by prompt type.
 
     Returns:
         Dict with paths to generated files {"markdown": path, "docx": path, "pdf": path}.
@@ -60,11 +62,15 @@ def generate_report(
     Raises:
         ValueError: If provider is unknown or credentials missing.
     """
-    # Load prompts
     prompts_dir = os.path.join(os.path.dirname(__file__), "prompts")
+    prompt_values = {
+        key.upper(): value
+        for key, value in (prompts or {}).items()
+        if isinstance(key, str) and isinstance(value, str) and value.strip()
+    }
 
-    system_prompt = _load_prompt(prompts_dir, "system.md")
-    report_guide = _load_prompt(prompts_dir, "report_guide.md")
+    system_prompt = prompt_values.get("SYSTEM") or _load_prompt(prompts_dir, "system.md")
+    report_guide = prompt_values.get("REPORT_GUIDE") or _load_prompt(prompts_dir, "report_guide.md")
 
     # Build user message with analysis data
     user_message = _build_user_message(results, metadata)

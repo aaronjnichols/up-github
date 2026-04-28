@@ -34,4 +34,28 @@ describe('DueDiligenceProjectInfoCard', () => {
     expect(component['form'].controls.mapScale.value).toBe('0');
     expect(component.value().mapScale).toBe('0');
   });
+
+  it('selects the default prompt profile when profiles are loaded', () => {
+    fixture.componentRef.setInput('promptProfiles', [
+      {
+        id: 2,
+        code: 'CUSTOM',
+        name: 'Custom Template',
+        description: 'Custom profile',
+        isActive: true,
+        hasRequiredPrompts: true,
+      },
+      {
+        id: 1,
+        code: 'DEFAULT',
+        name: 'Default Due Diligence',
+        description: 'Default profile',
+        isActive: true,
+        hasRequiredPrompts: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.value().promptProfileId).toBe(1);
+  });
 });

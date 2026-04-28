@@ -43,6 +43,11 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.ViewModels
         public bool IncludeReport { get; set; } = true;
 
         /// <summary>
+        /// The report prompt profile to use when report generation is enabled.
+        /// </summary>
+        public int? PromptProfileId { get; set; }
+
+        /// <summary>
         /// List of selected services and their configuration.
         /// </summary>
         public List<ReportRequestServiceSubmission> Services { get; set; } = [];

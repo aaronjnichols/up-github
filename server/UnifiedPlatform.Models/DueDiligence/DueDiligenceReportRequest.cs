@@ -23,6 +23,8 @@ public partial class DueDiligenceReportRequest
 
     public bool IncludeReport { get; set; }
 
+    public int? PromptProfileId { get; set; }
+
     public long CreatedUtc { get; set; }
 
     public string CreatedBy { get; set; } = null!;
@@ -43,5 +45,9 @@ public partial class DueDiligenceReportRequest
 
     public virtual ICollection<DueDiligenceReportRequestOutput> DueDiligenceReportRequestOutputs { get; set; } = new List<DueDiligenceReportRequestOutput>();
 
+    public virtual ICollection<DueDiligenceReportRequestPrompt> DueDiligenceReportRequestPrompts { get; set; } = new List<DueDiligenceReportRequestPrompt>();
+
     public virtual ICollection<DueDiligenceReportRequestService> DueDiligenceReportRequestServices { get; set; } = new List<DueDiligenceReportRequestService>();
+
+    public virtual DueDiligenceReportPromptProfile? PromptProfile { get; set; }
 }

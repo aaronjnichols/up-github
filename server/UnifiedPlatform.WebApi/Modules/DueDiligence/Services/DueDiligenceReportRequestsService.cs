@@ -22,6 +22,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         public async Task<List<DueDiligenceReportRequest>> GetAllAsync()
             => await _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)
+                .Include(r => r.PromptProfile)
                 .AsNoTracking()
                 .Where(r => !r.IsDeleted)
                 .OrderByDescending(r => r.CreatedUtc)
@@ -31,6 +32,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         {
             var query = _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)
+                .Include(r => r.PromptProfile)
                 .AsNoTracking()
                 .Where(r => !r.IsDeleted && r.CreatedUtc >= createdFromUtc);
 
@@ -47,6 +49,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
         public async Task<DueDiligenceReportRequest?> GetByIdAsync(int id)
             => await _dbContext.DueDiligenceReportRequests
                 .Include(r => r.DueDiligenceReportRequestFiles)
+                .Include(r => r.PromptProfile)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
 
@@ -85,6 +88,9 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
 
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var currentUser = _currentUserService.GetCurrentUser();
+            var promptProfile = submission.IncludeReport
+                ? await ResolvePromptProfileAsync(submission.PromptProfileId)
+                : null;
             IDbContextTransaction? transaction = null;
             if (_dbContext.Database.IsRelational())
             {
@@ -101,6 +107,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                     LogoUrl = logoUrl,
                     MapScale = submission.MapScale,
                     IncludeReport = submission.IncludeReport,
+                    PromptProfileId = promptProfile?.Id,
                     Status = "PENDING",
                     CreatedUtc = now,
                     CreatedBy = currentUser,
@@ -173,6 +180,45 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence.Services
                     await transaction.DisposeAsync();
                 }
             }
+        }
+
+        private async Task<DueDiligenceReportPromptProfile> ResolvePromptProfileAsync(int? promptProfileId)
+        {
+            var query = _dbContext.DueDiligenceReportPromptProfiles
+                .Include(x => x.DueDiligencePrompts.Where(prompt => !prompt.IsDeleted))
+                .Where(x => !x.IsDeleted && x.IsActive);
+
+            DueDiligenceReportPromptProfile? profile;
+            if (promptProfileId.HasValue)
+            {
+                profile = await query.FirstOrDefaultAsync(x => x.Id == promptProfileId.Value);
+            }
+            else
+            {
+                profile = await query.FirstOrDefaultAsync(x => x.Code == "DEFAULT")
+                    ?? await query.OrderBy(x => x.Name).FirstOrDefaultAsync();
+            }
+
+            if (profile is null)
+            {
+                throw new ArgumentException("A valid report prompt profile is required when IncludeReport is enabled.");
+            }
+
+            var promptTypes = profile.DueDiligencePrompts
+                .Where(x => !x.IsDeleted && !string.IsNullOrWhiteSpace(x.Prompt))
+                .Select(x => x.PromptType.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var missingPromptTypes = DueDiligenceReportPromptProfilesService.RequiredPromptTypes
+                .Where(promptType => !promptTypes.Contains(promptType))
+                .ToList();
+
+            if (missingPromptTypes.Count > 0)
+            {
+                throw new ArgumentException($"Report prompt profile '{profile.Name}' is missing required prompts: {string.Join(", ", missingPromptTypes)}.");
+            }
+
+            return profile;
         }
     }
 }

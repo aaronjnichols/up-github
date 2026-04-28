@@ -43,6 +43,7 @@ describe('DueDiligenceReportRequestsService', () => {
       logoUrl: 'https://example.test/logo.png',
       mapScale: 0,
       includeReport: true,
+      promptProfileId: 1,
       services: [],
     };
 
@@ -58,6 +59,10 @@ describe('DueDiligenceReportRequestsService', () => {
       createdBy: 'AHI\\test',
       modifiedUtc: 1,
       modifiedBy: 'AHI\\test',
+      status: 'PENDING',
+      promptProfileId: 1,
+      promptProfileCode: 'DEFAULT',
+      promptProfileName: 'Default Due Diligence',
     });
   });
 });

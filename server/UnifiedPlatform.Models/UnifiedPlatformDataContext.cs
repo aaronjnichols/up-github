@@ -74,11 +74,17 @@ public partial class UnifiedPlatformDataContext : DbContext
 
     public virtual DbSet<DocumentProcessingDocumentGroupSecurityGroup> DocumentProcessingDocumentGroupSecurityGroups { get; set; }
 
+    public virtual DbSet<DueDiligencePrompt> DueDiligencePrompts { get; set; }
+
+    public virtual DbSet<DueDiligenceReportPromptProfile> DueDiligenceReportPromptProfiles { get; set; }
+
     public virtual DbSet<DueDiligenceReportRequest> DueDiligenceReportRequests { get; set; }
 
     public virtual DbSet<DueDiligenceReportRequestFile> DueDiligenceReportRequestFiles { get; set; }
 
     public virtual DbSet<DueDiligenceReportRequestOutput> DueDiligenceReportRequestOutputs { get; set; }
+
+    public virtual DbSet<DueDiligenceReportRequestPrompt> DueDiligenceReportRequestPrompts { get; set; }
 
     public virtual DbSet<DueDiligenceReportRequestService> DueDiligenceReportRequestServices { get; set; }
 
@@ -742,6 +748,38 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasConstraintName("FK_DocumentGroupSecurityGroups_DocumentGroupId");
         });
 
+        modelBuilder.Entity<DueDiligencePrompt>(entity =>
+        {
+            entity.ToTable("Prompts", "DueDiligence");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.PromptType).HasMaxLength(50);
+
+            entity.HasOne(d => d.PromptProfile).WithMany(p => p.DueDiligencePrompts)
+                .HasForeignKey(d => d.PromptProfileId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Prompts_ReportPromptProfiles");
+        });
+
+        modelBuilder.Entity<DueDiligenceReportPromptProfile>(entity =>
+        {
+            entity.ToTable("ReportPromptProfiles", "DueDiligence");
+
+            entity.HasIndex(e => e.Code, "UQ_ReportPromptProfiles_Code").IsUnique();
+
+            entity.Property(e => e.Code).HasMaxLength(50);
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.Description).HasMaxLength(4000);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.Name).HasMaxLength(255);
+        });
+
         modelBuilder.Entity<DueDiligenceReportRequest>(entity =>
         {
             entity.ToTable("ReportRequests", "DueDiligence");
@@ -758,6 +796,10 @@ public partial class UnifiedPlatformDataContext : DbContext
             entity.Property(e => e.Status)
                 .HasMaxLength(50)
                 .HasDefaultValue("PENDING");
+
+            entity.HasOne(d => d.PromptProfile).WithMany(p => p.DueDiligenceReportRequests)
+                .HasForeignKey(d => d.PromptProfileId)
+                .HasConstraintName("FK_ReportRequests_ReportPromptProfiles");
         });
 
         modelBuilder.Entity<DueDiligenceReportRequestFile>(entity =>
@@ -793,6 +835,27 @@ public partial class UnifiedPlatformDataContext : DbContext
                 .HasForeignKey(d => d.ReportRequestId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ReportRequestOutputs_ReportRequests");
+        });
+
+        modelBuilder.Entity<DueDiligenceReportRequestPrompt>(entity =>
+        {
+            entity.ToTable("ReportRequestPrompts", "DueDiligence");
+
+            entity.Property(e => e.CreatedBy).HasMaxLength(50);
+            entity.Property(e => e.CreatedUtc).HasColumnName("CreatedUTC");
+            entity.Property(e => e.ModifiedBy).HasMaxLength(50);
+            entity.Property(e => e.ModifiedUtc).HasColumnName("ModifiedUTC");
+            entity.Property(e => e.PromptType).HasMaxLength(50);
+
+            entity.HasOne(d => d.Prompt).WithMany(p => p.DueDiligenceReportRequestPrompts)
+                .HasForeignKey(d => d.PromptId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ReportRequestPrompts_Prompts");
+
+            entity.HasOne(d => d.ReportRequest).WithMany(p => p.DueDiligenceReportRequestPrompts)
+                .HasForeignKey(d => d.ReportRequestId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ReportRequestPrompts_ReportRequests");
         });
 
         modelBuilder.Entity<DueDiligenceReportRequestService>(entity =>

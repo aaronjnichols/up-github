@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { DueDiligenceReportPromptProfilesService } from 'app/modules/dueDiligence/services/due-diligence-report-prompt-profiles.service';
 import { DueDiligenceReportRequestsService } from 'app/modules/dueDiligence/services/due-diligence-report-requests.service';
 import { DueDiligenceServicesService } from 'app/modules/dueDiligence/services/due-diligence-services.service';
+import { DueDiligenceReportPromptProfileSummaryViewModel } from 'app/modules/dueDiligence/viewmodels/due-diligence-report-prompt-profile';
 import { DueDiligenceServiceViewModel } from 'app/modules/dueDiligence/viewmodels/due-diligence-service';
 import { DueDiligenceIndex } from 'app/modules/dueDiligence/views/index';
 import { FileService } from 'app/services/files/file-service';
@@ -14,6 +16,7 @@ describe('DueDiligenceIndex', () => {
   let fixture: ComponentFixture<DueDiligenceIndex>;
   let dueDiligenceServicesService: MockedObject<DueDiligenceServicesService>;
   let dueDiligenceReportRequestsService: MockedObject<DueDiligenceReportRequestsService>;
+  let dueDiligenceReportPromptProfilesService: MockedObject<DueDiligenceReportPromptProfilesService>;
   let fileService: MockedObject<FileService>;
 
   const mockServices: DueDiligenceServiceViewModel[] = [
@@ -73,6 +76,16 @@ describe('DueDiligenceIndex', () => {
       ],
     },
   ];
+  const mockPromptProfiles: DueDiligenceReportPromptProfileSummaryViewModel[] = [
+    {
+      id: 1,
+      code: 'DEFAULT',
+      name: 'Default Due Diligence',
+      description: 'Default profile',
+      isActive: true,
+      hasRequiredPrompts: true,
+    },
+  ];
 
   beforeEach(async () => {
     const dueDiligenceServicesServiceSpy = {
@@ -83,6 +96,10 @@ describe('DueDiligenceIndex', () => {
     const dueDiligenceReportRequestsServiceSpy = {
       create: vi.fn(),
       getAll: vi.fn(),
+    };
+
+    const dueDiligenceReportPromptProfilesServiceSpy = {
+      getActiveProfiles: vi.fn(),
     };
 
     const fileServiceSpy = {
@@ -97,6 +114,10 @@ describe('DueDiligenceIndex', () => {
           provide: DueDiligenceReportRequestsService,
           useValue: dueDiligenceReportRequestsServiceSpy,
         },
+        {
+          provide: DueDiligenceReportPromptProfilesService,
+          useValue: dueDiligenceReportPromptProfilesServiceSpy,
+        },
         { provide: FileService, useValue: fileServiceSpy },
         provideRouter([]),
       ],
@@ -108,10 +129,16 @@ describe('DueDiligenceIndex', () => {
     dueDiligenceReportRequestsService = TestBed.inject(
       DueDiligenceReportRequestsService,
     ) as MockedObject<DueDiligenceReportRequestsService>;
+    dueDiligenceReportPromptProfilesService = TestBed.inject(
+      DueDiligenceReportPromptProfilesService,
+    ) as MockedObject<DueDiligenceReportPromptProfilesService>;
     fileService = TestBed.inject(FileService) as MockedObject<FileService>;
 
     dueDiligenceServicesService.getAllServices.mockReturnValue(of(mockServices));
     dueDiligenceServicesService.getServiceById.mockReturnValue(of(mockServices[0]));
+    dueDiligenceReportPromptProfilesService.getActiveProfiles.mockReturnValue(
+      of(mockPromptProfiles),
+    );
 
     fileService.uploadAttachment.mockReturnValue(
       of({ id: 1, uniqueId: 'u', fileName: 'f', contentType: 't', azureUri: 'https://file' }),
@@ -127,6 +154,9 @@ describe('DueDiligenceIndex', () => {
         logoUrl: 'https://file',
         mapScale: 0,
         includeReport: true,
+        promptProfileId: 1,
+        promptProfileCode: 'DEFAULT',
+        promptProfileName: 'Default Due Diligence',
         createdUtc: 0,
         createdBy: 'test',
         modifiedUtc: 0,
@@ -316,6 +346,7 @@ function mockProjectInfoCard(component: DueDiligenceIndex, reset = vi.fn()) {
         drawnBy: 'AI',
         mapScale: '0',
         includeReport: true,
+        promptProfileId: 1,
       }),
     }),
   });

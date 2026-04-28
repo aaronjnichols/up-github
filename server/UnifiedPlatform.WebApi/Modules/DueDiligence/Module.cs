@@ -29,6 +29,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             builder.Services.AddScoped<IDueDiligenceServicesService, DueDiligenceServicesService>();
             builder.Services.AddScoped<IDueDiligenceReportRequestsService, DueDiligenceReportRequestsService>();
             builder.Services.AddScoped<IDueDiligenceServiceOutputsService, DueDiligenceServiceOutputsService>();
+            builder.Services.AddScoped<IDueDiligenceReportPromptProfilesService, DueDiligenceReportPromptProfilesService>();
         }
 
         public override void Configure(WebApplication app)
@@ -36,6 +37,7 @@ namespace UnifiedPlatform.WebApi.Modules.DueDiligence
             DueDiligenceAoiSearchEndpoints.AddDueDiligenceAoiSearchEndpoints(app, this);
             DueDiligenceServicesEndpoints.AddDueDiligenceServicesEndpoints(app, this);
             DueDiligenceServiceOutputsEndpoints.AddDueDiligenceServiceOutputsEndpoints(app, this);
+            DueDiligenceReportPromptProfileEndpoints.AddDueDiligenceReportPromptProfileEndpoints(app, this);
             DueDiligenceReportRequestsEndpoints.AddDueDiligenceReportRequestsEndpoints(app, this);
             DueDiligenceFilesEndpoints.AddFilesEndpoints(app, this);
         }

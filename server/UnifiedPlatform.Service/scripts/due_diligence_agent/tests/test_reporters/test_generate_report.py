@@ -452,6 +452,31 @@ class TestGenerateReport:
         # Check that report guide was appended
         assert "writing style" in system_prompt.lower() or "report" in system_prompt.lower()
 
+    def test_uses_provided_prompts(
+        self, mocker, temp_dir, sample_results, sample_metadata, mock_llm_response
+    ):
+        """Test that portal-provided prompts are passed to LLM."""
+        mock_call_llm = mocker.patch(
+            "due_diligence_agent.reporters.call_llm",
+            return_value=mock_llm_response
+        )
+
+        generate_report(
+            provider="openai",
+            model="gpt-5.4-mini",
+            results=sample_results,
+            metadata=sample_metadata,
+            output_dir=temp_dir,
+            formats=["markdown"],
+            prompts={
+                "SYSTEM": "Portal system prompt",
+                "REPORT_GUIDE": "Portal report guide"
+            },
+        )
+
+        call_kwargs = mock_call_llm.call_args[1]
+        assert call_kwargs["system_prompt"] == "Portal system prompt\n\nPortal report guide"
+
 
 # ============================================================================
 # Tests: _build_user_message

@@ -25,6 +25,7 @@ export type DueDiligenceReportRequestSubmission = {
   logoUrl: string;
   mapScale: number;
   includeReport: boolean;
+  promptProfileId: number | null;
   services: ReportRequestServiceSubmission[];
 };
 
@@ -46,6 +47,9 @@ export type DueDiligenceReportRequestViewModel = {
   logoUrl: string;
   mapScale: number;
   includeReport: boolean;
+  promptProfileId: number | null;
+  promptProfileCode: string | null;
+  promptProfileName: string | null;
   createdUtc: number;
   createdBy: string;
   modifiedUtc: number;

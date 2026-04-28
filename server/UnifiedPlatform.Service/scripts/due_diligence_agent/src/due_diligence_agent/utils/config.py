@@ -102,6 +102,36 @@ def _parse_include_report(raw: Dict[str, Any]) -> Optional[bool]:
     raise ValueError("'IncludeReport' must be a boolean or integer")
 
 
+def _parse_report_prompts(raw: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """
+    Parse report prompts from config.
+
+    Args:
+        raw: Raw configuration dictionary.
+
+    Returns:
+        Prompt dictionary or None if not provided.
+    """
+    if "ReportPrompts" not in raw:
+        return None
+
+    report_prompts = raw["ReportPrompts"]
+    if report_prompts is None:
+        return None
+    if not isinstance(report_prompts, dict):
+        raise ValueError("'ReportPrompts' must be a dictionary")
+
+    parsed: Dict[str, str] = {}
+    for key, value in report_prompts.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("'ReportPrompts' keys must be non-empty strings")
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("'ReportPrompts' values must be non-empty strings")
+        parsed[key.strip().upper()] = value
+
+    return parsed
+
+
 def _build_global_options(raw: Dict[str, Any]) -> Dict[str, Any]:
     """
     Build global options from defaults and top-level fields.
@@ -118,6 +148,10 @@ def _build_global_options(raw: Dict[str, Any]) -> Dict[str, Any]:
     include_report = _parse_include_report(raw)
     if include_report is not None:
         global_options["report"]["enabled"] = include_report
+
+    report_prompts = _parse_report_prompts(raw)
+    if report_prompts is not None:
+        global_options["report"]["prompts"] = report_prompts
 
     return global_options
 

@@ -146,10 +146,19 @@
       "name": "[DocumentProcessing].[Documents]"
     },
     {
+      "name": "[DueDiligence].[Prompts]"
+    },
+    {
+      "name": "[DueDiligence].[ReportPromptProfiles]"
+    },
+    {
       "name": "[DueDiligence].[ReportRequestFiles]"
     },
     {
       "name": "[DueDiligence].[ReportRequestOutputs]"
+    },
+    {
+      "name": "[DueDiligence].[ReportRequestPrompts]"
     },
     {
       "name": "[DueDiligence].[ReportRequests]"

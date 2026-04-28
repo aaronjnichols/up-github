@@ -22,6 +22,8 @@ public class DueDiligenceWorker(
     BlobServiceClient blobServiceClient
 ) : BackgroundService
 {
+    private static readonly string[] RequiredPromptTypes = ["SYSTEM", "REPORT_GUIDE"];
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -49,6 +51,7 @@ public class DueDiligenceWorker(
                         .Include(x => x.DueDiligenceReportRequestServices)
                             .ThenInclude(x => x.Service)
                         .Include(x => x.DueDiligenceReportRequestFiles)
+                        .Include(x => x.PromptProfile)
                         .Where(x => x.Status == "PENDING")
                         .ToListAsync(stoppingToken);
 
@@ -111,6 +114,7 @@ public class DueDiligenceWorker(
 
                         List<Dataset> dataSets = new();
                         List<Exhibit> exhibits = new();
+                        Dictionary<string, string>? reportPrompts = null;
 
                         foreach (var reportRequestService in pendingReportRequest.DueDiligenceReportRequestServices)
                         {
@@ -135,6 +139,20 @@ public class DueDiligenceWorker(
                             }
                         }
 
+                        if (pendingReportRequest.IncludeReport)
+                        {
+                            reportPrompts = await ResolveReportPromptsAsync(dbContext, pendingReportRequest, stoppingToken);
+
+                            if (reportPrompts is null)
+                            {
+                                pendingReportRequest.ProcessingCompletedUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                pendingReportRequest.Status = "ERROR";
+                                await dbContext.SaveChangesAsync(stoppingToken);
+                                logger.LogError("No complete report prompt profile found for due diligence report request {id}", pendingReportRequest.Id);
+                                continue;
+                            }
+                        }
+
                         var requestConfig = new Configuration
                         {
                             AoiPath = aoiPath,
@@ -146,16 +164,17 @@ public class DueDiligenceWorker(
                             LogoUrl = pendingReportRequest.LogoUrl,
                             MapScale = pendingReportRequest.MapScale,
                             IncludeReport = pendingReportRequest.IncludeReport,
+                            ReportPrompts = reportPrompts,
                             Datasets = dataSets,
                             Exhibits = exhibits
                         };
 
-                        var logsFolder = Path.Combine(reportRequestFolder, "logs");
-                        if (!fileSystem.DirectoryExists(logsFolder))
-                            fileSystem.CreateDirectory(logsFolder);
-                        Directory.CreateDirectory(logsFolder);
+                        var configFolder = Path.Combine(tempPath, "configs", pendingReportRequest.Id.ToString());
+                        if (!fileSystem.DirectoryExists(configFolder))
+                            fileSystem.CreateDirectory(configFolder);
+                        Directory.CreateDirectory(configFolder);
 
-                        var configFilePath = Path.Combine(logsFolder, "config.json");
+                        var configFilePath = Path.Combine(configFolder, "config.json");
                         var configJson = JsonSerializer.Serialize(requestConfig, new JsonSerializerOptions { WriteIndented = true });
                         fileSystem.WriteAllText(configFilePath, configJson);
 
@@ -164,16 +183,24 @@ public class DueDiligenceWorker(
 
                         dbContext.SaveChanges();
 
-                        var exitCode = await pythonRunner.RunModuleAsync(new PythonModuleOptions
+                        var exitCode = -1;
+                        try
                         {
-                            WorkingDirectory = pythonWorkingDirectory,
-                            PythonPath = pythonPath,
-                            ModuleName = moduleName,
-                            Arguments = $"--config \"{configFilePath}\"",
-                            OnOutput = (x) => logger.LogInformation(x),
-                            OnError = (x) => logger.LogError(x),
-                            StoppingToken = stoppingToken
-                        });
+                            exitCode = await pythonRunner.RunModuleAsync(new PythonModuleOptions
+                            {
+                                WorkingDirectory = pythonWorkingDirectory,
+                                PythonPath = pythonPath,
+                                ModuleName = moduleName,
+                                Arguments = $"--config \"{configFilePath}\"",
+                                OnOutput = (x) => logger.LogInformation(x),
+                                OnError = (x) => logger.LogError(x),
+                                StoppingToken = stoppingToken
+                            });
+                        }
+                        finally
+                        {
+                            DeleteRuntimeConfigFolder(configFolder, pendingReportRequest.Id);
+                        }
 
                         if (exitCode != 0)
                         {
@@ -290,6 +317,117 @@ public class DueDiligenceWorker(
     {
         await using var uploadStream = File.OpenRead(filePath);
         await blobClient.UploadAsync(uploadStream, overwrite: true, cancellationToken);
+    }
+
+    private void DeleteRuntimeConfigFolder(string configFolder, int reportRequestId)
+    {
+        try
+        {
+            if (Directory.Exists(configFolder))
+            {
+                Directory.Delete(configFolder, recursive: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to clean up runtime config files for report request {id}", reportRequestId);
+        }
+    }
+
+    private static async Task<Dictionary<string, string>?> ResolveReportPromptsAsync(
+        UnifiedPlatformDataContext dbContext,
+        DueDiligenceReportRequest reportRequest,
+        CancellationToken cancellationToken)
+    {
+        var snapshottedPrompts = await dbContext.DueDiligenceReportRequestPrompts
+            .Include(x => x.Prompt)
+            .Where(x => x.ReportRequestId == reportRequest.Id && !x.IsDeleted)
+            .OrderByDescending(x => x.ModifiedUtc)
+            .ThenByDescending(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var resolvedPrompts = snapshottedPrompts
+            .Where(x => !string.IsNullOrWhiteSpace(x.Prompt.Prompt))
+            .GroupBy(x => x.PromptType.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => x.First().Prompt.Prompt, StringComparer.OrdinalIgnoreCase);
+
+        if (RequiredPromptTypes.All(resolvedPrompts.ContainsKey))
+        {
+            return BuildRequiredPromptDictionary(resolvedPrompts);
+        }
+
+        var promptProfileId = reportRequest.PromptProfileId;
+
+        if (!promptProfileId.HasValue)
+        {
+            promptProfileId = await dbContext.DueDiligenceReportPromptProfiles
+                .Where(x => !x.IsDeleted && x.IsActive && x.Code == "DEFAULT")
+                .Select(x => (int?)x.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (promptProfileId.HasValue)
+            {
+                reportRequest.PromptProfileId = promptProfileId;
+            }
+        }
+
+        if (!promptProfileId.HasValue)
+        {
+            return null;
+        }
+
+        var prompts = await dbContext.DueDiligencePrompts
+            .Where(x => x.PromptProfileId == promptProfileId.Value && !x.IsDeleted)
+            .OrderByDescending(x => x.ModifiedUtc)
+            .ThenByDescending(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var latestPrompts = prompts
+            .GroupBy(x => x.PromptType.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
+
+        if (RequiredPromptTypes.Any(promptType =>
+            !resolvedPrompts.ContainsKey(promptType) &&
+            (!latestPrompts.TryGetValue(promptType, out var prompt) || string.IsNullOrWhiteSpace(prompt.Prompt))))
+        {
+            return null;
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        foreach (var promptType in RequiredPromptTypes)
+        {
+            if (resolvedPrompts.ContainsKey(promptType))
+            {
+                continue;
+            }
+
+            var prompt = latestPrompts[promptType];
+            dbContext.DueDiligenceReportRequestPrompts.Add(new DueDiligenceReportRequestPrompt
+            {
+                ReportRequestId = reportRequest.Id,
+                PromptId = prompt.Id,
+                PromptType = promptType,
+                CreatedUtc = now,
+                CreatedBy = reportRequest.CreatedBy,
+                ModifiedUtc = now,
+                ModifiedBy = reportRequest.ModifiedBy,
+                IsDeleted = false
+            });
+            resolvedPrompts[promptType] = prompt.Prompt;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return BuildRequiredPromptDictionary(resolvedPrompts);
+    }
+
+    private static Dictionary<string, string> BuildRequiredPromptDictionary(IReadOnlyDictionary<string, string> prompts)
+    {
+        return RequiredPromptTypes.ToDictionary(
+            promptType => promptType,
+            promptType => prompts[promptType],
+            StringComparer.OrdinalIgnoreCase);
     }
 }
 

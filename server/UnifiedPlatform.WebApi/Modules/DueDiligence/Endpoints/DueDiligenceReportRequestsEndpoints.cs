@@ -115,12 +115,15 @@ public static class DueDiligenceReportRequestsEndpoints
             LogoUrl = item.LogoUrl,
             MapScale = item.MapScale,
             IncludeReport = item.IncludeReport,
+            PromptProfileId = item.PromptProfileId,
+            PromptProfileCode = item.PromptProfile?.Code,
+            PromptProfileName = item.PromptProfile?.Name,
             CreatedUtc = item.CreatedUtc,
             CreatedBy = item.CreatedBy,
             ModifiedUtc = item.ModifiedUtc,
             ModifiedBy = item.ModifiedBy,
             ProcessingStartedUtc = item.ProcessingStartedUtc,
-            ProcessingCompletedUtc = item.ProcessingCompletedUtc
+            ProcessingCompletedUtc = item.ProcessingCompletedUtc,
+            Status = item.Status
         };
 }
-

@@ -31,6 +31,9 @@ namespace UnifiedPlatform.Service.Models.DueDiligence
         [JsonPropertyName("IncludeReport")]
         public bool IncludeReport { get; set; }
 
+        [JsonPropertyName("ReportPrompts")]
+        public Dictionary<string, string>? ReportPrompts { get; set; }
+
         [JsonPropertyName("datasets")]
         public List<Dataset> Datasets { get; set; } = new();
 

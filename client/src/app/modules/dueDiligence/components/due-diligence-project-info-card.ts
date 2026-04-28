@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Card } from 'app/components/card/card';
 import { DropDown } from 'app/components/dropdown/dropdown';
 import { InputText } from 'app/components/input-text/input-text';
 import { map, startWith } from 'rxjs';
+import { DueDiligenceReportPromptProfileSummaryViewModel } from '../viewmodels/due-diligence-report-prompt-profile';
 
 export type DueDiligenceProjectInfo = {
   projectName: string;
@@ -13,6 +14,7 @@ export type DueDiligenceProjectInfo = {
   drawnBy: string;
   mapScale: string;
   includeReport: boolean;
+  promptProfileId: number | null;
 };
 
 @Component({
@@ -51,6 +53,35 @@ export type DueDiligenceProjectInfo = {
           <input type="checkbox" class="toggle" [formControl]="form.controls.includeReport" />
           <span class="text-sm">Include Report</span>
         </div>
+        @if (value().includeReport) {
+          <div class="flex flex-col md:col-span-2">
+            <label class="text-sm font-medium" for="promptProfile">Report Template</label>
+            <app-dropdown
+              id="promptProfile"
+              class="mt-1"
+              placeholder="Select report template"
+              [items]="promptProfiles()"
+              [selectedItem]="selectedPromptProfile()"
+              [trackBy]="trackPromptProfile"
+              [disabled]="isSubmitting() || promptProfiles().length === 0"
+              (selectionChange)="onPromptProfileChanged($event)">
+              <ng-template #selected let-profile>
+                <span>{{ profile.name }}</span>
+              </ng-template>
+              <ng-template #item let-profile>
+                <span class="flex flex-col px-3 py-2">
+                  <span class="font-medium">{{ profile.name }}</span>
+                  <span class="text-xs opacity-60">{{ profile.description }}</span>
+                </span>
+              </ng-template>
+            </app-dropdown>
+            @if (promptProfiles().length === 0) {
+              <div class="mt-1 text-xs text-warning">
+                No complete report templates are available.
+              </div>
+            }
+          </div>
+        }
       </form>
     </app-card>
   `,
@@ -62,6 +93,9 @@ export class DueDiligenceProjectInfoCard {
   /** Whether the form is currently submitting */
   readonly isSubmitting = input(false);
 
+  /** Available report prompt profiles. */
+  readonly promptProfiles = input<DueDiligenceReportPromptProfileSummaryViewModel[]>([]);
+
   protected readonly companyOptions = ['Atwell'];
   private readonly initialFormValue: DueDiligenceProjectInfo = {
     projectName: '',
@@ -70,6 +104,7 @@ export class DueDiligenceProjectInfoCard {
     drawnBy: '',
     mapScale: '0',
     includeReport: true,
+    promptProfileId: null,
   };
 
   protected readonly form = this.fb.group({
@@ -82,6 +117,7 @@ export class DueDiligenceProjectInfoCard {
     drawnBy: this.fb.control('', { validators: [Validators.required], nonNullable: true }),
     mapScale: this.fb.control('0', { validators: [Validators.required], nonNullable: true }),
     includeReport: this.fb.control(true, { nonNullable: true }),
+    promptProfileId: this.fb.control<number | null>(null),
   });
   /** The current form value as a signal */
   readonly value = toSignal(
@@ -99,13 +135,40 @@ export class DueDiligenceProjectInfoCard {
     ),
     { initialValue: this.form.valid },
   );
+  protected readonly selectedPromptProfile = computed(() => {
+    const promptProfileId = this.value().promptProfileId;
+    return this.promptProfiles().find((profile) => profile.id === promptProfileId) ?? null;
+  });
+  protected readonly trackPromptProfile = (
+    index: number,
+    profile: DueDiligenceReportPromptProfileSummaryViewModel,
+  ) => profile.id;
 
   constructor() {
     effect(() => {
       if (this.isSubmitting()) {
-        this.form.disable();
+        this.form.disable({ emitEvent: false });
       } else {
-        this.form.enable();
+        this.form.enable({ emitEvent: false });
+      }
+    });
+    effect(() => {
+      const profiles = this.promptProfiles();
+      const includeReport = this.value().includeReport;
+      const selectedId = this.value().promptProfileId;
+      if (!includeReport) {
+        return;
+      }
+      if (profiles.length === 0) {
+        if (selectedId !== null) {
+          this.form.controls.promptProfileId.setValue(null);
+        }
+        return;
+      }
+      if (selectedId === null || !profiles.some((profile) => profile.id === selectedId)) {
+        const defaultProfile =
+          profiles.find((profile) => profile.code === 'DEFAULT') ?? profiles[0];
+        this.form.controls.promptProfileId.setValue(defaultProfile.id);
       }
     });
   }
@@ -121,6 +184,10 @@ export class DueDiligenceProjectInfoCard {
   protected commitMapScale() {
     const mapScale = this.normalizeMapScale(this.form.controls.mapScale.value);
     this.form.controls.mapScale.setValue(mapScale);
+  }
+
+  protected onPromptProfileChanged(profile: DueDiligenceReportPromptProfileSummaryViewModel) {
+    this.form.controls.promptProfileId.setValue(profile.id);
   }
 
   private normalizeMapScale(value: string) {

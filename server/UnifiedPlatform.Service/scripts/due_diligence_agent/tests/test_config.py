@@ -185,6 +185,27 @@ class TestParseConfigFile:
         # IncludeReport true should enable report in global_options
         assert result.global_options["report"]["enabled"] is True
 
+    def test_parse_report_prompts(self, temp_dir):
+        """Test parsing portal-provided report prompts."""
+        config = {
+            "aoi_path": "/path/to/aoi.shp",
+            "output_dir": "/path/to/output",
+            "ReportPrompts": {
+                "system": "System prompt",
+                "REPORT_GUIDE": "Report guide prompt"
+            }
+        }
+        config_path = os.path.join(temp_dir, "report_prompts_config.json")
+        with open(config_path, "w") as f:
+            json.dump(config, f)
+
+        result = parse_config_file(config_path)
+
+        assert result.global_options["report"]["prompts"] == {
+            "SYSTEM": "System prompt",
+            "REPORT_GUIDE": "Report guide prompt"
+        }
+
     def test_parse_metadata(self, full_config):
         """Test parsing metadata from top-level portal fields."""
         result = parse_config_file(full_config)
