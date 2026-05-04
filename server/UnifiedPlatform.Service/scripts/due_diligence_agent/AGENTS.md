@@ -30,6 +30,9 @@ python -m due_diligence_agent.orchestrator --config config.json
 # Run with LLM report generation
 python -m due_diligence_agent.orchestrator <aoi_file> -o output --generate-report
 
+# Pass registry-backed dataset/exhibit options without adding bespoke CLI flags
+python -m due_diligence_agent.orchestrator <aoi_file> -o output --dataset-option USGS_TOPO.CLIP_TO_AOI=false --exhibit-option TOPO_MAP.MINOR_CONTOUR=2
+
 # Get capabilities JSON (for C# integration)
 python -m due_diligence_agent.orchestrator --capabilities
 ```
@@ -113,6 +116,7 @@ All APIs are unauthenticated:
 ## Key Patterns
 
 - **Registry pattern**: Services and exhibits use decorator-based auto-discovery registries (`_registry.py`) for dynamic orchestration and C# integration
+- Orchestrator config and CLI option handling is registry-backed: add new service/exhibit options to the relevant `@register_dataset`/`@register_exhibit` metadata, then wire the option into the pipeline implementation and extend parity tests in `tests/test_orchestrator.py`.
 - Services return structured dictionaries with downloaded data paths and summary statistics
 - `utils/geo.py` provides shared geometry validation and Esri JSON conversion
 - Map exhibits use Mercator projection scaling for accurate scale bars
