@@ -320,6 +320,199 @@ def test_main_accepts_singular_critical_habitat_dataset_code(monkeypatch):
     assert captured["include_endangered_species"] is True
 
 
+def test_registry_option_parity_for_config_builder():
+    parsed_config = ParsedConfig(
+        aoi_path="dummy.shp",
+        output_dir="output",
+        datasets={
+            dataset_id: (
+                True,
+                {
+                    option.name: option.default
+                    for option in dataset.options
+                    if option.default is not None
+                },
+            )
+            for dataset_id, dataset in orchestrator.get_all_datasets().items()
+        },
+        exhibits={
+            exhibit_id: (
+                True,
+                {
+                    option.name: option.default
+                    for option in exhibit.options
+                    if option.default is not None
+                },
+            )
+            for exhibit_id, exhibit in orchestrator.get_all_exhibits().items()
+        },
+        global_options={"scale": None, "report": orchestrator.get_default_report_options()},
+        metadata={},
+    )
+
+    kwargs = orchestrator._build_pipeline_kwargs_from_config(parsed_config)
+
+    assert set(kwargs["dataset_options"]) == set(orchestrator.get_all_datasets())
+    assert set(kwargs["exhibit_options"]) == set(orchestrator.get_all_exhibits())
+    assert set(orchestrator._DATASET_FLAGS).issubset(kwargs)
+    assert set(orchestrator._EXHIBIT_FLAGS).issubset(kwargs)
+
+
+def test_config_builder_rejects_unknown_registry_options():
+    parsed_config = ParsedConfig(
+        aoi_path="dummy.shp",
+        output_dir="output",
+        datasets={"USGS_TOPO": (True, {"NOT_REAL": True})},
+        exhibits={},
+        global_options={"scale": None, "report": orchestrator.get_default_report_options()},
+        metadata={},
+    )
+
+    with pytest.raises(ValueError, match="Unknown dataset option"):
+        orchestrator._build_pipeline_kwargs_from_config(parsed_config)
+
+
+def test_config_registry_options_are_passed_to_pipeline(monkeypatch):
+    parsed_config = ParsedConfig(
+        aoi_path="dummy.shp",
+        output_dir="output",
+        datasets={
+            "FEMA_NFHL": (
+                True,
+                {
+                    "FEMA_LAYERS": ["Flood Hazard Zones"],
+                    "FEMA_FIRM": False,
+                },
+            ),
+            "USGS_TOPO": (
+                True,
+                {
+                    "INCLUDE_LAZ": True,
+                    "CLIP_TO_AOI": False,
+                    "REPROJECT_MIXED_CRS": False,
+                },
+            ),
+            "TIGER_ROADS": (True, {"BUFFER": 2500}),
+        },
+        exhibits={"TOPO_MAP": (True, {"MINOR_CONTOUR": 2, "MAJOR_CONTOUR": 10})},
+        global_options={"scale": None, "report": orchestrator.get_default_report_options()},
+        metadata={},
+    )
+    captured = {}
+
+    monkeypatch.setattr(orchestrator, "parse_config_file", lambda *_: parsed_config)
+    monkeypatch.setattr(orchestrator, "run_pipeline", lambda *args, **kwargs: captured.update(kwargs) or {})
+    monkeypatch.setattr(sys, "argv", ["prog", "--config", "ok.json"])
+
+    exit_code = orchestrator.main()
+
+    assert exit_code == orchestrator.EXIT_SUCCESS
+    assert captured["fema_layers"] == ["Flood Hazard Zones"]
+    assert captured["include_firm_pdfs"] is False
+    assert captured["include_laz"] is True
+    assert captured["dem_clip_to_aoi"] is False
+    assert captured["dem_reproject_mixed_crs"] is False
+    assert captured["roads_buffer_ft"] == 2500
+    assert captured["contour_minor_interval"] == 2
+    assert captured["contour_major_interval"] == 10
+    assert captured["dataset_options"]["USGS_TOPO"]["CLIP_TO_AOI"] is False
+    assert captured["exhibit_options"]["TOPO_MAP"]["MAJOR_CONTOUR"] == 10
+
+
+def test_cli_registry_options_are_passed_to_pipeline(monkeypatch):
+    captured = {}
+
+    monkeypatch.setattr(orchestrator, "run_pipeline", lambda *args, **kwargs: captured.update(kwargs) or {})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prog",
+            "dummy.shp",
+            "--dataset-option",
+            "USGS_TOPO.CLIP_TO_AOI=false",
+            "--dataset-option",
+            "TIGER_ROADS.BUFFER=1234",
+            "--exhibit-option",
+            "TOPO_MAP.MINOR_CONTOUR=3",
+        ],
+    )
+
+    exit_code = orchestrator.main()
+
+    assert exit_code == orchestrator.EXIT_SUCCESS
+    assert captured["dataset_options"]["USGS_TOPO"]["CLIP_TO_AOI"] == "false"
+    assert captured["dataset_options"]["TIGER_ROADS"]["BUFFER"] == "1234"
+    assert captured["exhibit_options"]["TOPO_MAP"]["MINOR_CONTOUR"] == "3"
+
+
+def test_registry_option_validation_rejects_unknown_options():
+    with pytest.raises(ValueError, match="Unknown dataset option"):
+        orchestrator._normalize_registry_options(
+            orchestrator.get_all_datasets(),
+            {"USGS_TOPO": {"NOT_REAL": True}},
+            "dataset",
+        )
+
+
+def test_registered_options_have_pipeline_parity():
+    dataset_supported_options = {
+        "FEMA_NFHL": {"FEMA_LAYERS", "FEMA_FIRM"},
+        "USGS_TOPO": {"INCLUDE_LAZ", "CLIP_TO_AOI", "REPROJECT_MIXED_CRS"},
+        "TIGER_ROADS": {"BUFFER"},
+        "BLM_PLSS_SECTIONS": set(),
+        "NOAA_ATLAS14": set(),
+        "NWI": set(),
+        "SSURGO_SOILS": set(),
+        "USFWS_CRITICAL_HABITATS": set(),
+    }
+    exhibit_supported_options = {
+        "LOCATION_MAP": set(),
+        "FEMA_NFHL_MAP": set(),
+        "FEMA_NFHL_SUMMARY_MAP": set(),
+        "SOILS_MAP": set(),
+        "WETLANDS_MAP": set(),
+        "TOPO_MAP": {"MINOR_CONTOUR", "MAJOR_CONTOUR"},
+        "CRITICAL_HABITAT_MAP": set(),
+    }
+
+    for dataset_id, info in orchestrator.get_all_datasets().items():
+        registered_options = {option.name for option in info.options}
+        assert registered_options == dataset_supported_options[dataset_id]
+
+    for exhibit_id, info in orchestrator.get_all_exhibits().items():
+        registered_options = {option.name for option in info.options}
+        assert registered_options == exhibit_supported_options[exhibit_id]
+
+
+def test_cli_registry_options_are_normalized_for_pipeline():
+    dataset_options = orchestrator._parse_registry_option_assignments(
+        ["USGS_TOPO.CLIP_TO_AOI=false", "TIGER_ROADS.BUFFER=1234"],
+        orchestrator.get_all_datasets(),
+        "dataset",
+    )
+    exhibit_options = orchestrator._parse_registry_option_assignments(
+        ["TOPO_MAP.MINOR_CONTOUR=3"],
+        orchestrator.get_all_exhibits(),
+        "exhibit",
+    )
+
+    normalized_datasets = orchestrator._normalize_registry_options(
+        orchestrator.get_all_datasets(),
+        dataset_options,
+        "dataset",
+    )
+    normalized_exhibits = orchestrator._normalize_registry_options(
+        orchestrator.get_all_exhibits(),
+        exhibit_options,
+        "exhibit",
+    )
+
+    assert normalized_datasets["USGS_TOPO"]["CLIP_TO_AOI"] is False
+    assert normalized_datasets["TIGER_ROADS"]["BUFFER"] == 1234
+    assert normalized_exhibits["TOPO_MAP"]["MINOR_CONTOUR"] == 3
+
+
 def test_run_pipeline_records_endangered_species_shapefile_in_manifest(tmp_path, monkeypatch):
     aoi_gdf = _make_aoi_gdf()
     habitat_path = os.path.join(str(tmp_path), "endangered_species", "critical_habitat.shp")

@@ -62,6 +62,34 @@ EXIT_PARTIAL_FAILURE = 1
 EXIT_TOTAL_FAILURE = 2
 
 
+_DATASET_ALIASES = {
+    "USFWS_CRITICAL_HABITAT": "USFWS_CRITICAL_HABITATS",
+}
+
+
+_DATASET_FLAGS = {
+    "BLM_PLSS_SECTIONS": "include_plss",
+    "FEMA_NFHL": "include_fema",
+    "NOAA_ATLAS14": "include_noaa",
+    "USGS_TOPO": "include_dem",
+    "NWI": "include_nwi",
+    "TIGER_ROADS": "include_roads",
+    "SSURGO_SOILS": "include_ssurgo",
+    "USFWS_CRITICAL_HABITATS": "include_endangered_species",
+}
+
+
+_EXHIBIT_FLAGS = {
+    "LOCATION_MAP": "generate_location_map",
+    "SOILS_MAP": "generate_soils_exhibit",
+    "WETLANDS_MAP": "generate_wetlands_exhibit",
+    "FEMA_NFHL_MAP": "generate_fema_exhibit",
+    "FEMA_NFHL_SUMMARY_MAP": "generate_fema_flood_zones_exhibit",
+    "TOPO_MAP": "generate_contour_exhibit",
+    "CRITICAL_HABITAT_MAP": "generate_endangered_species_exhibit",
+}
+
+
 def get_capabilities() -> Dict[str, Any]:
     """
     Generate capabilities JSON for C# integration.
@@ -83,6 +111,224 @@ def get_capabilities() -> Dict[str, Any]:
             "IncludeReport": {"type": "bool", "default": False, "description": "Generate LLM report"}
         }
     }
+
+
+def _canonical_dataset_id(dataset_id: str) -> str:
+    """Return the canonical registry ID for a dataset code."""
+    return _DATASET_ALIASES.get(dataset_id, dataset_id)
+
+
+def _coerce_registry_option(value: Any, option: Any) -> Any:
+    """Coerce a registry option value according to its declared type."""
+    if value is None:
+        return None
+
+    if option.type == "bool":
+        if isinstance(value, str) and value.strip().lower() not in {
+            "true", "1", "yes", "y", "on", "false", "0", "no", "n", "off", ""
+        }:
+            raise ValueError(f"Option '{option.name}' must be a boolean")
+        coerced = _coerce_bool(value, default=bool(option.default))
+    elif option.type == "int":
+        if isinstance(value, bool):
+            raise ValueError(f"Option '{option.name}' must be an integer")
+        try:
+            coerced = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Option '{option.name}' must be an integer") from exc
+    elif option.type == "float":
+        if isinstance(value, bool):
+            raise ValueError(f"Option '{option.name}' must be a number")
+        try:
+            coerced = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Option '{option.name}' must be a number") from exc
+    elif option.type == "list":
+        if isinstance(value, str):
+            coerced = [part.strip() for part in value.split(",") if part.strip()]
+        elif isinstance(value, (list, tuple)):
+            coerced = list(value)
+        else:
+            raise ValueError(f"Option '{option.name}' must be a list or comma-separated string")
+        if not coerced and option.default is None:
+            coerced = None
+    elif option.type == "str":
+        coerced = str(value)
+    else:
+        coerced = value
+
+    choices = getattr(option, "choices", None)
+    if choices and coerced is not None:
+        values = coerced if isinstance(coerced, list) else [coerced]
+        invalid = [item for item in values if item not in choices]
+        if invalid:
+            raise ValueError(
+                f"Option '{option.name}' has invalid value(s): {', '.join(map(str, invalid))}"
+            )
+
+    return coerced
+
+
+def _normalize_registry_options(
+    registry_items: Dict[str, Any],
+    provided_options: Optional[Dict[str, Dict[str, Any]]],
+    item_type: str,
+) -> Dict[str, Dict[str, Any]]:
+    """Merge user-provided options with registry defaults and validate names/types."""
+    normalized: Dict[str, Dict[str, Any]] = {}
+    provided_options = provided_options or {}
+
+    for item_id, item_info in registry_items.items():
+        option_defs = {option.name: option for option in item_info.options}
+        item_options = {
+            option.name: option.default
+            for option in item_info.options
+        }
+        raw_options = provided_options.get(item_id, {})
+
+        for option_name, raw_value in raw_options.items():
+            if option_name not in option_defs:
+                raise ValueError(
+                    f"Unknown {item_type} option '{item_id}.{option_name}'"
+                )
+            item_options[option_name] = _coerce_registry_option(
+                raw_value,
+                option_defs[option_name],
+            )
+
+        normalized[item_id] = item_options
+
+    unknown_ids = sorted(set(provided_options) - set(registry_items))
+    if unknown_ids:
+        raise ValueError(
+            f"Unknown {item_type} code(s): {', '.join(unknown_ids)}"
+        )
+
+    return normalized
+
+
+def _parse_registry_option_assignments(
+    assignments: Optional[List[str]],
+    registry_items: Dict[str, Any],
+    item_type: str,
+    aliases: Optional[Dict[str, str]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Parse repeatable DATASET.OPTION=VALUE style CLI assignments.
+
+    The returned values are validated against registry metadata by
+    _normalize_registry_options before the pipeline runs.
+    """
+    parsed: Dict[str, Dict[str, Any]] = {}
+    aliases = aliases or {}
+
+    for assignment in assignments or []:
+        if "=" not in assignment or "." not in assignment.split("=", 1)[0]:
+            raise ValueError(
+                f"{item_type} option must use CODE.OPTION=VALUE format"
+            )
+
+        key, value = assignment.split("=", 1)
+        item_id, option_name = key.split(".", 1)
+        item_id = aliases.get(item_id, item_id)
+
+        if item_id not in registry_items:
+            raise ValueError(f"Unknown {item_type} code '{item_id}'")
+
+        parsed.setdefault(item_id, {})[option_name] = value
+
+    return parsed
+
+
+def _canonicalize_config_options(
+    items: Dict[str, Any],
+    aliases: Optional[Dict[str, str]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Return a canonical item-code to options mapping from ParsedConfig items."""
+    result: Dict[str, Dict[str, Any]] = {}
+    aliases = aliases or {}
+
+    for item_id, (_, options) in items.items():
+        canonical_id = aliases.get(item_id, item_id)
+        result[canonical_id] = options
+
+    return result
+
+
+def _get_config_enabled(
+    items: Dict[str, Any],
+    item_id: str,
+    default: bool = False,
+) -> bool:
+    """Get whether a canonical or aliased config item is enabled."""
+    for raw_item_id, (enabled, _) in items.items():
+        if _canonical_dataset_id(raw_item_id) == item_id:
+            return enabled
+    return default
+
+
+def _build_pipeline_kwargs_from_config(
+    config: ParsedConfig,
+    json_mode: bool = False,
+) -> Dict[str, Any]:
+    """Build run_pipeline keyword arguments from registry-backed config data."""
+    dataset_registry = get_all_datasets()
+    exhibit_registry = get_all_exhibits()
+    raw_dataset_options = _canonicalize_config_options(config.datasets, _DATASET_ALIASES)
+    raw_exhibit_options = _canonicalize_config_options(config.exhibits)
+    dataset_options = _normalize_registry_options(
+        dataset_registry,
+        raw_dataset_options,
+        "dataset",
+    )
+    exhibit_options = _normalize_registry_options(
+        exhibit_registry,
+        raw_exhibit_options,
+        "exhibit",
+    )
+
+    default_report_config = get_default_report_options()
+    report_config = config.global_options.get("report", default_report_config)
+    metadata = merge_metadata(config.metadata)
+    if config.metadata.get("LogoUrl"):
+        metadata["LogoUrl"] = config.metadata["LogoUrl"]
+
+    kwargs: Dict[str, Any] = {
+        "aoi_path": config.aoi_path,
+        "output_dir": config.output_dir,
+        "generate_vicinity_map": True,
+        "roads_output_format": "shp",
+        "endangered_species_include_proposed": True,
+        "generate_report": report_config.get("enabled", default_report_config["enabled"]),
+        "report_provider": report_config.get("provider", default_report_config["provider"]),
+        "report_model": report_config.get("model", default_report_config["model"]),
+        "report_formats": report_config.get("formats", default_report_config["formats"]),
+        "report_max_tokens": report_config.get(
+            "max_tokens",
+            default_report_config["max_tokens"],
+        ),
+        "metadata": metadata,
+        "target_scale": config.global_options.get("scale"),
+        "json_mode": json_mode,
+        "dataset_options": raw_dataset_options,
+        "exhibit_options": raw_exhibit_options,
+        "fema_layers": dataset_options["FEMA_NFHL"].get("FEMA_LAYERS"),
+        "include_firm_pdfs": dataset_options["FEMA_NFHL"].get("FEMA_FIRM", True),
+        "include_laz": dataset_options["USGS_TOPO"].get("INCLUDE_LAZ", False),
+        "dem_clip_to_aoi": dataset_options["USGS_TOPO"].get("CLIP_TO_AOI", True),
+        "dem_reproject_mixed_crs": dataset_options["USGS_TOPO"].get("REPROJECT_MIXED_CRS", True),
+        "roads_buffer_ft": dataset_options["TIGER_ROADS"].get("BUFFER", 5280),
+        "contour_minor_interval": exhibit_options["TOPO_MAP"].get("MINOR_CONTOUR"),
+        "contour_major_interval": exhibit_options["TOPO_MAP"].get("MAJOR_CONTOUR"),
+    }
+
+    for dataset_id, param_name in _DATASET_FLAGS.items():
+        kwargs[param_name] = _get_config_enabled(config.datasets, dataset_id)
+
+    for exhibit_id, param_name in _EXHIBIT_FLAGS.items():
+        kwargs[param_name] = config.exhibits.get(exhibit_id, (False, {}))[0]
+
+    return kwargs
 
 
 def _normalize_fema_layers(layers: Any) -> Optional[List[str]]:
@@ -211,9 +457,15 @@ def run_pipeline(
     metadata: Optional[Dict[str, str]] = None,
     # Global exhibit options
     target_scale: Optional[int] = None,
+    dem_clip_to_aoi: bool = True,
+    dem_reproject_mixed_crs: bool = True,
+    contour_minor_interval: Optional[int] = None,
+    contour_major_interval: Optional[int] = None,
     # New options
     json_mode: bool = False,
     write_manifest: bool = True,
+    dataset_options: Optional[Dict[str, Dict[str, Any]]] = None,
+    exhibit_options: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     Run the full due diligence pipeline for a given AOI.
@@ -256,6 +508,59 @@ def run_pipeline(
     """
     # Initialize output manager
     output = init_output(json_mode)
+
+    raw_dataset_options = dataset_options or {}
+    raw_exhibit_options = exhibit_options or {}
+    dataset_options = _normalize_registry_options(
+        get_all_datasets(),
+        raw_dataset_options,
+        "dataset",
+    )
+    exhibit_options = _normalize_registry_options(
+        get_all_exhibits(),
+        raw_exhibit_options,
+        "exhibit",
+    )
+
+    fema_option_values = dataset_options.get("FEMA_NFHL", {})
+    dem_option_values = dataset_options.get("USGS_TOPO", {})
+    roads_option_values = dataset_options.get("TIGER_ROADS", {})
+    endangered_species_option_values = dataset_options.get("USFWS_CRITICAL_HABITATS", {})
+    topo_map_option_values = exhibit_options.get("TOPO_MAP", {})
+
+    raw_fema_options = raw_dataset_options.get("FEMA_NFHL", {})
+    raw_dem_options = raw_dataset_options.get("USGS_TOPO", {})
+    raw_roads_options = raw_dataset_options.get("TIGER_ROADS", {})
+    raw_topo_map_options = raw_exhibit_options.get("TOPO_MAP", {})
+
+    if fema_layers is None and "FEMA_LAYERS" in raw_fema_options:
+        fema_layers = fema_option_values.get("FEMA_LAYERS")
+    if "FEMA_FIRM" in raw_fema_options:
+        include_firm_pdfs = _coerce_bool(
+            fema_option_values.get("FEMA_FIRM"),
+            include_firm_pdfs,
+        )
+    if "INCLUDE_LAZ" in raw_dem_options:
+        include_laz = _coerce_bool(
+            dem_option_values.get("INCLUDE_LAZ"),
+            include_laz,
+        )
+    if "CLIP_TO_AOI" in raw_dem_options:
+        dem_clip_to_aoi = _coerce_bool(
+            dem_option_values.get("CLIP_TO_AOI"),
+            dem_clip_to_aoi,
+        )
+    if "REPROJECT_MIXED_CRS" in raw_dem_options:
+        dem_reproject_mixed_crs = _coerce_bool(
+            dem_option_values.get("REPROJECT_MIXED_CRS"),
+            dem_reproject_mixed_crs,
+        )
+    if "BUFFER" in raw_roads_options:
+        roads_buffer_ft = roads_option_values.get("BUFFER") or roads_buffer_ft
+    if "MINOR_CONTOUR" in raw_topo_map_options:
+        contour_minor_interval = topo_map_option_values.get("MINOR_CONTOUR")
+    if "MAJOR_CONTOUR" in raw_topo_map_options:
+        contour_index_interval = topo_map_option_values.get("MAJOR_CONTOUR")
 
     # Normalize FEMA layers (None or list of names)
     fema_layers = _normalize_fema_layers(fema_layers)
@@ -447,7 +752,13 @@ def run_pipeline(
         output.progress("dem", StepStatus.STARTED, "Fetching USGS DEM data")
         try:
             dem_out_dir = os.path.join(output_dir, "dem")
-            dem_data = download_usgs_dem(aoi_path, dem_out_dir, include_laz=include_laz)
+            dem_data = download_usgs_dem(
+                aoi_path,
+                dem_out_dir,
+                clip_to_aoi=dem_clip_to_aoi,
+                include_laz=include_laz,
+                reproject_mixed_crs=dem_reproject_mixed_crs,
+            )
             results["dem_data"] = dem_data
             if include_laz and dem_data.get("laz_tiles"):
                 output.info(f"Downloaded {len(dem_data['laz_tiles'])} LAZ files")
@@ -1089,6 +1400,20 @@ def main() -> int:
                         help="Path to logo image file for exhibits")
     parser.add_argument("--scale", type=int, default=None,
                         help="Map scale in feet per inch for all exhibits (e.g., 100 for 1\"=100'). Auto-calculated if not specified.")
+    parser.add_argument(
+        "--dataset-option",
+        action="append",
+        default=[],
+        metavar="CODE.OPTION=VALUE",
+        help="Set a dataset registry option; repeat for multiple options.",
+    )
+    parser.add_argument(
+        "--exhibit-option",
+        action="append",
+        default=[],
+        metavar="CODE.OPTION=VALUE",
+        help="Set an exhibit registry option; repeat for multiple options.",
+    )
 
     # Report generation options
     report_group = parser.add_argument_group("Report Generation")
@@ -1132,74 +1457,7 @@ def main() -> int:
     if args.config:
         try:
             config = parse_config_file(args.config)
-            metadata = merge_metadata(config.metadata)
-            if config.metadata.get("LogoUrl"):
-                metadata["LogoUrl"] = config.metadata["LogoUrl"]
-
-            usgs_topo_config = _get_config_item(config.datasets, "USGS_TOPO", default=(False, {}))
-            nwi_config = _get_config_item(config.datasets, "NWI", default=(False, {}))
-            tiger_roads_config = _get_config_item(config.datasets, "TIGER_ROADS", default=(False, {}))
-            ssurgo_config = _get_config_item(config.datasets, "SSURGO_SOILS", default=(False, {}))
-            critical_habitat_config = _get_config_item(
-                config.datasets,
-                "USFWS_CRITICAL_HABITATS",
-                "USFWS_CRITICAL_HABITAT",
-                default=(False, {}),
-            )
-
-            # Extract report configuration
-            default_report_config = get_default_report_options()
-            report_config = config.global_options.get("report", default_report_config)
-            report_enabled = report_config.get(
-                "enabled", default_report_config["enabled"]
-            )
-            report_provider = report_config.get(
-                "provider", default_report_config["provider"]
-            )
-            report_model = report_config.get("model", default_report_config["model"])
-            report_formats = report_config.get(
-                "formats", default_report_config["formats"]
-            )
-
-            # Extract global exhibit options
-            target_scale = config.global_options.get("scale")
-
-            run_pipeline(
-                aoi_path=config.aoi_path,
-                output_dir=config.output_dir,
-                include_plss=config.datasets.get("BLM_PLSS_SECTIONS", (False, {}))[0],
-                include_fema=config.datasets.get("FEMA_NFHL", (False, {}))[0],
-                fema_layers=config.datasets.get("FEMA_NFHL", (False, {}))[1].get("FEMA_LAYERS"),
-                include_firm_pdfs=config.datasets.get("FEMA_NFHL", (False, {}))[1].get("FEMA_FIRM", True),
-                include_noaa=config.datasets.get("NOAA_ATLAS14", (False, {}))[0],
-                include_dem=usgs_topo_config[0],
-                include_laz=_coerce_bool(usgs_topo_config[1].get("INCLUDE_LAZ", False)),
-                include_nwi=nwi_config[0],
-                include_roads=tiger_roads_config[0],
-                roads_buffer_ft=tiger_roads_config[1].get("BUFFER") or 5280,
-                roads_output_format="shp",  # Always use shapefile
-                include_ssurgo=ssurgo_config[0],
-                include_endangered_species=critical_habitat_config[0],
-                endangered_species_include_proposed=True,  # Always include proposed
-                generate_vicinity_map=True,  # Always generate (not exposed to portal)
-                generate_location_map=config.exhibits.get("LOCATION_MAP", (False, {}))[0],
-                generate_soils_exhibit=config.exhibits.get("SOILS_MAP", (False, {}))[0],
-                generate_wetlands_exhibit=config.exhibits.get("WETLANDS_MAP", (False, {}))[0],
-                generate_fema_exhibit=config.exhibits.get("FEMA_NFHL_MAP", (False, {}))[0],
-                generate_fema_flood_zones_exhibit=config.exhibits.get("FEMA_NFHL_SUMMARY_MAP", (False, {}))[0],
-                generate_contour_exhibit=config.exhibits.get("TOPO_MAP", (False, {}))[0],
-                generate_endangered_species_exhibit=config.exhibits.get("CRITICAL_HABITAT_MAP", (False, {}))[0],
-                generate_report=report_enabled,
-                report_provider=report_provider,
-                report_model=report_model,
-                report_formats=report_formats,
-                report_max_tokens=report_config.get(
-                    "max_tokens", default_report_config["max_tokens"]
-                ),
-                metadata=metadata,
-                target_scale=target_scale,
-                json_mode=args.json,
-            )
+            run_pipeline(**_build_pipeline_kwargs_from_config(config, json_mode=args.json))
             return EXIT_SUCCESS
         except Exception as e:
             if args.json:
@@ -1229,6 +1487,21 @@ def main() -> int:
         report_formats = ["markdown", "docx", "pdf"]
     else:
         report_formats = [args.report_format]
+
+    try:
+        cli_dataset_options = _parse_registry_option_assignments(
+            args.dataset_options,
+            get_all_datasets(),
+            "dataset",
+            aliases=_DATASET_ALIASES,
+        )
+        cli_exhibit_options = _parse_registry_option_assignments(
+            args.exhibit_options,
+            get_all_exhibits(),
+            "exhibit",
+        )
+    except ValueError as e:
+        parser.error(str(e))
 
     run_pipeline(
         args.aoi_path,
@@ -1262,6 +1535,8 @@ def main() -> int:
         metadata=metadata,
         target_scale=args.scale,
         json_mode=args.json,
+        dataset_options=cli_dataset_options,
+        exhibit_options=cli_exhibit_options,
     )
 
     return EXIT_SUCCESS
